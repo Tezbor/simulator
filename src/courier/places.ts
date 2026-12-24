@@ -1,14 +1,14 @@
 // Where the courier stops for something other than a parcel: fuel (with the methane queue),
 // the mechanic, the teahouse and home.
 import { btn, h, pick, randInt } from '../shared/dom';
-import { num, som, t, tr } from '../shared/i18n';
+import { dist, num, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { toast } from '../shared/ui';
 import { TRAFFIC_COLORS, buildCar, type CarMesh } from '../engine/cars';
 import { COURIER_FARGO_LOOK, COURIER_LOOK, buildPerson, type Person } from '../engine/people';
 import type { Poi, Station } from './city';
-import { FAMILY_GOAL, FINES, FUEL, PRICES, QUEUE, SHIFT } from './config';
+import { FAMILY_GOAL, FUEL, LOW_FUEL, PRICES, QUEUE, RESCUE, SHIFT, type Grade } from './config';
 import type { Game } from './game';
 import type { Action } from './hud';
 
@@ -22,6 +22,7 @@ interface QCar {
 
 interface Queue {
   st: Station;
+  grade: Grade;
   cars: QCar[];
   slot: number;
   t: number;
@@ -47,7 +48,14 @@ export class Places {
 
   actions(out: Action[]): void {
     const g = this.g;
-    if (g.mode !== 'drive' || this.busy || g.car.kmh > 2) return;
+    if (g.mode !== 'drive' || this.busy) return;
+    // low on fuel: one press and the navigator leads to the nearest right station
+    if (g.fuel < LOW_FUEL && !g.jobs.detour) {
+      const p = this.station();
+      const d = p ? Math.hypot(p.x - g.car.x, p.z - g.car.z) : 0;
+      if (p && d > p.r + 2) out.push({ id: 'gofuel' + Math.round(d / 100), label: t('c.act.gofuel.' + g.spec.fuel, dist(d)), run: () => this.leadToFuel() });
+    }
+    if (g.car.kmh > 6) return;
     for (const p of g.city.pois) {
       if (Math.abs(p.x - g.car.x) > 30 || Math.abs(p.z - g.car.z) > 30) continue;
       if (!g.nearPoi(p, p.station ? 2 : 0)) continue;
@@ -66,42 +74,51 @@ export class Places {
 
   // ---- fuel --------------------------------------------------------------------------------------
 
+  private station(): Poi | null {
+    const g = this.g;
+    return g.city.nearestPoi(g.spec.fuel === 'electric' ? 'charger' : g.spec.fuel, g.car.x, g.car.z);
+  }
+
+  private leadToFuel(): void {
+    const p = this.station();
+    if (!p) return;
+    sfx.ok();
+    this.g.jobs.setDetour({ x: p.x, z: p.z, front: p.front, label: tr(p.name), r: p.r });
+  }
+
   private fuelAt(p: Poi): void {
     const g = this.g;
     const need = g.spec.fuel === 'methane' ? 'methane' : g.spec.fuel === 'petrol' ? 'petrol' : 'charger';
-    if (p.type !== need) { sfx.bad(); toast(t('c.fuel.wrong.' + g.spec.fuel), 'bad', 3600); return; }
+    if (p.type !== need) { toast(t('c.fuel.wrong.' + g.spec.fuel), 'info', 4200); this.leadToFuel(); return; }
     if (g.fuel > 0.93) { toast(t('c.fuel.full'), 'info'); return; }
-    if (p.type === 'methane') this.joinQueue(p.station!);
-    else void this.pump(p.type === 'petrol');
+    g.car.v = 0;
+    if (p.type === 'methane') this.joinQueue(p.station!, 'methane');
+    else if (p.type === 'petrol') void this.petrol(p.station!);
+    else void this.charge();
   }
 
-  private async pump(petrol: boolean): Promise<void> {
+  private async petrol(st: Station): Promise<void> {
     const g = this.g;
     this.busy = true;
-    let grade: 'ai80' | 'ai92' | 'ai95' | 'electric' = 'electric';
-    if (petrol) {
-      const need = (1 - g.fuel) * FUEL.ai92.tank;
-      const opt = (k: 'ai80' | 'ai92' | 'ai95', name: string, note: string) => ({ label: name + ' · ' + som(round1k(need * FUEL[k].price)) + ' — ' + note, cls: k === 'ai92' ? 'btn btn-go' : 'btn' });
-      const r = await g.choose(t('c.fuel.title'), t('c.fuel.pick', Math.round(need)), [
-        opt('ai92', 'AI-92', t('c.fuel.92')), opt('ai80', 'AI-80', t('c.fuel.80')), opt('ai95', 'AI-95', t('c.fuel.95')), { label: t('ui.cancel'), cls: 'btn btn-ghost' },
-      ]);
-      if (r === 3) { this.busy = false; return; }
-      grade = (['ai92', 'ai80', 'ai95'] as const)[r];
-    } else {
-      const kwh = (1 - g.fuel) * FUEL.electric.tank;
-      const r = await g.choose(t('c.charge.title'), t('c.charge.text', Math.round(kwh), som(round1k(kwh * FUEL.electric.price))), [{ label: t('c.act.charge'), cls: 'btn btn-go' }, { label: t('ui.cancel'), cls: 'btn btn-ghost' }]);
-      if (r === 1) { this.busy = false; return; }
+    const need = (1 - g.fuel) * FUEL.ai92.tank;
+    const opt = (k: 'ai92' | 'ai95', name: string, cls: string) => ({ label: `${name} · ${num(FUEL[k].price)} · ${som(round1k(need * FUEL[k].price))}`, cls });
+    const r = await g.choose(t('c.fuel.title'), t('c.fuel.pick', Math.round(need)), [opt('ai92', 'AI-92', 'btn btn-go'), opt('ai95', 'AI-95', 'btn'), { label: t('ui.cancel'), cls: 'btn btn-ghost' }]);
+    this.busy = false;
+    if (r === 0 || r === 1) this.joinQueue(st, r === 0 ? 'ai92' : 'ai95');
+  }
+
+  private async charge(): Promise<void> {
+    const g = this.g, f = FUEL.electric;
+    this.busy = true;
+    const units = (1 - g.fuel) * f.tank, cost = round1k(units * f.price);
+    const r = await g.choose(t('c.charge.title'), t('c.charge.text', Math.round(units), som(cost)), [{ label: t('c.act.charge'), cls: 'btn btn-go' }, { label: t('ui.cancel'), cls: 'btn btn-ghost' }]);
+    if (r === 0) {
+      await this.fillSheet(units, cost, f.unit, 3200);
+      g.fuel = 1;
+      g.pay(-cost, 'fuel');
+      g.addTime(28);
+      g.emptyReset();
     }
-    const f = FUEL[grade];
-    const units = (1 - g.fuel) * f.tank;
-    const cost = round1k(units * f.price);
-    await this.fillSheet(units, cost, f.unit, petrol ? 2200 : 3200);
-    g.fuel = 1;
-    g.octane = grade === 'ai80' ? 0.86 : grade === 'ai95' ? 1.06 : 1;
-    g.pay(-cost, 'fuel');
-    g.addTime(petrol ? 5 : 28);
-    if (grade === 'ai80') toast(t('c.fuel.80warn'), 'info', 3600);
-    g.emptyReset();
     this.busy = false;
   }
 
@@ -125,12 +142,12 @@ export class Places {
     });
   }
 
-  private joinQueue(st: Station): void {
+  private joinQueue(st: Station, grade: Grade): void {
     const g = this.g;
-    const n = randInt(QUEUE.methaneCars[0], QUEUE.methaneCars[1]);
+    const n = Math.min(g.yards.take(st), grade === 'methane' ? QUEUE.ahead.methane : QUEUE.ahead.petrol);
     const cars: QCar[] = [];
     for (let i = 0; i < n; i++) cars.push(this.queueCar(st, i));
-    this.q = { st, cars, slot: n, t: QUEUE.secPerCar * 0.6, phase: 'wait', eventAt: Math.random() < 0.75 ? randInt(1, Math.max(1, n - 1)) : -1, fillT: 0, units: 0, cost: 0, from: 0, me: null, leaveD: 0 };
+    this.q = { st, grade, cars, slot: n, t: QUEUE.secPerCar * 0.6, phase: 'wait', eventAt: grade === 'methane' && n > 1 && Math.random() < 0.4 ? randInt(1, n - 1) : -1, fillT: 0, units: 0, cost: 0, from: 0, me: null, leaveD: 0 };
     this.busy = true;
     g.setMode('scene');
     g.car.v = 0;
@@ -207,7 +224,7 @@ export class Places {
         if (front) { front.gone = 0.01; sfx.whoosh(); }
         for (const c of q.cars) if (c.gone === 0) c.slot--;
         q.slot--;
-        g.addTime(4);
+        g.addTime(2);
         if (q.slot <= 0) { q.slot = 0; q.phase = 'out'; g.hud.setAlert(null); void this.atPump(); return; }
         g.hud.setAlert(t('c.queue.ahead', q.slot), 'info');
         if (q.slot === q.eventAt) void this.queueEvent();
@@ -216,12 +233,12 @@ export class Places {
       q.fillT += dt;
       const k = Math.min(1, q.fillT / 3);
       g.fuel = q.from + (1 - q.from) * k;
-      g.hud.setAlert(t('c.queue.filling', (q.units * k).toFixed(1).replace('.', ','), num(q.cost * k)), 'info');
+      g.hud.setAlert(t('c.queue.filling', (q.units * k).toFixed(1).replace('.', ','), num(q.cost * k), q.grade === 'methane' ? t('c.queue.methane') : q.grade === 'ai92' ? 'AI-92' : 'AI-95', q.grade === 'methane' ? 'm³' : 'l'), 'info');
       if (Math.random() < dt * 3) sfx.fuel();
       g.refreshHud();
       if (k >= 1) {
         g.pay(-q.cost, 'fuel');
-        g.octane = 1;
+        g.octane = q.grade === 'ai95' ? 1.06 : 1;
         g.emptyReset();
         if (q.me) { g.world.scene.remove(q.me.group); q.me = null; sfx.door(); }
         q.phase = 'leave';
@@ -268,7 +285,7 @@ export class Places {
   private async atPump(): Promise<void> {
     const g = this.g;
     const q = this.q!;
-    await g.choose(t('c.queue.rule.title'), t('c.queue.rule.text'), [{ label: t('c.queue.rule.ok'), cls: 'btn btn-go' }]);
+    if (q.grade === 'methane') await g.choose(t('c.queue.rule.title'), t('c.queue.rule.text'), [{ label: t('c.queue.rule.ok'), cls: 'btn btn-go' }]);
     if (!this.q) return;
     sfx.door();
     const me = buildPerson(save().courier.sticker ? COURIER_FARGO_LOOK : COURIER_LOOK);
@@ -279,8 +296,8 @@ export class Places {
     g.world.scene.add(me.group);
     q.me = me;
     q.from = g.fuel;
-    q.units = (1 - g.fuel) * FUEL.methane.tank;
-    q.cost = round1k(q.units * FUEL.methane.price);
+    q.units = (1 - g.fuel) * FUEL[q.grade].tank;
+    q.cost = round1k(q.units * FUEL[q.grade].price);
     q.fillT = 0;
     q.phase = 'fill';
   }
@@ -292,6 +309,7 @@ export class Places {
     for (const c of q.cars) g.world.scene.remove(c.mesh.group);
     if (q.me) g.world.scene.remove(q.me.group);
     this.q = null;
+    g.yards.release();
     this.busy = false;
     g.camScene = null;
     g.camYaw = g.car.heading;
@@ -377,13 +395,12 @@ export class Places {
     if (this.busy) return;
     this.busy = true;
     sfx.bad();
-    await g.choose(t('c.empty.title'), t('c.empty.text', som(FINES.tow)), [{ label: t('c.empty.tow'), cls: 'btn btn-primary' }]);
-    const type = g.spec.fuel === 'methane' ? 'methane' : g.spec.fuel === 'petrol' ? 'petrol' : 'charger';
-    const p = g.city.nearestPoi(type, g.car.x, g.car.z);
-    g.pay(-FINES.tow, 'other');
-    g.addTime(35);
-    if (p) { g.car.place(p.x, p.z, Math.atan2(p.front.dx, p.front.dz)); g.camYaw = g.car.heading; }
-    g.fuel = 0.03;
+    await g.choose(t('c.empty.title'), t('c.empty.text', som(RESCUE.price)), [{ label: t('c.empty.tow'), cls: 'btn btn-primary' }]);
+    g.pay(-Math.min(RESCUE.price, Math.max(0, save().courier.money)), 'fuel');
+    g.addTime(10);
+    g.fuel = RESCUE.fuel;
+    g.emptyReset();
+    this.leadToFuel();
     this.busy = false;
   }
 

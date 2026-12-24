@@ -251,6 +251,14 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
   };
   city.stations.forEach(drawStation);
 
+  // ---- speed cameras: a pole at the kerb with a box and a sign ----
+  for (const c of city.cameras) {
+    const k = kitAt(c.px, c.pz);
+    k.box(c.px - 0.09, 0, c.pz - 0.09, c.px + 0.09, 5.2, c.pz + 0.09, C.pole);
+    k.box(c.px - 0.35, 5.2, c.pz - 0.35, c.px + 0.35, 5.8, c.pz + 0.35, 0xf5a300, { top: 0x222222 });
+    board(c.px, 4.3, c.pz, -c.tx, -c.tz, 2.4, 0.8, { text: 'RADAR 60', bg: '#ffffff', fg: '#17130f', accent: '#d42027' }, true);
+  }
+
   // ---- sights, metro entrances, bus stops ----
   const trees: { x: number; z: number; s: number; type: number }[] = [];
   for (const m of city.models) {

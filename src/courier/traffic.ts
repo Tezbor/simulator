@@ -489,10 +489,10 @@ export class Traffic {
     return true;
   }
 
-  /** Push the player out of other cars. Returns the hardest contact. */
-  collide(v: Vehicle): { impact: number; car: AiCar } | null {
+  /** Push the player out of other cars (`extra`: the ones that are not traffic). Returns the hardest contact. */
+  collide(v: Vehicle, extra: AiCar[] = []): { impact: number; car: AiCar } | null {
     let best: { impact: number; car: AiCar } | null = null;
-    for (const c of this.cars) {
+    for (const c of extra.length ? [...this.cars, ...extra] : this.cars) {
       const dx = c.x - v.x, dz = c.z - v.z;
       const reach = (c.len + v.spec.len) / 2 + 0.6;
       if (dx * dx + dz * dz > reach * reach) continue;

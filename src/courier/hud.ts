@@ -170,6 +170,7 @@ export class Hud {
       g.textBaseline = 'middle';
       g.fillText(txt, X(x), Z(z) + 0.5);
     };
+    for (const p of c.cameras) dot(p.x, p.z, '#f5a300', '60');
     for (const p of c.pois) {
       if (p.type === 'methane') dot(p.x, p.z, '#2f6bff', 'M');
       else if (p.type === 'petrol') dot(p.x, p.z, '#8a5cf6', 'B');

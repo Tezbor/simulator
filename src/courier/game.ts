@@ -14,7 +14,7 @@ import { Vehicle, type DriveInput } from '../engine/vehicle';
 import { World, pickQuality, type Quality } from '../engine/world';
 import { City, type Located, type Node as Crossing, type Poi, type Pose, type Segment } from './city';
 import { CURB_H, buildCityMesh, type CityMesh } from './citymesh';
-import { FINES, RELIABILITY, RULES, SHIFT, SIGNALS, carById, type CarSpec } from './config';
+import { FINES, RELIABILITY, RULES, SHIFT, SIGNALS, START_MONEY, carById, type CarSpec } from './config';
 import { Hud, type Action } from './hud';
 import { planRoute, type NavTarget, type Route } from './nav';
 import { Traffic, type AiCar, type Obstacle } from './traffic';
@@ -22,6 +22,7 @@ import { Peds, type Ped } from './peds';
 import { Services } from './services';
 import { Jobs } from './jobs';
 import { Places } from './places';
+import { Forecourts } from './forecourt';
 import { Foot } from './onfoot';
 import { Garage } from './garage';
 import { Progress, dayKey, type Sight } from './progress';
@@ -113,6 +114,8 @@ export class Game {
   /** where the car has been, for whoever follows it */
   trail: { x: number; z: number }[] = [];
   obstacles: Obstacle[] = [];
+  yards!: Forecourts;
+  private yardCars: AiCar[] = [];
   /** scenes (a filling station queue, a traffic stop) move the camera themselves */
   camScene: ((dt: number) => void) | null = null;
   camYaw = 0;
@@ -141,8 +144,8 @@ export class Game {
   private stillT = 0;
   private blips: { x: number; z: number; col: string }[] = [];
   private mute: Record<string, number> = {};
-  private speedT = 0;
-  private overMax = 0;
+  /** when the player drove through a red light lately */
+  private reds: number[] = [];
   private wrongT = 0;
   private paveT = 0;
   private lastSeg: Segment | null = null;
@@ -163,7 +166,6 @@ export class Game {
   private nodeFrom: Segment | null = null;
   private nodeHead = 0;
   private nodeSig = 0;
-  private nodeCam = false;
   private hintSide = 0;
 
   constructor(private root: HTMLElement, public exit: () => void) {
@@ -195,6 +197,7 @@ export class Game {
     this.services = new Services(this);
     this.jobs = new Jobs(this);
     this.places = new Places(this);
+    this.yards = new Forecourts(this.city, this.world.scene);
     this.foot = new Foot(this);
     for (const l of this.city.landmarks) {
       this.sights.push({ id: l.id, x: l.x, z: l.z, get name() { return tr(l.name); } });
@@ -238,7 +241,10 @@ export class Game {
 
   startShift(): void {
     const s = save().courier;
+    if (s.money < START_MONEY) { s.money = START_MONEY; toast(t('c.start.help', som(START_MONEY)), 'good', 4200); }
+    if (s.fuel < 0.35) s.fuel = 0.35;
     this.st = freshStats();
+    this.reds = [];
     this.clock = SHIFT.startMin;
     this.time = 0;
     this.energy = 100;
@@ -337,6 +343,8 @@ export class Game {
 
   pay(amount: number, kind: MoneyKind, quiet = false): void {
     const s = save().courier;
+    // a fine never leaves a courier in debt
+    if (kind === 'fines') amount = -Math.min(-amount, Math.max(0, s.money));
     s.money += amount;
     if (kind === 'jobs' || kind === 'tips' || kind === 'bonus') this.st[kind] += amount; else this.st[kind] -= amount;
     this.hud.setMoney(s.money);
@@ -472,7 +480,7 @@ export class Game {
     this.flash();
     this.pay(-FINES[kind], 'fines', true);
     toast(text + ' — ' + t('c.fine', som(FINES[kind])), 'bad', 3600);
-    this.reliability(RELIABILITY.violation);
+    this.reliability(RELIABILITY.violation / 2);
     this.st.violations++;
   }
 
@@ -485,32 +493,31 @@ export class Game {
   private rules(dt: number, loc: Located): void {
     const c = this.car;
     const kmh = c.kmh;
-    // speed
+    // speed: only the cameras care, and they are announced
     const over = kmh - RULES.limitKmh;
-    if (over > RULES.speedTolerance) {
-      this.speedT += dt;
-      this.overMax = Math.max(this.overMax, over);
-      if (this.speedT > 2.4 && this.cool('speed', 14)) {
-        const o = Math.round(this.overMax);
-        if (o > 40) this.services.pullOver('c.v.speed3', FINES.speed3, true);
-        else this.cameraFine(o > 20 ? 'speed2' : 'speed1', t('c.v.speed', o));
-        this.speedT = 0;
-        this.overMax = 0;
+    for (let i = 0; i < this.city.cameras.length; i++) {
+      const cam = this.city.cameras[i], dx = cam.x - c.x, dz = cam.z - c.z, d = Math.hypot(dx, dz);
+      if (d > RULES.cameraNotice || kmh < 5) continue;
+      if (d < 16) {
+        if (over > RULES.speedTolerance && this.cool('camFine' + i, 60)) this.cameraFine('speed', t('c.v.speed', Math.round(over)));
+      } else if (dx * c.fx + dz * c.fz > d * 0.6 && Math.abs(cam.tx * c.fx + cam.tz * c.fz) > 0.7) {
+        if (this.cool('camNear' + i, 45)) { sfx.nav(); toast(t('c.cam.near', Math.round(d / 10) * 10), 'info', 4500); }
+        else if (d < RULES.cameraSlow && over > 0 && this.cool('camSlow' + i, 8)) { sfx.nav(); toast(t('c.cam.slow'), 'bad', 3000); }
       }
-    } else { this.speedT = 0; this.overMax = 0; }
+    }
 
     // red light: the moment the car enters the crossing
     if (loc.node) {
       if (!this.inNode && this.lastSeg && loc.node.signal && kmh > 9 && c.v > 0) {
         if (this.arriving(loc.node, this.lastSeg) && this.city.signal(loc.node, this.lastSeg, this.time) === 'r' && this.cool('red', 6)) {
-          sfx.flash();
-          this.flash();
-          this.st.violations++;
-          this.services.pullOver('c.v.red', FINES.redLight, true);
+          this.reds = this.reds.filter((q) => this.time - q < RULES.redWindow);
+          this.reds.push(this.time);
+          if (this.reds.length < RULES.redAllowed) { sfx.tap(); toast(t('c.hint.red'), 'info', 3200); }
+          else { this.reds = []; this.st.violations++; this.services.pullOver('c.v.red', FINES.redLight, true); }
         }
       }
       // which way the car came in, and whether it was indicating
-      if (!this.inNode) { this.nodeFrom = this.lastSeg; this.nodeHead = c.heading; this.nodeSig = this.ind; this.nodeCam = loc.node.signal; }
+      if (!this.inNode) { this.nodeFrom = this.lastSeg; this.nodeHead = c.heading; this.nodeSig = this.ind; }
       else if (this.ind !== 0) this.nodeSig = this.ind;
       this.inNode = true;
     } else {
@@ -538,7 +545,7 @@ export class Game {
     if (wrong) {
       this.wrongT += dt;
       if (this.wrongT > 1.1) this.hud.setHint(t('c.hint.wrong'));
-      if (this.wrongT > 3.4 && this.cool('wrong', 12)) {
+      if (this.wrongT > RULES.wrongSec && this.cool('wrong', 60)) {
         this.st.violations++;
         this.services.pullOver('c.v.wrong', FINES.wrongWay, true);
         this.wrongT = 0;
@@ -552,7 +559,7 @@ export class Game {
     const blk = loc.block;
     if (blk && blk.kind !== 'station' && kmh > 12) {
       this.paveT += dt;
-      if (this.paveT > 0.9 && this.cool('pave', 10)) this.cameraFine('pavement', t('c.v.pave'));
+      if (this.paveT > 1.6 && this.cool('pave', 25)) { sfx.tap(); toast(t('c.hint.pave'), 'info', 3000); }
     } else this.paveT = 0;
   }
 
@@ -589,15 +596,7 @@ export class Game {
       return;
     }
     this.st.noSignal++;
-    if (this.st.noSignal <= SIGNALS.warnings) { sfx.tap(); toast(t('c.hint.signal'), 'info', 3800); }
-    else if (this.nodeCam && this.cool('nosig', SIGNALS.fineEverySec)) {
-      // the cameras stand at the crossings with lights
-      sfx.flash();
-      this.flash();
-      this.pay(-FINES.noSignal, 'fines', true);
-      toast(t('c.v.noSignal') + ' — ' + t('c.fine', som(FINES.noSignal)), 'bad', 3800);
-      this.st.violations++;
-    }
+    if (this.cool('nosig', SIGNALS.remindSec)) { sfx.tap(); toast(t('c.hint.signal'), 'info', 3800); }
   }
 
   /** Blink, switch off after the turn, and light the brake lamps. */
@@ -632,26 +631,26 @@ export class Game {
     if (this.time < this.crashMute) return;
     this.crashMute = this.time + 1.1;
     const hard = Math.min(1, impact / 13);
-    this.damage = Math.min(100, this.damage + impact * (other ? 2.1 : 1.7));
+    this.damage = Math.min(100, this.damage + impact * (other ? 0.9 : 0.75));
     sfx.crash(0.4 + hard * 0.6);
     this.flash(impact > 6 ? 'hit' : 'shake');
     if (save().settings.vibrate) vibrate(60 + hard * 160);
-    if (impact > 8) this.health = Math.max(0, this.health - (impact - 8) * 7);
+    if (impact > 12) this.health = Math.max(0, this.health - (impact - 12) * 5);
     this.jobs.onCrash(impact);
     if (this.health <= 0) { this.gameOver('injured'); return; }
     if (this.damage >= 100) { this.gameOver('wreck'); return; }
-    if (other && impact > 2.6) {
+    if (other && impact > RULES.crashReport) {
       this.st.violations++;
       this.reliability(RELIABILITY.crash);
       this.services.pullOver('c.v.crash', FINES.crash, false, true);
     }
-    if (this.health < 50 && impact > 8) this.services.treat();
+    if (this.health < 50 && impact > 12) this.services.treat();
     this.refreshHud();
   }
 
   private hitPed(ped: Ped): void {
     const v = Math.abs(this.car.v);
-    if (v > 3.4) {
+    if (v > 7) {
       this.peds.knock(ped, 99);
       sfx.crash(0.7);
       this.flash('hit');
@@ -765,6 +764,8 @@ export class Game {
     else ob.push({ x: this.car.x, z: this.car.z, r: this.spec.len * 0.42, still: parked });
     if (this.foot.active) ob.push({ x: this.car.x, z: this.car.z, r: this.spec.len * 0.42, still: true });
     this.services.obstacles(ob);
+    this.yards.update(dt, this.car.x, this.car.z, this.traffic.cars);
+    this.yards.obstacles(ob);
     this.peds.update(dt, this.time, px, pz, withPlayer && this.mode === 'drive' ? this.car : null, ob);
     this.traffic.update(dt, this.time, px, pz, ob);
     if (this.traffic.honked && this.mode === 'drive') sfx.horn();
@@ -788,7 +789,8 @@ export class Game {
 
     const boxes = this.city.collidersNear(c.x, c.z, this.boxes);
     const hb = c.hitBoxes(boxes);
-    const hc = this.traffic.collide(c);
+    this.yards.bodies(this.yardCars);
+    const hc = this.traffic.collide(c, this.yardCars);
     const b = this.city.bounds;
     if (c.x < b.x0 || c.x > b.x1 || c.z < b.z0 || c.z > b.z1) {
       c.x = Math.max(b.x0, Math.min(b.x1, c.x));
@@ -918,7 +920,7 @@ export class Game {
       this.refreshHud();
       if (this.clock >= SHIFT.endMin && this.blocking === 0 && !this.jobs.busy()) { toast(t('c.shift.over'), 'info', 3200); this.endShift(); return; }
       if (this.energy < 18 && this.cool('tired', 40)) toast(t('c.hint.tired'), 'bad', 3600);
-      if (this.fuel < 0.14 && this.fuel > 0 && this.cool('fuel', 45)) toast(t('c.hint.fuel'), 'bad', 3600);
+      if (this.fuel < 0.25 && this.fuel > 0 && !this.jobs.detour && this.cool('fuel', 45)) toast(t('c.hint.fuel'), 'bad', 3600);
       if (this.damage > 70 && this.cool('dmg', 45)) toast(t('c.hint.damage'), 'bad', 3600);
     }
 
@@ -969,6 +971,7 @@ export class Game {
     this.garage.dispose();
     this.foot.dispose();
     this.places.dispose();
+    this.yards.dispose();
     this.jobs.dispose();
     this.services.dispose();
     this.peds.dispose();

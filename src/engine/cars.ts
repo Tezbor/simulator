@@ -3,6 +3,7 @@
 // turns them into meshes: one draw call for a car body, with its wheels, glass, lamps and plates.
 // A car's local axes: +z is forward, +x is its LEFT side, y is up.
 import * as THREE from 'three';
+import { FARGO } from '../shared/ui';
 import { mulberry32 } from '../shared/dom';
 import { ATLAS_H, ATLAS_W, PLATE_COLS, PLATE_DU, PLATE_DV, PLATE_H, PLATE_ROWS, PLATE_W, TEXT_PX, buildTemplate, uvOf, wheelTemplate, type Template, type WheelStyle } from './carbody';
 import { modelFor } from './carmodels';
@@ -242,18 +243,12 @@ function fargoDecal(): THREE.CanvasTexture {
   if (!fargoTex) {
     fargoTex = canvasTexture(256, 64, (g, w, h) => {
       g.clearRect(0, 0, w, h);
-      g.fillStyle = '#ed1f2b';
-      g.beginPath();
-      g.moveTo(8, 34); g.lineTo(78, 12); g.lineTo(22, 54); g.lineTo(18, 42); g.lineTo(10, 46);
-      g.fill();
-      g.fillStyle = '#17130f';
-      g.beginPath();
-      g.moveTo(4, 8); g.lineTo(80, 8); g.lineTo(12, 22);
-      g.fill();
-      g.fillStyle = '#17130f';
-      g.font = 'italic 900 44px "Montserrat Variable", Montserrat, Arial, sans-serif';
-      g.textBaseline = 'middle';
-      g.fillText('FARGO', 88, 34);
+      g.translate(6, 12);
+      g.scale(2.57, 2.57);
+      g.fillStyle = '#282a2d';
+      g.fill(new Path2D(FARGO.ink + FARGO.word), 'evenodd');
+      g.fillStyle = '#e52a2f';
+      g.fill(new Path2D(FARGO.red));
     }, false);
   }
   return fargoTex!;

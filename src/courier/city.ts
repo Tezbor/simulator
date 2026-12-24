@@ -191,6 +191,8 @@ export class City {
   stops = metres(MAP.stops);
   pois: Poi[] = [];
   stations: Station[] = [];
+  /** the speed cameras, looking against the traffic of `seg` */
+  cameras: { x: number; z: number; tx: number; tz: number; px: number; pz: number }[] = [];
   landmarks: Landmark[] = [];
   models: Placed[] = [];
   bounds: AABB = { x0: MAP.bounds[0], x1: MAP.bounds[1], z0: MAP.bounds[2], z1: MAP.bounds[3] };
@@ -211,6 +213,7 @@ export class City {
     this.makeStations();
     this.makePois();
     this.makeSights();
+    this.makeCameras();
     this.makeProps();
   }
 
@@ -545,7 +548,7 @@ export class City {
           const x = pose.x + vx * off, z = pose.z + vz * off;
           const far = near ? Math.hypot(near.x - x, near.z - z) : 0;
           if (near && far > 220) continue;
-          if (this.stations.some((q) => Math.hypot(q.x - x, q.z - z) < (q.type === type ? 700 : 160))) continue;
+          if (this.stations.some((q) => Math.hypot(q.x - x, q.z - z) < (q.type === type ? 430 : 150))) continue;
           let ok = true, green = 0;
           for (let u = -w / 2; u <= w / 2 && ok; u += 3.5) for (let v = -1; v <= d; v += 3.5) {
             const px = x + pose.tx * u + vx * v, pz = z + pose.tz * u + vz * v;
@@ -558,7 +561,7 @@ export class City {
           if (sc >= score) continue;
           score = sc;
           const at = (u: number, v: number) => ({ x: x + pose.tx * u + vx * v, z: z + pose.tz * u + vz * v });
-          const pu = type === 'methane' ? w / 2 - 9 : type === 'petrol' ? 2 : 0;
+          const pu = type === 'charger' ? 0 : w / 2 - 9;
           const pv = type === 'charger' ? 3.4 : 6;
           const pump = at(pu, pv);
           const kerb = seg.road.half - 1.5;
@@ -575,7 +578,7 @@ export class City {
       // the cashier's kiosk, or the charging posts
       if (type !== 'charger') this.addSolid(polyOf(this.stationRect(st, -5, 5, st.d - 4, st.d - 0.5)));
     };
-    take('methane', 58, 15); take('petrol', 32, 15); take('methane', 58, 15); take('petrol', 32, 15);
+    for (let i = 0; i < 6; i++) { take('petrol', 44, 15); take('methane', 58, 15); }
     const ch = metres(MAP.chargers);
     for (let i = 0; i < ch.length && this.stations.filter((s) => s.type === 'charger').length < 4; i += 2) take('charger', 14, 7, { x: ch[i], z: ch[i + 1] });
   }
@@ -618,8 +621,8 @@ export class City {
       charger: ['Elektr zaryadlash', 'Электрозарядка', 'EV charging'],
     };
     for (const st of this.stations) {
-      const at = st.type === 'methane' ? st.queue[5] : { x: st.pumpX, z: st.pumpZ };
-      this.pois.push({ id: this.pois.length, type: st.type, name: NAMES[st.type], ...at, r: st.type === 'methane' ? 13 : 7, front: st.front, doorX: st.pumpX, doorZ: st.pumpZ, station: st, district: this.districtAt(st.x, st.z) });
+      const at = st.type === 'charger' ? { x: st.pumpX, z: st.pumpZ } : st.queue[3];
+      this.pois.push({ id: this.pois.length, type: st.type, name: NAMES[st.type], ...at, r: st.type === 'charger' ? 12 : 20, front: st.front, doorX: st.pumpX, doorZ: st.pumpZ, station: st, district: this.districtAt(st.x, st.z) });
     }
 
     // Depo+ points: spread over the map, each named after its district.
@@ -644,6 +647,18 @@ export class City {
     this.poiFrom(this.take(low, 900, 900), 'usta', ['Usta: avto ta’mir', 'Мастер: авторемонт', 'Mechanic']);
     this.poiFrom(this.take(low, -1300, 950), 'usta', ['Usta: avto ta’mir', 'Мастер: авторемонт', 'Mechanic']);
     this.home = this.poiFrom(this.take((b) => b.kind === 'apart' && b.front.seg.road.cls <= 2 && b.front.seg.len > 60, 150, 560), 'home', ['Uyim', 'Мой дом', 'My home']);
+  }
+
+  /** Two cameras on the longest avenues, far from home, from each other and from the stations. */
+  private makeCameras(): void {
+    const pose: Pose = { x: 0, z: 0, tx: 0, tz: 0 };
+    for (const seg of this.segs.filter((q) => q.road.cls === 0 && q.walkR && q.f > 0).sort((a, b) => b.len - a.len)) {
+      if (this.cameras.length === 2) break;
+      this.pose(seg, seg.len * 0.6, pose);
+      const off = seg.road.half + 0.9, px = pose.x - pose.tz * off, pz = pose.z + pose.tx * off;
+      if (Math.hypot(px - this.home.x, pz - this.home.z) < 500 || this.cameras.some((c) => Math.hypot(c.x - px, c.z - pz) < 900) || this.stations.some((c) => Math.hypot(c.x - px, c.z - pz) < 90)) continue;
+      this.cameras.push({ x: pose.x, z: pose.z, tx: pose.tx, tz: pose.tz, px, pz });
+    }
   }
 
   /** The point a player must drive past is on the street nearest to the sight itself. */
