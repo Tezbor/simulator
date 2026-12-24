@@ -12,7 +12,7 @@ COMMERCIAL-OK: its recordings may be used in the released game.
 The key and region are read from ~/.azure-speech/key and ~/.azure-speech/region. They are never
 printed or stored in the repository. Needs ffmpeg.
 """
-import json, pathlib, re, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.request
+import http.client, json, pathlib, re, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from xml.sax.saxutils import escape
 
@@ -39,6 +39,10 @@ def post(url, key, body=b"", headers=None, method="POST"):
                 time.sleep(int(wait) if wait.isdigit() else 10)
                 continue
             sys.exit(f"Azure answered HTTP {e.code} {e.reason}. 401 means a wrong key or region.")
+        except (http.client.HTTPException, ConnectionError, TimeoutError):  # the answer was cut off
+            if turn == 11:
+                sys.exit("The connection to Azure keeps breaking off.")
+            time.sleep(2)
         except urllib.error.URLError as e:
             sys.exit(f"Could not reach Azure: {e.reason}. Check the region.")
 
