@@ -1,0 +1,710 @@
+// The city as data: central Tashkent from OpenStreetMap (see tools/map/build.py). No rendering here.
+// Axes: x grows east, z grows south, y is up; 0,0 is the Amir Temur statue. Traffic keeps to the right.
+// Map data © OpenStreetMap contributors, ODbL.
+import raw from './data/tashkent.json?raw';
+import { mulberry32, pick } from '../shared/dom';
+import { inPoly, insideSolid, polyOf, type Poly, type Solid } from '../engine/solid';
+import { CLASS_GREEN, SIDEWALK, SIGNAL, districtAt } from './config';
+import { LANDMARKS, busStop, metroEntrance, placePoint, type ModelDef } from './landmarks';
+import { SIGHTS } from './sights';
+
+interface MapFile {
+  credit: string;
+  lane: number;
+  bounds: [number, number, number, number];
+  names: string[];
+  nodes: [number, number, 0 | 1, 0 | 1, number[]][];
+  edges: [number, number, number, number, number, number, 0 | 1, 0 | 1, number[]][];
+  buildings: [number, string, string, number[]][];
+  areas: ['g' | 'w' | 'p' | 's', number[]][];
+  rivers: number[][];
+  metro: number[];
+  stops: number[];
+  chargers: number[];
+}
+const MAP = JSON.parse(raw) as MapFile;
+const metres = (a: number[]) => a.map((v) => v / 10);
+
+export const CREDIT = MAP.credit;
+export const LANE_W = MAP.lane;
+
+export interface AABB { x0: number; x1: number; z0: number; z1: number }
+
+export interface Road {
+  name: string;
+  /** lanes each way (or in the one direction) */
+  lanes: number;
+  half: number;
+  /** 0 avenue, 1 street, 2 side street or slip road, 3 lane between houses */
+  cls: number;
+}
+
+export interface Node {
+  id: number;
+  x: number;
+  z: number;
+  signal: boolean;
+  /** the game may send the player here and expect them back */
+  core: boolean;
+  /** outline of the crossing */
+  hull: number[];
+  r: number;
+  offset: number;
+  g0: number;
+  g1: number;
+  cycle: number;
+  /** streets that meet here: `end` 1 when the street's b end is here */
+  arms: { seg: Segment; end: 0 | 1; phase: 0 | 1 }[];
+}
+
+/** A stretch of street between two crossings, along a line of points from a to b. */
+export interface Segment {
+  id: number;
+  road: Road;
+  a: Node;
+  b: Node;
+  pts: number[];
+  cum: number[];
+  s0: number;
+  s1: number;
+  len: number;
+  /** lanes a→b and b→a (0 on a one-way street) */
+  f: number;
+  r: number;
+  /** is there a pavement on the right and the left of a→b? */
+  walkR: boolean;
+  walkL: boolean;
+  /** inside the drawn city, and one can drive here and away again */
+  open: boolean;
+}
+
+export type BuildingKind = 'apart' | 'modern' | 'mahalla' | 'shops' | 'industrial';
+export type PoiType = 'hub' | 'depo' | 'shop' | 'methane' | 'petrol' | 'charger' | 'usta' | 'choyxona' | 'home';
+
+export interface Frontage {
+  seg: Segment;
+  /** where along the street, and which way the traffic on that side goes */
+  s: number;
+  dir: 1 | -1;
+  /** where a car stops at the kerb */
+  cx: number;
+  cz: number;
+  dx: number;
+  dz: number;
+  /** from outside the door into the building */
+  ix: number;
+  iz: number;
+}
+
+export interface Building extends Poly {
+  id: number;
+  h: number;
+  floors: number;
+  kind: BuildingKind;
+  area: number;
+  x: number;
+  z: number;
+  name: string;
+  front: Frontage | null;
+  doorX: number;
+  doorZ: number;
+  tint: number;
+  houseNo: number;
+  poi?: Poi;
+  lit: number;
+  /** a landmark model stands here instead */
+  hidden: boolean;
+}
+/** A building a car can stop at and a courier can walk up to. */
+export type Address = Building & { front: Frontage };
+
+export interface Poi {
+  id: number;
+  type: PoiType;
+  name: [string, string, string];
+  x: number;
+  z: number;
+  r: number;
+  front: Frontage;
+  doorX: number;
+  doorZ: number;
+  building?: Building;
+  station?: Station;
+  district: string;
+}
+
+/** A forecourt beside the street. Its own axes: u along the traffic, v away from the road. */
+export interface Station {
+  type: 'methane' | 'petrol' | 'charger';
+  front: Frontage;
+  x: number;
+  z: number;
+  ux: number; uz: number;
+  vx: number; vz: number;
+  w: number;
+  d: number;
+  pumpX: number;
+  pumpZ: number;
+  queue: { x: number; z: number }[];
+  heading: number;
+}
+
+export interface Land { kind: 'land' | 'walk' | 'station' }
+export interface Area { kind: 'g' | 'w' | 'p' | 's'; poly: Poly }
+export interface Landmark { id: string; name: [string, string, string]; x: number; z: number }
+/** A ready-made model standing somewhere: a sight, a metro entrance, a bus stop. */
+export interface Placed { def: ModelDef; x: number; z: number; rot: number }
+
+export interface Located {
+  node?: Node;
+  seg?: Segment;
+  block?: Land;
+  /** on a street: metres to the right of the a→b centre line, and how far along */
+  lateral?: number;
+  s?: number;
+}
+export interface Pose { x: number; z: number; tx: number; tz: number }
+export type TurnKind = 'straight' | 'left' | 'right' | 'uturn';
+export interface Exit { seg: Segment; dir: 1 | -1; kind: TurnKind; angle: number }
+
+const CELL = 40;
+const cellKey = (cx: number, cz: number) => (cx + 500) * 2000 + cz + 500;
+const LAND: Land = { kind: 'land' };
+const WALK: Land = { kind: 'walk' };
+const FORECOURT: Land = { kind: 'station' };
+
+/** Difference of two headings in −π…π: positive is a turn to the left. */
+export function turnAngle(from: number, to: number): number {
+  let d = to - from;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+export class City {
+  nodes: Node[] = [];
+  segs: Segment[] = [];
+  buildings: Building[] = [];
+  areas: Area[] = [];
+  rivers = MAP.rivers.map(metres);
+  metro = metres(MAP.metro);
+  stops = metres(MAP.stops);
+  pois: Poi[] = [];
+  stations: Station[] = [];
+  landmarks: Landmark[] = [];
+  models: Placed[] = [];
+  bounds: AABB = { x0: MAP.bounds[0], x1: MAP.bounds[1], z0: MAP.bounds[2], z1: MAP.bounds[3] };
+  hub!: Poi;
+  home!: Poi;
+  rnd = mulberry32(20261224);
+  private segGrid = new Map<number, Segment[]>();
+  private nodeGrid = new Map<number, Node[]>();
+  private solidGrid = new Map<number, Solid[]>();
+  private homes: Address[] = [];
+  private pose0: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
+
+  constructor() {
+    this.makeGraph();
+    this.findOpen();
+    this.makeBuildings();
+    for (const [kind, p] of MAP.areas) this.areas.push({ kind, poly: polyOf(metres(p)) });
+    this.makeStations();
+    this.makePois();
+    this.makeSights();
+    this.makeProps();
+  }
+
+  private put<T>(grid: Map<number, T[]>, b: AABB, pad: number, v: T): void {
+    for (let cx = Math.floor((b.x0 - pad) / CELL); cx <= Math.floor((b.x1 + pad) / CELL); cx++)
+      for (let cz = Math.floor((b.z0 - pad) / CELL); cz <= Math.floor((b.z1 + pad) / CELL); cz++) {
+        const k = cellKey(cx, cz);
+        const l = grid.get(k);
+        if (l) l.push(v); else grid.set(k, [v]);
+      }
+  }
+  private cell<T>(grid: Map<number, T[]>, x: number, z: number): T[] {
+    return grid.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL))) ?? (EMPTY as T[]);
+  }
+
+  // ---- streets -----------------------------------------------------------------------------------
+
+  private makeGraph(): void {
+    for (const [x, z, sig, core, h] of MAP.nodes) {
+      const hull = metres(h);
+      let r = 4;
+      for (let i = 0; i < hull.length; i += 2) r = Math.max(r, Math.hypot(hull[i] - x, hull[i + 1] - z));
+      const n: Node = { id: this.nodes.length, x, z, signal: !!sig, core: !!core, hull, r, offset: 0, g0: 0, g1: 0, cycle: 0, arms: [] };
+      this.nodes.push(n);
+      if (hull.length >= 6) this.put(this.nodeGrid, polyOf(hull), 0, n);
+    }
+    for (const [a, b, f, r, cls, name, walkR, walkL, p] of MAP.edges) {
+      const pts = metres(p);
+      const cum = [0];
+      for (let i = 2; i < pts.length; i += 2) cum.push(cum[cum.length - 1] + Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]));
+      const len = cum[cum.length - 1];
+      const road: Road = { name: MAP.names[name], lanes: f, half: ((f + r) * LANE_W) / 2 + 0.35, cls };
+      const s: Segment = { id: this.segs.length, road, a: this.nodes[a], b: this.nodes[b], pts, cum, s0: 0, s1: len, len, f, r, walkR: !!walkR, walkL: !!walkL, open: false };
+      this.segs.push(s);
+      s.a.arms.push({ seg: s, end: 0, phase: 0 });
+      s.b.arms.push({ seg: s, end: 1, phase: 0 });
+      this.put(this.segGrid, polyOf(pts), 60, s);
+    }
+    // a pavement that would lie on a neighbouring street is no pavement
+    const pose: Pose = { x: 0, z: 0, tx: 0, tz: 0 };
+    for (const s of this.segs) for (const side of [1, -1]) {
+      if (!(side > 0 ? s.walkR : s.walkL)) continue;
+      let hit = 0, n = 0;
+      for (let k = Math.min(3, s.len / 2); k < s.len; k += 7) {
+        this.pose(s, k, pose);
+        const off = side * (s.road.half + SIDEWALK * 0.6);
+        const l = this.locate(pose.x - pose.tz * off, pose.z + pose.tx * off);
+        n++;
+        if (l.node || (l.seg && l.seg !== s)) hit++;
+      }
+      if (hit > n * 0.12) { if (side > 0) s.walkR = false; else s.walkL = false; }
+    }
+    // streets the map leaves unnamed borrow the name of the longest named street they meet
+    for (const s of this.segs) {
+      if (s.road.name) continue;
+      const near = [...s.a.arms, ...s.b.arms].map((m) => m.seg).filter((q) => q.road.name).sort((p, q) => q.len - p.len)[0];
+      s.road.name = near ? near.road.name : 'Markaziy ko‘cha';
+    }
+    for (const n of this.nodes) {
+      // two sets of lights: the widest street and whatever runs along it, then everything across
+      const main = [...n.arms].sort((p, q) => p.seg.road.cls - q.seg.road.cls || q.seg.road.half - p.seg.road.half)[0];
+      if (!main) continue;
+      const h0 = this.headingAt(main.seg, main.end);
+      let c0 = 3, c1 = 3;
+      for (const m of n.arms) {
+        m.phase = Math.abs(Math.sin(this.headingAt(m.seg, m.end) - h0)) < 0.7 ? 0 : 1;
+        if (m.phase === 0) c0 = Math.min(c0, m.seg.road.cls); else c1 = Math.min(c1, m.seg.road.cls);
+      }
+      n.g0 = CLASS_GREEN[c0]; n.g1 = CLASS_GREEN[c1];
+      n.cycle = n.g0 + n.g1 + 2 * (SIGNAL.yellow + SIGNAL.allRed);
+      n.offset = ((n.id * 7) % 9) * 2.3;
+    }
+  }
+
+  /** Streets that can be reached from the middle of town, and left again, without crossing the map's edge. */
+  private findOpen(): void {
+    const b = this.bounds, S = this.segs.length * 2;
+    const inside = this.segs.map((s) => {
+      for (let i = 0; i < s.pts.length; i += 2) if (s.pts[i] < b.x0 + 10 || s.pts[i] > b.x1 - 10 || s.pts[i + 1] < b.z0 + 10 || s.pts[i + 1] > b.z1 - 10) return false;
+      return true;
+    });
+    const next: number[][] = [], prev: number[][] = Array.from({ length: S }, () => []);
+    for (let k = 0; k < S; k++) {
+      const seg = this.segs[k >> 1], dir = k & 1 ? -1 : 1;
+      next[k] = inside[seg.id] && this.lanes(seg, dir) ? this.exits(seg, dir).filter((e) => inside[e.seg.id]).map((e) => e.seg.id * 2 + (e.dir > 0 ? 0 : 1)) : [];
+      for (const q of next[k]) prev[q].push(k);
+    }
+    const flood = (g: number[][], from: number) => {
+      const seen = new Uint8Array(S), todo = [from];
+      seen[from] = 1;
+      while (todo.length) for (const q of g[todo.pop()!]) if (!seen[q]) { seen[q] = 1; todo.push(q); }
+      return seen;
+    };
+    // the largest set of streets that all lead to one another
+    let best: Uint8Array | null = null, most = 0;
+    for (const s of [...this.segs].filter((q) => inside[q.id]).sort((p, q) => q.len - p.len).slice(0, 6)) {
+      const f = flood(next, s.id * 2), r = flood(prev, s.id * 2);
+      let n = 0;
+      for (let k = 0; k < S; k++) { f[k] &= r[k]; n += f[k]; }
+      if (n > most) { most = n; best = f; }
+    }
+    for (const s of this.segs) s.open = !!best && !!(best[s.id * 2] || best[s.id * 2 + 1]);
+  }
+
+  /** Position and direction of travel (a→b) at `s` metres along a street. */
+  pose(seg: Segment, s: number, out: Pose): Pose {
+    const { pts, cum } = seg;
+    let i = 1;
+    while (i < cum.length - 1 && s > cum[i]) i++;
+    const l = cum[i] - cum[i - 1] || 1;
+    const k = (s - cum[i - 1]) / l;
+    const ax = pts[i * 2 - 2], az = pts[i * 2 - 1], bx = pts[i * 2], bz = pts[i * 2 + 1];
+    out.x = ax + (bx - ax) * k; out.z = az + (bz - az) * k;
+    out.tx = (bx - ax) / l; out.tz = (bz - az) / l;
+    return out;
+  }
+
+  /** Heading of a→b at one end of the street. */
+  headingAt(seg: Segment, end: 0 | 1): number {
+    const p = this.pose(seg, end ? seg.len : 0, this.pose0);
+    return Math.atan2(p.tx, p.tz);
+  }
+
+  /** Metres to the right of a→b for the middle of a lane. Lane 0 is the one nearest the middle of the road. */
+  laneOffset(seg: Segment, dir: number, lane: number): number {
+    if (seg.r === 0) return (lane - (seg.f - 1) / 2) * LANE_W;
+    return dir * (LANE_W / 2 + lane * LANE_W);
+  }
+  lanes(seg: Segment, dir: number): number { return dir > 0 ? seg.f : seg.r; }
+
+  /** Every way out of the crossing at the end of `seg`, for a car that arrives going `dir`. */
+  exits(seg: Segment, dir: number): Exit[] {
+    const n = dir > 0 ? seg.b : seg.a;
+    const h0 = this.headingAt(seg, dir > 0 ? 1 : 0) + (dir > 0 ? 0 : Math.PI);
+    const out: Exit[] = [];
+    for (const m of n.arms) {
+      const d: 1 | -1 = m.end === 0 ? 1 : -1;
+      if (this.lanes(m.seg, d) === 0) continue;
+      const angle = turnAngle(h0, this.headingAt(m.seg, m.end) + (d > 0 ? 0 : Math.PI));
+      const kind: TurnKind = m.seg === seg || Math.abs(angle) > 2.55 ? 'uturn' : Math.abs(angle) < 0.62 ? 'straight' : angle > 0 ? 'left' : 'right';
+      out.push({ seg: m.seg, dir: d, kind, angle });
+    }
+    return out;
+  }
+
+  private phase(n: Node, seg: Segment): 0 | 1 {
+    for (const m of n.arms) if (m.seg === seg) return m.phase;
+    return 0;
+  }
+
+  /** The light for traffic that arrives at the crossing along `seg`. */
+  signal(n: Node, seg: Segment, time: number): 'g' | 'y' | 'r' {
+    if (!n.signal) return 'g';
+    const t = (time + n.offset) % n.cycle;
+    const h0 = n.g0 + SIGNAL.yellow + SIGNAL.allRed;
+    if (this.phase(n, seg) === 0) return t < n.g0 ? 'g' : t < n.g0 + SIGNAL.yellow ? 'y' : 'r';
+    return t < h0 ? 'r' : t < h0 + n.g1 ? 'g' : t < h0 + n.g1 + SIGNAL.yellow ? 'y' : 'r';
+  }
+
+  secondsToGreen(n: Node, seg: Segment, time: number): number {
+    if (!n.signal) return 0;
+    const t = (time + n.offset) % n.cycle;
+    const h0 = n.g0 + SIGNAL.yellow + SIGNAL.allRed;
+    if (this.phase(n, seg) === 0) return t < n.g0 ? 0 : n.cycle - t;
+    return t >= h0 && t < h0 + n.g1 ? 0 : t < h0 ? h0 - t : n.cycle - t + h0;
+  }
+
+  // ---- where am I? ---------------------------------------------------------------------------------
+
+  private project(seg: Segment, x: number, z: number): { s: number; lat: number; d: number } {
+    const { pts, cum } = seg;
+    let bd = Infinity, s = 0, lat = 0;
+    for (let i = 2; i < pts.length; i += 2) {
+      const vx = pts[i] - pts[i - 2], vz = pts[i + 1] - pts[i - 1];
+      const l = Math.hypot(vx, vz) || 1;
+      const rx = x - pts[i - 2], rz = z - pts[i - 1];
+      const k = Math.max(0, Math.min(l, (rx * vx + rz * vz) / l));
+      const dx = rx - (vx / l) * k, dz = rz - (vz / l) * k;
+      const d = Math.hypot(dx, dz);
+      if (d < bd) { bd = d; s = cum[i / 2 - 1] + k; lat = d * Math.sign(-rx * vz + rz * vx || 1); }
+    }
+    return { s, lat, d: bd };
+  }
+
+  locate(x: number, z: number): Located {
+    for (const n of this.cell(this.nodeGrid, x, z)) if (inPoly(n.hull, x, z)) return { node: n };
+    let best: Located | null = null, bd = 0;
+    let walk = false;
+    for (const seg of this.cell(this.segGrid, x, z)) {
+      const p = this.project(seg, x, z);
+      const over = p.d - seg.road.half;
+      if (over < bd) { bd = over; best = { seg, lateral: p.lat, s: p.s }; }
+      if (over > 0 && over < SIDEWALK && (p.lat > 0 ? seg.walkR : seg.walkL)) walk = true;
+    }
+    if (best) return best;
+    for (const st of this.stations) if (this.onForecourt(st, x, z)) return { block: FORECOURT };
+    return { block: walk ? WALK : LAND };
+  }
+
+  /** The kerb is a step up; roads and open ground are level. */
+  heightAt(x: number, z: number, curb: number): number {
+    return this.locate(x, z).block?.kind === 'walk' ? curb : 0;
+  }
+
+  onForecourt(st: Station, x: number, z: number, pad = 0): boolean {
+    const rx = x - st.x, rz = z - st.z;
+    const u = rx * st.ux + rz * st.uz, v = rx * st.vx + rz * st.vz;
+    return Math.abs(u) < st.w / 2 + pad && v > -SIDEWALK - pad && v < st.d + pad;
+  }
+
+  /** The nearest street, within reach of the search grid (about 60 m), or the nearest of all. */
+  nearestSeg(x: number, z: number, core = true): { seg: Segment; s: number; lat: number; d: number } {
+    const scan = (list: Segment[]) => {
+      let best: { seg: Segment; s: number; lat: number; d: number } | null = null;
+      for (const seg of list) {
+        if (core && !seg.open) continue;
+        const p = this.project(seg, x, z);
+        if (!best || p.d < best.d) best = { seg, ...p };
+      }
+      return best;
+    };
+    return scan(this.cell(this.segGrid, x, z)) ?? scan(this.segs)!;
+  }
+
+  districtAt(x: number, z: number): string { return districtAt(x, z); }
+  streetAt(x: number, z: number): Road { return (this.locate(x, z).seg ?? this.nearestSeg(x, z, false).seg).road; }
+
+  collidersNear(x: number, z: number, out: Solid[]): Solid[] {
+    out.length = 0;
+    for (const s of this.cell(this.solidGrid, x, z)) out.push(s);
+    return out;
+  }
+  addSolid(s: Solid): void { this.put(this.solidGrid, s, 6, s); }
+
+  /** Is the straight line between two points free of buildings? */
+  private clear(ax: number, az: number, bx: number, bz: number, skip: Solid | null): boolean {
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 1.5);
+    for (let k = 0; k <= n; k++) {
+      const x = ax + ((bx - ax) * k) / n, z = az + ((bz - az) * k) / n;
+      for (const s of this.cell(this.solidGrid, x, z)) if (s !== skip && insideSolid(s, x, z, 0.4)) return false;
+    }
+    return true;
+  }
+
+  // ---- buildings -------------------------------------------------------------------------------------
+
+  private makeBuildings(): void {
+    const rnd = this.rnd;
+    for (const [levels, tag, name, p] of MAP.buildings) {
+      const poly = polyOf(metres(p));
+      const q = poly.pts;
+      let area = 0, x = 0, z = 0;
+      for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) { area += q[j] * q[i + 1] - q[i] * q[j + 1]; x += q[i]; z += q[i + 1]; }
+      area = Math.abs(area) / 2; x /= q.length / 2; z /= q.length / 2;
+      const kind: BuildingKind =
+        /industrial|warehouse|garage|shed|hangar|service/.test(tag) ? 'industrial'
+        : /apartments|residential|dormitory/.test(tag) ? 'apart'
+        : tag === 'house' || (levels <= 2 && area < 320) ? 'mahalla'
+        : /hotel|office|commercial/.test(tag) || levels >= 10 ? 'modern'
+        : /retail|shop|kiosk|supermarket/.test(tag) || levels <= 2 ? 'shops'
+        : levels >= 6 && rnd() < 0.5 ? 'modern' : 'apart';
+      const floors = Math.max(1, Math.round(levels));
+      const b: Building = {
+        ...poly, id: this.buildings.length, floors, h: floors * (kind === 'modern' ? 3.5 : 3.1) + (floors === 1 ? 1.2 : 0.6), kind, area, x, z, name,
+        front: null, doorX: 0, doorZ: 0, tint: rnd(), houseNo: 0, lit: rnd(), hidden: false,
+      };
+      this.buildings.push(b);
+    }
+    // the sights go first: mapped buildings on the same ground give way to the model
+    for (const q of SIGHTS) {
+      if (!q.model) continue;
+      const def = LANDMARKS[q.model];
+      this.placeSolid(def, q.x, q.z, q.rot);
+      const foot = polyOf(this.turned([-def.w / 2, -def.d / 2, def.w / 2, def.d / 2], q.x, q.z, q.rot));
+      for (const b of this.buildings) {
+        if (insideSolid(foot, b.x, b.z)) b.hidden = true;
+        for (let i = 0; i < b.pts.length && !b.hidden; i += 2) if (insideSolid(foot, b.pts[i], b.pts[i + 1])) b.hidden = true;
+      }
+    }
+    for (const b of this.buildings) if (!b.hidden) this.addSolid(b);
+    for (const b of this.buildings) if (!b.hidden) this.findFront(b);
+    this.homes = this.buildings.filter((b): b is Address => !!b.front);
+  }
+
+  /** The wall that faces a street, the door in it, and the kerb where a courier would stop. */
+  private findFront(b: Building): void {
+    if (b.area < 70) return;
+    const q = b.pts;
+    let best = 46;
+    const pose: Pose = { x: 0, z: 0, tx: 0, tz: 0 };
+    for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) {
+      const l = Math.hypot(q[i] - q[j], q[i + 1] - q[j + 1]);
+      if (l < 4) continue;
+      const mx = (q[i] + q[j]) / 2, mz = (q[i + 1] + q[j + 1]) / 2;
+      let ox = (q[i + 1] - q[j + 1]) / l, oz = -(q[i] - q[j]) / l;
+      if (inPoly(q, mx + ox * 0.3, mz + oz * 0.3)) { ox = -ox; oz = -oz; }
+      const doorX = mx + ox * 0.5, doorZ = mz + oz * 0.5;
+      for (const seg of this.cell(this.segGrid, mx, mz)) {
+        if (!seg.open || seg.len < 34) continue;
+        const p = this.project(seg, mx, mz);
+        const d = p.d - seg.road.half;
+        if (d > best || !(p.lat > 0 ? seg.walkR : seg.walkL)) continue;
+        const s = Math.max(14, Math.min(seg.len - 14, p.s));
+        const side = Math.sign(p.lat);
+        const dir: 1 | -1 = seg.r === 0 || side > 0 ? 1 : -1;
+        this.pose(seg, s, pose);
+        const off = side * (seg.road.half - 1.5);
+        const cx = pose.x - pose.tz * off, cz = pose.z + pose.tx * off;
+        // the door must look towards the street, with nothing in between
+        if ((cx - mx) * ox + (cz - mz) * oz < 0) continue;
+        if (!this.clear(cx, cz, doorX + ox * 0.6, doorZ + oz * 0.6, null)) continue;
+        best = d;
+        b.front = { seg, s, dir, cx, cz, dx: pose.tx * dir, dz: pose.tz * dir, ix: -ox, iz: -oz };
+        b.doorX = doorX; b.doorZ = doorZ;
+        b.houseNo = Math.max(1, Math.round(s / 11)) * 2 + (side > 0 ? 1 : 0);
+      }
+    }
+  }
+
+  // ---- filling stations --------------------------------------------------------------------------------
+
+  private makeStations(): void {
+    const pose: Pose = { x: 0, z: 0, tx: 0, tz: 0 };
+    const take = (type: Station['type'], w: number, d: number, near?: { x: number; z: number }): void => {
+      let best: Station | null = null, score = Infinity;
+      for (const seg of this.segs) {
+        if (!seg.walkR || !seg.open || seg.len < w + 24 || seg.road.cls > 2) continue;
+        for (let s = w / 2 + 12; s < seg.len - w / 2 - 12; s += 9) {
+          this.pose(seg, s, pose);
+          const off = seg.road.half + SIDEWALK;
+          const vx = -pose.tz, vz = pose.tx;
+          const x = pose.x + vx * off, z = pose.z + vz * off;
+          const far = near ? Math.hypot(near.x - x, near.z - z) : 0;
+          if (near && far > 220) continue;
+          if (this.stations.some((q) => Math.hypot(q.x - x, q.z - z) < (q.type === type ? 700 : 160))) continue;
+          let ok = true, green = 0;
+          for (let u = -w / 2; u <= w / 2 && ok; u += 3.5) for (let v = -1; v <= d; v += 3.5) {
+            const px = x + pose.tx * u + vx * v, pz = z + pose.tz * u + vz * v;
+            const loc = this.locate(px, pz);
+            if ((v > 0 && (loc.seg || loc.node)) || this.cell(this.solidGrid, px, pz).some((q) => insideSolid(q, px, pz, 1))) { ok = false; break; }
+            if (this.areas.some((a) => (a.kind !== 'p') && px > a.poly.x0 && px < a.poly.x1 && inPoly(a.poly.pts, px, pz))) green++;
+          }
+          if (!ok) continue;
+          const sc = far + green * 14 + (near ? 0 : this.rnd() * 60) + (seg.road.cls === 0 ? 0 : 40);
+          if (sc >= score) continue;
+          score = sc;
+          const at = (u: number, v: number) => ({ x: x + pose.tx * u + vx * v, z: z + pose.tz * u + vz * v });
+          const pu = type === 'methane' ? w / 2 - 9 : type === 'petrol' ? 2 : 0;
+          const pv = type === 'charger' ? 3.4 : 6;
+          const pump = at(pu, pv);
+          const kerb = seg.road.half - 1.5;
+          best = {
+            type, x, z, ux: pose.tx, uz: pose.tz, vx, vz, w, d, pumpX: pump.x, pumpZ: pump.z,
+            queue: Array.from({ length: 8 }, (_, k) => at(pu - k * 6, pv)), heading: Math.atan2(pose.tx, pose.tz),
+            front: { seg, s, dir: 1, cx: pose.x + vx * kerb, cz: pose.z + vz * kerb, dx: pose.tx, dz: pose.tz, ix: vx, iz: vz },
+          };
+        }
+      }
+      const st = best as Station | null;
+      if (!st) return;
+      this.stations.push(st);
+      // the cashier's kiosk, or the charging posts
+      if (type !== 'charger') this.addSolid(polyOf(this.stationRect(st, -5, 5, st.d - 4, st.d - 0.5)));
+    };
+    take('methane', 58, 15); take('petrol', 32, 15); take('methane', 58, 15); take('petrol', 32, 15);
+    const ch = metres(MAP.chargers);
+    for (let i = 0; i < ch.length && this.stations.filter((s) => s.type === 'charger').length < 4; i += 2) take('charger', 14, 7, { x: ch[i], z: ch[i + 1] });
+  }
+
+  /** A rectangle on the forecourt as an outline in world metres. */
+  stationRect(st: Station, u0: number, u1: number, v0: number, v1: number): number[] {
+    const out: number[] = [];
+    for (const [u, v] of [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]) out.push(st.x + st.ux * u + st.vx * v, st.z + st.uz * u + st.vz * v);
+    return out;
+  }
+
+  // ---- places that matter to the job ----------------------------------------------------------------------
+
+  private poiFrom(b: Address, type: PoiType, name: [string, string, string]): Poi {
+    const p: Poi = {
+      id: this.pois.length, type, name, x: b.front.cx, z: b.front.cz, r: type === 'hub' ? 13 : 9, front: b.front,
+      doorX: b.doorX, doorZ: b.doorZ, building: b, district: this.districtAt(b.x, b.z),
+    };
+    b.poi = p;
+    this.pois.push(p);
+    return p;
+  }
+
+  private take(test: (b: Address) => boolean, x?: number, z?: number, apart = 0): Address {
+    const free = (b: Address) => !b.poi && !b.name && !(apart && this.pois.some((p) => Math.hypot(p.x - b.x, p.z - b.z) < apart));
+    let c = this.homes.filter((b) => free(b) && test(b));
+    if (!c.length) c = this.homes.filter((b) => !b.poi && test(b));
+    if (!c.length) c = this.homes.filter((b) => !b.poi);
+    if (x === undefined || z === undefined) return pick(c, this.rnd);
+    return c.reduce((p, q) => (Math.hypot(q.x - x, q.z - z) < Math.hypot(p.x - x, p.z - z) ? q : p));
+  }
+
+  private makePois(): void {
+    this.hub = this.poiFrom(this.take((b) => b.area > 1200 && b.floors <= 4 && b.kind !== 'apart' && b.front.seg.road.cls <= 1 && b.front.seg.len > 70, 700, 700), 'hub',
+      ['Fargo saralash markazi', 'Сортировочный центр Fargo', 'Fargo sorting centre']);
+
+    const NAMES: Record<Station['type'], [string, string, string]> = {
+      methane: ['Metan shoxobchasi', 'Метановая заправка', 'Methane station'],
+      petrol: ['Benzin shoxobchasi', 'Бензиновая заправка', 'Petrol station'],
+      charger: ['Elektr zaryadlash', 'Электрозарядка', 'EV charging'],
+    };
+    for (const st of this.stations) {
+      const at = st.type === 'methane' ? st.queue[5] : { x: st.pumpX, z: st.pumpZ };
+      this.pois.push({ id: this.pois.length, type: st.type, name: NAMES[st.type], ...at, r: st.type === 'methane' ? 13 : 7, front: st.front, doorX: st.pumpX, doorZ: st.pumpZ, station: st, district: this.districtAt(st.x, st.z) });
+    }
+
+    // Depo+ points: spread over the map, each named after its district.
+    for (let n = 0; n < 9; n++) {
+      const gx = -1300 + (n % 3) * 1050 + 80, gz = -800 + Math.floor(n / 3) * 780;
+      const b = this.take((q) => q.kind !== 'industrial' && q.kind !== 'modern' && q.area < 1800, gx, gz);
+      const code = 'Depo+ ' + this.districtAt(b.x, b.z).slice(0, 3).toUpperCase().replace('‘', '') + '-' + String((n + 1) * 7).padStart(4, '0');
+      this.poiFrom(b, 'depo', [code, code, code]);
+    }
+
+    const shops: [string, string, string][] = [
+      ['Gullar do‘koni', 'Цветочный магазин', 'Flower shop'], ['Dorixona', 'Аптека', 'Pharmacy'], ['Elektronika do‘koni', 'Магазин электроники', 'Electronics shop'],
+      ['Kitob do‘koni', 'Книжный магазин', 'Bookshop'], ['Novvoyxona', 'Пекарня', 'Bakery'], ['Kiyim do‘koni', 'Магазин одежды', 'Clothes shop'],
+      ['Shirinliklar do‘koni', 'Кондитерская', 'Sweet shop'], ['Atir-upa do‘koni', 'Парфюмерия', 'Perfume shop'], ['O‘yinchoqlar do‘koni', 'Магазин игрушек', 'Toy shop'],
+      ['Telefon ustaxonasi', 'Ремонт телефонов', 'Phone repair'], ['Sport do‘koni', 'Спортивный магазин', 'Sports shop'], ['Milliy taomlar', 'Национальная кухня', 'National dishes'],
+      ['Zargarlik do‘koni', 'Ювелирный магазин', 'Jeweller'], ['Ofis jihozlari', 'Канцтовары', 'Office supplies'],
+    ];
+    for (const nm of shops) this.poiFrom(this.take((b) => b.kind !== 'industrial' && b.kind !== 'mahalla', undefined, undefined, 170), 'shop', nm);
+    const low = (b: Address) => b.floors <= 3 && b.area < 900;
+    this.poiFrom(this.take(low, -900, 600), 'choyxona', ['“Anhor” choyxonasi', 'Чайхана «Анхор»', 'Anhor teahouse']);
+    this.poiFrom(this.take(low, 650, -350), 'choyxona', ['“Rayhon” choyxonasi', 'Чайхана «Райхон»', 'Rayhon teahouse']);
+    this.poiFrom(this.take(low, 900, 900), 'usta', ['Usta: avto ta’mir', 'Мастер: авторемонт', 'Mechanic']);
+    this.poiFrom(this.take(low, -1300, 950), 'usta', ['Usta: avto ta’mir', 'Мастер: авторемонт', 'Mechanic']);
+    this.home = this.poiFrom(this.take((b) => b.kind === 'apart' && b.front.seg.road.cls <= 2 && b.front.seg.len > 60, 150, 560), 'home', ['Uyim', 'Мой дом', 'My home']);
+  }
+
+  /** The point a player must drive past is on the street nearest to the sight itself. */
+  private makeSights(): void {
+    const pose: Pose = { x: 0, z: 0, tx: 0, tz: 0 };
+    for (const q of SIGHTS) {
+      const near = this.nearestSeg(q.x + (q.vx ?? 0), q.z + (q.vz ?? 0));
+      this.pose(near.seg, near.s, pose);
+      this.landmarks.push({ id: q.id, name: q.name, x: pose.x, z: pose.z });
+    }
+  }
+
+  private turned(r: readonly number[], x: number, z: number, rot: number): number[] {
+    return [...placePoint(r[0], r[1], x, z, rot), ...placePoint(r[2], r[1], x, z, rot), ...placePoint(r[2], r[3], x, z, rot), ...placePoint(r[0], r[3], x, z, rot)];
+  }
+
+  private placeSolid(def: ModelDef, x: number, z: number, rot: number): void {
+    this.models.push({ def, x, z, rot });
+    for (const r of def.solids) this.addSolid(polyOf(this.turned(r, x, z, rot)));
+  }
+
+  /** Metro entrances where they are, bus shelters at the back of the pavement nearest to the mapped stop. */
+  private makeProps(): void {
+    const free = (x: number, z: number, r: number) =>
+      !this.cell(this.solidGrid, x, z).some((s) => insideSolid(s, x, z, r)) && !this.stations.some((s) => this.onForecourt(s, x, z, r)) && !this.pois.some((p) => Math.hypot(p.x - x, p.z - z) < 14);
+    const pose: Pose = { x: 0, z: 0, tx: 0, tz: 0 };
+    for (let i = 0; i < this.metro.length; i += 2) {
+      const x = this.metro[i], z = this.metro[i + 1];
+      const near = this.nearestSeg(x, z, false);
+      this.pose(near.seg, near.s, pose);
+      const loc = this.locate(x, z);
+      if (loc.seg || loc.node || near.d < near.seg.road.half + 2.5 || !free(x, z, 3)) continue;
+      // the stairs run along the street
+      this.placeSolid(metroEntrance('METRO'), x, z, Math.atan2(pose.tx, pose.tz));
+    }
+    const put: number[] = [];
+    for (let i = 0; i < this.stops.length; i += 2) {
+      const near = this.nearestSeg(this.stops[i], this.stops[i + 1], false);
+      const side = near.seg.walkR && (near.lat > 0 || !near.seg.walkL) ? 1 : -1;
+      if (near.d > 40 || near.seg.len < 50 || !(side > 0 ? near.seg.walkR : near.seg.walkL)) continue;
+      this.pose(near.seg, Math.max(18, Math.min(near.seg.len - 18, near.s)), pose);
+      const off = side * (near.seg.road.half + SIDEWALK + 0.9);
+      const x = pose.x - pose.tz * off, z = pose.z + pose.tx * off;
+      if (!free(x, z, 3.4) || this.locate(x, z).seg || put.some((v, k) => k % 2 === 0 && Math.hypot(v - x, put[k + 1] - z) < 40)) continue;
+      put.push(x, z);
+      this.placeSolid(busStop, x, z, Math.atan2(pose.tz * side, -pose.tx * side));
+    }
+  }
+
+  addressable(): Address[] { return this.homes.filter((b) => !b.poi && b.kind !== 'industrial'); }
+  address(b: Building): string { return b.front ? b.front.seg.road.name + ', ' + b.houseNo + '-uy' : ''; }
+  poisOf(type: PoiType): Poi[] { return this.pois.filter((p) => p.type === type); }
+
+  nearestPoi(type: PoiType | PoiType[], x: number, z: number): Poi | null {
+    const types = Array.isArray(type) ? type : [type];
+    let best: Poi | null = null, bd = Infinity;
+    for (const p of this.pois) {
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (types.includes(p.type) && d < bd) { bd = d; best = p; }
+    }
+    return best;
+  }
+}
+const EMPTY: never[] = [];

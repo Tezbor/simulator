@@ -1,0 +1,87 @@
+// simulator.tezbor.uz: the start page and three games, all in the browser.
+import '@fontsource-variable/inter/index.css';
+import '@fontsource-variable/montserrat/index.css';
+import '@fontsource-variable/montserrat/wght-italic.css';
+import './styles/base.css';
+import './styles/hub.css';
+import './shared/strings';
+import { clear, h } from './shared/dom';
+import { detectLang, onLang, setLang, t } from './shared/i18n';
+import { loadSave, persist, save } from './shared/store';
+import { stopEngine, stopSiren, unlockAudio } from './shared/audio';
+import { mountHub } from './hub/hub';
+
+type Unmount = () => void;
+type Route = 'hub' | 'kuryer' | 'depo' | 'tezride';
+
+const app = document.getElementById('app')!;
+let unmount: Unmount | null = null;
+let current: Route | null = null;
+let token = 0;
+
+function routeFromHash(): Route {
+  const p = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
+  return p === 'kuryer' || p === 'depo' || p === 'tezride' ? p : 'hub';
+}
+
+export function go(route: Route): void {
+  const target = route === 'hub' ? '#/' : '#/' + route;
+  if (location.hash === target) void render();
+  else location.hash = target;
+}
+
+async function render(): Promise<void> {
+  const route = routeFromHash();
+  const my = ++token;
+  try {
+    unmount?.();
+  } catch (e) {
+    console.error(e);
+  }
+  unmount = null;
+  stopEngine();
+  stopSiren();
+  clear(app);
+  current = route;
+  document.body.dataset.route = route;
+  window.scrollTo(0, 0);
+
+  if (route === 'hub') {
+    unmount = mountHub(app, go);
+    return;
+  }
+  app.appendChild(h('div', { class: 'boot' }, h('div', { class: 'boot-spin' }), h('p', null, t('ui.loading'))));
+  try {
+    const mod = route === 'kuryer' ? await import('./courier/index') : route === 'depo' ? await import('./depo/index') : await import('./tezride/index');
+    if (my !== token) return; // the player already went somewhere else
+    clear(app);
+    unmount = mod.mount(app, () => go('hub'));
+  } catch (e) {
+    console.error(e);
+    if (my !== token) return;
+    clear(app);
+    app.appendChild(
+      h('div', { class: 'boot' }, h('p', null, 'Xatolik yuz berdi. Sahifani yangilang.'), h('a', { href: '#/', class: 'btn' }, t('ui.menu'))),
+    );
+  }
+}
+
+const s = loadSave();
+setLang(detectLang(s.lang));
+persist();
+
+window.addEventListener('hashchange', () => void render());
+onLang(() => {
+  document.title = 'Tezbor ' + t('hub.brand') + ' · Fargo Kuryer · Depo+ · Tezride';
+  if (current === 'hub') void render();
+});
+// Browsers allow sound only after the first tap.
+window.addEventListener('pointerdown', () => unlockAudio(), { once: true });
+// A phone that goes to sleep or changes tab should not keep an engine humming.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    stopSiren();
+  }
+});
+document.title = 'Tezbor ' + t('hub.brand') + ' · Fargo Kuryer · Depo+ · Tezride';
+void render();

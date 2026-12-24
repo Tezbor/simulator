@@ -1,0 +1,90 @@
+{
+  "police": {
+    "voices": {
+      "m": "uz-UZ-SardorNeural"
+    },
+    "lines": {
+      "stop1": { "text": "To‘xtang! O‘ngga oling!", "shout": true },
+      "stop2": { "text": "Haydovchi, mashinani to‘xtating!", "shout": true },
+      "stop3": { "text": "Oxirgi marta aytyapman, to‘xtang!", "shout": true },
+      "hello": { "text": "Assalomu alaykum! YPX inspektori.", "heard": "assalomu alaykum yepexa inspektori", "free": [ "Assalomu alaykum! Yepexa inspektori.", "Assalomu alaykum! Ye-pe-xa inspektori." ] },
+      "papers": { "text": "Hujjatlaringizni ko‘rsating." },
+      "red": { "text": "Qizil chiroqda o‘tdingiz." },
+      "speed": { "text": "Tezlikni oshirdingiz." },
+      "bye": { "text": "Ehtiyot bo‘lib yuring. Oq yo‘l!" }
+    }
+  },
+  "cust": {
+    "voices": {
+      "m": "uz-UZ-SardorNeural",
+      "f": "uz-UZ-MadinaNeural"
+    },
+    "lines": {
+      "who": { "text": "Kim u?", "free": [ "Kim u?", "Kim, u?" ] },
+      "coming": { "text": "Hozir chiqaman!" },
+      "hello": { "text": "Assalomu alaykum, keling!" },
+      "thanks": { "text": "Rahmat, baraka toping!", "free": [ "Rahmat, baraka toping!", "Rahmat. Baraka toping." ] },
+      "code": { "text": "Kodni aytaman, yozib oling." },
+      "cash": { "text": "Mana puli, sanab oling.", "free": [ "Mana puli, sanab oling.", "Mana, puli, sanab oling." ] },
+      "late": { "text": "Nega buncha kech keldingiz?", "free": [ "Nega buncha kech keldingiz?", "Nega bunchaa kech keldingiz?" ], "shout": true },
+      "waiting": { "text": "Yarim soatdan beri kutyapman!", "shout": true },
+      "ok": { "text": "Mayli, hechqisi yo‘q.", "free": [ "Mayli, hechqisi yo‘q.", "Mayli, hech qisi yo‘q!" ] },
+      "hey": { "text": "Ey, nima qilyapsiz?!", "shout": true },
+      "shop": { "text": "Mana posilka. Skanerlab oling!", "free": [ "Mana posilka. Skanerlab oling!", "Mana, posilka, skanerlab oling." ] },
+      "depo": { "text": "Depo plyusga xush kelibsiz! Skanerlaymiz.", "free": [ "Depo plyusga xush kelibsiz! Skanerlaymiz.", "Depo plusga xush kelibsiz. Skanerlaymiz.", "Depo, plyusga xush kelibsiz! Skanerlaymiz." ] },
+      "neighbour": { "text": "Men qo‘shnisiman, bering, yetkazaman.", "free": [ "Men qo‘shnisiman, bering, yetkazaman.", "Men qo‘shnisiman. Bering, yetkazaman." ] },
+      "tea": { "text": "Charchagandirsiz, bir piyola choy ichib keting!", "free": [ "Charchagandirsiz, bir piyola choy ichib keting!", "Charchagandirsiz. Bir piyola choy ichib keting." ] },
+      "complain": { "text": "Shikoyat yozaman!", "shout": true, "free": [ "Shikoyat yozaman!", "Shikoyat, yozaman!" ] },
+      "rude1": { "text": "Qutisi ezilganmi? Ko‘rsating-chi!", "shout": true, "free": [ "Qutisi ezilganmi? Ko‘rsating-chi!", "Qutisi ezilganmi? Ko‘rsatingchi!" ] },
+      "rude2": { "text": "Men buni kecha kutgandim!", "shout": true, "free": [ "Men buni kecha kutgandim!", "Men buni, kecha kutgandim!" ] }
+    }
+  },
+  "shop": {
+    "out": "src/depo/voice",
+    "voices": {
+      "m": "uz-UZ-SardorNeural",
+      "f": "uz-UZ-MadinaNeural"
+    },
+    "lines": {
+      "pickup": { "text": "Assalomu alaykum! Posilkam bor edi." },
+      "send": { "text": "Posilka jo‘natmoqchi edim." },
+      "buy": { "text": "Shularni hisoblab bering." },
+      "thanks": { "text": "Katta rahmat, xayr!" },
+      "wrong": { "text": "Bu meniki emas-ku!", "free": [ "Bu meniki emas-ku!", "Bu meniki emasku!" ] },
+      "slow": { "text": "Tezroq bo‘la olasizmi?" },
+      "soldout": { "text": "Tugab qolibdi-ku.", "free": [ "Tugab qolibdi-ku.", "Tugab qolibdiku." ] },
+      "more": { "text": "Yana bir narsa olay." }
+    }
+  },
+  "shopru": {
+    "out": "src/depo/voice",
+    "lang": "ru",
+    "voices": {
+      "m": "ru-RU-DmitryNeural",
+      "f": "ru-RU-SvetlanaNeural"
+    },
+    "lines": {
+      "pickup": { "text": "Здравствуйте! У меня посылка." },
+      "send": { "text": "Хочу отправить посылку." },
+      "buy": { "text": "Посчитайте, пожалуйста." },
+      "thanks": { "text": "Большое спасибо, до свидания!" },
+      "wrong": { "text": "Это не моё!" },
+      "slow": { "text": "Можно побыстрее?" },
+      "soldout": { "text": "Уже закончилось." },
+      "more": { "text": "Возьму ещё кое-что." }
+    }
+  },
+  "owner": {
+    "out": "src/depo/voice",
+    "voices": {
+      "m": "uz-UZ-SardorNeural"
+    },
+    "lines": {
+      "welcome": { "text": "Xush kelibsiz!" },
+      "here": { "text": "Mana posilkangiz." },
+      "change": { "text": "Mana qaytimingiz." },
+      "bring": { "text": "Salom! Yangi posilkalar keldi." },
+      "take": { "text": "Rahmat, men ketdim!" }
+    }
+  }
+}

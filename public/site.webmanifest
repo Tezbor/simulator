@@ -1,0 +1,10 @@
+{
+  "name": "Tezbor simulyatori",
+  "short_name": "Simulyator",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#100e0c",
+  "theme_color": "#100e0c",
+  "icons": [{ "src": "./favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

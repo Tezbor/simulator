@@ -1,0 +1,101 @@
+/* On-screen driving and walking controls, shared by every 3D game. */
+.controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+.controls[data-mode='none'] { display: none; }
+.ctl-pads {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));
+}
+.controls[data-mode='foot'] .ctl-pads { display: none; }
+.ctl-group { display: flex; gap: 10px; align-items: flex-end; pointer-events: auto; }
+.ctl {
+  display: grid;
+  place-items: center;
+  border-radius: 22px;
+  background: rgba(16, 18, 22, 0.42);
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  color: #fff;
+  font: 800 12px/1 'Montserrat Variable', Montserrat, system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.06s, background 0.06s;
+}
+.ctl.on { transform: scale(0.94); background: rgba(255, 255, 255, 0.34); }
+.ctl-left, .ctl-right { width: 82px; height: 82px; }
+.ctl-ico { width: 40px; height: 40px; display: block; }
+.ctl-ico svg { width: 100%; height: 100%; display: block; }
+.ctl-ico.flip { transform: scaleX(-1); }
+.ctl-brake { width: 74px; height: 86px; border-color: rgba(255, 120, 110, 0.85); }
+.ctl-gas { width: 80px; height: 122px; border-color: rgba(110, 230, 140, 0.9); }
+.ctl-gas.on { background: rgba(60, 200, 100, 0.5); }
+.ctl-brake.on { background: rgba(230, 70, 60, 0.5); }
+.controls.tilt .ctl-steer { opacity: 0.35; }
+
+.stick-zone {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 55%;
+  height: 46%;
+  pointer-events: none;
+  touch-action: none;
+}
+.controls[data-mode='foot'] .stick-zone { pointer-events: auto; }
+.stick {
+  position: absolute;
+  left: calc(74px + env(safe-area-inset-left));
+  top: calc(100% - 96px - env(safe-area-inset-bottom));
+  width: 0;
+  height: 0;
+  display: none;
+}
+.controls[data-mode='foot'] .stick { display: block; }
+.stick-base {
+  position: absolute;
+  left: -56px;
+  top: -56px;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: rgba(16, 18, 22, 0.34);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  display: grid;
+  place-items: center;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.stick-knob {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+/* A mouse and keyboard need no pedals on screen. */
+@media (hover: hover) and (pointer: fine) {
+  .ctl-pads, .stick { opacity: 0.0; pointer-events: none; }
+  .controls .ctl-group { pointer-events: none; }
+  .controls[data-mode='foot'] .stick-zone { pointer-events: none; }
+}
+@media (max-height: 430px) {
+  .ctl-left, .ctl-right { width: 70px; height: 70px; }
+  .ctl-gas { height: 96px; }
+  .ctl-brake { height: 72px; }
+}

@@ -1,0 +1,987 @@
+// The courier's day: one object that owns the 3D world, the car, the clock and the rules, and
+// hands the rest (work, places, police, walking) to its helpers.
+import * as THREE from 'three';
+import { h, vibrate } from '../shared/dom';
+import { som, t, tr } from '../shared/i18n';
+import { persist, save } from '../shared/store';
+import { setEngine, sfx, speak, startEngine, stopEngine, stopSiren } from '../shared/audio';
+import { ask, sheet, toast, type Sheet, type SheetOpts } from '../shared/ui';
+import { getLang } from '../shared/i18n';
+import { addBeams, buildCar, type CarMesh } from '../engine/cars';
+import { Input } from '../engine/input';
+import { insideSolid, type Solid } from '../engine/solid';
+import { Vehicle, type DriveInput } from '../engine/vehicle';
+import { World, pickQuality, type Quality } from '../engine/world';
+import { City, type Located, type Node as Crossing, type Poi, type Pose, type Segment } from './city';
+import { CURB_H, buildCityMesh, type CityMesh } from './citymesh';
+import { FINES, RELIABILITY, RULES, SHIFT, SIGNALS, carById, type CarSpec } from './config';
+import { Hud, type Action } from './hud';
+import { planRoute, type NavTarget, type Route } from './nav';
+import { Traffic, type AiCar, type Obstacle } from './traffic';
+import { Peds, type Ped } from './peds';
+import { Services } from './services';
+import { Jobs } from './jobs';
+import { Places } from './places';
+import { Foot } from './onfoot';
+import { Garage } from './garage';
+import { Progress, dayKey, type Sight } from './progress';
+import './strings';
+
+export type Mode = 'menu' | 'drive' | 'foot' | 'scene' | 'over';
+export type Cause = 'pedestrian' | 'wreck' | 'injured' | 'licence' | 'arrest' | 'asleep';
+
+export interface Stats {
+  jobs: number;
+  tips: number;
+  fines: number;
+  fuel: number;
+  food: number;
+  repair: number;
+  other: number;
+  family: number;
+  delivered: number;
+  failed: number;
+  onTime: number;
+  km: number;
+  kind: number;
+  violations: number;
+  /** so‘m from daily goals, medals and sights found */
+  bonus: number;
+  /** turns at a crossing made with the indicator on, and without */
+  signals: number;
+  noSignal: number;
+}
+
+export type MoneyKind = 'jobs' | 'tips' | 'bonus' | 'fines' | 'fuel' | 'food' | 'repair' | 'family' | 'other';
+
+export interface Target extends NavTarget {
+  label: string;
+  /** how close counts as there */
+  r: number;
+}
+
+/** The lamps a car model may carry besides its headlights. */
+interface Lamps { indL?: THREE.Object3D; indR?: THREE.Object3D; brake?: THREE.Object3D }
+/** What the sights are called when the city does not name them itself. */
+/** how near a sight counts as having seen it, metres */
+const SIGHT_R = 70;
+/** an angle brought into -π…π */
+function angle(a: number): number {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+const freshStats = (): Stats => ({ jobs: 0, tips: 0, fines: 0, fuel: 0, food: 0, repair: 0, other: 0, family: 0, delivered: 0, failed: 0, onTime: 0, km: 0, kind: 0, violations: 0, bonus: 0, signals: 0, noSignal: 0 });
+
+export class Game {
+  el: HTMLElement;
+  view: HTMLElement;
+  world: World;
+  city = new City();
+  mesh: CityMesh;
+  input: Input;
+  hud: Hud;
+  traffic: Traffic;
+  peds: Peds;
+  services: Services;
+  jobs: Jobs;
+  places: Places;
+  foot: Foot;
+  garage: Garage;
+  prog: Progress;
+  /** the sights of the city, named in the player's language */
+  sights: Sight[] = [];
+  quality: Quality;
+
+  spec!: CarSpec;
+  car!: Vehicle;
+  carMesh!: CarMesh;
+
+  mode: Mode = 'menu';
+  blocking = 0;
+  time = 0;
+  clock = SHIFT.startMin;
+  fuel = 0.5;
+  damage = 0;
+  energy = 100;
+  health = 100;
+  strikes = 0;
+  st: Stats = freshStats();
+  target: Target | null = null;
+  route: Route | null = null;
+  /** where the car has been, for whoever follows it */
+  trail: { x: number; z: number }[] = [];
+  obstacles: Obstacle[] = [];
+  /** scenes (a filling station queue, a traffic stop) move the camera themselves */
+  camScene: ((dt: number) => void) | null = null;
+  camYaw = 0;
+  over: Cause | null = null;
+  /** AI-80 knocks, AI-95 pulls a little better */
+  octane = 1;
+  /** the turn indicator: -1 left, 1 right, 0 off */
+  ind: -1 | 0 | 1 = 0;
+  private waits: { t: number; r: () => void }[] = [];
+
+  private raf = 0;
+  private last = 0;
+  private poseNow: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
+  private boxes: Solid[] = [];
+  private camBoxes: Solid[] = [];
+  private drv: DriveInput = { steer: 0, throttle: 0, brake: 0, handbrake: false };
+  private fx = h('div', { class: 'fx' });
+  private beacon: THREE.Mesh;
+  private ring: THREE.Mesh;
+  private slow = 0;
+  private navT = 0;
+  private dayT = 0;
+  private actT = 0;
+  private acts: Action[] = [];
+  private viewKey = -1;
+  private stillT = 0;
+  private blips: { x: number; z: number; col: string }[] = [];
+  private mute: Record<string, number> = {};
+  private speedT = 0;
+  private overMax = 0;
+  private wrongT = 0;
+  private paveT = 0;
+  private lastSeg: Segment | null = null;
+  private inNode = false;
+  private crashMute = 0;
+  private saidTurn = '';
+  private menuAng = 0;
+  private offVis: () => void;
+  private persistT = 0;
+  private emptyAsked = false;
+  private tired = 0;
+  private hornT = 0;
+  private indT = 0;
+  private indLit = false;
+  private indHead = 0;
+  private indAge = 0;
+  /** the crossing the car is in: the street it came from, its heading then, and the indicator shown */
+  private nodeFrom: Segment | null = null;
+  private nodeHead = 0;
+  private nodeSig = 0;
+  private nodeCam = false;
+  private hintSide = 0;
+
+  constructor(private root: HTMLElement, public exit: () => void) {
+    this.quality = pickQuality();
+    this.view = h('div', { class: 'c-view' });
+    this.el = h('div', { class: 'courier game-ui' }, this.view, this.fx);
+    root.appendChild(this.el);
+    this.world = new World(this.view, this.quality, this.quality === 'low' ? 120 : 170, this.quality === 'low' ? 420 : 620);
+    this.mesh = buildCityMesh(this.city, this.quality);
+    this.world.scene.add(this.mesh.group);
+
+    const bm = new THREE.MeshBasicMaterial({ color: 0xed1f2b, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    this.beacon = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 60, 14, 1, true), bm);
+    this.beacon.visible = false;
+    this.beacon.renderOrder = 4;
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xed1f2b, transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
+    this.ring.visible = false;
+    this.ring.renderOrder = 4;
+    this.world.scene.add(this.beacon, this.ring);
+
+    this.hud = new Hud(this.el, this.city, { menu: () => this.askLeave(), phone: () => this.jobs.openPhone(), map: () => this.jobs.openPhone('places'), signal: (side) => this.signal(side) });
+    this.input = new Input(this.el, { onKey: (k) => this.key(k), labels: { gas: t('c.gas'), brake: t('c.brake') } });
+
+    const home = this.city.home;
+    this.setCar(save().courier.car);
+    this.parkAt(home);
+    this.traffic = new Traffic(this.world.scene, this.city, this.quality, this.car.x, this.car.z);
+    this.peds = new Peds(this.world.scene, this.city, this.quality, this.car.x, this.car.z);
+    this.services = new Services(this);
+    this.jobs = new Jobs(this);
+    this.places = new Places(this);
+    this.foot = new Foot(this);
+    for (const l of this.city.landmarks) {
+      this.sights.push({ id: l.id, x: l.x, z: l.z, get name() { return tr(l.name); } });
+    }
+    this.prog = new Progress(this);
+    this.garage = new Garage(this);
+
+    this.offVis = () => { if (document.hidden) { stopEngine(); stopSiren(); } else this.last = performance.now(); };
+    document.addEventListener('visibilitychange', this.offVis);
+    // Test hook: steps the game from the console. Not on the public address unless ?debug is in the link.
+    if (location.hostname !== 'simulator.tezbor.uz' || location.search.includes('debug')) (window as unknown as { __sim?: unknown }).__sim = this.debug();
+    this.garage.open();
+    this.last = performance.now();
+    this.raf = requestAnimationFrame((n) => this.frame(n));
+  }
+
+  // ---- the car -----------------------------------------------------------------------------------
+
+  setCar(id: string): void {
+    const s = save().courier;
+    const spec = carById(id);
+    const old = this.car;
+    if (this.carMesh) this.world.scene.remove(this.carMesh.group);
+    this.spec = spec;
+    this.carMesh = buildCar({ body: spec.body, model: spec.model, len: spec.len, wid: spec.wid, hgt: spec.hgt, wheelR: spec.wheelR }, { color: spec.color, fargo: s.sticker, liveWheels: true });
+    addBeams(this.carMesh);
+    this.world.scene.add(this.carMesh.group);
+    this.car = new Vehicle({ len: spec.len, wid: spec.wid, wheelbase: this.carMesh.wheelbase, top: spec.top / 3.6, accel: spec.accel, grip: spec.grip });
+    if (old) { this.car.place(old.x, old.z, old.heading); this.car.y = old.y; }
+    this.car.apply(this.carMesh, 0.016);
+  }
+
+  parkAt(p: Poi): void {
+    this.car.place(p.front.cx, p.front.cz, Math.atan2(p.front.dx, p.front.dz));
+    this.car.y = 0;
+    this.camYaw = this.car.heading;
+    this.car.apply(this.carMesh, 0.016);
+  }
+
+  // ---- a shift -----------------------------------------------------------------------------------
+
+  startShift(): void {
+    const s = save().courier;
+    this.st = freshStats();
+    this.clock = SHIFT.startMin;
+    this.time = 0;
+    this.energy = 100;
+    this.health = 100;
+    this.strikes = 0;
+    this.over = null;
+    this.fuel = s.fuel;
+    this.damage = s.damage;
+    this.emptyAsked = false;
+    this.octane = 1;
+    this.camScene = null;
+    this.lastSeg = null;
+    this.trail.length = 0;
+    this.mute = {};
+    this.setTarget(null);
+    this.hud.show('play');
+    this.hud.setAlert(null);
+    this.setMode('drive');
+    this.jobs.onShiftStart();
+    s.shifts++;
+    // days in a row, by the player's own calendar
+    const today = dayKey();
+    if (s.lastPlayed !== today) {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      s.streak = s.lastPlayed === dayKey(y) ? s.streak + 1 : 1;
+      s.lastPlayed = today;
+    }
+    this.ind = 0;
+    this.nodeFrom = null;
+    this.prog.roll();
+    this.prog.won.length = 0;
+    this.prog.check();
+    this.refreshHud();
+  }
+
+  endShift(): void {
+    if (this.mode === 'menu' || this.mode === 'over') return;
+    const s = save().courier;
+    s.fuel = Math.max(0.08, this.fuel);
+    s.damage = this.damage;
+    // a shift with real work in it and not one violation
+    if (this.st.violations === 0 && this.st.delivered >= 2) this.prog.bump('clean');
+    const net = this.net();
+    if (net > s.bestShift) s.bestShift = net;
+    this.ind = 0;
+    this.prog.check();
+    this.waits.length = 0;
+    this.foot.leave(true);
+    this.jobs.onShiftEnd();
+    this.services.clear();
+    this.setMode('menu');
+    stopEngine();
+    this.hud.show('menu');
+    this.garage.summary();
+  }
+
+  net(): number {
+    const s = this.st;
+    return s.jobs + s.tips + s.bonus - s.fines - s.fuel - s.food - s.repair - s.other;
+  }
+
+  gameOver(cause: Cause): void {
+    if (this.mode === 'over' || this.mode === 'menu') return;
+    this.over = cause;
+    this.waits.length = 0;
+    this.foot.leave(true);
+    this.jobs.onShiftEnd();
+    this.setMode('over');
+    stopEngine();
+    sfx.gameOver();
+    vibrate([120, 60, 240]);
+    this.hud.show('scene');
+    this.services.sceneFor(cause);
+    // what the day's mistake costs: half of what the shift had earned
+    const s = save().courier;
+    const lost = Math.max(0, Math.round(this.net() / 2));
+    if (lost > 0) { s.money -= lost; this.st.other += lost; }
+    s.fuel = Math.max(0.3, this.fuel);
+    s.damage = cause === 'wreck' || cause === 'injured' || cause === 'pedestrian' ? 0 : this.damage;
+    persist();
+    window.setTimeout(() => this.garage.gameOver(cause, lost), 2600);
+  }
+
+  setMode(m: Mode): void {
+    if (this.mode === 'menu' && m !== 'menu') this.traffic.hideNear(0, 0, 0);
+    this.mode = m;
+    this.el.dataset.mode = m;
+    this.input.setMode(m === 'drive' ? 'drive' : m === 'foot' ? 'foot' : 'none');
+    if (m === 'drive') startEngine(this.spec.fuel === 'electric'); else stopEngine();
+    this.actT = 0;
+    if (m !== 'drive' && m !== 'foot') this.hud.setActions([]);
+  }
+
+  // ---- money, mood, time -------------------------------------------------------------------------
+
+  pay(amount: number, kind: MoneyKind, quiet = false): void {
+    const s = save().courier;
+    s.money += amount;
+    if (kind === 'jobs' || kind === 'tips' || kind === 'bonus') this.st[kind] += amount; else this.st[kind] -= amount;
+    this.hud.setMoney(s.money);
+    if ((kind === 'jobs' || kind === 'tips') && amount > 0) this.prog.bump('earned', amount);
+    else if (kind === 'family' && amount < 0) this.prog.bump('family', -amount);
+    if (!quiet) {
+      if (amount > 0) { sfx.cash(); toast('+' + som(amount), 'money'); } else if (amount < 0) toast('−' + som(-amount), 'bad');
+    }
+    this.persistT = 2;
+  }
+
+  reliability(delta: number): void {
+    const s = save().courier;
+    s.reliability = Math.max(0, Math.min(100, s.reliability + delta));
+    this.persistT = 2;
+  }
+
+  addTime(min: number): void {
+    this.clock += min;
+    this.energy = Math.max(0, this.energy - min * SHIFT.energyPerMin * 0.5);
+  }
+
+  rest(energy: number): void {
+    this.energy = Math.min(100, this.energy + energy);
+  }
+
+  /** A good word or deed: people remember the courier, and so does the rating. */
+  kind(): void {
+    this.st.kind++;
+    save().courier.kind++;
+    this.reliability(RELIABILITY.kind);
+    this.prog.bump('kind');
+  }
+
+  /** Wait in game time (it stops while a question is open). */
+  wait(sec: number): Promise<void> {
+    return new Promise((r) => this.waits.push({ t: sec, r }));
+  }
+
+  /** The tank has something in it again. */
+  emptyReset(): void {
+    this.emptyAsked = false;
+    this.refreshHud();
+  }
+
+  // ---- questions that stop the clock ---------------------------------------------------------------
+
+  modal(content: (Node | string)[], opts: SheetOpts = {}): Sheet {
+    this.blocking++;
+    this.input.setMode('none');
+    const s = sheet(content, { ...opts, host: this.el, onClose: () => { this.blocking--; if (this.blocking === 0) this.resume(); opts.onClose?.(); } });
+    return s;
+  }
+
+  async choose(title: string, text: string | Node, options: { label: string; cls?: string }[]): Promise<number> {
+    this.blocking++;
+    this.input.setMode('none');
+    const r = await ask(title, text, options, this.el);
+    this.blocking--;
+    if (this.blocking === 0) this.resume();
+    return r;
+  }
+
+  private resume(): void {
+    this.last = performance.now();
+    if (this.mode === 'drive') this.input.setMode('drive');
+    else if (this.mode === 'foot') this.input.setMode('foot');
+  }
+
+  private async askLeave(): Promise<void> {
+    if (this.mode === 'menu' || this.mode === 'over') { this.exit(); return; }
+    if (this.blocking) return;
+    const r = await this.choose(t('c.leave.title'), t('c.leave.text'), [
+      { label: t('c.leave.stay'), cls: 'btn btn-primary' },
+      { label: t('c.leave.end'), cls: 'btn' },
+      { label: t('ui.menu'), cls: 'btn btn-ghost' },
+    ]);
+    if (r === 1) this.endShift();
+    else if (r === 2) { const s = save().courier; s.fuel = Math.max(0.08, this.fuel); s.damage = this.damage; persist(); this.exit(); }
+  }
+
+  private key(k: string): void {
+    if (this.blocking) return;
+    if (k === 'e' || k === 'enter') this.hud.runFirst();
+    else if (k === 'p' || k === 'tab') this.jobs.openPhone();
+    else if (k === 'h' && this.mode === 'drive' && this.time - this.hornT > 0.4) { this.hornT = this.time; sfx.horn(); }
+    else if (k === 'z' || k === ',') this.signal(-1);
+    else if (k === 'x' || k === '.') this.signal(1);
+    else if (k === 'escape') void this.askLeave();
+  }
+
+  // ---- where to ----------------------------------------------------------------------------------
+
+  setTarget(tg: Target | null): void {
+    this.target = tg;
+    this.route = null;
+    this.navT = 0;
+    this.saidTurn = '';
+    this.beacon.visible = this.ring.visible = !!tg;
+    if (tg) {
+      this.beacon.position.set(tg.x, 30, tg.z);
+      this.ring.position.set(tg.x, 0.08, tg.z);
+    } else this.hud.setNav(null, '');
+  }
+
+  /** Is the car standing at the target's kerb? */
+  atTarget(): boolean {
+    const tg = this.target;
+    return !!tg && this.mode === 'drive' && this.car.kmh < 2 && Math.hypot(this.car.x - tg.x, this.car.z - tg.z) < tg.r;
+  }
+
+  nearPoi(p: Poi, extra = 0): boolean {
+    return this.car.kmh < 2 && Math.hypot(this.car.x - p.x, this.car.z - p.z) < p.r + extra;
+  }
+
+  // ---- rules of the road -------------------------------------------------------------------------
+
+  private cool(key: string, sec: number): boolean {
+    if ((this.mute[key] ?? -1) > this.time) return false;
+    this.mute[key] = this.time + sec;
+    return true;
+  }
+
+  flash(cls: 'flash' | 'hit' | 'shake' = 'flash'): void {
+    this.fx.classList.remove('fx-flash', 'fx-hit', 'fx-shake');
+    void this.fx.offsetWidth;
+    this.fx.classList.add('fx-' + cls);
+  }
+
+  /** A fine from a camera: no stop, the bill just arrives. */
+  cameraFine(kind: keyof typeof FINES, text: string): void {
+    sfx.flash();
+    this.flash();
+    this.pay(-FINES[kind], 'fines', true);
+    toast(text + ' — ' + t('c.fine', som(FINES[kind])), 'bad', 3600);
+    this.reliability(RELIABILITY.violation);
+    this.st.violations++;
+  }
+
+  strike(): void {
+    this.strikes++;
+    this.refreshHud();
+    if (this.strikes >= RULES.strikesToLose) window.setTimeout(() => this.gameOver('licence'), 900);
+  }
+
+  private rules(dt: number, loc: Located): void {
+    const c = this.car;
+    const kmh = c.kmh;
+    // speed
+    const over = kmh - RULES.limitKmh;
+    if (over > RULES.speedTolerance) {
+      this.speedT += dt;
+      this.overMax = Math.max(this.overMax, over);
+      if (this.speedT > 2.4 && this.cool('speed', 14)) {
+        const o = Math.round(this.overMax);
+        if (o > 40) this.services.pullOver('c.v.speed3', FINES.speed3, true);
+        else this.cameraFine(o > 20 ? 'speed2' : 'speed1', t('c.v.speed', o));
+        this.speedT = 0;
+        this.overMax = 0;
+      }
+    } else { this.speedT = 0; this.overMax = 0; }
+
+    // red light: the moment the car enters the crossing
+    if (loc.node) {
+      if (!this.inNode && this.lastSeg && loc.node.signal && kmh > 9 && c.v > 0) {
+        if (this.arriving(loc.node, this.lastSeg) && this.city.signal(loc.node, this.lastSeg, this.time) === 'r' && this.cool('red', 6)) {
+          sfx.flash();
+          this.flash();
+          this.st.violations++;
+          this.services.pullOver('c.v.red', FINES.redLight, true);
+        }
+      }
+      // which way the car came in, and whether it was indicating
+      if (!this.inNode) { this.nodeFrom = this.lastSeg; this.nodeHead = c.heading; this.nodeSig = this.ind; this.nodeCam = loc.node.signal; }
+      else if (this.ind !== 0) this.nodeSig = this.ind;
+      this.inNode = true;
+    } else {
+      this.inNode = false;
+      if (loc.seg) {
+        const from = this.nodeFrom;
+        if (from && loc.seg !== from) {
+          // out of the crossing on another street: that was a turn (a higher heading is a turn to the left)
+          const by = angle(c.heading - this.nodeHead);
+          if (Math.abs(by) > 0.75 && Math.abs(by) < 2.5 && kmh > 5 && c.v > 0) this.turned(by > 0 ? -1 : 1);
+          this.nodeFrom = null;
+        } else if (from) this.nodeFrom = null;
+        this.lastSeg = loc.seg;
+      }
+    }
+
+    // the wrong side of the road
+    let wrong = false;
+    if (loc.seg && kmh > 14 && c.v > 0) {
+      const ax = this.alongStreet(loc);
+      const lat = loc.lateral ?? 0;
+      // on a one-way street every lane is wrong when driven backwards
+      wrong = loc.seg.r === 0 ? ax < -0.5 : (ax > 0.5 && lat < -0.8) || (ax < -0.5 && lat > 0.8);
+    }
+    if (wrong) {
+      this.wrongT += dt;
+      if (this.wrongT > 1.1) this.hud.setHint(t('c.hint.wrong'));
+      if (this.wrongT > 3.4 && this.cool('wrong', 12)) {
+        this.st.violations++;
+        this.services.pullOver('c.v.wrong', FINES.wrongWay, true);
+        this.wrongT = 0;
+      }
+    } else {
+      if (this.wrongT > 1.1) this.hud.setHint(null);
+      this.wrongT = 0;
+    }
+
+    // the pavement is for people
+    const blk = loc.block;
+    if (blk && blk.kind !== 'station' && kmh > 12) {
+      this.paveT += dt;
+      if (this.paveT > 0.9 && this.cool('pave', 10)) this.cameraFine('pavement', t('c.v.pave'));
+    } else this.paveT = 0;
+  }
+
+  /** Does this street bring traffic into the crossing? (Not when a one-way street is entered from its far end.) */
+  private arriving(n: Crossing, seg: Segment): boolean {
+    return (seg.b === n && seg.f > 0) || (seg.a === n && seg.r > 0);
+  }
+
+  /** 1 when the car points along the street's own direction, −1 when against it. */
+  private alongStreet(loc: Located): number {
+    if (!loc.seg) return 0;
+    const p = this.city.pose(loc.seg, loc.s ?? 0, this.poseNow);
+    return this.car.fx * p.tx + this.car.fz * p.tz;
+  }
+
+  // ---- the turn indicators -------------------------------------------------------------------------
+
+  /** The stalk: the same side again switches it off. */
+  signal(side: -1 | 1): void {
+    if (this.mode !== 'drive' || this.blocking) return;
+    this.ind = this.ind === side ? 0 : side;
+    this.indT = 0;
+    this.indAge = 0;
+    this.indHead = this.car.heading;
+    if (this.ind === 0) sfx.blink(false);
+  }
+
+  /** The car has just turned into another street. */
+  private turned(dir: -1 | 1): void {
+    if (this.nodeSig === dir) {
+      this.st.signals++;
+      this.prog.bump('signals');
+      this.hud.blinkOk(dir);
+      return;
+    }
+    this.st.noSignal++;
+    if (this.st.noSignal <= SIGNALS.warnings) { sfx.tap(); toast(t('c.hint.signal'), 'info', 3800); }
+    else if (this.nodeCam && this.cool('nosig', SIGNALS.fineEverySec)) {
+      // the cameras stand at the crossings with lights
+      sfx.flash();
+      this.flash();
+      this.pay(-FINES.noSignal, 'fines', true);
+      toast(t('c.v.noSignal') + ' — ' + t('c.fine', som(FINES.noSignal)), 'bad', 3800);
+      this.st.violations++;
+    }
+  }
+
+  /** Blink, switch off after the turn, and light the brake lamps. */
+  private lamps(dt: number): void {
+    const c = this.car;
+    const driving = this.mode === 'drive';
+    if (this.ind !== 0) {
+      if (!driving) this.ind = 0;
+      else {
+        if (c.kmh > 8) this.indAge += dt;
+        const done = -angle(c.heading - this.indHead) * this.ind;
+        if ((done > (SIGNALS.cancelDeg * Math.PI) / 180 && Math.abs(this.drv.steer) < 0.2) || this.indAge > SIGNALS.forgetSec) this.ind = 0;
+      }
+    }
+    // a courier leaves the car at the kerb with the hazard lights on
+    const hazard = this.foot.active && this.mode === 'foot';
+    const on = this.ind !== 0 || hazard;
+    this.indT = on ? this.indT + dt : 0;
+    const lit = on && (this.indT * SIGNALS.hz) % 1 < 0.5;
+    if (lit !== this.indLit) {
+      this.indLit = lit;
+      if (this.ind !== 0) sfx.blink(lit);
+    }
+    this.hud.setBlink(this.ind, lit, this.ind === 0 ? this.hintSide : 0);
+    const m = this.carMesh as CarMesh & Lamps;
+    if (m.indL) m.indL.visible = lit && (hazard || this.ind < 0);
+    if (m.indR) m.indR.visible = lit && (hazard || this.ind > 0);
+    if (m.brake) m.brake.visible = driving && (this.drv.brake > 0.1 || this.slow > 0);
+  }
+
+  private crash(impact: number, other: AiCar | null): void {
+    if (this.time < this.crashMute) return;
+    this.crashMute = this.time + 1.1;
+    const hard = Math.min(1, impact / 13);
+    this.damage = Math.min(100, this.damage + impact * (other ? 2.1 : 1.7));
+    sfx.crash(0.4 + hard * 0.6);
+    this.flash(impact > 6 ? 'hit' : 'shake');
+    if (save().settings.vibrate) vibrate(60 + hard * 160);
+    if (impact > 8) this.health = Math.max(0, this.health - (impact - 8) * 7);
+    this.jobs.onCrash(impact);
+    if (this.health <= 0) { this.gameOver('injured'); return; }
+    if (this.damage >= 100) { this.gameOver('wreck'); return; }
+    if (other && impact > 2.6) {
+      this.st.violations++;
+      this.reliability(RELIABILITY.crash);
+      this.services.pullOver('c.v.crash', FINES.crash, false, true);
+    }
+    if (this.health < 50 && impact > 8) this.services.treat();
+    this.refreshHud();
+  }
+
+  private hitPed(ped: Ped): void {
+    const v = Math.abs(this.car.v);
+    if (v > 3.4) {
+      this.peds.knock(ped, 99);
+      sfx.crash(0.7);
+      this.flash('hit');
+      this.car.v = 0;
+      this.gameOver('pedestrian');
+    } else if (v > 0.6 && this.cool('pedbump', 3)) {
+      this.car.v = 0;
+      sfx.bump();
+      this.peds.knock(ped, 1.2);
+      this.hud.bubble(ped.x, 2.2, ped.z, t('c.ped.watch'), 2600, 'b-angry');
+      this.reliability(-1);
+    }
+  }
+
+  // ---- one frame ---------------------------------------------------------------------------------
+
+  private frame(now: number): void {
+    this.raf = requestAnimationFrame((n) => this.frame(n));
+    if (document.hidden) { this.last = now; return; }
+    const real = (now - this.last) / 1000;
+    const dt = Math.min(0.05, Math.max(0.001, real));
+    this.last = now;
+    this.world.pace(real);
+    this.step(dt);
+    this.world.render();
+  }
+
+  /** Advance the game. Split from `frame` so tests can run it without a visible tab. */
+  step(dt: number): void {
+    const run = this.blocking === 0;
+    this.input.update(dt);
+    const px = this.foot.active ? this.foot.x : this.car.x;
+    const pz = this.foot.active ? this.foot.z : this.car.z;
+
+    if (this.mode === 'menu') {
+      this.time += dt;
+      this.menuAng += dt * 0.22;
+      // the garage panel covers the lower half on a phone, the right side on a wide screen
+      const cam = this.world.camera;
+      const portrait = cam.aspect < 1;
+      const r = portrait ? 9.4 : 8.2;
+      // swing to and fro on the road side of the car, where no tree or lamp post stands in the way
+      const ang = Math.atan2(this.car.fz, -this.car.fx) + Math.sin(this.menuAng) * 1.05;
+      cam.position.set(this.car.x + Math.sin(ang) * r, 2.6, this.car.z + Math.cos(ang) * r);
+      cam.lookAt(this.car.x, portrait ? -1.9 : 0.5, this.car.z);
+      this.ambient(dt, px, pz, false);
+      this.traffic.hideNear(this.car.x, this.car.z, 26);
+    } else if (run) {
+      this.time += dt;
+      for (let i = this.waits.length - 1; i >= 0; i--) {
+        const w = this.waits[i];
+        w.t -= dt;
+        if (w.t <= 0) { this.waits.splice(i, 1); w.r(); }
+      }
+      if (this.mode !== 'over') {
+        const before = this.clock;
+        this.clock += dt * SHIFT.minPerSec;
+        this.energy = Math.max(0, this.energy - (this.clock - before) * SHIFT.energyPerMin);
+      }
+      if (this.mode === 'drive') this.drive(dt);
+      else if (this.mode === 'foot') this.foot.update(dt);
+      this.ambient(dt, px, pz, true);
+      this.services.update(dt);
+      this.jobs.update(dt);
+      this.places.update(dt);
+      if (this.camScene) this.camScene(dt);
+      else if (this.mode === 'drive' || this.mode === 'scene') this.camDrive(dt);
+      else if (this.mode === 'foot') this.foot.camera(dt);
+      else if (this.mode === 'over') this.camOver(dt);
+      if (this.mode === 'drive' || this.mode === 'foot') this.live(dt);
+    }
+
+    // keep the car clear of what lies over the picture: the garage panel, the pedals and buttons
+    const cam = this.world.camera;
+    const tall = cam.aspect < 1;
+    if (this.mode === 'menu') this.shiftView(tall ? 0 : 0.2, 0);
+    else if (tall && !this.camScene && (this.mode === 'drive' || this.mode === 'foot')) this.shiftView(0, 0.13);
+    else this.shiftView(0, 0);
+
+    this.dayT -= dt;
+    if (this.dayT <= 0) {
+      this.dayT = 0.5;
+      this.world.setTime(this.mode === 'menu' ? SHIFT.startMin : this.clock);
+      this.mesh.setNight(this.world.night);
+      if (this.carMesh.beams) (this.carMesh.beams.material as THREE.MeshBasicMaterial).opacity = this.world.night * 0.85;
+    }
+    this.mesh.updateSignals(this.time);
+    this.mesh.update(this.world.camera.position.x, this.world.camera.position.z);
+    this.lamps(dt);
+    if (this.target) {
+      const k = 0.85 + Math.sin(this.time * 4) * 0.15;
+      this.ring.scale.set(k, 1, k);
+    }
+    if (this.hud.update(dt, this.world.camera) && this.mode !== 'menu') {
+      this.blips.length = 0;
+      this.services.blips(this.blips);
+      if (this.foot.active) this.blips.push({ x: this.car.x, z: this.car.z, col: '#ffffff' });
+      this.hud.drawMini(px, pz, this.foot.active ? this.foot.heading : this.car.heading, this.route, this.blips);
+    }
+    if (this.persistT > 0) { this.persistT -= dt; if (this.persistT <= 0) persist(); }
+  }
+
+  private ambient(dt: number, px: number, pz: number, withPlayer: boolean): void {
+    const ob = this.obstacles;
+    ob.length = 0;
+    // first in the list is always the player: the other drivers honk at it
+    // a car left standing for a few seconds is something the others drive round
+    this.stillT = Math.abs(this.car.v) < 0.4 ? this.stillT + dt : 0;
+    const parked = this.foot.active || this.mode === 'scene' || this.stillT > 2.5;
+    if (this.foot.active) ob.push({ x: this.foot.x, z: this.foot.z, r: 0.5 });
+    else ob.push({ x: this.car.x, z: this.car.z, r: this.spec.len * 0.42, still: parked });
+    if (this.foot.active) ob.push({ x: this.car.x, z: this.car.z, r: this.spec.len * 0.42, still: true });
+    this.services.obstacles(ob);
+    this.peds.update(dt, this.time, px, pz, withPlayer && this.mode === 'drive' ? this.car : null, ob);
+    this.traffic.update(dt, this.time, px, pz, ob);
+    if (this.traffic.honked && this.mode === 'drive') sfx.horn();
+  }
+
+  private drive(dt: number): void {
+    const c = this.car;
+    const inp = this.input.drive;
+    const d = this.drv;
+    d.steer = inp.steer; d.brake = inp.brake; d.handbrake = inp.handbrake;
+    d.throttle = this.fuel > 0 ? inp.throttle : 0;
+    // a forced stop brakes the car but never puts it into reverse
+    if (this.slow > 0) { this.slow -= dt; d.throttle = 0; d.brake = c.v > 0.4 ? Math.max(d.brake, 0.5) : 0; }
+    // a tired driver reacts late
+    if (this.energy < 12) { this.tired += dt; d.steer += Math.sin(this.tired * 1.3) * 0.12; }
+    c.powerK = (1 - (this.damage / 100) * 0.5) * (this.energy < 12 ? 0.8 : 1) * this.octane;
+    c.gripK = this.energy < 12 ? 0.86 : 1;
+    const x0 = c.x, z0 = c.z;
+    const v0 = Math.abs(c.v);
+    c.step(dt, d);
+
+    const boxes = this.city.collidersNear(c.x, c.z, this.boxes);
+    const hb = c.hitBoxes(boxes);
+    const hc = this.traffic.collide(c);
+    const b = this.city.bounds;
+    if (c.x < b.x0 || c.x > b.x1 || c.z < b.z0 || c.z > b.z1) {
+      c.x = Math.max(b.x0, Math.min(b.x1, c.x));
+      c.z = Math.max(b.z0, Math.min(b.z1, c.z));
+      c.v *= 0.6;
+    }
+    const moved = Math.hypot(c.x - x0, c.z - z0);
+    this.st.km += moved / 1000;
+    this.prog.drove(moved);
+    this.fuel = Math.max(0, this.fuel - moved / (this.spec.range * 1000) - (d.throttle > 0 ? dt * 0.00004 : 0));
+
+    const loc = this.city.locate(c.x, c.z);
+    c.y += ((loc.block?.kind === 'walk' ? CURB_H : 0) - c.y) * Math.min(1, dt * 14);
+    c.apply(this.carMesh, dt);
+
+    if (hb && hb.impact > 2.4) this.crash(hb.impact, null);
+    else if (hb && hb.impact > 0.8 && this.cool('scrape', 0.7)) sfx.bump();
+    if (hc) {
+      if (hc.impact > 2.2 && v0 > 1.2) this.crash(hc.impact, hc.car);
+      else if (hc.impact > 0.6 && this.cool('scrape', 0.7)) sfx.bump();
+    }
+    const ped = this.peds.hitBy(c);
+    if (ped) this.hitPed(ped);
+    if (this.mode !== 'drive') return;
+    this.rules(dt, loc);
+
+    const tr = this.trail;
+    const lastP = tr[tr.length - 1];
+    if (!lastP || Math.hypot(lastP.x - c.x, lastP.z - c.z) > 3) {
+      tr.push({ x: c.x, z: c.z });
+      if (tr.length > 500) tr.splice(0, 100);
+    }
+    setEngine(Math.min(1, c.kmh / 110), d.throttle, this.spec.fuel === 'electric');
+
+    if (this.fuel <= 0 && c.kmh < 1 && !this.emptyAsked) { this.emptyAsked = true; void this.places.outOfFuel(); }
+    if (this.energy <= 0 && this.cool('sleep', 30)) void this.places.dozeOff();
+  }
+
+  /** Slide the picture left and up by a share of the screen, without changing the perspective. */
+  private shiftView(fx: number, fy: number): void {
+    const cw = this.view.clientWidth, ch = this.view.clientHeight;
+    const key = fx * 1000 + fy + cw * 7 + ch * 13;
+    if (key === this.viewKey) return;
+    this.viewKey = key;
+    const cam = this.world.camera;
+    if ((fx === 0 && fy === 0) || cw === 0) cam.clearViewOffset();
+    else cam.setViewOffset(cw, ch, Math.min(190, cw * fx), ch * fy, cw, ch);
+  }
+
+  private camDrive(dt: number): void {
+    const c = this.car;
+    let dy = c.heading - this.camYaw;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    this.camYaw += dy * Math.min(1, dt * 3.4);
+    const portrait = this.world.camera.aspect < 1;
+    let back = (portrait ? 9.2 : 7.6) + c.kmh * 0.016;
+    const up = portrait ? 4.6 : 3.3;
+    const bx = Math.sin(this.camYaw), bz = Math.cos(this.camYaw);
+    for (let i = 0; i < 4; i++) {
+      const cx = c.x - bx * back, cz = c.z - bz * back;
+      const bs = this.city.collidersNear(cx, cz, this.camBoxes);
+      if (!bs.some((b) => insideSolid(b, cx, cz, 0.8))) break;
+      back *= 0.68;
+    }
+    this.world.camera.position.set(c.x - bx * back, c.y + up, c.z - bz * back);
+    this.world.camera.lookAt(c.x + bx * 5, c.y + 1.2, c.z + bz * 5);
+  }
+
+  private camOver(dt: number): void {
+    this.menuAng += dt * 0.3;
+    const r = 13;
+    this.world.camera.position.set(this.car.x + Math.sin(this.menuAng) * r, 6.5, this.car.z + Math.cos(this.menuAng) * r);
+    this.world.camera.lookAt(this.car.x, 1, this.car.z);
+  }
+
+  /** The parts of the screen that follow the player around. */
+  private live(dt: number): void {
+    const foot = this.foot.active;
+    const px = foot ? this.foot.x : this.car.x;
+    const pz = foot ? this.foot.z : this.car.z;
+    const heading = foot ? this.foot.heading : this.car.heading;
+    this.hud.setSpeed(foot ? 0 : this.car.kmh);
+
+    this.navT -= dt;
+    if (this.navT <= 0) {
+      this.navT = 0.35;
+      if (this.target) {
+        this.route = planRoute(this.city, px, pz, heading, this.target);
+        this.hud.timer = this.jobs.detour ? '' : this.jobs.timeLeft();
+        const changed = this.hud.setNav(this.route, this.target.label);
+        const r = this.route;
+        // the arrow on the dashboard that the next turn asks for
+        this.hintSide = !foot && r.turnDist < 75 ? (r.turn === 'left' ? -1 : r.turn === 'right' ? 1 : 0) : 0;
+        const say = r.turn + (r.turn === 'arrive' ? '' : r.turnDist < 70 ? ':now' : '');
+        if (!foot && (changed || say !== this.saidTurn) && r.turn !== 'straight') {
+          if (r.turn === 'arrive' ? r.total < 60 : r.turnDist < 70) {
+            if (say !== this.saidTurn) {
+              sfx.nav();
+              if (save().settings.voice) speak(t(r.turn === 'left' ? 'c.nav.left' : r.turn === 'right' ? 'c.nav.right' : r.turn === 'keepLeft' ? 'c.nav.keepLeft' : r.turn === 'keepRight' ? 'c.nav.keepRight' : r.turn === 'uturn' ? 'c.nav.uturn' : 'c.nav.arrived'), getLang());
+            }
+            this.saidTurn = say;
+          }
+        }
+      } else this.hintSide = 0;
+      // a sight of the city close by
+      for (const sg of this.sights) if (Math.abs(sg.x - px) < SIGHT_R && Math.abs(sg.z - pz) < SIGHT_R && Math.hypot(sg.x - px, sg.z - pz) < SIGHT_R) this.prog.near(sg);
+      // the light ahead
+      const loc = this.city.locate(px, pz);
+      let state: 'g' | 'y' | 'r' | null = null;
+      let secs = 0;
+      if (!foot && loc.seg) {
+        const s = loc.seg;
+        const along = this.alongStreet(loc);
+        if (Math.abs(along) > 0.5) {
+          const n = along > 0 ? s.b : s.a;
+          const dd = along > 0 ? s.len - (loc.s ?? 0) : loc.s ?? 0;
+          if (n.signal && dd < 95 && this.city.lanes(s, along) > 0) {
+            state = this.city.signal(n, s, this.time);
+            secs = state === 'r' ? this.city.secondsToGreen(n, s, this.time) : 0;
+          }
+        }
+      }
+      this.hud.setSignal(state, secs);
+      this.hud.setPlace(this.city.streetAt(px, pz).name + ' · ' + this.city.districtAt(px, pz));
+      this.hud.setClock(this.clock, this.clock > SHIFT.endMin - 45);
+      this.refreshHud();
+      if (this.clock >= SHIFT.endMin && this.blocking === 0 && !this.jobs.busy()) { toast(t('c.shift.over'), 'info', 3200); this.endShift(); return; }
+      if (this.energy < 18 && this.cool('tired', 40)) toast(t('c.hint.tired'), 'bad', 3600);
+      if (this.fuel < 0.14 && this.fuel > 0 && this.cool('fuel', 45)) toast(t('c.hint.fuel'), 'bad', 3600);
+      if (this.damage > 70 && this.cool('dmg', 45)) toast(t('c.hint.damage'), 'bad', 3600);
+    }
+
+    this.actT -= dt;
+    if (this.actT <= 0) {
+      this.actT = 0.15;
+      const a = this.acts;
+      a.length = 0;
+      this.services.actions(a);
+      // while an offer is ringing, the offer card is the only thing to press
+      if (!a.length && !(this.jobs.offer && this.mode === 'drive')) {
+        this.jobs.actions(a);
+        this.places.actions(a);
+        this.foot.actions(a);
+      }
+      this.hud.setActions(a.slice(0, 3));
+    }
+  }
+
+  refreshHud(): void {
+    const s = save().courier;
+    this.hud.setMoney(s.money);
+    this.hud.setGauges(this.fuel, this.damage, this.energy, s.reliability, this.strikes);
+  }
+
+  /** Slow the car to a stop without the player (a scene is starting). */
+  brakeFor(sec: number): void { this.slow = sec; }
+
+  // ---- for tests and tuning ----------------------------------------------------------------------
+
+  private debug(): Record<string, unknown> {
+    return {
+      g: this,
+      tp: (x: number, z: number, heading?: number) => { this.car.place(x, z, heading ?? this.car.heading); this.camYaw = this.car.heading; },
+      poi: (type: string, i = 0) => { const p = this.city.pois.filter((q) => q.type === type)[i]; if (p) { this.car.place(p.x, p.z, Math.atan2(p.front.dx, p.front.dz)); this.camYaw = this.car.heading; } return p; },
+      toTarget: () => { const tg = this.target; if (tg) { const f = tg.front; this.car.place(tg.x, tg.z, f ? Math.atan2(f.dx, f.dz) : this.car.heading); this.camYaw = this.car.heading; } return tg; },
+      run: (sec: number, dt = 1 / 30) => { for (let k = 0; k < sec / dt; k++) this.step(dt); this.world.render(); },
+      set: (o: Partial<Pick<Game, 'fuel' | 'damage' | 'energy' | 'clock' | 'health'>>) => Object.assign(this, o),
+    };
+  }
+
+  dispose(): void {
+    cancelAnimationFrame(this.raf);
+    document.removeEventListener('visibilitychange', this.offVis);
+    persist();
+    stopEngine();
+    stopSiren();
+    this.garage.dispose();
+    this.foot.dispose();
+    this.places.dispose();
+    this.jobs.dispose();
+    this.services.dispose();
+    this.peds.dispose();
+    this.traffic.dispose();
+    this.input.dispose();
+    this.hud.dispose();
+    this.mesh.dispose();
+    this.beacon.geometry.dispose();
+    (this.beacon.material as THREE.Material).dispose();
+    this.ring.geometry.dispose();
+    (this.ring.material as THREE.Material).dispose();
+    this.world.dispose();
+    this.el.remove();
+    delete (window as unknown as { __sim?: unknown }).__sim;
+  }
+}

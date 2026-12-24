@@ -1,0 +1,11 @@
+node_modules
+dist
+.DS_Store
+*.local
+.vite
+
+# raw map downloads (the processed file is committed, the raw one is not)
+tools/map/raw/
+
+# voice recordings are kept elsewhere
+src/*/voice/

@@ -1,0 +1,25 @@
+[out:json][timeout:170];
+(
+  way["highway"](41.2995,69.2590,41.3215,69.2960);
+  way["building"](41.2995,69.2590,41.3215,69.2960);
+  relation["building"](41.2995,69.2590,41.3215,69.2960);
+  way["leisure"~"^(park|garden|pitch|playground|stadium)$"](41.2995,69.2590,41.3215,69.2960);
+  way["landuse"~"^(grass|forest|recreation_ground|cemetery|railway)$"](41.2995,69.2590,41.3215,69.2960);
+  way["natural"~"^(water|wood)$"](41.2995,69.2590,41.3215,69.2960);
+  relation["natural"="water"](41.2995,69.2590,41.3215,69.2960);
+  way["waterway"](41.2995,69.2590,41.3215,69.2960);
+  way["place"="square"](41.2995,69.2590,41.3215,69.2960);
+  way["railway"~"^(rail|tram)$"](41.2995,69.2590,41.3215,69.2960);
+  node["highway"~"^(traffic_signals|bus_stop|crossing)$"](41.2995,69.2590,41.3215,69.2960);
+  node["railway"~"^(subway_entrance|station)$"](41.2995,69.2590,41.3215,69.2960);
+  node["amenity"](41.2995,69.2590,41.3215,69.2960);
+  way["amenity"](41.2995,69.2590,41.3215,69.2960);
+  node["tourism"](41.2995,69.2590,41.3215,69.2960);
+  way["tourism"](41.2995,69.2590,41.3215,69.2960);
+  node["historic"](41.2995,69.2590,41.3215,69.2960);
+  way["historic"](41.2995,69.2590,41.3215,69.2960);
+  node["shop"](41.2995,69.2590,41.3215,69.2960);
+);
+out body;
+>;
+out skel qt;

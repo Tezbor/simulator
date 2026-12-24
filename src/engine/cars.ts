@@ -1,0 +1,435 @@
+// Cars are built in code: no model files, no manufacturer logos. `carbody.ts` shapes a body from
+// cross-sections, `carmodels.ts` holds the models seen on Uzbekistan's streets, and this file
+// turns them into meshes: one draw call for a car body, with its wheels, glass, lamps and plates.
+// A car's local axes: +z is forward, +x is its LEFT side, y is up.
+import * as THREE from 'three';
+import { mulberry32 } from '../shared/dom';
+import { ATLAS_H, ATLAS_W, PLATE_COLS, PLATE_DU, PLATE_DV, PLATE_H, PLATE_ROWS, PLATE_W, TEXT_PX, buildTemplate, uvOf, wheelTemplate, type Template, type WheelStyle } from './carbody';
+import { modelFor } from './carmodels';
+import { canvasTexture } from './geo';
+import { blobTexture } from './textures';
+
+export type BodyType = 'hatch' | 'sedan' | 'van' | 'suv';
+
+export interface CarDims {
+  body: BodyType | 'bus' | 'truck' | 'ambulance';
+  len: number;
+  wid: number;
+  hgt: number;
+  wheelR: number;
+  /**
+   * A specific model: spark, matiz, nexia, damas, labo, cobalt, lacetti (or gentra), malibu,
+   * tracker, onix, song, han, chazor; also bus, truck, fire, tractor. Without it the nearest
+   * model for the body type and size is used.
+   */
+  model?: string;
+}
+
+export interface CarLook {
+  color: number;
+  stripe?: number;
+  lightbar?: 'police' | 'ambulance' | 'fire';
+  fargo?: boolean;
+  taxi?: boolean;
+  /** separate wheel meshes that can spin and steer (the player's car) */
+  liveWheels?: boolean;
+}
+
+export interface CarMesh {
+  group: THREE.Group;
+  /** tilts with braking and cornering */
+  chassis: THREE.Group;
+  wheels: THREE.Object3D[]; // FL, FR, RL, RR (empty unless liveWheels)
+  barA?: THREE.Mesh;
+  barB?: THREE.Mesh;
+  beams?: THREE.Mesh;
+  smoke?: THREE.Mesh;
+  /** amber lamps on the car's left: front, rear and on the wing. Hidden until switched on. */
+  indL: THREE.Mesh;
+  indR: THREE.Mesh;
+  /** the brake lamps, lit. Hidden until switched on. */
+  brake: THREE.Mesh;
+  dims: CarDims;
+  wheelbase: number;
+}
+
+let bodyMat: THREE.MeshPhongMaterial | null = null;
+let shadowMat: THREE.MeshBasicMaterial | null = null;
+let shadowGeo: THREE.PlaneGeometry | null = null;
+let atlasTex: THREE.CanvasTexture | null = null;
+let fargoTex: THREE.CanvasTexture | null = null;
+let fargoMat: THREE.MeshBasicMaterial | null = null;
+let beamTex: THREE.CanvasTexture | null = null;
+let amberMat: THREE.MeshBasicMaterial | null = null;
+let redMat: THREE.MeshBasicMaterial | null = null;
+const barMats = new Map<number, THREE.MeshBasicMaterial>();
+const tplCache = new Map<string, Template>();
+const geoCache = new Map<string, THREE.BufferGeometry>();
+const partCache = new Map<string, THREE.BufferGeometry>();
+interface Shared { pos: THREE.BufferAttribute; nor: THREE.BufferAttribute; index: THREE.BufferAttribute; uv: Map<number, THREE.BufferAttribute> }
+const attrCache = new Map<Template, Shared>();
+
+const PLATES = PLATE_COLS * PLATE_ROWS;
+
+/** Number plates as issued in Uzbekistan, with invented numbers, and a few words for service cars. */
+function atlas(): THREE.CanvasTexture {
+  if (atlasTex) return atlasTex;
+  atlasTex = canvasTexture(ATLAS_W, ATLAS_H, (g, w, h) => {
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, w, h);
+    const rnd = mulberry32(20261224);
+    const letters = 'ABCDEFGHJKLMNOPQRSTUVXYZ';
+    const L = (): string => letters[Math.floor(rnd() * letters.length)];
+    const D = (): string => String(Math.floor(rnd() * 10));
+    const regions = ['01', '01', '01', '01', '10', '01', '01', '30', '01', '40', '01', '60'];
+    for (let n = 0; n < PLATES; n++) {
+      const x = (n % PLATE_COLS) * PLATE_W + 2, y = Math.floor(n / PLATE_COLS) * PLATE_H + 3;
+      const pw = PLATE_W - 4, ph = PLATE_H - 6;
+      g.fillStyle = '#16171a';
+      g.fillRect(x, y, pw, ph);
+      g.fillStyle = '#fbfbf8';
+      g.fillRect(x + 2, y + 2, pw - 4, ph - 4);
+      g.fillStyle = '#16171a';
+      g.fillRect(x + 35, y + 2, 2, ph - 4);
+      g.textBaseline = 'middle';
+      g.textAlign = 'center';
+      g.font = 'bold 23px "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
+      g.fillText(regions[n], x + 19, y + ph / 2 + 1, 28);
+      // a private car reads "A 123 BC", a company car "123 ABC"
+      const text = n % 4 === 3 ? `${D()}${D()}${D()} ${L()}${L()}${L()}` : `${L()} ${D()}${D()}${D()} ${L()}${L()}`;
+      g.font = 'bold 26px "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
+      g.fillText(text, x + 37 + (pw - 37 - 22) / 2, y + ph / 2 + 1, pw - 37 - 28);
+      // the flag and the country letters at the right-hand end
+      const fx = x + pw - 21, fy = y + 6;
+      g.fillStyle = '#0099b5'; g.fillRect(fx, fy, 16, 4);
+      g.fillStyle = '#ffffff'; g.fillRect(fx, fy + 4, 16, 3);
+      g.fillStyle = '#ce1126'; g.fillRect(fx, fy + 4, 16, 0.6); g.fillRect(fx, fy + 6.4, 16, 0.6);
+      g.fillStyle = '#1eb53a'; g.fillRect(fx, fy + 7, 16, 4);
+      g.fillStyle = '#0f7f8f';
+      g.font = 'bold 11px Arial, sans-serif';
+      g.fillText('UZ', fx + 8, y + ph - 9, 16);
+    }
+    const word = (key: string, text: string, color: string, font: string): void => {
+      const [x, y, tw, th] = TEXT_PX[key];
+      g.fillStyle = color;
+      g.font = font;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(text, x + tw / 2, y + th / 2 + 2, tw - 8);
+    };
+    word('ypx', 'YPX', '#1d53c9', 'italic 900 44px "Montserrat Variable", Montserrat, Arial, sans-serif');
+    word('n103', '103', '#d42027', '900 44px "Montserrat Variable", Montserrat, Arial, sans-serif');
+    word('taxi', 'TAXI', '#111111', '900 40px "Montserrat Variable", Montserrat, Arial, sans-serif');
+    word('n101', '101', '#111111', '900 44px "Montserrat Variable", Montserrat, Arial, sans-serif');
+  }, false);
+  return atlasTex;
+}
+
+function shared() {
+  if (!bodyMat) {
+    // one material for every car: the paint, glass and tyres are vertex colours, the plates a small map
+    bodyMat = new THREE.MeshPhongMaterial({ vertexColors: true, map: atlas(), shininess: 46, specular: 0x40454b });
+    shadowMat = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.85 });
+    shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    amberMat = new THREE.MeshBasicMaterial({ color: 0xffa51a, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    redMat = new THREE.MeshBasicMaterial({ color: 0xff2414, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  }
+  return { bodyMat: bodyMat!, shadowMat: shadowMat!, shadowGeo: shadowGeo!, amberMat: amberMat!, redMat: redMat! };
+}
+
+function template(d: CarDims, look: CarLook): { key: string; tpl: Template } {
+  const { name, spec } = modelFor(d, look.lightbar === 'fire');
+  const text = look.lightbar === 'police' ? 'ypx' : look.lightbar === 'ambulance' ? 'n103' : '';
+  const key = [name, d.len, d.wid, d.hgt, d.wheelR, look.stripe ?? '', look.lightbar ? 'b' : '', look.taxi ? 't' : '', look.liveWheels ? '' : 'w', text].join('|');
+  let tpl = tplCache.get(key);
+  if (!tpl) {
+    tpl = buildTemplate(spec, d.len, d.wid, d.hgt, d.wheelR, {
+      wheels: !look.liveWheels,
+      stripe: look.stripe,
+      barBase: !!look.lightbar,
+      taxi: look.taxi,
+      sideText: text ? uvOf(TEXT_PX[text]) : undefined,
+      taxiText: look.taxi ? uvOf(TEXT_PX.taxi) : undefined,
+    });
+    tplCache.set(key, tpl);
+  }
+  return { key, tpl };
+}
+
+const _c = new THREE.Color();
+
+function bodyGeo(key: string, tpl: Template, color: number): THREE.BufferGeometry {
+  const gk = key + '#' + color;
+  const hit = geoCache.get(gk);
+  if (hit) return hit;
+  let sh = attrCache.get(tpl);
+  if (!sh) {
+    sh = { pos: new THREE.BufferAttribute(tpl.pos, 3), nor: new THREE.BufferAttribute(tpl.nor, 3), index: new THREE.BufferAttribute(tpl.index, 1), uv: new Map() };
+    attrCache.set(tpl, sh);
+  }
+  // cars of one model and colour share a plate; another colour gets another number
+  const plate = (color * 7 + key.length * 13 + key.charCodeAt(0)) % PLATES;
+  let uv = sh.uv.get(plate);
+  if (!uv) {
+    const a = tpl.uv.slice();
+    const du = (plate % PLATE_COLS) * PLATE_DU, dv = Math.floor(plate / PLATE_COLS) * PLATE_DV;
+    for (let i = 0; i < tpl.plate.length; i++) if (tpl.plate[i]) { a[i * 2] += du; a[i * 2 + 1] += dv; }
+    uv = new THREE.BufferAttribute(a, 2);
+    sh.uv.set(plate, uv);
+  }
+  _c.setHex(color);
+  const n = tpl.paint.length;
+  const col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const p = tpl.paint[i];
+    col[i * 3] = tpl.base[i * 3] * (p ? _c.r : 1);
+    col[i * 3 + 1] = tpl.base[i * 3 + 1] * (p ? _c.g : 1);
+    col[i * 3 + 2] = tpl.base[i * 3 + 2] * (p ? _c.b : 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', sh.pos);
+  g.setAttribute('normal', sh.nor);
+  g.setAttribute('uv', uv);
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setIndex(sh.index);
+  g.computeBoundingSphere();
+  geoCache.set(gk, g);
+  return g;
+}
+
+function part(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
+  let g = partCache.get(key);
+  if (!g) { g = make(); partCache.set(key, g); }
+  return g;
+}
+
+function lampGeo(key: string, which: 'indL' | 'indR' | 'brake', tpl: Template, d: CarDims): THREE.BufferGeometry {
+  return part(`lamp|${key}|${which}`, () => {
+    let p = tpl.lamps[which];
+    if (!p.length) {
+      // a model that names no such lamp still gets one where it would be
+      const x = (which === 'indR' ? -1 : 1) * (d.wid / 2 - 0.22), y = d.hgt * 0.55, z = -d.len / 2 - 0.02;
+      const q = (cx: number, cz: number, s: number): number[] => [cx - 0.08, y - 0.05, cz, cx + 0.08 * s, y - 0.05, cz, cx + 0.08 * s, y + 0.05, cz];
+      p = new Float32Array(which === 'brake' ? [...q(x, z, 1), ...q(-x, z, 1)] : [...q(x, z, 1), ...q(x, -z, 1)]);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    g.computeBoundingSphere();
+    return g;
+  });
+}
+
+function liveWheel(R: number, w: number, side: number, style: WheelStyle): THREE.Object3D {
+  const geo = part(`wheel|${style}|${w.toFixed(3)}|${side}`, () => {
+    const t = wheelTemplate(style, w, side);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(t.pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(t.nor, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(t.uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(t.base, 3));
+    g.setIndex(new THREE.BufferAttribute(t.index, 1));
+    g.computeBoundingSphere();
+    return g;
+  });
+  const pivot = new THREE.Group();
+  const spin = new THREE.Mesh(geo, shared().bodyMat);
+  spin.scale.set(1, R, R);
+  pivot.add(spin);
+  return pivot;
+}
+
+function fargoDecal(): THREE.CanvasTexture {
+  if (!fargoTex) {
+    fargoTex = canvasTexture(256, 64, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      g.fillStyle = '#ed1f2b';
+      g.beginPath();
+      g.moveTo(8, 34); g.lineTo(78, 12); g.lineTo(22, 54); g.lineTo(18, 42); g.lineTo(10, 46);
+      g.fill();
+      g.fillStyle = '#17130f';
+      g.beginPath();
+      g.moveTo(4, 8); g.lineTo(80, 8); g.lineTo(12, 22);
+      g.fill();
+      g.fillStyle = '#17130f';
+      g.font = 'italic 900 44px "Montserrat Variable", Montserrat, Arial, sans-serif';
+      g.textBaseline = 'middle';
+      g.fillText('FARGO', 88, 34);
+    }, false);
+  }
+  return fargoTex!;
+}
+
+export function buildCar(d: CarDims, look: CarLook): CarMesh {
+  const s = shared();
+  const { key, tpl } = template(d, look);
+  const group = new THREE.Group();
+  const chassis = new THREE.Group();
+  group.add(chassis);
+  chassis.add(new THREE.Mesh(bodyGeo(key, tpl, look.color), s.bodyMat));
+  const wheels: THREE.Object3D[] = [];
+  if (look.liveWheels) {
+    const ax = [...tpl.axles].sort((a, b) => b.z - a.z);
+    for (const a of ax) {
+      for (const sx of [1, -1]) {
+        const w = liveWheel(a.r, a.w, sx, tpl.wheel);
+        w.position.set(sx * a.x, a.r, a.z);
+        group.add(w);
+        wheels.push(w);
+      }
+    }
+  }
+  const shadow = new THREE.Mesh(s.shadowGeo, s.shadowMat);
+  shadow.scale.set(d.wid * 1.5, 1, d.len * 1.25);
+  shadow.position.y = 0.03;
+  shadow.renderOrder = 1;
+  group.add(shadow);
+
+  const lamp = (which: 'indL' | 'indR' | 'brake'): THREE.Mesh => {
+    const m = new THREE.Mesh(lampGeo(key, which, tpl, d), which === 'brake' ? s.redMat : s.amberMat);
+    m.visible = false;
+    chassis.add(m);
+    return m;
+  };
+  const out: CarMesh = { group, chassis, wheels, dims: d, wheelbase: tpl.wheelbase, indL: lamp('indL'), indR: lamp('indR'), brake: lamp('brake') };
+
+  if (look.lightbar) {
+    const bw = tpl.barW;
+    const colA = look.lightbar === 'fire' ? 0xff2a1f : 0x2a6bff;
+    const colB = look.lightbar === 'ambulance' ? 0x2a6bff : 0xff2a1f;
+    const geo = part(`bar|${bw.toFixed(2)}`, () => new THREE.BoxGeometry(bw * 0.48, 0.13, 0.2));
+    const mat = (c: number): THREE.MeshBasicMaterial => {
+      let m = barMats.get(c);
+      if (!m) { m = new THREE.MeshBasicMaterial({ color: c }); barMats.set(c, m); }
+      return m;
+    };
+    out.barA = new THREE.Mesh(geo, mat(colA));
+    out.barB = new THREE.Mesh(geo, mat(colB));
+    out.barA.position.set(bw * 0.25, tpl.barY + 0.11, tpl.barZ);
+    out.barB.position.set(-bw * 0.25, tpl.barY + 0.11, tpl.barZ);
+    chassis.add(out.barA, out.barB);
+  }
+  if (look.fargo) {
+    if (!fargoMat) fargoMat = new THREE.MeshBasicMaterial({ map: fargoDecal(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    const dr = tpl.door;
+    const w = Math.min(1.7, dr.len, dr.hgt * 0.8 * 4);
+    const h = w / 4;
+    const geo = part(`fargo|${key}`, () => {
+      const x = dr.x + 0.014, y0 = dr.y - h / 2, y1 = dr.y + h / 2, zf = dr.z + w / 2, zr = dr.z - w / 2;
+      const g = new THREE.BufferGeometry();
+      // read from outside: on the left side the word runs towards the tail, on the right towards the nose
+      g.setAttribute('position', new THREE.Float32BufferAttribute([x, y0, zf, x, y0, zr, x, y1, zr, x, y1, zf, -x, y0, zr, -x, y0, zf, -x, y1, zf, -x, y1, zr], 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2));
+      g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+      g.computeBoundingSphere();
+      return g;
+    });
+    chassis.add(new THREE.Mesh(geo, fargoMat));
+  }
+  return out;
+}
+
+/** Light thrown on the road in front of the car at night. */
+export function addBeams(car: CarMesh): void {
+  if (!beamTex) {
+    beamTex = canvasTexture(64, 128, (g, w, h) => {
+      const gr = g.createLinearGradient(0, h, 0, 0);
+      gr.addColorStop(0, 'rgba(255,240,200,0.75)');
+      gr.addColorStop(1, 'rgba(255,240,200,0)');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.moveTo(w * 0.32, h); g.lineTo(w * 0.68, h); g.lineTo(w, 0); g.lineTo(0, 0);
+      g.fill();
+    }, false);
+  }
+  const m = new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+  const geo = new THREE.PlaneGeometry(7, 17).rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.position.set(0, 0.07, car.dims.len / 2 + 8.4);
+  mesh.rotation.y = Math.PI;
+  mesh.renderOrder = 3;
+  mesh.visible = false;
+  car.group.add(mesh);
+  car.beams = mesh;
+}
+
+/** Size and model of each car that can be asked for by name. */
+export const MODEL_DIMS = {
+  spark: { body: 'hatch', len: 3.64, wid: 1.597, hgt: 1.52, wheelR: 0.285, model: 'spark' },
+  matiz: { body: 'hatch', len: 3.495, wid: 1.495, hgt: 1.485, wheelR: 0.265, model: 'matiz' },
+  nexia: { body: 'sedan', len: 4.33, wid: 1.69, hgt: 1.505, wheelR: 0.3, model: 'nexia' },
+  cobalt: { body: 'sedan', len: 4.48, wid: 1.735, hgt: 1.51, wheelR: 0.315, model: 'cobalt' },
+  lacetti: { body: 'sedan', len: 4.515, wid: 1.725, hgt: 1.445, wheelR: 0.31, model: 'lacetti' },
+  malibu: { body: 'sedan', len: 4.92, wid: 1.855, hgt: 1.465, wheelR: 0.34, model: 'malibu' },
+  onix: { body: 'sedan', len: 4.474, wid: 1.73, hgt: 1.471, wheelR: 0.31, model: 'onix' },
+  damas: { body: 'van', len: 3.485, wid: 1.4, hgt: 1.92, wheelR: 0.265, model: 'damas' },
+  labo: { body: 'van', len: 3.235, wid: 1.4, hgt: 1.8, wheelR: 0.265, model: 'labo' },
+  tracker: { body: 'suv', len: 4.27, wid: 1.79, hgt: 1.627, wheelR: 0.335, model: 'tracker' },
+  song: { body: 'suv', len: 4.705, wid: 1.89, hgt: 1.68, wheelR: 0.36, model: 'song' },
+  han: { body: 'sedan', len: 4.995, wid: 1.91, hgt: 1.495, wheelR: 0.355, model: 'han' },
+  chazor: { body: 'sedan', len: 4.78, wid: 1.837, hgt: 1.495, wheelR: 0.335, model: 'chazor' },
+} satisfies Record<string, CarDims>;
+
+export const SERVICE = {
+  // the traffic police drive white saloons with a blue stripe
+  police: { dims: { ...MODEL_DIMS.cobalt } as CarDims, look: { color: 0xf7f7f5, stripe: 0x1d53c9, lightbar: 'police' } as CarLook },
+  // the usual ambulance is a Damas with a red stripe
+  ambulance: { dims: { ...MODEL_DIMS.damas, body: 'ambulance' } as CarDims, look: { color: 0xf7f7f5, stripe: 0xd42027, lightbar: 'ambulance' } as CarLook },
+  fire: { dims: { body: 'truck', len: 7.4, wid: 2.4, hgt: 2.9, wheelR: 0.5, model: 'fire' } as CarDims, look: { color: 0xc7201f, lightbar: 'fire' } as CarLook },
+  bus: { dims: { body: 'bus', len: 10.4, wid: 2.5, hgt: 3.0, wheelR: 0.48, model: 'bus' } as CarDims, look: { color: 0x2f9e58 } as CarLook },
+};
+
+/** Colours seen on Tashkent's streets: more than half the cars are white. */
+export const TRAFFIC_COLORS = [
+  0xf5f5f2, 0xf5f5f2, 0xf5f5f2, 0xf5f5f2, 0xf5f5f2, 0xf5f5f2, 0xf5f5f2, 0xf5f5f2, 0xf5f5f2, 0xf5f5f2,
+  0xe9e7e0, 0xc6c9cd, 0xc6c9cd, 0x8b929a, 0x2b2f36, 0x1f2226, 0x1f2226, 0x7a1420, 0x2d4a7a, 0xcab98f,
+];
+
+/** What drives in the city, by share: mostly Cobalt, Nexia, Spark, Damas and Lacetti. The weights add up to 1. */
+export const TRAFFIC_MIX: { w: number; d: CarDims; taxi?: boolean }[] = [
+  { w: 0.2, d: MODEL_DIMS.cobalt },
+  { w: 0.14, d: MODEL_DIMS.nexia },
+  { w: 0.12, d: MODEL_DIMS.spark },
+  { w: 0.11, d: MODEL_DIMS.damas },
+  { w: 0.1, d: MODEL_DIMS.lacetti },
+  { w: 0.05, d: MODEL_DIMS.matiz },
+  { w: 0.04, d: MODEL_DIMS.malibu },
+  { w: 0.04, d: MODEL_DIMS.tracker },
+  { w: 0.03, d: MODEL_DIMS.onix },
+  { w: 0.02, d: MODEL_DIMS.labo },
+  { w: 0.02, d: MODEL_DIMS.song },
+  { w: 0.01, d: MODEL_DIMS.han },
+  { w: 0.01, d: MODEL_DIMS.chazor },
+  { w: 0.04, d: MODEL_DIMS.cobalt, taxi: true },
+  { w: 0.03, d: MODEL_DIMS.nexia, taxi: true },
+  { w: 0.04, d: SERVICE.bus.dims },
+];
+
+export function disposeCarCaches(): void {
+  for (const g of geoCache.values()) g.dispose();
+  geoCache.clear();
+  for (const g of partCache.values()) g.dispose();
+  partCache.clear();
+  tplCache.clear();
+  attrCache.clear();
+  for (const m of barMats.values()) m.dispose();
+  barMats.clear();
+  bodyMat?.dispose();
+  shadowMat?.map?.dispose();
+  shadowMat?.dispose();
+  shadowGeo?.dispose();
+  amberMat?.dispose();
+  redMat?.dispose();
+  fargoMat?.dispose();
+  bodyMat = null;
+  shadowMat = null;
+  shadowGeo = null;
+  amberMat = null;
+  redMat = null;
+  fargoMat = null;
+  atlasTex?.dispose();
+  atlasTex = null;
+  fargoTex?.dispose();
+  fargoTex = null;
+  beamTex?.dispose();
+  beamTex = null;
+}

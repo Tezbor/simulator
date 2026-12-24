@@ -1,0 +1,133 @@
+// Small hands-on moments of the job: scanning, the photo report, counting change, loading.
+import { btn, h, pick, randInt } from '../shared/dom';
+import { som, t } from '../shared/i18n';
+import { sfx } from '../shared/audio';
+import type { Game } from './game';
+
+/** A marker runs along a bar; stop it in the green. Resolves with how well (0–1). */
+export function timing(g: Game, title: string, hint: string, button: string, kind: 'scan' | 'photo'): Promise<number> {
+  return new Promise((resolve) => {
+    const mark = h('i', { class: 'tm-mark' });
+    const zone = h('i', { class: 'tm-zone' });
+    const bar = h('div', { class: 'tm-bar' }, zone, mark);
+    const frame = h('div', { class: 'tm-frame tm-' + kind }, h('div', { class: 'tm-parcel' }, h('span', null, 'FARGO')), kind === 'photo' ? h('div', { class: 'tm-corners' }) : h('div', { class: 'tm-laser' }));
+    let pos = 0;
+    let dir = 1;
+    let raf = 0;
+    let last = performance.now();
+    let done = false;
+    const speed = 1.15 + Math.random() * 0.35;
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      pos += dir * speed * dt;
+      if (pos > 1) { pos = 1; dir = -1; }
+      if (pos < 0) { pos = 0; dir = 1; }
+      mark.style.left = pos * 100 + '%';
+      if (kind === 'photo') frame.style.setProperty('--off', (pos - 0.5) * 60 + 'px');
+      if (!done) raf = requestAnimationFrame(tick);
+    };
+    const s = g.modal([
+      h('p', { class: 'sheet-text' }, hint),
+      frame,
+      bar,
+      btn(button, () => {
+        if (done) return;
+        done = true;
+        cancelAnimationFrame(raf);
+        const q = Math.max(0, 1 - Math.abs(pos - 0.5) / 0.5);
+        const good = q > 0.72;
+        if (kind === 'photo') sfx.shutter(); else if (good) sfx.scan(); else sfx.bad();
+        frame.classList.add(good ? 'ok' : 'meh');
+        window.setTimeout(() => { s.close(); resolve(q); }, 520);
+      }, 'btn btn-go btn-lg btn-block'),
+    ], { title, cls: 'phone-sheet' });
+    raf = requestAnimationFrame(tick);
+  });
+}
+
+/** Pick the right one of three (the change to give back, the code the recipient says). */
+export function pickOne(g: Game, title: string, text: string | Node, options: string[], right: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    let tries = 0;
+    const row = h('div', { class: 'pick-row' });
+    const s = g.modal([typeof text === 'string' ? h('p', { class: 'sheet-text' }, text) : text, row], { title, cls: 'phone-sheet' });
+    options.forEach((o, i) => {
+      const b = btn(o, () => {
+        if (i === right) {
+          sfx.ok();
+          b.classList.add('right');
+          window.setTimeout(() => { s.close(); resolve(tries === 0); }, 380);
+        } else {
+          tries++;
+          sfx.bad();
+          b.classList.add('wrong');
+          b.disabled = true;
+        }
+      }, 'btn btn-lg pick');
+      row.appendChild(b);
+    });
+  });
+}
+
+/** Three sums, one of them right. */
+export function changeOptions(due: number): { opts: string[]; right: number } {
+  const wrong = new Set<number>();
+  while (wrong.size < 2) {
+    const w = due + pick([-10_000, -5_000, -2_000, 2_000, 5_000, 10_000]);
+    if (w > 0 && w !== due) wrong.add(w);
+  }
+  const all = [due, ...wrong].sort(() => Math.random() - 0.5);
+  return { opts: all.map((n) => som(n)), right: all.indexOf(due) };
+}
+
+export function codeOptions(code: string): { opts: string[]; right: number } {
+  const set = new Set<string>([code]);
+  while (set.size < 3) {
+    const a = code.split('');
+    const i = randInt(0, 3);
+    a[i] = String((Number(a[i]) + randInt(1, 8)) % 10);
+    if (Math.random() < 0.5) { const j = (i + 1) % 4; const x = a[i]; a[i] = a[j]; a[j] = x; }
+    set.add(a.join(''));
+  }
+  const all = [...set].sort(() => Math.random() - 0.5);
+  return { opts: all.map((c) => c.split('').join(' ')), right: all.indexOf(code) };
+}
+
+/** Loading at the sorting centre: scan your own parcels, leave the ones of another route. */
+export function loading(g: Game, routeCode: string, count: number): Promise<number> {
+  return new Promise((resolve) => {
+    let left = count;
+    let mistakes = 0;
+    const other = String.fromCharCode(65 + ((routeCode.charCodeAt(0) - 65 + 1 + randInt(0, 3)) % 6)) + randInt(10, 99);
+    const tiles: { mine: boolean; label: string }[] = [];
+    for (let i = 0; i < count; i++) tiles.push({ mine: true, label: routeCode + '-' + String(i + 1).padStart(2, '0') });
+    for (let i = 0; i < Math.max(2, Math.round(count / 3)); i++) tiles.push({ mine: false, label: other + '-' + String(randInt(1, 30)).padStart(2, '0') });
+    tiles.sort(() => Math.random() - 0.5);
+    const counter = h('b', null, '0 / ' + count);
+    const grid = h('div', { class: 'load-grid' });
+    const s = g.modal([
+      h('p', { class: 'sheet-text' }, t('c.load.hint', routeCode)),
+      h('div', { class: 'load-head' }, h('span', null, t('c.load.code')), h('b', { class: 'load-code' }, routeCode), h('span', { class: 'grow' }), counter),
+      grid,
+    ], { title: t('c.load.title'), cls: 'phone-sheet' });
+    for (const tile of tiles) {
+      const b = btn([h('i', { class: 'load-bar' }), h('span', null, tile.label)], () => {
+        if (b.classList.contains('done')) return;
+        if (tile.mine) {
+          sfx.scan();
+          b.classList.add('done');
+          left--;
+          counter.textContent = count - left + ' / ' + count;
+          if (left === 0) window.setTimeout(() => { s.close(); resolve(mistakes); }, 420);
+        } else {
+          sfx.bad();
+          mistakes++;
+          b.classList.add('wrong');
+          b.disabled = true;
+        }
+      }, 'load-tile');
+      grid.appendChild(b);
+    }
+  });
+}
