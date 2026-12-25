@@ -1,36 +1,44 @@
-// 102 (YPX, the traffic police), 103 (Tez yordam, the ambulance) and 101 (the fire service).
-// A patrol car follows the trail the player's car leaves, so it never drives through a house.
+// 102 (YPX, the traffic police), 103 (Tez yordam, the ambulance) and 101 (the fire service): their cars and crews.
+// A patrol car follows the trail the player's car leaves, so it never drives through a house. Whom it is after,
+// and why, is the business of chase.ts.
 import * as THREE from 'three';
-import { h } from '../shared/dom';
 import { som, t } from '../shared/i18n';
 import { setSirenVolume, sfx, startSiren, stopSiren } from '../shared/audio';
 import { toast } from '../shared/ui';
-import { hush, police, type PoliceLine } from './voice';
 import { SERVICE, buildCar, type CarMesh } from '../engine/cars';
 import { FIREMAN_LOOK, MEDIC_LOOK, POLICE_LOOK, animatePerson, buildPerson, type Person } from '../engine/people';
 import { blobTexture } from '../engine/textures';
 import { CURB_H } from './citymesh';
-import { FINES, PRICES, RELIABILITY } from './config';
+import { CHASE, PRICES, RELIABILITY } from './config';
+import { Chase } from './chase';
+import { insideSolid, pushOut, type Push, type Solid } from '../engine/solid';
 import type { Cause, Game } from './game';
 import type { Action } from './hud';
 import { LANE_W, type Pose } from './city';
 import { planRoute } from './nav';
-import type { Obstacle } from './traffic';
+import type { AiCar, Obstacle } from './traffic';
 
 type Kind = 'police' | 'ambulance' | 'fire';
 
-interface Walker {
+export interface Walker {
   p: Person;
   x: number;
   z: number;
   tx: number;
   tz: number;
   done: boolean;
+  /** metres a second; more than a walk when somebody runs away */
+  speed: number;
+  /** where to, when that moves */
+  after: (() => Pt) | null;
+  /** seconds he is out of action, lying down or only jumping back */
+  down: number;
+  dodge: boolean;
 }
 
 interface Pt { x: number; z: number }
 
-interface Unit {
+export interface Unit {
   kind: Kind;
   mesh: CarMesh;
   x: number;
@@ -45,31 +53,28 @@ interface Unit {
   arrived: boolean;
   crew: Walker[];
   leaving: number;
-  /** seconds left for the crew to get back in */
+  /** seconds left for the crew to get back in, and whether the car then drives off for good */
   boarding: number;
+  off: boolean;
   replan: number;
-}
-
-interface Stop {
-  items: { key: string; fine: number }[];
-  strike: boolean;
-  phase: 'chase' | 'approach' | 'talk' | 'done';
-  t: number;
-  still: number;
-  fled: number;
-  sx: number;
-  sz: number;
-  unit: Unit;
-  /** the last order shouted over the loudspeaker */
-  said: 'stop1' | 'stop2' | 'stop3' | null;
+  /** how sharply it is turning */
+  bend: number;
+  /** after a knock it stands for a moment */
+  stun: number;
+  /** has lost sight of him: slowly, looking left and right */
+  search: boolean;
+  /** the same car as something to run into */
+  body: AiCar;
 }
 
 const LOOKS = { police: POLICE_LOOK, ambulance: MEDIC_LOOK, fire: FIREMAN_LOOK };
 
 export class Services {
   units: Unit[] = [];
-  stop: Stop | null = null;
+  chase: Chase;
   private treating = false;
+  private boxes: Solid[] = [];
+  private wall: Push = { nx: 0, nz: 0, pen: 0 };
   private smoke: THREE.Sprite[] = [];
   private smokeMat: THREE.SpriteMaterial | null = null;
   private fireMat: THREE.SpriteMaterial | null = null;
@@ -77,17 +82,27 @@ export class Services {
   private siren: Kind | null = null;
   private sirenD = 150;
   private sirenV = 0;
-  private assaults = 0;
 
-  constructor(private g: Game) {}
+  constructor(private g: Game) { this.chase = new Chase(g, this); }
+
+  /** The player: his car, or himself on foot. */
+  get me(): { x: number; z: number; heading: number; v: number; foot: boolean } {
+    const f = this.g.foot, c = this.g.car;
+    return f?.active ? { x: f.x, z: f.z, heading: f.heading, v: f.pace, foot: true } : { x: c.x, z: c.z, heading: c.heading, v: Math.abs(c.v), foot: false };
+  }
+  pullOver(key: string, fine: number, strike: boolean, crash = false): void { this.chase.pullOver(key, fine, strike, crash); }
+  report(...a: Parameters<Chase['report']>): void { this.chase.report(...a); }
+  /** Stars and sirens. */
+  get hunted(): boolean { return this.chase.hunted; }
 
   // ---- cars with lights on the roof ----------------------------------------------------------
 
-  private spawn(kind: Kind, x: number, z: number, heading: number, path: { x: number; z: number }[] | null, stopAt = 9): Unit {
+  spawn(kind: Kind, x: number, z: number, heading: number, path: { x: number; z: number }[] | null, stopAt = 9): Unit {
     const s = SERVICE[kind];
     const mesh = buildCar(s.dims, s.look);
     this.g.world.scene.add(mesh.group);
-    const u: Unit = { kind, mesh, x, z, heading, v: 0, roll: 0, path, pi: 0, stopAt, arrived: false, crew: [], leaving: 0, boarding: 0, replan: 0 };
+    const u: Unit = { kind, mesh, x, z, heading, v: 0, roll: 0, path, pi: 0, stopAt, arrived: false, crew: [], leaving: 0, boarding: 0, off: false, replan: 0, bend: 0, stun: 0, search: false,
+      body: { mesh, len: s.dims.len, wid: s.dims.wid, mass: 1900, x, z, heading, v: 0, vx: 0, vz: 0, w: 0, loose: false, bus: true, hold: 0 } as unknown as AiCar };
     mesh.group.position.set(x, 0, z);
     mesh.group.rotation.y = heading;
     this.units.push(u);
@@ -96,9 +111,9 @@ export class Services {
   }
 
   /** A unit that comes by road from a few streets away. */
-  private dispatch(kind: Kind, side: number, stopAt = 9): Unit {
+  dispatch(kind: Kind, side: number, stopAt = 9): Unit {
     const g = this.g;
-    const c = g.car;
+    const c = this.me;
     // start at a crossing roughly 150 m off, in a different direction for each unit
     const ang = c.heading + side;
     const wx = c.x + Math.sin(ang) * 150, wz = c.z + Math.cos(ang) * 150;
@@ -176,17 +191,30 @@ export class Services {
   }
 
   /** The crew walks back and gets in, then the car drives off. */
-  private sendOff(u: Unit): void {
+  sendOff(u: Unit): void {
     u.path = this.wayOut(u);
     u.pi = 0;
-    u.boarding = 7;
-    for (const w of u.crew) { w.tx = u.x + Math.cos(u.heading) * 1.3; w.tz = u.z - Math.sin(u.heading) * 1.3; w.done = false; }
+    this.board(u, 7);
+    u.off = true;
   }
+  /** Everybody back into the car, within `sec` seconds. */
+  board(u: Unit, sec: number): void {
+    u.boarding = sec; u.off = false;
+    for (const w of u.crew) { w.after = null; w.speed = sec < 6 ? CHASE.copRun : 2.1; w.tx = u.x + Math.cos(u.heading) * 1.3; w.tz = u.z - Math.sin(u.heading) * 1.3; w.done = false; if (w.down <= 0) w.p.pose = 'idle'; }
+  }
+  /** No more siren than cars that need one. */
+  quiet(): void { if (this.siren && !this.units.some((u) => !u.leaving && !u.off)) { stopSiren(); this.siren = null; } }
 
   /** Puts a car that could not get through on the street behind the courier. */
-  private bring(u: Unit, back: number): void {
-    const g = this.g, c = g.car;
-    let p: Pt = { x: c.x - c.fx * back, z: c.z - c.fz * back };
+  bring(u: Unit, back: number): void {
+    const g = this.g, c = this.me;
+    let p: Pt = { x: c.x - Math.sin(c.heading) * back, z: c.z - Math.cos(c.heading) * back };
+    if (c.foot) {
+      // on foot there is no trail: the nearest piece of street will do
+      const n = g.city.nearestSeg(c.x, c.z), q = g.city.pose(n.seg, Math.max(4, Math.min(n.seg.len - 4, n.s + (n.s > n.seg.len / 2 ? -back : back))), { x: 0, z: 0, tx: 0, tz: 0 });
+      u.x = q.x; u.z = q.z; u.v = 0; u.heading = Math.atan2(c.x - q.x, c.z - q.z); u.arrived = true;
+      return;
+    }
     let near: Pt = c;
     for (let i = g.trail.length - 1; i >= 0; i--) {
       const q = g.trail[i], d = Math.hypot(q.x - c.x, q.z - c.z);
@@ -203,7 +231,7 @@ export class Services {
     u.arrived = true;
   }
 
-  private remove(u: Unit): void {
+  remove(u: Unit): void {
     this.g.world.scene.remove(u.mesh.group);
     for (const w of u.crew) this.g.world.scene.remove(w.p.group);
     const i = this.units.indexOf(u);
@@ -211,11 +239,11 @@ export class Services {
     if (!this.units.length && this.siren) { stopSiren(); this.siren = null; }
   }
 
-  private crew(u: Unit, n: number, tx: number, tz: number): void {
+  crew(u: Unit, n: number, tx: number, tz: number): void {
     for (let k = 0; k < n; k++) {
       const p = buildPerson(LOOKS[u.kind]);
       const lx = Math.cos(u.heading), lz = -Math.sin(u.heading); // the car's left
-      const w: Walker = { p, x: u.x + lx * (1.5 + k * 0.7), z: u.z + lz * (1.5 + k * 0.7), tx: tx + k * 0.8, tz: tz + k * 0.5, done: false };
+      const w: Walker = { p, x: u.x + lx * (1.5 + k * 0.7), z: u.z + lz * (1.5 + k * 0.7), tx: tx + k * 0.8, tz: tz + k * 0.5, done: false, speed: 2.1, after: null, down: 0, dodge: false };
       p.group.position.set(w.x, 0, w.z);
       this.g.world.scene.add(p.group);
       u.crew.push(w);
@@ -225,33 +253,38 @@ export class Services {
 
   private moveUnit(u: Unit, dt: number): void {
     const g = this.g;
-    const c = g.car;
-    const path = u.path ?? g.trail;
+    const c = this.me, hunt = u.kind === 'police' && this.chase.hunted && !u.off && !u.leaving;
+    if (c.foot && !u.path) u.path = [];
     const dCar = Math.hypot(c.x - u.x, c.z - u.z);
+    // back on his trail as soon as it is near: that is closer than any road on the map
+    if (hunt && u.path && !c.foot && c.v > 4 && dCar < 45 && u.replan > 0) for (let i = g.trail.length - 1; i > Math.max(0, g.trail.length - 30); i--) if (Math.hypot(g.trail[i].x - u.x, g.trail[i].z - u.z) < 7) { u.path = null; u.pi = i + 1; break; }
+    const path = u.path ?? g.trail;
     if (u.boarding > 0) {
       u.boarding -= dt;
       if (u.boarding <= 0 || u.crew.every((w) => w.done)) {
         u.boarding = 0;
-        for (const w of u.crew) w.p.group.visible = false;
         if (u.crew.length) sfx.door();
-        u.leaving = 11;
+        if (u.off) { for (const w of u.crew) w.p.group.visible = false; u.leaving = 11; } else { for (const w of u.crew) g.world.scene.remove(w.p.group); u.crew.length = 0; }
       }
     }
+    u.stun -= dt;
     // the courier drove on: follow
     if (u.path && !u.arrived && !u.leaving && dCar > u.stopAt) {
       const e = u.path[u.path.length - 1];
       u.replan -= dt;
-      if (u.replan <= 0 && (!e || Math.hypot(e.x - c.x, e.z - c.z) > 12)) {
+      if (u.replan <= 0 && (!e || Math.hypot(e.x - c.x, e.z - c.z) > (c.foot ? 7 : 12))) {
         u.replan = 1.5;
         const r = planRoute(g.city, u.x, u.z, u.heading, { x: c.x, z: c.z });
         if (r.pts.length > 2) { u.path = this.keepRight(r.pts); u.pi = Math.min(1, u.path.length - 1); }
       }
     }
     let want = 0;
-    if (u.boarding > 0) want = 0;
+    if (u.boarding > 0 || u.stun > 0 || (u.crew.length && !u.leaving)) want = 0;
     else if (u.leaving > 0) want = u.pi < path.length ? 14 : 0;
-    else if (dCar > u.stopAt + 0.5) want = Math.min(u.kind === 'police' ? 31 : 20, u.path ? 20 : Math.max(Math.abs(c.v) + 7, 15), Math.sqrt(2 * 6 * Math.max(0, dCar - u.stopAt)));
-    if (!u.path && u.pi >= path.length) want = Math.min(want, Math.abs(c.v));
+    else if (dCar > u.stopAt + 0.5) want = Math.min(hunt ? CHASE.top[this.chase.stars] : u.kind === 'police' ? 31 : 20, u.path ? 20 : Math.max(c.v + 7, 15), Math.sqrt(2 * 6 * Math.max(0, dCar - u.stopAt)));
+    // round a corner nobody goes flat out; and whoever has lost him looks about
+    if (hunt) { want = Math.min(want, 24 - 15 * Math.min(1, Math.abs(u.bend) * 2.2)); if (u.search) want = Math.min(want, 9.5); }
+    if (!u.path && u.pi >= path.length) want = Math.min(want, c.v);
     u.v += Math.max(-12 * dt, Math.min(5 * dt, want - u.v));
     if (u.v < 0.05) { u.v = 0; if (dCar <= u.stopAt + 2) u.arrived = true; }
     let step = u.v * dt, turn = 0;
@@ -268,161 +301,101 @@ export class Services {
       u.heading += hd * Math.min(1, dt * 7);
       if (d <= step) { u.x = p.x; u.z = p.z; step -= d; u.pi++; } else { u.x += (dx / d) * step; u.z += (dz / d) * step; step = 0; }
     }
-    u.mesh.group.position.set(u.x, 0, u.z);
+    u.bend += (turn - u.bend) * Math.min(1, dt * 6);
+    u.mesh.group.position.set(u.x, g.city.heightAt(u.x, u.z, CURB_H) * 0.6, u.z);
     u.mesh.group.rotation.y = u.heading;
     u.mesh.pose?.(Math.max(-0.5, Math.min(0.5, turn * 1.4)), u.roll, u.roll);
     const on = Math.floor(g.time * 5) % 2 === 0;
     if (u.mesh.barA) u.mesh.barA.visible = on;
     if (u.mesh.barB) u.mesh.barB.visible = !on;
     for (const w of u.crew) {
-      const dx = w.tx - w.x, dz = w.tz - w.z;
-      const d = Math.hypot(dx, dz);
       let sp = 0;
-      if (d > 0.15) { sp = 2.1; w.x += (dx / d) * sp * dt; w.z += (dz / d) * sp * dt; w.p.group.rotation.y = Math.atan2(dx, dz); } else if (!w.done) { w.done = true; w.p.group.rotation.y = Math.atan2(c.x - w.x, c.z - w.z); }
+      if (w.down > 0) {
+        w.down -= dt;
+        if (w.down <= 0) { w.p.pose = 'idle'; w.dodge = false; }
+      } else {
+        const to = w.after?.();
+        if (to) { w.tx = to.x; w.tz = to.z; }
+        const dx = w.tx - w.x, dz = w.tz - w.z, d = Math.hypot(dx, dz);
+        if (d > (to ? 0.3 : 0.15)) {
+          sp = w.speed;
+          w.done = false;
+          w.x += (dx / d) * sp * dt; w.z += (dz / d) * sp * dt;
+          w.p.group.rotation.y = Math.atan2(dx, dz);
+          if (to) for (const b of g.city.collidersNear(w.x, w.z, this.boxes)) if (pushOut(b, w.x, w.z, 0.32, this.wall)) { w.x += this.wall.nx * this.wall.pen; w.z += this.wall.nz * this.wall.pen; }
+        } else if (!w.done) { w.done = true; w.p.group.rotation.y = Math.atan2(c.x - w.x, c.z - w.z); }
+      }
       w.p.group.position.set(w.x, g.city.heightAt(w.x, w.z, CURB_H), w.z);
       animatePerson(w.p, dt, sp);
     }
   }
 
-  // ---- the traffic stop ----------------------------------------------------------------------
+  // ---- a patrol as something solid, and officers as people ----------------------------------------------
 
-  /** A patrol saw it: pull over, papers, protocol. */
-  pullOver(key: string, fine: number, strike: boolean, crash = false): void {
-    const g = this.g;
-    if (g.mode === 'over' || g.mode === 'menu') return;
-    if (this.stop && this.stop.phase !== 'done') {
-      this.stop.items.push({ key, fine });
-      this.stop.strike = this.stop.strike || strike;
-      return;
-    }
-    const c = g.car;
-    const tr = g.trail;
-    const i0 = Math.max(0, tr.length - 26);
-    const from = tr.length > 6 ? tr[i0] : { x: c.x - c.fx * 40, z: c.z - c.fz * 40 };
-    const u = this.spawn('police', from.x, from.z, c.heading, null, 8.5);
-    u.pi = i0 + 1;
-    this.stop = { items: [{ key, fine }], strike, phase: 'chase', t: crash ? 30 : 24, still: 0, fled: 0, sx: c.x, sz: c.z, unit: u, said: null };
-    toast(t('c.police.seen'), 'bad', 3000);
-  }
-
-  /** The courier hit somebody. Once is a protocol; twice is the end of the shift. */
-  assault(): void {
-    this.assaults++;
-    this.g.reliability(RELIABILITY.hit);
-    if (this.assaults >= 2) { this.g.gameOver('arrest'); return; }
-    this.g.pay(-FINES.assault, 'fines', true);
-    toast(t('c.police.assault', som(FINES.assault)), 'bad', 4200);
-    this.g.strike();
-  }
-
-  private updateStop(dt: number): void {
-    const s = this.stop!;
-    const g = this.g;
-    const c = g.car;
-    const u = s.unit;
-    if (s.phase === 'chase') {
-      const d = Math.hypot(c.x - u.x, c.z - u.z);
-      if (g.mode === 'drive' && c.kmh < 3) s.still += dt; else s.still = 0;
-      if (g.mode === 'foot') s.still += dt;
-      // a driver who has stopped is obeying: the clock runs only while the car moves
-      if (s.still <= 0) s.t -= dt;
-      const order = s.t < 8 ? 'stop3' : s.t < 16 ? 'stop2' : 'stop1';
-      if (order !== s.said && (s.still <= 0 || !s.said)) { s.said = order; police(order); }
-      g.hud.setAlert(t('c.police.pull', Math.max(0, Math.ceil(s.t)), t('c.vp.' + s.said)), 'police');
-      // the patrol is normally right behind; if it is held up, it still finds a stopped car
-      if (s.still > 0.9 && (d < 45 || s.still > 2.5)) {
-        s.phase = 'approach';
-        s.t = 7;
-        if (g.mode === 'drive') { g.setMode('scene'); c.v = 0; }
-        g.hud.setAlert(t('c.police.wait'), 'police');
-        return;
-      }
-      if (s.t <= 0 || Math.hypot(c.x - s.sx, c.z - s.sz) > 340) {
-        s.fled++;
-        s.items.push({ key: 'c.v.flee', fine: FINES.fleeing });
-        if (s.fled >= 2) { g.hud.setAlert(null); g.gameOver('arrest'); return; }
-        g.strike();
-        toast(t('c.police.flee'), 'bad', 3800);
-        s.t = 18;
-        s.sx = c.x; s.sz = c.z;
-      }
-    } else if (s.phase === 'approach') {
-      s.t -= dt;
-      if ((u.arrived || s.t <= 0) && !u.crew.length) {
-        if (!u.arrived) this.bring(u, 9);
-        this.crew(u, 1, c.x + c.fz * 1.5, c.z - c.fx * 1.5);
-        s.t = 5;
-      }
-      if (u.crew.length && (u.crew[0].done || s.t <= 0)) { s.phase = 'talk'; void this.protocol(); }
+  /** Everything with a blue light, as cars the player can run into. */
+  bodies(out: AiCar[]): void {
+    for (const u of this.units) {
+      if (u.leaving || u.off) continue;
+      const b = u.body;
+      b.x = u.x; b.z = u.z; b.heading = u.heading; b.v = u.v;
+      out.push(b);
     }
   }
+  unitOf(c: AiCar): Unit | null { return this.units.find((u) => u.body === c) ?? null; }
+  /** The player's car ran into it: it gives way as much as a car does. */
+  shoved(u: Unit, impact: number): void {
+    const b = u.body, d = Math.hypot(b.x - u.x, b.z - u.z);
+    if (d > 0 && d < 1.2 && !this.g.city.collidersNear(b.x, b.z, this.boxes).some((q) => insideSolid(q, b.x, b.z, 0.9))) { u.x = b.x; u.z = b.z; }
+    u.v *= 0.3;
+    if (u.kind === 'police') this.chase.rammed(u, impact);
+  }
 
-  private async protocol(): Promise<void> {
-    const s = this.stop!;
-    const g = this.g;
-    const total = s.items.reduce((a, b) => a + b.fine, 0);
-    const w = s.unit.crew[0];
-    const words: PoliceLine[] = ['hello', 'papers'];
-    if (s.items.some((it) => it.key === 'c.v.red')) words.push('red');
-    if (s.items.some((it) => it.key.startsWith('c.v.speed'))) words.push('speed');
-    police(...words);
-    if (w) w.p.pose = 'wave';
-    const list = h('div', { class: 'proto' },
-      h('p', { class: 'proto-say' }, words.map((l) => t('c.vp.' + l)).join(' ')),
-      h('p', { class: 'sheet-text' }, t('c.police.intro')),
-      h('ul', { class: 'proto-list' }, s.items.map((it) => h('li', null, h('span', null, t(it.key)), h('b', null, som(it.fine))))),
-      h('div', { class: 'proto-total' }, h('span', null, t('c.police.total')), h('b', null, som(total))),
-      s.strike ? h('p', { class: 'proto-strike' }, t('c.police.strike')) : null,
-    );
-    const r = await g.choose(t('c.police.title'), list, [
-      { label: t('c.police.sorry'), cls: 'btn btn-primary' },
-      { label: t('c.police.argue'), cls: 'btn' },
-    ]);
-    hush();
-    if (w) w.p.pose = 'idle';
-    g.pay(-total, 'fines', true);
-    toast(t('c.fine', som(total)), 'bad', 3200);
-    g.reliability(RELIABILITY.violation);
-    if (r === 1) {
-      g.addTime(25);
-      toast(t('c.police.argued'), 'info', 4200);
-    } else if (w) { g.hud.bubble(w.x, 2.3, w.z, t('c.vp.bye'), 2600); police('bye'); }
-    if (s.strike) g.strike();
-    s.phase = 'done';
-    g.hud.setAlert(null);
-    if (g.mode === 'scene') g.setMode('drive');
-    this.sendOff(s.unit);
-    if (this.siren) { stopSiren(); this.siren = null; }
+  /** Officers standing about, for whoever wants to throw something. */
+  crewSpots(): Walker[] { return this.units.filter((u) => u.kind === 'police' && !u.leaving).flatMap((u) => u.crew.filter((w) => w.down <= 0)); }
+  /** Was there an officer in front of the fist? */
+  cuff(x: number, z: number, heading: number, reach: number): boolean {
+    for (const w of this.crewSpots()) {
+      const dx = w.x - x, dz = w.z - z, d = Math.hypot(dx, dz);
+      if (d > reach || dx * Math.sin(heading) + dz * Math.cos(heading) < d * 0.4) continue;
+      this.chase.cuffed(w, 0.6);
+      return true;
+    }
+    return false;
   }
 
   // ---- ambulance and fire --------------------------------------------------------------------
 
-  /** A hard knock: the ambulance comes, checks the driver, and the clinic sends a bill. */
+  /** A hard knock: the ambulance comes, has a look at the driver, and the clinic sends a bill. He may also say no, or be gone. */
   treat(): void {
     if (this.treating || this.g.mode === 'over') return;
     this.treating = true;
-    const g = this.g;
-    g.brakeFor(4);
+    const g = this.g, at = this.me;
     toast(t('c.amb.called'), 'bad', 3600);
     const u = this.dispatch('ambulance', 2.4, 10);
     // game time, not wall-clock time: nothing happens while another dialog is open
     void (async () => {
+      const on = (): boolean => g.mode === 'drive' || g.mode === 'foot';
+      const stands = (): boolean => { const m = this.me; return m.v < 1.2; };
+      const gone = (): boolean => { const m = this.me; return Math.hypot(m.x - at.x, m.z - at.z) > CHASE.noThanks; };
+      const no = (): void => { toast(t('c.amb.no'), 'info', 3600); this.sendOff(u); this.quiet(); this.treating = false; };
       let waited = 0;
-      while (!u.arrived && waited < 16) { await g.wait(0.25); waited += 0.25; }
+      while (!(u.arrived && stands()) && waited < 22 && !gone()) { await g.wait(0.25); waited += 0.25; }
       // the traffic police finish with the driver first
-      while (this.busy() && waited < 60) { await g.wait(0.5); waited += 0.5; }
+      while (this.chase.on && !gone()) await g.wait(0.5);
       if (g.mode === 'over' || g.mode === 'menu') { this.treating = false; return; }
-      if (!u.arrived || Math.hypot(u.x - g.car.x, u.z - g.car.z) > 20) this.bring(u, 11);
-      this.crew(u, 2, g.car.x + g.car.fz * 1.5, g.car.z - g.car.fx * 1.5);
-      const driving = g.mode === 'drive';
-      if (driving) { g.setMode('scene'); g.car.v = 0; }
-      await g.wait(1.8);
-      await g.choose(t('c.amb.title'), t('c.amb.text', som(PRICES.hospital)), [{ label: t('ui.ok'), cls: 'btn btn-primary' }]);
-      g.pay(-PRICES.hospital, 'other');
-      g.health = 85;
-      g.addTime(40);
-      if (g.mode === 'scene') g.setMode('drive');
+      if (gone() || !on()) { no(); return; }
+      if (!u.arrived || Math.hypot(u.x - this.me.x, u.z - this.me.z) > 20) this.bring(u, 11);
+      const c = g.car, m = this.me;
+      this.crew(u, 2, m.foot ? m.x + 1 : c.x + c.fz * 1.5, m.foot ? m.z : c.z - c.fx * 1.5);
+      for (let k = 0; k < 24 && !u.crew.every((w) => w.done) && !gone(); k++) await g.wait(0.25);
+      if (gone() || !on() || !stands()) { no(); return; }
+      const foot = g.foot.active;
+      if (foot) g.foot.hold(true); else { g.setMode('scene'); c.v = 0; }
+      const r = await g.choose(t('c.amb.title'), t('c.amb.ask', som(PRICES.hospital)), [{ label: t('c.amb.yes'), cls: 'btn btn-primary' }, { label: t('c.amb.nope'), cls: 'btn' }]);
+      if (r === 0) { g.pay(-PRICES.hospital, 'other'); g.health = 100; g.addTime(40); toast(t('c.amb.done'), 'good', 3400); }
+      if (foot) g.foot.hold(false); else if (g.mode === 'scene') g.setMode('drive');
       this.sendOff(u);
+      this.quiet();
       this.treating = false;
     })();
   }
@@ -431,7 +404,7 @@ export class Services {
   sceneFor(cause: Cause): void {
     const g = this.g;
     g.hud.setAlert(null);
-    if (this.stop) { this.stop.phase = 'done'; this.stop.unit.stopAt = 8; }
+    this.chase.clear();
     const c = g.car;
     const send = (kind: Kind, side: number, crew: number, stopAt: number) => {
       const u = this.dispatch(kind, side, stopAt);
@@ -446,6 +419,14 @@ export class Services {
     else if (cause === 'injured' || cause === 'asleep') { send('ambulance', 0.8, 2, 10); send('police', -2.2, 1, 12); }
     else if (cause === 'wreck') { this.burn(); send('fire', 2.6, 2, 12); send('police', -1.2, 1, 14); }
     else if (!this.units.some((u) => u.kind === 'police')) send('police', 3.0, 1, 9);
+  }
+
+  /** What is seen only now and then: a fire engine, a cloud. Drawn once before the first drive, or the card would first have to learn how in the middle of it. */
+  rare(): THREE.Object3D {
+    const o = new THREE.Group();
+    for (const k of ['fire', 'ambulance', 'police'] as const) { const s = SERVICE[k], m = buildCar(s.dims, s.look); m.group.position.x = k === 'fire' ? 4 : k === 'police' ? -4 : 0; o.add(m.group); }
+    o.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: blobTexture(), color: 0x2a2a2a, transparent: true, opacity: 0.02, depthWrite: false })));
+    return o;
   }
 
   private burn(): void {
@@ -466,16 +447,17 @@ export class Services {
 
   update(dt: number): void {
     const g = this.g;
-    if (this.stop && this.stop.phase !== 'done' && this.stop.phase !== 'talk') this.updateStop(dt);
+    this.chase.update(dt);
+    const me = this.me;
     let near = 999, loud: Unit | null = null;
     for (let i = this.units.length - 1; i >= 0; i--) {
       const u = this.units[i];
       this.moveUnit(u, dt);
-      const du = Math.hypot(u.x - g.car.x, u.z - g.car.z);
+      const du = Math.hypot(u.x - me.x, u.z - me.z);
       if (du < near) { near = du; loud = u; }
       if (u.leaving > 0) {
         u.leaving -= dt;
-        if (u.leaving <= 0) { if (this.stop && this.stop.unit === u) this.stop = null; this.remove(u); }
+        if (u.leaving <= 0) this.remove(u);
       }
     }
     if (this.siren) {
@@ -511,16 +493,15 @@ export class Services {
     for (const u of this.units) if (u.v < 3) out.push({ x: u.x, z: u.z, r: 2.2, still: u.v < 0.3 });
   }
 
-  /** Being chased or talked to right now. */
+  /** Followed, chased or talked to right now. */
   busy(): boolean {
-    return !!this.stop && this.stop.phase !== 'done';
+    return this.chase.on;
   }
 
   clear(): void {
     for (const u of [...this.units]) this.remove(u);
-    this.stop = null;
+    this.chase.clear();
     this.treating = false;
-    this.assaults = 0;
     for (const s of this.smoke) this.g.world.scene.remove(s);
     this.smoke.length = 0;
     this.smokeMat?.dispose();

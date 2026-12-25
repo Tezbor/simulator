@@ -685,6 +685,14 @@ export class Traffic {
     }
   }
 
+  /** Somebody put a foot or a stone into it, at a point of the world. */
+  dent(c: AiCar, x: number, z: number, k: number): void {
+    const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz) || 1;
+    this.dentAt(c, x, z, dx / d, dz / d, k);
+  }
+  /** This one hoots back. */
+  answer(c: AiCar): void { this.honked = true; this.honkPitch = c.pitch; this.honkAt.x = c.x; this.honkAt.z = c.z; }
+
   /** What the other driver has to say about it. */
   scold(c: AiCar, say: (x: number, z: number, key: string) => void): void { say(c.x, c.z, 'c.hit.' + (1 + Math.floor(this.rnd() * 8))); }
 

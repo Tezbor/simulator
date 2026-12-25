@@ -231,10 +231,10 @@ function chord(c: AudioContext, out: AudioNode, fs: number[], vol: number, dur: 
 
 const made = new Map<string, AudioBuffer>();
 /** Recorded once in memory: bent metal, a deep thud, glass that rains down afterwards. `kind` 0 light, 1 hard, 2 wreck. */
-function crashBuffer(c: AudioContext, kind: number, take: number): AudioBuffer {
+function crashBuffer(rate: number, kind: number, take: number): AudioBuffer {
   const key = kind + '/' + take, old = made.get(key);
   if (old) return old;
-  const R = c.sampleRate, len = Math.round(R * [0.6, 1.3, 2.1][kind]), b = c.createBuffer(2, len, R), k = [0.55, 0.85, 1][kind];
+  const R = rate, len = Math.round(R * [0.6, 1.3, 2.1][kind]), b = new AudioBuffer({ length: len, numberOfChannels: 2, sampleRate: R }), k = [0.55, 0.85, 1][kind];
   let seed = 977 * (take + 1) + kind * 131;
   const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   for (let ch = 0; ch < 2; ch++) {
@@ -269,12 +269,26 @@ function crashBuffer(c: AudioContext, kind: number, take: number): AudioBuffer {
   return b;
 }
 
+/** Works them all out ahead, one at a time: in the middle of a crash each would hold up the picture. */
+export async function prepareCrashes(): Promise<void> {
+  if (typeof AudioBuffer === 'undefined') return;
+  for (let take = 0; take < 3; take++) for (let kind = 0; kind < 3; kind++) {
+    if (made.has(kind + '/' + take)) continue;
+    await new Promise((r) => setTimeout(r, 40));
+    crashBuffer(RATE, kind, take);
+  }
+}
+/** half the usual rate is enough for bent metal, and is ready in half the time */
+const RATE = 32000;
+
 /** `hard` 0–1. */
 export function crashSound(hard: number, pan = 0): void {
   const a = audioOut();
   if (!a) return;
   const kind = hard > 0.72 ? 2 : hard > 0.28 ? 1 : 0, s = a.ctx.createBufferSource(), g = a.ctx.createGain(), p = a.ctx.createStereoPanner();
-  s.buffer = crashBuffer(a.ctx, kind, Math.floor(Math.random() * 3));
+  // one that is ready, whatever the dice say
+  const take = Math.floor(Math.random() * 3), ready = [take, 0, 1, 2].find((k) => made.has(kind + '/' + k));
+  s.buffer = crashBuffer(RATE, kind, ready ?? take);
   s.playbackRate.value = 0.92 + Math.random() * 0.18;
   g.gain.value = 0.45 + 0.95 * Math.min(1, hard);
   p.pan.value = Math.max(-0.8, Math.min(0.8, pan));

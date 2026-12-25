@@ -1,0 +1,35 @@
+// One loudspeaker for the street: the courier, the people he meets and the drivers he annoys take turns.
+import { t } from '../shared/i18n';
+import { lineOf, voice } from '../talk/talk';
+import type { Person } from '../engine/people';
+import type { Game } from './game';
+
+/** Whoever says it. The words follow him when he moves. */
+export interface Speaker { x: number; z: number; y?: number; p?: Person | null }
+
+export class Mouth {
+  private till = 0;
+  private n = 0;
+
+  constructor(private g: Game) {}
+
+  /** Somebody is talking, or a scene has the word. */
+  get busy(): boolean { return this.shut || this.g.time < this.till; }
+  private get shut(): boolean { const g = this.g; return g.street.talks || g.calls.on || g.blocking > 0 || g.mode === 'stage' || g.mode === 'menu' || g.mode === 'over'; }
+
+  /** A recorded line, with its words over the head. `now` cuts off whoever is talking. False if there was no room for it. */
+  say(id: string, who: Speaker, cls = '', now = false): boolean {
+    const g = this.g;
+    if (this.shut || (!now && g.time < this.till)) return false;
+    const cam = g.world.camera.position, d = Math.hypot(who.x - cam.x, who.z - cam.z), mine = ++this.n;
+    g.hud.bubble(who.x, 2.3, who.z, lineOf(id), 3300, cls, who);
+    this.till = g.time + 2.4;
+    void voice(id, { volume: Math.max(0.35, 1.08 - d / 50), p: who.p }).then((s) => { if (mine === this.n) this.till = g.time + s + 0.15; });
+    return true;
+  }
+
+  /** Only the words. */
+  text(key: string, who: Speaker, cls = ''): void { this.g.hud.bubble(who.x, 2.3, who.z, t(key), 2700, cls, who); }
+
+  clear(): void { this.till = 0; this.n++; }
+}

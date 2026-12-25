@@ -34,6 +34,11 @@ export interface CourierSave {
   daily: DayCount & { date: string; paid: string[]; bonus: boolean };
   /** counters over all shifts, behind the medals */
   life: { km: number; onTime: number; signals: number; clean: number; calmed: number; goalDays: number; earned: number; sticker: number };
+  /** how often the player has been on foot: the first times come with a word about the keys */
+  walks: number;
+  /** the number on the car, and all he owns */
+  plate: string;
+  plates: string[];
   /** the sights of Tashkent the courier has found */
   sights: string[];
   /** home, months and debts */
@@ -140,6 +145,9 @@ function freshCourier(money = 150_000): CourierSave {
     kind: 0,
     daily: { date: '', paid: [], bonus: false, delivered: 0, onTime: 0, earned: 0, signals: 0, kind: 0, family: 0, km: 0, clean: 0, sight: 0 },
     life: { km: 0, onTime: 0, signals: 0, clean: 0, calmed: 0, goalDays: 0, earned: 0, sticker: 0 },
+    walks: 0,
+    plate: '01 K 482 HB',
+    plates: ['01 K 482 HB'],
     sights: [],
     home: freshLife(),
   };

@@ -5,7 +5,7 @@ import { h, vibrate } from '../shared/dom';
 import { som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { audioOut, sfx, speak, startCar, stopEngine, stopSiren } from '../shared/audio';
-import { StreetSound, crashSound, hornSound, kerbSound, type CarSound, type CarState } from '../shared/carsound';
+import { StreetSound, crashSound, hornSound, kerbSound, prepareCrashes, type CarSound, type CarState } from '../shared/carsound';
 import { ask, sheet, toast, type Sheet, type SheetOpts } from '../shared/ui';
 import { getLang } from '../shared/i18n';
 import { buildCar, type CarMesh } from '../engine/cars';
@@ -24,6 +24,8 @@ import { planRoute, type NavTarget, type Route } from './nav';
 import { Traffic, type AiCar, type Obstacle } from './traffic';
 import { Peds, type Ped } from './peds';
 import { Services } from './services';
+import { Brawl } from './brawl';
+import { Mouth } from './mouth';
 import type { Place } from '../life/actors';
 import type { HomeId } from '../life/data';
 import { ROOMS, type SetId } from '../life/rooms';
@@ -39,6 +41,7 @@ import { Foot } from './onfoot';
 import { Garage } from './garage';
 import { Progress, dayKey, type Sight } from './progress';
 import './strings';
+import './strings.free';
 
 export type Mode = 'menu' | 'drive' | 'foot' | 'scene' | 'stage' | 'call' | 'over';
 export type Cause = 'pedestrian' | 'wreck' | 'injured' | 'licence' | 'arrest' | 'asleep';
@@ -114,6 +117,10 @@ export class Game {
   traffic: Traffic;
   peds: Peds;
   services: Services;
+  /** fists, feet and things that fly */
+  brawl: Brawl;
+  /** who has the word in the street */
+  mouth: Mouth;
   street: Street;
   calls: Calls;
   /** a room that is shown in place of the city */
@@ -251,7 +258,10 @@ export class Game {
     this.world.scene.add(this.beacon, this.ring);
 
     this.hud = new Hud(this.el, this.city, { menu: () => this.askLeave(), phone: () => this.jobs.openPhone(), map: () => this.jobs.openPhone('places'), view: () => this.nextView(), signal: (side) => this.signal(side) });
-    this.input = new Input(this.el, { onKey: (k) => this.key(k), labels: { gas: t('c.gas'), brake: t('c.brake') }, hand: t('c.hand') });
+    this.input = new Input(this.el, {
+      onKey: (k) => this.key(k), labels: { gas: t('c.gas'), brake: t('c.brake') }, hand: t('c.hand'),
+      onTap: (k) => this.brawl.tap(k), taps: { jump: t('c.tap.jump'), hit: t('c.tap.hit'), grab: t('c.tap.grab'), throw: t('c.tap.throw'), shout: t('c.tap.shout') },
+    });
 
     const home = this.city.home;
     this.setCar(save().courier.car);
@@ -271,6 +281,8 @@ export class Game {
     this.place = { scene: this.world.scene, camera: this.world.camera, ground: (x, z) => this.city.heightAt(x, z, CURB_H), zoom: (k) => this.world.zoom(k) };
     this.street = new Street(this);
     this.calls = new Calls(this);
+    this.mouth = new Mouth(this);
+    this.brawl = new Brawl(this);
     for (const l of this.city.landmarks) {
       this.sights.push({ id: l.id, x: l.x, z: l.z, get name() { return tr(l.name); } });
     }
@@ -291,8 +303,10 @@ export class Game {
   }
   /** Draws the city once in every direction and the telephone's rooms, so that the first drive has nothing left to build. */
   private async rehearse(): Promise<void> {
-    const w = this.world, cam = w.camera, c = this.car, gl = w.renderer.getContext(), tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0)), px = new Uint8Array(4);
+    const w = this.world, cam = w.camera, c = this.car, gl = w.renderer.getContext(), tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0)), px = new Uint8Array(4), rare = this.services.rare();
     this.traffic.hideNear(0, 0, 0);
+    rare.position.set(c.x + c.fx * 14, 0, c.z + c.fz * 14);
+    w.scene.add(rare);
     for (let i = 0; i < 4 && !this.gone; i++) {
       const a = c.heading + (i * Math.PI) / 2;
       cam.position.set(c.x - Math.sin(a) * 7, 3.2, c.z - Math.cos(a) * 7);
@@ -302,7 +316,9 @@ export class Game {
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
       await tick();
     }
+    w.scene.remove(rare);
     if (!this.gone) { this.calls.line.prepare(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+    void prepareCrashes();
   }
   /** the shaders are ready and the first picture can be drawn */
   warm: Promise<void>;
@@ -404,6 +420,8 @@ export class Game {
     this.prog.check();
     this.waits.length = 0;
     this.foot.leave(true);
+    this.brawl.clear();
+    this.mouth.clear();
     this.street.clear();
     this.calls.clear();
     this.jobs.onShiftEnd();
@@ -424,6 +442,8 @@ export class Game {
     this.over = cause;
     this.waits.length = 0;
     this.foot.leave(true);
+    this.brawl.clear();
+    this.mouth.clear();
     this.street.clear();
     this.calls.clear();
     this.jobs.onShiftEnd();
@@ -591,6 +611,31 @@ export class Game {
     this.fx.classList.remove('fx-flash', 'fx-hit', 'fx-shake');
     void this.fx.offsetWidth;
     this.fx.classList.add('fx-' + cls);
+  }
+
+  /** The picture shakes. */
+  jar(k: number): void { this.shake = Math.max(this.shake, Math.min(1, k)); }
+  /** How far it is off just now. */
+  jolt(dt: number): { x: number; y: number } {
+    this.shake = Math.max(0, this.shake - dt * 1.9);
+    const q = this.shake * this.shake, T = this.time * 37;
+    this.off.x = Math.sin(T) * q * 0.3; this.off.y = Math.sin(T * 1.31 + 1) * q * 0.24;
+    return this.off;
+  }
+  private off = { x: 0, y: 0 };
+
+  /** Pain. On foot he passes out in the end, and wakes up next to his car. */
+  hurt(n: number): void {
+    this.health = Math.max(0, this.health - n);
+    if (save().settings.vibrate) vibrate(40 + n * 4);
+    if (this.health <= 0 && this.foot.active) void this.foot.faint();
+  }
+
+  /** Somebody kicks the player's own car, or stands on it. */
+  dentMine(x: number, z: number, k: number): void {
+    const c = this.car, dx = x - c.x, dz = z - c.z, lx = dx * c.fz - dz * c.fx, lz = dx * c.fx + dz * c.fz, side = Math.abs(lx) / c.spec.wid > Math.abs(lz) / c.spec.len;
+    this.carMesh.dent?.(lx, 0.6, lz, side ? -Math.sign(lx) : 0, side ? 0 : -Math.sign(lz), Math.min(1, k));
+    this.damage = Math.min(99, this.damage + k * 2);
   }
 
   /** A dark moment: what happens behind the door stays behind the door. */
@@ -819,6 +864,7 @@ export class Game {
     const dt = Math.min(0.05, Math.max(0.001, real));
     this.last = now;
     this.world.pace.tick(real);
+    this.fume.room = this.world.pace.room;
     this.step(dt);
     this.draw();
   }
@@ -915,7 +961,10 @@ export class Game {
       this.services.update(dt);
       this.street.update(dt);
       this.calls.update(dt);
+      this.brawl.update(dt);
       this.jobs.update(dt);
+      if (this.mode !== 'over' && this.health < 100) this.health = Math.min(100, this.health + dt * 0.3);
+      this.hud.setHealth(this.health);
       this.lead?.tick?.(dt);
       this.places.update(dt);
       if (this.camScene) this.camScene(dt);
@@ -1002,6 +1051,7 @@ export class Game {
     const boxes = this.mesh.posts(c.x, c.z, this.city.collidersNear(c.x, c.z, this.boxes));
     const hb = c.hitBoxes(boxes);
     this.yards.bodies(this.yardCars);
+    this.brawl.things.run(c.x, c.z, c.wx, c.wz, this.spec.wid * 0.62);
     const hc = this.traffic.collide(c, this.yardCars);
     const b = this.city.bounds;
     if (c.x < b.x0 || c.x > b.x1 || c.z < b.z0 || c.z > b.z1) {
@@ -1098,9 +1148,7 @@ export class Game {
   private camDrive(dt: number): void {
     const c = this.car, cam = this.world.camera, portrait = cam.aspect < 1, sp = Math.hypot(c.v, c.vy);
     this.camKmh += (c.kmh - this.camKmh) * Math.min(1, dt * 2.2);
-    this.shake = Math.max(0, this.shake - dt * 1.9);
-    const q = this.shake * this.shake, T = this.time * 37;
-    const jx = Math.sin(T) * q * 0.3, jy = Math.sin(T * 1.31 + 1) * q * 0.24;
+    const { x: jx, y: jy } = this.jolt(dt);
     this.world.zoom(1 - Math.min(0.13, this.camKmh * 0.0013));
     if (this.camView === 2 && this.mode === 'drive') {
       this.camYaw = c.heading;
@@ -1244,6 +1292,7 @@ export class Game {
     stopEngine();
     stopSiren();
     this.garage.dispose();
+    this.brawl.dispose();
     this.street.dispose();
     this.calls.dispose();
     this.stage?.close(this.world.scene);

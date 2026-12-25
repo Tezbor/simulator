@@ -100,6 +100,8 @@ export class Street {
 
   /** Somebody talks, sits in the car or is in a hurry: no time for offers. */
   get busy(): boolean { return this.scene || !!this.rush || !!this.post || this.fare?.phase === 'riding'; }
+  /** Somebody has the word. */
+  get talks(): boolean { return this.scene || this.small.on || !!this.big?.on; }
   /** Off the way for a private reason, or on the way back from it: the working day hardly moves on. */
   get aside(): boolean {
     const g = this.g;

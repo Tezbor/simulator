@@ -145,7 +145,20 @@ export const sfx = {
     tone(96, 0.16, 'triangle', 0.55, 0.012, 46);
     noise(0.1, 0.12, 900, 1.5, 0.05, 'bandpass');
   },
-  step: () => noise(0.04, 0.06, 700, 1),
+  step: (k = 1) => noise(0.04, 0.06 * k, 700, 1),
+  /** off the ground, and back on it */
+  jump: () => { noise(0.12, 0.07, 1100, 0.7, 0, 'bandpass'); tone(150, 0.09, 'sine', 0.07, 0, 240); },
+  land: (k = 1) => { noise(0.09, 0.12 + 0.3 * k, 420, 0.9); tone(84, 0.1, 'sine', 0.16 + 0.3 * k, 0, 46); },
+  /** a shoe on a car roof */
+  tin: (k = 1) => { noise(0.09, 0.5 * k, 900, 2.2, 0, 'bandpass'); tone(172, 0.16, 'triangle', 0.32 * k, 0, 118); tone(96, 0.12, 'sine', 0.3 * k, 0.01, 60); },
+  /** a fist that misses, and one that does not */
+  swing: () => noise(0.13, 0.13, 1500, 0.9, 0, 'bandpass'),
+  slap: () => { noise(0.05, 0.6, 1900, 0.9, 0, 'bandpass'); noise(0.09, 0.3, 700, 0.8, 0.01); },
+  /** a full, wet sound */
+  splat: (k = 1) => { noise(0.16, 0.55 * k, 620, 0.7); noise(0.28, 0.24 * k, 1700, 1.1, 0.02, 'bandpass'); tone(118, 0.13, 'sine', 0.35 * k, 0, 52); },
+  /** a football */
+  ball: (k = 1) => { tone(196, 0.13, 'sine', 0.42 * k, 0, 98); noise(0.05, 0.2 * k, 1100, 1); },
+  clack: (k = 1) => { noise(0.035, 0.3 * k, 2300, 1.6, 0, 'bandpass'); tone(620, 0.05, 'triangle', 0.1 * k, 0, 410); },
   punch: () => {
     noise(0.1, 0.4, 420, 1);
     tone(120, 0.1, 'sine', 0.3, 0, 60);

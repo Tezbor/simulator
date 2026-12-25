@@ -58,8 +58,8 @@
   position: absolute;
   left: 0;
   bottom: 0;
-  width: 55%;
-  height: 46%;
+  width: 52%;
+  height: 44%;
   pointer-events: none;
   touch-action: none;
 }
@@ -95,9 +95,35 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
+/* the rim of the stick lights up when he runs */
+.stick.run .stick-base { border-color: #ffd23f; box-shadow: 0 0 0 5px rgba(255, 210, 63, 0.28); }
+.stick-run { position: absolute; left: -17px; top: -100px; width: 34px; height: 34px; color: #ffd23f; opacity: 0; transition: opacity 0.12s; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6)); }
+.stick-run svg { width: 100%; height: 100%; display: block; }
+.stick.run .stick-run { opacity: 1; }
+
+/* ---- the right thumb of somebody on foot: the biggest button lies where the thumb rests ---- */
+.tap-pads { position: absolute; right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); width: 188px; height: 196px; pointer-events: none; display: none; }
+.controls[data-mode='foot'] .tap-pads { display: block; }
+.tap { position: absolute; border-radius: 50%; pointer-events: auto; align-content: center; gap: 1px; letter-spacing: 0; }
+.tap .ctl-ico { width: 30px; height: 30px; }
+.tap small { font: 750 10px/1.1 'Montserrat Variable', Montserrat, system-ui, sans-serif; white-space: nowrap; }
+.tap-jump { right: 14px; bottom: 20px; width: 80px; height: 80px; border-color: rgba(110, 230, 140, 0.9); }
+.tap-jump .ctl-ico { width: 38px; height: 38px; }
+.tap-hit { right: 104px; bottom: 14px; width: 66px; height: 66px; border-color: rgba(255, 120, 110, 0.9); }
+.tap-grab { right: 20px; bottom: 112px; width: 66px; height: 66px; border-color: rgba(120, 190, 255, 0.9); }
+.tap-shout { right: 104px; bottom: 92px; width: 58px; height: 58px; }
+.tap-shout .ctl-ico { width: 25px; height: 25px; }
+.tap-jump.on { background: rgba(60, 200, 100, 0.5); }
+.tap-hit.on { background: rgba(230, 70, 60, 0.5); }
+.tap-grab.on { background: rgba(60, 140, 240, 0.5); }
+.tap-grab.off { opacity: 0.38; }
+.tap-grab.hot { background: rgba(40, 120, 230, 0.62); animation: tap-hot 1s ease-in-out infinite; }
+@keyframes tap-hot { 50% { transform: scale(1.08); } }
+
 /* A mouse and keyboard need no pedals on screen. */
 @media (hover: hover) and (pointer: fine) {
   .ctl-pads, .stick { opacity: 0.0; pointer-events: none; }
+  .controls[data-mode='foot'] .tap-pads { display: none; }
   .controls .ctl-group { pointer-events: none; }
   .controls[data-mode='foot'] .stick-zone { pointer-events: none; }
 }
@@ -107,4 +133,9 @@
   .ctl-brake { height: 72px; }
   .with-hand .ctl-brake { height: 48px; }
   .ctl-hand { height: 42px; }
+  .tap-pads { height: 166px; }
+  .tap-jump { width: 70px; height: 70px; bottom: 12px; }
+  .tap-hit { right: 92px; bottom: 10px; width: 60px; height: 60px; }
+  .tap-grab { bottom: 90px; width: 60px; height: 60px; }
+  .tap-shout { right: 90px; bottom: 80px; width: 52px; height: 52px; }
 }

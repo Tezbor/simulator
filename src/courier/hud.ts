@@ -22,6 +22,7 @@ const IC = {
   fuel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M6.5 7h5v4h-5zM14 9h2.5a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 0 3 0V8l-2.5-2.5"/></svg>',
   car: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L3 18l3 3 6.5-6.5a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>',
   cup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.500 15.400 12 20 12 20z"/></svg>',
   star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>',
   left: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 28V15a4 4 0 0 0-4-4H7M13 4l-7 7 7 7"/></svg>',
   straight: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 28V5M8 12l8-8 8 8"/></svg>',
@@ -39,6 +40,9 @@ interface Bubble {
   el: HTMLElement;
   pos: THREE.Vector3;
   until: number;
+  /** whoever says it: the words go where he goes */
+  on: { x: number; z: number; y?: number } | null;
+  h: number;
 }
 
 export class Hud {
@@ -76,6 +80,9 @@ export class Hud {
   private oz = 0;
   private miniT = 0;
   private hint = h('div', { class: 'hud-hint hidden' });
+  private tip = h('div', { class: 'hud-tip hidden' });
+  private stars = h('div', { class: 'hud-stars hidden' });
+  private starKey = '';
   private actions: Action[] = [];
   /** time left on the job, shown at the end of the turn prompt */
   timer = '';
@@ -112,16 +119,17 @@ export class Hud {
         h('span', { class: 'grow' }),
         h('button', { type: 'button', class: 'icon-btn hud-btn hud-phone', 'aria-label': t('c.phone'), onclick: on.phone }, svg(IC.phone), this.badge),
       ),
-      h('div', { class: 'hud-gauges' }, gauge('fuel', IC.fuel, t('c.g.fuel')), gauge('car', IC.car, t('c.g.car')), gauge('energy', IC.cup, t('c.g.energy')),
+      h('div', { class: 'hud-gauges' }, gauge('fuel', IC.fuel, t('c.g.fuel')), gauge('car', IC.car, t('c.g.car')), gauge('energy', IC.cup, t('c.g.energy')), gauge('health', IC.heart, t('c.g.health')),
         h('div', { class: 'gauge g-rel', title: t('c.g.rel') }, svg(IC.star), this.rel), this.strikes),
       this.navBox,
       this.alertEl,
       this.mini,
+      this.stars,
       h('small', { class: 'map-credit' }, CREDIT),
       this.place,
       h('button', { type: 'button', class: 'icon-btn hud-btn hud-view', title: t('c.view'), 'aria-label': t('c.view'), onclick: on.view }, svg(IC.cam)),
       this.bubbleHost,
-      h('div', { class: 'hud-bottom' }, this.hint, this.actionsEl, h('div', { class: 'hud-speed' }, this.indL, h('div', { class: 'hud-mid' }, this.sig, this.speedBox), this.indR)),
+      h('div', { class: 'hud-bottom' }, this.hint, this.tip, this.actionsEl, h('div', { class: 'hud-speed' }, this.indL, h('div', { class: 'hud-mid' }, this.sig, this.speedBox), this.indR)),
     );
     this.sig.appendChild(this.sigT);
     host.appendChild(this.el);
@@ -262,6 +270,8 @@ export class Hud {
   setMoney(n: number): void { this.money.textContent = num(n); this.money.parentElement!.classList.toggle('neg', n < 0); }
   setClock(min: number, late: boolean): void { this.clk.textContent = clock(min); this.clk.parentElement!.classList.toggle('late', late); }
 
+  setHealth(v: number): void { const el = this.bars.health; el.style.width = Math.round(Math.max(0, v)) + '%'; el.parentElement!.parentElement!.classList.toggle('low', v < 35); }
+
   setGauges(fuel: number, damage: number, energy: number, reliability: number, strikes: number): void {
     const set = (k: string, v: number) => {
       const el = this.bars[k];
@@ -338,6 +348,22 @@ export class Hud {
     if (text) { this.alertEl.textContent = text; this.alertEl.className = 'hud-alert a-' + kind; }
   }
 
+  /** How much the police want him: 0 to 5 stars; they blink while nobody has him in sight. */
+  setStars(n: number, unseen: boolean): void {
+    const key = n + (unseen ? '?' : '');
+    if (key === this.starKey) return;
+    this.starKey = key;
+    this.stars.className = 'hud-stars' + (n ? '' : ' hidden') + (unseen ? ' unseen' : '');
+    clear(this.stars);
+    for (let i = 0; i < 5; i++) this.stars.appendChild(h('span', { class: i < n ? 'on' : '' }, svg(IC.star)));
+  }
+
+  /** A line about keys and buttons. */
+  setTip(text: string | null): void {
+    this.tip.classList.toggle('hidden', !text);
+    if (text && this.tip.textContent !== text) this.tip.textContent = text;
+  }
+
   setHint(text: string | null): void {
     this.hint.classList.toggle('hidden', !text);
     if (text && this.hint.textContent !== text) this.hint.textContent = text;
@@ -356,10 +382,12 @@ export class Hud {
   runFirst(): void { this.actions[0]?.run(); }
 
   /** What somebody says, floating over their head. */
-  bubble(x: number, y: number, z: number, text: string, ms = 2600, cls = ''): void {
+  bubble(x: number, y: number, z: number, text: string, ms = 2600, cls = '', on: Bubble['on'] = null): void {
+    // he takes back what he said last
+    if (on) for (const b of this.bubbles) if (b.on === on) b.until = 0;
     const el = h('div', { class: 'bubble ' + cls }, text);
     this.bubbleHost.appendChild(el);
-    this.bubbles.push({ el, pos: new THREE.Vector3(x, y, z), until: performance.now() + ms });
+    this.bubbles.push({ el, pos: new THREE.Vector3(x, y, z), until: performance.now() + ms, on, h: y });
     if (this.bubbles.length > 5) this.bubbles.shift()!.el.remove();
   }
 
@@ -369,6 +397,7 @@ export class Hud {
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
       const b = this.bubbles[i];
       if (now > b.until) { b.el.remove(); this.bubbles.splice(i, 1); continue; }
+      if (b.on) b.pos.set(b.on.x, b.h + (b.on.y ?? 0), b.on.z);
       this.v.copy(b.pos).project(cam);
       const vis = this.v.z < 1 && Math.abs(this.v.x) < 1.1 && Math.abs(this.v.y) < 1.1;
       b.el.style.display = vis ? '' : 'none';

@@ -121,6 +121,32 @@ export const RULES = {
   pedKill: 11,
 };
 
+/** On foot: metres a second, and what a body can take. */
+export const WALK = {
+  walk: 3.5,
+  run: 6.3,
+  /** with a parcel in both arms, as a share of that */
+  loadedRun: 0.86,
+  jump: 6.1,
+  gravity: 18,
+  /** how high he steps without jumping */
+  stepUp: 0.36,
+  /** a landing this fast is felt in the knee */
+  knee: 8.4,
+  /** a car this fast throws him off his feet; on the roof of one faster than `slip` nobody stays */
+  struck: 3.2,
+  slip: 7,
+};
+
+/** How the street takes it when a courier loses his temper. */
+export const BRAWL = {
+  /** lost rating for one blow, and at most in a day */
+  rating: 1.5,
+  ratingCap: 9,
+  /** how many drivers get out of the car */
+  getsOut: 0.55,
+};
+
 export const FINES = {
   speed: 50_000,
   redLight: 40_000,
@@ -129,6 +155,31 @@ export const FINES = {
   fleeing: 100_000,
   assault: 150_000,
   noStop: 80_000,
+  /** running into a patrol car; a fist or a tomato for an officer */
+  police: 120_000,
+  cop: 200_000,
+};
+
+/** The traffic police and somebody who does not stop. Lists go by the number of stars, 0 to 5. */
+export const CHASE = {
+  /** seconds from a call to 102 until the patrol comes, and how far away he then has to be */
+  callSec: [12, 24],
+  gone: 170,
+  /** metres from which they see somebody on foot, and a car */
+  seesFoot: 55,
+  seesCar: 105,
+  /** seconds out of sight until they give up */
+  lose: [0, 7, 9, 12, 15, 18],
+  /** seconds in sight until one more car joins */
+  angrier: 24,
+  /** how fast an officer runs: slower than a frightened courier, faster than one with a parcel */
+  copRun: 5.6,
+  /** how likely the fine comes by post after all */
+  letter: 0.25,
+  /** metres after which the ambulance takes it as a no */
+  noThanks: 45,
+  /** top speed of a patrol car, m/s */
+  top: [18, 21, 25, 29, 33, 37],
 };
 
 /** Life between two parcels: how often, how long, how much. */

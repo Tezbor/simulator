@@ -60,7 +60,9 @@ export class Fx {
       transparent: true, depthWrite: false,
       uniforms: { map: { value: puffTexture() }, light: { value: new THREE.Color(1, 1, 1) } },
       vertexShader: `attribute vec4 at;attribute vec4 tint;attribute vec2 spin;varying vec2 vUv;varying vec4 vC;varying float vG;
-void main(){vUv=uv;vC=tint;vG=spin.y;float c=cos(spin.x),s=sin(spin.x);vec2 p=mat2(c,s,-s,c)*position.xy*at.w;vec4 m=viewMatrix*vec4(at.xyz,1.);m.xy+=p;gl_Position=projectionMatrix*m;}`,
+void main(){vUv=uv;vC=tint;vG=spin.y;float c=cos(spin.x),s=sin(spin.x);vec2 p=mat2(c,s,-s,c)*position.xy*at.w;vec4 m=viewMatrix*vec4(at.xyz,1.);
+// a cloud right in front of the lens covers the whole picture
+vC.a*=smoothstep(1.2,1.2+at.w*1.3,-m.z);m.xy+=p;gl_Position=vC.a<.004?vec4(0.,0.,9.,1.):projectionMatrix*m;}`,
       fragmentShader: `uniform sampler2D map;uniform vec3 light;varying vec2 vUv;varying vec4 vC;varying float vG;
 void main(){float a=texture2D(map,vUv).a*vC.a;if(a<.004)discard;gl_FragColor=vec4(vC.rgb*mix(light,vec3(1.),vG),a);
 #include <tonemapping_fragment>
@@ -86,16 +88,19 @@ void main(){float a=texture2D(map,vUv).a*vC.a;if(a<.004)discard;gl_FragColor=vec
     g.setAttribute('color', this.ma);
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.setDrawRange(0, 0);
-    this.marks = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide }));
+    this.marks = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide, forceSinglePass: true }));
     this.marks.frustumCulled = false;
     this.marks.renderOrder = 2;
     scene.add(this.pm, this.bm, this.marks);
     quad.dispose();
   }
 
+  /** 0.25–1: smoke is mostly see-through layers, the dearest thing to draw. A slow device gets fewer of them. */
+  room = 1;
+
   private puff(p: Partial<Puff> & { x: number; y: number; z: number }): void {
-    const cap = this.few ? PUFFS / 2 : PUFFS;
-    if (this.puffs.length >= cap) this.puffs.shift();
+    const cap = Math.round((this.few ? PUFFS / 2 : PUFFS) * this.room);
+    while (this.puffs.length >= cap) this.puffs.shift();
     this.puffs.push({ t: 0, life: 1.4, vx: 0, vy: 0.6, vz: 0, s0: 0.5, s1: 2.6, a: 0.35, r: 0.86, g: 0.86, b: 0.87, rot: Math.random() * 6.28, glow: 0, ...p });
   }
 
@@ -146,6 +151,14 @@ void main(){float a=texture2D(map,vUv).a*vC.a;if(a<.004)discard;gl_FragColor=vec
     for (let i = 0; i < n; i++) {
       const c = kinds[Math.floor(Math.random() * kinds.length)], big = c === 0x17181b || c === paint, s = 1 + Math.random() * (2 + k * 5);
       this.bit({ x: x + (Math.random() - 0.5) * 0.7, y: y + Math.random() * 0.4, z: z + (Math.random() - 0.5) * 0.7, vx: vx * 0.45 + nx * s + (Math.random() - 0.5) * 5, vz: vz * 0.45 + nz * s + (Math.random() - 0.5) * 5, vy: 1 + Math.random() * 3.4, sx: (big ? 0.12 : 0.04) * (0.5 + Math.random()), sy: big ? 0.02 : 0.008, sz: (big ? 0.09 : 0.035) * (0.5 + Math.random()) }, c);
+    }
+  }
+
+  /** Something soft bursts: bits of it in these colours fly in every direction. */
+  splash(x: number, y: number, z: number, vx: number, vz: number, n: number, size: number, colors: number[]): void {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283, v = 0.8 + Math.random() * 3.2, s = size * (0.5 + Math.random());
+      this.bit({ x: x + Math.cos(a) * 0.06, y: y + Math.random() * 0.12, z: z + Math.sin(a) * 0.06, vx: vx * 0.3 + Math.cos(a) * v, vz: vz * 0.3 + Math.sin(a) * v, vy: 1 + Math.random() * 3.2, sx: s, sy: s * 0.6, sz: s * (0.7 + Math.random() * 0.8) }, colors[Math.floor(Math.random() * colors.length)]);
     }
   }
 

@@ -328,7 +328,7 @@ export function buildShop(host: HTMLElement): ShopScene {
   let first = true;
   return {
     renderer,
-    pace: new Pace(renderer, () => { const s = renderer.getSize(new THREE.Vector2()); renderer.setSize(s.x, s.y, false); }, () => { sun.castShadow = false; }),
+    pace: new Pace(renderer, () => { const s = renderer.getSize(new THREE.Vector2()); renderer.setSize(s.x, s.y, false); }, sun),
     scene, camera,
     parcelMesh: (out) => { const m = new THREE.Mesh(pGeo, pMat[out ? 1 : 0]); m.castShadow = true; m.visible = false; return m; },
     addParcels: (l) => l.forEach((m) => scene.add(m)),

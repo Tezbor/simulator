@@ -92,6 +92,8 @@ export class Jobs {
   private npc: Person | null = null;
   private npcPos = { x: 0, z: 0 };
   flow = false;
+  /** the parcel has gone ahead through the air: only the signature is missing */
+  private tossed = false;
   private tut = 0;
   private moved = 0;
   private phoneClose: (() => void) | null = null;
@@ -367,6 +369,7 @@ export class Jobs {
       this.setDoor(p.depo.doorX - p.depo.front.ix * 1.4, p.depo.doorZ - p.depo.front.iz * 1.4);
       this.spawnNpc(p.depo.doorX, p.depo.doorZ, Math.random() < 0.5, p.depo.front.cx, p.depo.front.cz);
       g.foot.enter();
+      g.foot.carry(true);
       g.hud.setHint(t('c.hint.door'));
       return;
     }
@@ -453,6 +456,7 @@ export class Jobs {
   private async handover(j: Job, p: Parcel): Promise<void> {
     const g = this.g;
     const late = g.time > j.deadline;
+    this.tossed = false;
 
     await g.street.sniff();
     if (p.depo) {
@@ -535,7 +539,7 @@ export class Jobs {
         this.aloud('hey', 'b-angry');
         await g.wait(1.1);
         g.foot.pose('idle');
-        g.services.assault();
+        g.services.report('c.v.assault', 'assault');
         if (g.mode === 'over') return;
         g.reliability(RELIABILITY.failed);
         g.st.failed++;
@@ -635,8 +639,34 @@ export class Jobs {
     this.afterStop(j, true);
   }
 
+  /** Whoever waits for the parcel, for a courier who does not care for the last few metres. */
+  catcher(): { x: number; z: number } | null {
+    if (this.job?.phase !== 'walkDrop' || !this.door || this.tossed) return null;
+    return this.npc?.group.visible ? this.npcPos : this.door;
+  }
+
+  /** It has arrived by air. */
+  flown(): void {
+    const g = this.g, npc = this.npc;
+    this.tossed = true;
+    sfx.door();
+    if (npc) npc.group.visible = true;
+    if (Math.random() < 0.6) {
+      if (npc) npc.pose = 'cheer';
+      this.say(t('c.fr.air1'));
+      g.pay(5_000, 'tips', true);
+      window.setTimeout(() => { sfx.coin(); toast(t('c.tip', som(5_000)), 'money'); }, 700);
+    } else {
+      if (npc) npc.pose = 'angry';
+      this.say(t('c.fr.air2'), 'b-angry');
+      g.reliability(-2);
+    }
+    g.hud.setHint(t('c.fr.airSign'));
+  }
+
   private afterStop(j: Job, leaveNpc: boolean): void {
     const g = this.g;
+    this.tossed = false;
     this.clearDoor();
     if (!leaveNpc) this.removeNpc();
     j.phase = 'walkBack';
@@ -653,6 +683,7 @@ export class Jobs {
     if (j.phase === 'walkPickup' || j.phase === 'walkDrop') {
       // came back without finishing: the stop is still there
       j.phase = j.phase === 'walkPickup' ? 'toPickup' : 'toDrop';
+      this.tossed = false;
       this.clearDoor();
       this.removeNpc();
       this.g.foot.carry(false);
@@ -670,9 +701,11 @@ export class Jobs {
     const g = this.g;
     const j = this.job;
     this.job = null;
+    this.tossed = false;
     this.clearDoor();
     this.removeNpc();
     g.foot.carry(false);
+    g.brawl.unbox();
     this.nextT = 3 + Math.random() * 3;
     if (j && done) {
       const ok = j.offer.parcels.filter((p) => p.state === 'ok' || p.state === 'depo').length;
@@ -701,6 +734,9 @@ export class Jobs {
 
     // a detour is over once the car stands there
     if (this.detour && g.mode === 'drive' && g.car.kmh < 2 && Math.hypot(g.car.x - this.detour.x, g.car.z - this.detour.z) < this.detour.r) this.setDetour(null);
+
+    // far from the car with the parcel in his arms: he means to go there on foot
+    if (g.mode === 'foot' && this.job?.phase === 'carry' && !this.flow && Math.hypot(g.foot.x - g.car.x, g.foot.z - g.car.z) > 24) { this.job.phase = 'toDrop'; this.removeNpc(); this.sync(); toast(t('c.hint.walkTo'), 'info', 3000); }
 
     const o = this.offer;
     if (o && this.card) {
@@ -756,10 +792,18 @@ export class Jobs {
     const g = this.g;
     const j = this.job;
     if (!j || this.flow) return;
-    if (g.mode === 'drive' && !this.detour && (j.phase === 'toPickup' || j.phase === 'toDrop') && g.atTarget()) {
+    const on = j.phase === 'toPickup' || j.phase === 'toDrop';
+    if (g.mode === 'drive' && !this.detour && on && g.atTarget()) {
       out.push({ id: 'park' + j.phase + j.idx, label: t(j.phase === 'toPickup' && j.offer.type === 'route' ? 'c.act.load' : 'c.act.parked'), run: () => void this.parked() });
     } else if (g.mode === 'foot' && this.door && Math.hypot(g.foot.x - this.door.x, g.foot.z - this.door.z) < 2.3) {
+      // with empty hands there is nothing to hand over
+      if (j.phase === 'walkDrop' && !g.foot.loaded && !this.tossed) return;
       out.push({ id: 'door' + j.phase, label: t(j.phase === 'walkPickup' ? 'c.act.take' : j.offer.parcels[j.idx]?.depo ? 'c.act.handDepo' : 'c.act.knock'), run: () => void this.atDoor() });
+    } else if (g.mode === 'foot' && on && !this.detour) {
+      // who likes to run may do the whole way on foot
+      const tg = g.target, c = g.car, own = Math.hypot(g.foot.x - c.x, g.foot.z - c.z) < c.spec.len / 2 + 1.6;
+      if (j.phase === 'toDrop' && !g.foot.loaded) { if (own && !g.brawl.lost) out.push({ id: 'takeout', label: t('c.act.takeOut'), run: () => { sfx.door(); g.foot.carry(true); g.hud.setHint(t('c.hint.walkTo')); } }); }
+      else if (tg && !(j.phase === 'toPickup' && j.offer.type === 'route') && Math.hypot(g.foot.x - tg.x, g.foot.z - tg.z) < tg.r + 6) out.push({ id: 'here' + j.phase + j.idx, label: t('c.act.here'), run: () => void this.parked() });
     }
   }
 

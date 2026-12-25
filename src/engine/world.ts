@@ -57,7 +57,7 @@ export class World {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.domElement.className = 'gl';
     host.appendChild(this.renderer.domElement);
-    this.pace = new Pace(this.renderer, () => this.resize(), () => { this.sun.castShadow = false; });
+    this.pace = new Pace(this.renderer, () => this.resize(), this.sun);
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.3, 2400);
     this.scene.fog = new THREE.Fog(0xcfe6f7, fogNear, fogFar);
     this.scene.add(this.sun, this.sun.target, this.hemi);

@@ -49,7 +49,9 @@ export type Pose = 'idle' | 'walk' | 'wave' | 'shake' | 'give' | 'punch' | 'angr
   /** a car comes straight at him */
   | 'fright'
   /** on the back, hands on the blanket */
-  | 'rest';
+  | 'rest'
+  /** the other fist, a foot, an arm drawn back and let go, down to the ground, fists up, a telephone held out to film with */
+  | 'jab' | 'kick' | 'aim' | 'throw' | 'pick' | 'guard' | 'film';
 
 interface Anim {
   cur: Float32Array;
@@ -85,6 +87,8 @@ export interface Person {
   folk: Folk | null;
   /** something in the hand: then that is what is handed over, and not a parcel */
   full?: boolean;
+  /** 0–1: off the ground, in the middle of a jump */
+  air?: number;
 }
 
 // ---- looks ----------------------------------------------------------------------------------------
@@ -345,10 +349,13 @@ function realPerson(look: PersonLook): Person {
 }
 
 /** Hands of the real people: how far they are closed in each pose, left and right. */
-const FIST: Partial<Record<Pose, [number, number]>> = { salute: [0.24, 0.02], halt: [0.24, 0.8], drive: [0.75, 0.75], eat: [0.3, 0.5], play: [0.5, 0.5], stir: [0.8, 0.85], fold: [0.35, 0.35], hips: [0.5, 0.5], ask: [0.12, 0.04], cheer: [0.8, 0.8], flex: [0.95, 0.95], hurry: [0.4, 0.4], phone: [0.22, 0.62], punch: [0.95, 1], angry: [0.1, 0.1], carry: [0.42, 0.42], give: [0.36, 0.36], shake: [0.2, 0.4], wave: [0.2, 0.02], walk: [0.3, 0.3], sit: [0.3, 0.3] };
+const FIST: Partial<Record<Pose, [number, number]>> = { punch: [0.95, 1], jab: [1, 0.95], guard: [1, 1], kick: [0.8, 0.8], aim: [0.5, 0.75], throw: [0.4, 0.1], pick: [0.3, 0.4], film: [0.5, 0.6], salute: [0.24, 0.02], halt: [0.24, 0.8], drive: [0.75, 0.75], eat: [0.3, 0.5], play: [0.5, 0.5], stir: [0.8, 0.85], fold: [0.35, 0.35], hips: [0.5, 0.5], ask: [0.12, 0.04], cheer: [0.8, 0.8], flex: [0.95, 0.95], hurry: [0.4, 0.4], phone: [0.22, 0.62], angry: [0.1, 0.1], carry: [0.42, 0.42], give: [0.36, 0.36], shake: [0.2, 0.4], wave: [0.2, 0.02], walk: [0.3, 0.3], sit: [0.3, 0.3] };
 
 /** The bottom rests on something, so the legs do not lift the body. */
 const SITS = new Set<Pose>(['drive', 'floor', 'eat', 'play']);
+
+/** Blows are quick; everything else flows. */
+const QUICK = new Set<Pose>(['punch', 'jab', 'kick', 'aim', 'throw']);
 
 const sm = (a: number, b: number, x: number): number => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -358,10 +365,10 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
   const T = a.tgt;
   T.fill(0);
   const pose = p.pose === 'idle' && speed > 0.2 ? 'walk' : p.pose;
-  const moving = (pose === 'walk' || pose === 'carry' || pose === 'phone') && speed > 0.2;
+  const moving = (pose === 'walk' || pose === 'carry' || pose === 'phone' || pose === 'guard' || pose === 'film') && speed > 0.2;
   const sc = p.body.scale.y;
-  const run = sm(2.1, 3.2, speed);
-  const A = Math.max(0.3, Math.min(0.62, 0.25 + 0.15 * speed)) * a.stride;
+  const run = sm(2.1, 3.2, speed), fast = sm(3.6, 6, speed);
+  const A = Math.max(0.3, Math.min(0.62 + 0.26 * fast, 0.25 + 0.15 * speed)) * a.stride;
   if (moving || (pose === 'hurry' && speed > 0.2)) p.phase += dt * ((Math.PI / 2) * speed) / ((a.thigh + a.shin + 0.08) * sc * Math.sin(A)) * (1 - 0.15 * run);
   else p.phase += dt * 4;
   a.t += dt;
@@ -383,10 +390,10 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
     T[SRX] = 0.1 + (0.8 + 0.6 * run) * Math.pow(fr, 1.2);
     T[HRY] = 0.07 * s;
     T[HRZ] = 0.025 * c;
-    T[CRX] += 0.02 + 0.13 * run;
-    T[NRX] -= 0.08 * run;
+    T[CRX] += 0.02 + 0.13 * run + 0.12 * fast;
+    T[NRX] -= 0.08 * run + 0.08 * fast;
     if (pose === 'walk') {
-      const As = (0.4 + 0.3 * run) * (0.6 + 0.4 * a.stride);
+      const As = (0.4 + 0.3 * run + 0.25 * fast) * (0.6 + 0.4 * a.stride);
       T[ALX] = -As * s; T[ARX] = As * s;
       T[FLX] = -(0.2 + 1.15 * run) - 0.28 * Math.max(0, s);
       T[FRX] = -(0.2 + 1.15 * run) - 0.28 * Math.max(0, -s);
@@ -414,6 +421,31 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
     case 'punch':
       T[ARX] = -1.5; T[ARZ] = 0.12; T[FRX] = -0.08; T[ALX] = -0.6; T[FLX] = -1.7; T[CRY] = 0.4; T[HRY] = 0.12; T[BRX] = 0.14;
       T[LLX] = -0.34; T[SLX] = 0.3; T[LRX] = 0.3; T[SRX] = 0.2;
+      break;
+    case 'jab':
+      T[ALX] = -1.5; T[ALZ] = -0.12; T[FLX] = -0.08; T[ARX] = -0.6; T[FRX] = -1.7; T[CRY] = -0.4; T[HRY] = -0.12; T[BRX] = 0.14;
+      T[LRX] = -0.34; T[SRX] = 0.3; T[LLX] = 0.3; T[SLX] = 0.2;
+      break;
+    case 'kick':
+      T[LRX] = -1.3; T[SRX] = 0.12; T[LLX] = 0.12; T[SLX] = 0.24; T[BRX] = -0.16; T[HRY] = -0.2;
+      if (p.parcel.visible) { T[ALX] = T[ARX] = -0.3; T[FLX] = T[FRX] = -1.25; T[ALZ] = 0.02; T[ARZ] = -0.02; } else { T[ALX] = -0.8; T[ALZ] = 0.5; T[FLX] = -0.9; T[ARX] = 0.5; T[ARZ] = -0.6; T[FRX] = -0.6; }
+      break;
+    case 'aim':
+      T[ARX] = -2.7; T[ARZ] = -0.3; T[FRX] = -1.35; T[ALX] = -0.9; T[ALZ] = 0.1; T[FLX] = -0.3; T[CRX] = -0.14; T[CRY] = 0.35; T[LLX] = -0.3; T[SLX] = 0.24; T[LRX] = 0.22; T[SRX] = 0.2;
+      break;
+    case 'throw':
+      T[ARX] = -1.05; T[ARZ] = 0.16; T[FRX] = -0.05; T[ALX] = 0.35; T[FLX] = -0.7; T[ALZ] = 0.2; T[CRX] = 0.26; T[CRY] = 0.3; T[BRX] = 0.12; T[LLX] = -0.42; T[SLX] = 0.4; T[LRX] = 0.34; T[SRX] = 0.24;
+      break;
+    case 'pick':
+      T[CRX] = 0.72; T[BRX] = 0.42; T[LLX] = -1.25; T[SLX] = 1.5; T[LRX] = -0.75; T[SRX] = 1.55; T[ARX] = -1.15; T[FRX] = -0.1; T[ALX] = -0.7; T[FLX] = -1.1; T[NRX] = -0.2;
+      break;
+    case 'guard':
+      T[ALX] = -0.92; T[ARX] = -0.8; T[FLX] = -1.95; T[FRX] = -2.0; T[ALZ] = -0.05; T[ARZ] = 0.05; T[CRX] += 0.1; T[NRX] += 0.05; T[CRY] = 0.16 + Math.sin(ph * 1.6) * 0.06;
+      if (!moving) { T[LLX] = -0.3; T[SLX] = 0.34; T[LRX] = 0.12; T[SRX] = 0.3; T[BY] = Math.abs(Math.sin(ph * 1.6)) * 0.03; }
+      break;
+    case 'film':
+      // "This goes on Telegram!"
+      T[ARX] = -1.12; T[ARZ] = 0.12; T[FRX] = -0.72; T[FRZ] = 0.1; T[ALX] = -0.95; T[ALZ] = -0.08; T[FLX] = -1.0; T[FLZ] = -0.3; T[NRX] += 0.03; T[CRY] = Math.sin(a.t * 0.9 + a.seed) * 0.08;
       break;
     case 'angry': {
       const k = Math.sin(ph * 3);
@@ -508,9 +540,16 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
       T[HRZ] = Math.sin(a.t * 0.23 + a.seed) * 0.02;
     }
   }
+  if (p.air) {
+    // off the ground: one knee up, the arms out unless they hold something
+    const k = p.air;
+    T[LLX] += (-1.05 - T[LLX]) * k; T[SLX] += (1.35 - T[SLX]) * k; T[LRX] += (0.1 - T[LRX]) * k; T[SRX] += (0.75 - T[SRX]) * k;
+    if (pose !== 'carry' && pose !== 'kick') { T[ALX] += (-0.75 - T[ALX]) * k; T[ALZ] += (0.95 - T[ALZ]) * k; T[ARX] += (0.3 - T[ARX]) * k; T[ARZ] += (-0.95 - T[ARZ]) * k; T[FLX] += (-0.8 - T[FLX]) * k; T[FRX] += (-0.8 - T[FRX]) * k; }
+  }
   const cur = a.cur;
   if (!a.started) { cur.set(T); a.started = true; } else {
-    const k = 1 - Math.exp(-dt * 14), kb = 1 - Math.exp(-dt * 9);
+    const quick = QUICK.has(pose) || !!p.air;
+    const k = 1 - Math.exp(-dt * (quick ? 30 : 14)), kb = 1 - Math.exp(-dt * (quick ? 24 : 9));
     for (let i = 0; i < N; i++) cur[i] += (T[i] - cur[i]) * (i <= BY ? kb : k);
   }
   const B = p.bones;
@@ -534,7 +573,7 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
   p.body.rotation.x = cur[BRX];
   p.body.position.y = cur[BY];
   p.parcel.position.set(0, cur[PY], cur[PZ]);
-  p.parcel.visible = pose === 'carry' || (pose === 'give' && !p.full);
+  p.parcel.visible = pose === 'carry' || (pose === 'kick' && p.parcel.visible) || (pose === 'give' && !p.full);
   if (p.folk) {
     const f = FIST[pose] ?? [0.24, 0.24], k = 1 - Math.exp(-dt * 10);
     p.folk.fist[0] += (f[0] - p.folk.fist[0]) * k; p.folk.fist[1] += (f[1] - p.folk.fist[1]) * k;
