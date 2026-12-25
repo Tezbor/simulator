@@ -58,6 +58,23 @@ const KEYS: Key[] = [
   { at: 24 * 60, n: 0.02, d: 0.08, c: 0, tint: 0x4c5886, edge: 0x141a2c, light: 0x11172a, sun: 0x9db2ff, sunI: 0.28, env: 0.22, night: 1 },
 ];
 
+const skies = new Map<string, Promise<THREE.Texture | null>>(), here = new Map<string, THREE.Texture>();
+const skyFile = (k: string, small: boolean): string => `surfaces/sky-${k}${small ? '-s' : ''}.webp`;
+/** The two painted skies: fetched once, shared by every world. */
+function skyPicture(k: 'noon' | 'dawn', small: boolean): Promise<THREE.Texture | null> {
+  const file = skyFile(k, small);
+  let p = skies.get(file);
+  if (!p) {
+    p = packTexture(file, { aniso: 4 }).then((t) => {
+      if (t) { t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; here.set(file, t); }
+      return t;
+    });
+    skies.set(file, p);
+  }
+  return p;
+}
+export const loadSkies = (small: boolean): Promise<unknown> => Promise.all([skyPicture('noon', small), skyPicture('dawn', small)]);
+
 export class RealSky {
   mesh: THREE.Mesh;
   mat: THREE.ShaderMaterial;
@@ -95,17 +112,12 @@ export class RealSky {
     em.uniforms = { ...this.mat.uniforms, env: { value: 1 } };
     em.toneMapped = false;
     this.envScene.add(new THREE.Mesh(g, em));
-    const e = small ? '-s.webp' : '.webp';
-    void Promise.all((['noon', 'dawn'] as const).map(async (k) => {
-      const t = await packTexture(`surfaces/sky-${k}${e}`, { aniso: 4 });
-      if (!t) return;
-      t.wrapS = THREE.RepeatWrapping;
-      t.generateMipmaps = false;
-      t.minFilter = THREE.LinearFilter;
-      this.texs.push(t);
-      this.mat.uniforms[k].value = t;
-      this.stale = true;
-    }));
+    for (const k of ['noon', 'dawn'] as const) {
+      const use = (t: THREE.Texture | null | undefined): void => { if (t) { this.mat.uniforms[k].value = t; this.stale = true; } };
+      // the first light must already come from the real sky
+      const t = here.get(skyFile(k, small));
+      if (t) use(t); else void skyPicture(k, small).then(use);
+    }
   }
 
   setTime(min: number): void {

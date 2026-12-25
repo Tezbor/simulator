@@ -1,7 +1,9 @@
 // Where the picture pack lives. It is not part of this repository, so any file of it may be missing.
 import { h } from './dom';
 
-const PACK = import.meta.env.BASE_URL + 'td/';
+// on the dev server ?bare=1 before the # shows the game as it is without the pack
+const BARE = import.meta.env.DEV && new URLSearchParams(location.search).has('bare');
+const PACK = import.meta.env.BASE_URL + (BARE ? 'none/' : 'td/');
 // a release names the version of its pack, so that browsers can keep the files until there is a new one
 const V = import.meta.env.VITE_PACK ? '?v=' + import.meta.env.VITE_PACK : '';
 /** The address of a file in the pack; it may not be there. */

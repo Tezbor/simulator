@@ -427,6 +427,7 @@ export class DriveSession {
   private frame = (now: number): void => {
     if (!this.running) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - this.last) / 1000));
+    this.world.pace.tick((now - this.last) / 1000);
     this.last = now;
     this.tick(dt, true);
     this.raf = requestAnimationFrame(this.frame);

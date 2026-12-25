@@ -6,6 +6,7 @@ import { mulberry32 } from '../shared/dom';
 import { t } from '../shared/i18n';
 import { MODEL_DIMS, buildCar } from '../engine/cars';
 import { Builder } from '../engine/geo';
+import { Pace } from '../engine/pace';
 import { KIND, groundMaterial, kinds, loadSurfaces } from '../engine/surface';
 import { hasTrees, treeDepth, treeGeometry, treeMaterial } from '../engine/trees';
 import { pickQuality } from '../engine/world';
@@ -64,6 +65,7 @@ export function slotPos(shelf: number, slot: number): { x: number; y: number; z:
 export interface ShopScene {
   scene: THREE.Scene;
   renderer: THREE.WebGLRenderer;
+  pace: Pace;
   camera: THREE.PerspectiveCamera;
   parcelMesh(out: boolean): THREE.Mesh;
   addParcels(m: THREE.Mesh[]): void;
@@ -326,6 +328,7 @@ export function buildShop(host: HTMLElement): ShopScene {
   let first = true;
   return {
     renderer,
+    pace: new Pace(renderer, () => { const s = renderer.getSize(new THREE.Vector2()); renderer.setSize(s.x, s.y, false); }, () => { sun.castShadow = false; }),
     scene, camera,
     parcelMesh: (out) => { const m = new THREE.Mesh(pGeo, pMat[out ? 1 : 0]); m.castShadow = true; m.visible = false; return m; },
     addParcels: (l) => l.forEach((m) => scene.add(m)),

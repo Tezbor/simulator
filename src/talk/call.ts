@@ -59,6 +59,8 @@ export interface LineHost extends Host {
   near: () => Near | null;
   /** seconds of the game that goes on while the phone rings */
   wait: (sec: number) => Promise<void>;
+  /** something else needs the player now: the phone falls silent */
+  stop?: () => boolean;
   /** the game stands still from here on, and goes on again */
   hold: (on: boolean) => void;
 }
@@ -137,7 +139,7 @@ export class Line {
     this.o.el.appendChild(el);
     let yes: boolean | null = null;
     void said.then((v) => { yes = v; });
-    for (let i = 0; i < (mine ? 1 : 6) && yes === null && !this.gone; i++) { sfx.ring(); if (!mine) vibrate([180, 90, 180]); await Promise.race([this.o.wait(mine ? 1.7 : 2.3), said]); }
+    for (let i = 0; i < (mine ? 1 : 6) && yes === null && !this.gone && !this.o.stop?.(); i++) { sfx.ring(); if (!mine) vibrate([180, 90, 180]); await Promise.race([this.o.wait(mine ? 1.7 : 2.3), said]); }
     el.classList.add('out-now');
     window.setTimeout(() => el.remove(), 200);
     this.cut = null;

@@ -30,7 +30,7 @@ Read `README.md` first for what it is and how it runs.
 - **The picture pack is optional.** Detailed cars, people and surfaces are read from `public/td/`
   (ignored by git, not ours to publish) through `src/engine/pack.ts` and `asset()` in
   `src/shared/asset.ts`. Never commit a file from it, and give every use of it a stand-in drawn in
-  code: test with and without the folder. Restart the dev server after adding files to it.
+  code: test with and without the folder (`/?bare=1#/kuryer` hides it). Restart the dev server after adding files to it.
 - **Real things stay real.** Product wording follows the real apps (the Fargo driver app, the
   Depo+ agent app, Tezride). A customer's phone number is never shown: calls go through the call
   centre, as in the products. Billboards show the companies' own public numbers (`CONTACT` in

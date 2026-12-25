@@ -30,12 +30,14 @@ export class Calls {
   table = false;
   private gap = 0;
   private missed = 0;
+  /** it rang while driving or walking, not at a table */
+  private roam = false;
   private back: Game['mode'] = 'drive';
 
   constructor(private g: Game) {
     this.line = new Line({
       renderer: g.world.renderer, few: g.quality === 'low', el: g.el,
-      look: () => g.me, near: () => this.near(), wait: (s) => g.wait(s), hold: (on) => this.hold(on),
+      look: () => g.me, near: () => this.near(), wait: (s) => g.wait(s), stop: () => this.roam && this.taken(), hold: (on) => this.hold(on),
     });
   }
 
@@ -70,6 +72,9 @@ export class Calls {
     this.plan = [{ at: 562, id: s }, { at: 745, id: r }, { at: 872, id: h }, { at: 1052, id: n % 2 ? 's6' : ['s2', 's1', 's3', 's4'][n % 4] }];
   }
 
+  /** A scene, a door or a question came in between. */
+  private taken(): boolean { const g = this.g; return !!g.stage || g.blocking > 0 || g.street.scene || !!g.jobs.flow || !!g.camScene; }
+
   private free(): boolean {
     const g = this.g;
     return (g.mode === 'drive' || (g.mode === 'foot' && !g.jobs.flow)) && g.blocking === 0 && !g.stage && !this.line.on && !g.jobs.offer && !g.jobs.flow && !g.street.busy && !g.services.busy() && !g.camScene;
@@ -81,7 +86,7 @@ export class Calls {
     if (!p || this.gap > 0 || g.clock < p.at || !this.free()) return;
     this.plan.shift();
     this.gap = 45;
-    if (CALLS[p.id].who === 'shukurillo' && p.id !== 'h3') this.freeze(p.id); else void this.take(p.id);
+    if (CALLS[p.id].who === 'shukurillo' && p.id !== 'h3') this.freeze(p.id); else void this.take(p.id, true);
   }
 
   private freeze(id: string): void {
@@ -107,8 +112,10 @@ export class Calls {
   }
 
   /** Somebody phones the courier. Whoever is not answered tries again a little later. */
-  async take(id: string): Promise<boolean> {
+  async take(id: string, roam = false): Promise<boolean> {
+    this.roam = roam;
     const g = this.g, who = CALLS[id].who, r = await this.line.call(id);
+    if (!r.ok && roam && this.taken()) { this.plan.unshift({ at: g.clock, id }); this.gap = 16; return false; }
     if (!r.ok) {
       toast(who === 'sodiq' ? t('c.call.again') : t('call.missed', t('who.' + who).split(' · ')[0]), 'info', 3000);
       if (this.missed++ < 2) this.plan.unshift({ at: g.clock + 25, id });

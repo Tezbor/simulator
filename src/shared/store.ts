@@ -4,6 +4,8 @@ import { freshLife, type LifeSave } from '../life/life';
 export interface Settings {
   sound: boolean;
   quality: 'auto' | 'low' | 'medium' | 'high';
+  /** how many levels lower 'auto' starts because this device could not keep up */
+  slow: number;
   steer: 'buttons' | 'tilt';
   vibrate: boolean;
   voice: boolean;
@@ -161,7 +163,7 @@ function fresh(): Save {
     v: 2,
     lang: null,
     nick: '',
-    settings: { sound: true, quality: 'auto', steer: 'buttons', vibrate: true, voice: true },
+    settings: { sound: true, quality: 'auto', slow: 0, steer: 'buttons', vibrate: true, voice: true },
     courier: freshCourier(),
     depo: freshDepo(),
     tezride: {

@@ -1,6 +1,7 @@
 // Renderer, sky, light and the time of day.
 import * as THREE from 'three';
 import { save } from '../shared/store';
+import { Pace } from './pace';
 import { setCarLamps } from './packcar';
 import { RealSky } from './sky';
 import { SURF, loadSurfaces } from './surface';
@@ -13,9 +14,9 @@ export function pickQuality(): Quality {
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   const mem = (navigator as unknown as { deviceMemory?: number }).deviceMemory ?? 4;
   const cores = navigator.hardwareConcurrency ?? 4;
-  if (!coarse) return cores >= 8 ? 'high' : 'medium';
-  if (mem <= 3 || cores <= 4) return 'low';
-  return 'medium';
+  const all: Quality[] = ['high', 'medium', 'low'];
+  const best = !coarse ? (cores >= 8 ? 0 : 1) : mem <= 3 || cores <= 4 ? 2 : 1;
+  return all[Math.min(2, best + save().settings.slow)];
 }
 
 /** Half the side of the square that gets real shadows, metres. */
@@ -34,8 +35,8 @@ export class World {
   /** what the player looks at: shadows are drawn around it */
   focus = new THREE.Vector3();
   followFocus = false;
-  private slowAvg = 1 / 60;
-  private paceT = 0;
+  /** call its tick once a frame with the real time it took */
+  pace: Pace;
   private ro: ResizeObserver;
   private host: HTMLElement;
   private R: number;
@@ -50,6 +51,7 @@ export class World {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.domElement.className = 'gl';
     host.appendChild(this.renderer.domElement);
+    this.pace = new Pace(this.renderer, () => this.resize(), () => { this.sun.castShadow = false; });
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.3, 2400);
     this.scene.fog = new THREE.Fog(0xcfe6f7, fogNear, fogFar);
     this.scene.add(this.sun, this.sun.target, this.hemi);
@@ -71,26 +73,6 @@ export class World {
     this.ro.observe(host);
     this.resize();
     this.setTime(9 * 60);
-  }
-
-  /**
-   * Call once a frame with the real time it took. When the device cannot keep about 30 frames a
-   * second, the picture is drawn with fewer pixels (down to 60% of the screen's), which is the
-   * cheapest thing to give up. It never goes back up: a hot phone only gets slower.
-   */
-  pace(dt: number): void {
-    if (dt > 0.2) return; // a hitch (tab switch, a dialog), not the frame rate
-    this.slowAvg += (dt - this.slowAvg) * 0.04;
-    this.paceT += dt;
-    if (this.paceT < 3) return;
-    this.paceT = 0;
-    const pr = this.renderer.getPixelRatio();
-    const floor = Math.max(0.6, (window.devicePixelRatio || 1) * 0.3);
-    if (this.slowAvg > 1 / 27 && pr > floor) {
-      this.renderer.setPixelRatio(Math.max(floor, pr * 0.8));
-      this.resize();
-      this.slowAvg = 1 / 40;
-    }
   }
 
   resize(): void {

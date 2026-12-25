@@ -143,8 +143,9 @@ export class Market {
     this.hud();
     const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
+      const real = (now - (this.last || now)) / 1000, dt = Math.min(0.05, real);
       this.last = now;
+      this.shop.pace.tick(real);
       this.step(dt);
       this.render();
     };

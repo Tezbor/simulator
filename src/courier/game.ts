@@ -811,7 +811,7 @@ export class Game {
     const real = (now - this.last) / 1000;
     const dt = Math.min(0.05, Math.max(0.001, real));
     this.last = now;
-    this.world.pace(real);
+    this.world.pace.tick(real);
     this.step(dt);
     this.draw();
   }
