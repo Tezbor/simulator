@@ -558,7 +558,7 @@ export function mountCustomer(stage: HTMLElement, nav: Nav): () => void {
         'div',
         { class: 'cs-share' },
         person(YOU_LOOK, tr(DISTRICTS[0].name)),
-        h('div', { class: 'share-gift' }, h('span', { html: parcelSvg('M', 4) }), h('i')),
+        h('div', { class: 'share-gift' }, h('span', { html: parcelSvg('M', 4, false, 'depo') }), h('i')),
         person(FRIEND_LOOK, palPlace),
       ),
     );
@@ -619,7 +619,7 @@ export function mountCustomer(stage: HTMLElement, nav: Nav): () => void {
       h(
         'div',
         { class: 'cs-scale' + (st.weighStep > 0 ? ' on' : '') },
-        h('span', { class: 'scale-box', html: parcelSvg('M', 4, st.weighStep >= 2) }),
+        h('span', { class: 'scale-box', html: parcelSvg('M', 4, st.weighStep >= 2, 'depo') }),
         h('span', { class: 'scale-plate' }),
         h('span', { class: 'scale-disp' }, st.weighStep > 0 ? kg(st.weight) : '0,0'),
       ),

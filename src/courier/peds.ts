@@ -39,6 +39,8 @@ export interface Ped {
   mark: THREE.Sprite | null;
   /** already greeted, calmed or apologised to */
   done: boolean;
+  /** where he is asked to come, and what he does there */
+  spot: { x: number; z: number; pose: Person['pose']; t: number } | null;
   fx: number;
   fz: number;
   /** m/s across the road, away from any crossing */
@@ -138,7 +140,7 @@ export class Peds {
       const ped: Ped = {
         p, x: 0, z: 0, y: CURB_H, heading: 0, speed: 1.15 + this.rnd() * 0.5, seg: city.segs[0], side: 1, s: 0, dir: 1, jit: this.rnd() * 1.8 - 0.9, link: null, state: 'walk', t: 0,
         tx: 0, tz: 0, role: 'none', partner: null, mark: null, done: false, fx: 0, fz: 0, dash: 0, next: null,
-        rush: 0, hp: 2, atk: 0, hitT: 0, blows: 0, home: null, back: false, halt: 0,
+        rush: 0, hp: 2, atk: 0, hitT: 0, blows: 0, home: null, back: false, halt: 0, spot: null,
       };
       this.list.push(ped);
       this.respawn(ped, px, pz, 12, 150);
@@ -305,7 +307,9 @@ export class Peds {
     if (q) ped.heading = Math.atan2(q.x - ped.x, q.z - ped.z);
   }
   hold(ped: Ped, pose: Person['pose']): void { if (ped.role !== 'none') this.clearRole(ped); ped.state = 'busy'; ped.p.pose = pose; }
-  release(ped: Ped): void { if (ped.state !== 'busy') return; ped.state = 'walk'; ped.p.pose = 'idle'; ped.rush = 0; }
+  /** The same, but he walks over to a place first; back on his way with `release`. */
+  come(ped: Ped, x: number, z: number, pose: Person['pose']): void { this.hold(ped, 'idle'); ped.spot = { x, z, pose, t: 6 }; }
+  release(ped: Ped): void { ped.spot = null; if (ped.state !== 'busy') return; ped.state = 'walk'; ped.p.pose = 'idle'; ped.rush = 0; }
   chase(ped: Ped, sec: number): void {
     if (ped.role !== 'none') this.clearRole(ped);
     ped.state = 'chase'; ped.t = sec; ped.atk = 0.35; ped.hitT = 0; ped.link = null; ped.p.pose = 'guard';
@@ -474,6 +478,15 @@ export class Peds {
           else if (d > 1.2) { ped.p.pose = 'guard'; moving = Math.min(5.1, 2.6 + d * 0.9); this.go(ped, dx / d, dz / d, moving, dt); }
           else if (ped.atk <= 0 && q.down <= 0) { ped.atk = 1.1 + this.rnd() * 0.6; ped.hitT = 0.17; ped.p.pose = ped.blows % 2 ? 'jab' : 'punch'; }
           else if (ped.atk < 0.85) ped.p.pose = 'guard';
+          break;
+        }
+        case 'busy': {
+          const q = ped.spot;
+          if (!q) break;
+          const dx = q.x - ped.x, dz = q.z - ped.z, d = Math.hypot(dx, dz) || 1;
+          if (d < 0.25 || (q.t -= dt) <= 0) { ped.p.pose = q.pose; ped.spot = null; break; }
+          ped.heading = Math.atan2(dx, dz); moving = Math.min(3.2, 1.2 + d * 0.4);
+          this.go(ped, dx / d, dz / d, moving, dt);
           break;
         }
         case 'idle':

@@ -27,15 +27,14 @@ export const TOY_LINES: Record<string, Line> = {
   'ww.1': ['me', 'Uka, uyga ozgina osh bo‘ladimi?', 'Братишка, можно немного плова домой?', 'Brother, could I take a little plov home?'],
   'ww.2': ['xizmatchi', '«Uyga» deganlar o‘ttiz kishi bo‘ldi, aka! Mayli, mana, sekin chiqing!', 'Таких «домой» уже тридцать человек, ака! Ладно, вот, выходите тихонько!', 'You’re the thirtieth to say “home”, brother! All right, here, and leave quietly!'],
 
-  'wz.1': ['me', 'Bitta selfi mumkinmi?', 'Можно одно селфи?', 'Could I get a selfie?'],
 
-  'sh.1': ['shaxmat', 'O‘tiring. To‘y ham shaxmat: shoh jim, hamma gapni farzin aytadi.', 'Садитесь. Свадьба — те же шахматы: король молчит, всё решает ферзь.', 'Sit down. A wedding is chess: the king keeps quiet, the queen decides everything.'],
-  'sh.a1': ['me', 'Bir qo‘l o‘ynaymizmi?', 'Сыграем партию?', 'Shall we play a game?'],
-  'sh.a2': ['shaxmat', 'O‘n yurishda mot bo‘lasiz. Keling, savol: qaysi dona boshqalarning ustidan sakraydi?', 'Мат в десять ходов. Лучше вопрос: какая фигура перепрыгивает через другие?', 'I’d mate you in ten. A question instead: which piece jumps over the others?'],
-  'sh.a3': ['shaxmat', 'To‘g‘ri, ot! Men undan qo‘rqaman.', 'Верно, конь! Я его боюсь.', 'Right, the knight! It scares me.'],
-  'sh.a4': ['shaxmat', 'Yo‘q, ot! Bekatingizdan o‘tib ketdingiz.', 'Нет, конь! Вы проехали свою остановку.', 'No, the knight! You’ve gone past your stop.'],
-  'sh.b1': ['me', 'Rostdan trolleybus haydaganmisiz?', 'Вы правда водили троллейбус?', 'Did you really drive a trolleybus?'],
-  'sh.b2': ['shaxmat', 'Yigirma yil! Piyoda faqat oldinga yuradi, shuni o‘sha yerda o‘rgandim.', 'Двадцать лет! Пешка ходит только вперёд — там я это и понял.', 'Twenty years! A pawn only ever goes forward. That’s where I learned it.'],
+  'ch.1': ['shaxmat', 'O‘tiring. To‘y ham shaxmat: shoh jim, hamma gapni farzin aytadi.', 'Садитесь. Свадьба — те же шахматы: король молчит, всё решает ферзь.', 'Sit down. A wedding is chess: the king keeps quiet, the queen decides everything.'],
+  'ch.a1': ['me', 'Bir qo‘l o‘ynaymizmi?', 'Сыграем партию?', 'Shall we play a game?'],
+  'ch.a2': ['shaxmat', 'O‘n yurishda mot bo‘lasiz. Keling, savol: qaysi dona boshqalarning ustidan sakraydi?', 'Мат в десять ходов. Лучше вопрос: какая фигура перепрыгивает через другие?', 'I’d mate you in ten. A question instead: which piece jumps over the others?'],
+  'ch.a3': ['shaxmat', 'To‘g‘ri, ot! Men undan qo‘rqaman.', 'Верно, конь! Я его боюсь.', 'Right, the knight! It scares me.'],
+  'ch.a4': ['shaxmat', 'Yo‘q, ot! Bekatingizdan o‘tib ketdingiz.', 'Нет, конь! Вы проехали свою остановку.', 'No, the knight! You’ve gone past your stop.'],
+  'ch.b1': ['me', 'Rostdan trolleybus haydaganmisiz?', 'Вы правда водили троллейбус?', 'Did you really drive a trolleybus?'],
+  'ch.b2': ['shaxmat', 'Yigirma yil! Piyoda faqat oldinga yuradi, shuni o‘sha yerda o‘rgandim.', 'Двадцать лет! Пешка ходит только вперёд — там я это и понял.', 'Twenty years! A pawn only ever goes forward. That’s where I learned it.'],
 
   'fu.1': ['futbol', 'Oshxona eshigini man qo‘riqlayapman. Go‘sht o‘tmaydi!', 'Дверь на кухню охраняю я. Мясо не пройдёт!', 'I’m guarding the kitchen door. No meat gets past me!'],
   'fu.a1': ['me', 'Penalti tepishaylik!', 'Давайте пробьём пенальти!', 'Let’s take a penalty!'],

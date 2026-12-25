@@ -178,6 +178,7 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
 .sheet.phone { height: min(86dvh, 720px); }
 .ph-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--go); color: #fff; }
 .ph-head > * { white-space: nowrap; }
+.ph-head > b + span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ph-head b { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 18px; }
 .ph-rel { font-size: 13px; font-weight: 750; background: rgba(255, 255, 255, 0.2); padding: 3px 9px; border-radius: 10px; }
 .ph-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: #f1f5f2; padding: 4px; border-radius: 14px; }

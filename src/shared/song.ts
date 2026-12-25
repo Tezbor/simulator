@@ -28,14 +28,14 @@ const MINOR = [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17], MAJOR = [0, 2, 4, 5, 7, 9,
 const tr3 = (a: number): number[] => [a, a + 2, a + 4];
 
 interface Line { s: string; n: number[]; ru: string; en: string }
-interface Song { unit: number; per: number; root: number; scale: number[]; rhythm: number[]; verse: Line[]; chorus: Line[]; second?: Line[] }
+interface Song { unit: number; per: number; root: number; /** a higher key, for a woman's voice */ high?: number; scale: number[]; rhythm: number[]; verse: Line[]; chorus: Line[]; second?: Line[] }
 export type SongId = keyof typeof SONGS;
 const song = (id: SongId): Song => SONGS[id] as Song;
 const sing = (s: Song, l: Line[]): Note[] => l.flatMap((q) => q.n.map((n, i) => [n, s.rhythm[i]] as const));
 
 /** The two songs: a few bars before, a verse, the refrain, a bar or two to end. */
 function songScore(id: SongId, second = false): Score {
-  const s = song(id), v = second && s.second ? s.second : s.verse;
+  const o = song(id), s = second && o.high ? { ...o, root: o.high } : o, v = second && s.second ? s.second : s.verse;
   if (id === 'eshik') {
     const intro: Note[] = [[7, 3], [6, 1], [5, 1], [4, 1], [5, 2], [4, 1], [3, 3]], end: Note[] = [[4, 2], [2, 1], [1, 3], [0, 6]];
     return { ...s, lead: 'reed', tune: [...intro, ...sing(s, v), ...sing(s, s.chorus), ...end], sung: 12, drum: ['D.kDk.', 'DkkDk.'], loud: 0.9,
@@ -150,6 +150,8 @@ function even(b: AudioBuffer): AudioBuffer {
   return b;
 }
 
+/** a recorded voice begins a little before its first beat: that is where the first consonant is (tools/voice/sing.mjs) */
+const LEAD = 0.15;
 const SUNG = import.meta.glob<string>('../talk/voice/song.*.mp3', { eager: true, query: '?url', import: 'default' });
 const done = new Map<string, Promise<AudioBuffer>>();
 const once = (key: string, f: () => Promise<AudioBuffer>): Promise<AudioBuffer> => { let p = done.get(key); if (!p) { p = f(); p.catch(() => done.delete(key)); done.set(key, p); } return p; };
@@ -196,7 +198,7 @@ export class Music {
       this.f.connect(this.g).connect(this.pan).connect(a.out);
       const src = (buf: AudioBuffer, when: number, loop: boolean, gain: number): void => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.loop = loop; g.gain.value = gain; s.connect(g).connect(this.f!); s.start(when); this.s.push(s); };
       src(b, at, !sung, sung ? 0.62 : 0.8);
-      if (v && q) src(v, at + (q.sung ?? 0) * q.unit, false, 1.5);
+      if (v && q) src(v, at + (q.sung ?? 0) * q.unit - LEAD, false, 1.5);
       this.t0 = at;
     }, () => undefined);
   }

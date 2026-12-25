@@ -37,7 +37,7 @@ export const DOOR: Record<string, Line> = {
   'dl.bday': ['me', 'Tug‘ilgan kuningiz muborak!', 'С днём рождения!', 'Happy birthday!'],
   'dl.first': ['me', 'Avval to‘lang, keyin kiyasiz.', 'Сначала оплатите, потом примеряйте.', 'Pay first, try it on later.'],
   'dl.price': ['me', 'Narxni men qo‘ymayman, aka. Men haydayman xolos.', 'Цену не я ставлю. Я только вожу.', 'I don’t set the price. I only drive.'],
-  'dl.five': ['me', 'Bo‘pti, besh ming mandan!', 'Ладно, пять тысяч с меня!', 'All right, five thousand is on me!'],
+  'dl.five': ['me', 'Bo‘ldi, besh ming mandan!', 'Ладно, пять тысяч с меня!', 'All right, five thousand is on me!'],
   'dl.chorsu': ['me', 'Bu Chorsu emas, aka!', 'Это вам не Чорсу!', 'This isn’t Chorsu bazaar!'],
   'dl.love': ['me', 'Man ham sizni yaxshi ko‘raman, aka!', 'Я тоже вас люблю!', 'I love you too, brother!'],
   'dl.hang': ['me', 'Telefonni qo‘yib turing, vaqtim yo‘q!', 'Положите трубку, у меня нет времени!', 'Put the phone down, I have no time!'],

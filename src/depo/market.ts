@@ -215,7 +215,7 @@ export class Market {
     const p = buildPerson(look);
     p.group.position.set(Math.random() < 0.5 ? -7.5 : 7.5, 0, 6.6);
     this.shop.scene.add(p.group);
-    const v: Visitor = { p, kind, voice: { female: !!look.female, ru, pitch: 0.94 + Math.random() * 0.13 }, path: [], then: null, ready: false, leaving: false, parcel: null, cart: [], list: [], patience: 55, warned: false, face: Math.PI, size: 0, brought: 0 };
+    const v: Visitor = { p, kind, voice: { female: !!look.female, ru, pitch: 0.96 + Math.random() * 0.08 }, path: [], then: null, ready: false, leaving: false, parcel: null, cart: [], list: [], patience: 55, warned: false, face: Math.PI, size: 0, brought: 0 };
     this.visitors.push(v);
     return v;
   }

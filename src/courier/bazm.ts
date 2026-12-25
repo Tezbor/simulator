@@ -226,13 +226,13 @@ export async function bazm(g: Game, hall: number, back: 'drive' | 'foot'): Promi
     if (st.id !== 'xonanda' && st.id !== 'futbol') { a.pose = 'idle'; a.face(me.x, me.z); }
     me.face(a.x, a.z);
     if (st.id === 'shaxmat') {
-      await say('sh.1');
-      if ((await ask('sh.a1', 'sh.b1')) === 1) await say('sh.b2');
+      await say('ch.1');
+      if ((await ask('ch.a1', 'ch.b1')) === 1) await say('ch.b2');
       else {
-        await say('sh.a2');
+        await say('ch.a2');
         const right = (await s.talk.choose([t('c.bz.bishop'), t('c.bz.knight'), t('c.bz.rook')])) === 1;
         if (right) { sfx.ok(); g.kind(); } else sfx.bad();
-        await say(right ? 'sh.a3' : 'sh.a4');
+        await say(right ? 'ch.a3' : 'ch.a4');
       }
     } else if (st.id === 'futbol') {
       a.shot = [me.x + 0.4, 1.75, me.z + 0.9, a.x, 1.55, a.z, 1.15];

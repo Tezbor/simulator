@@ -94,12 +94,22 @@ on top of it `door.ts` (a delivery at the door), `ride.ts` (passengers), `toy.ts
 
 ## Voices
 
-The words are in `tools/voice/lines.json`. `python3 -I tools/voice/record.py` makes the missing mp3
-files in `src/courier/voice/` with Azure Speech (key and region in `~/.azure-speech/`, never in the
-repository). The same Uzbek words are in `strings.ts` as `c.vo.*` and `c.vp.*`: change both together.
-The scenes and calls have their own recorder: `python3 -I tools/voice/talk.py` reads `src/talk/lines.ts`
-(no words: the missing lines, a key: that line, `--all`, `--hear`: writes down what a listener would
-hear and lists the unclear ones). `[beep]` in the spoken text is the tone over a word nobody should hear.
+Everything that is said is recorded with ElevenLabs (model `eleven_v4`). `python3 -I tools/voice/eleven.py`
+makes the missing mp3 files (`--dry` shows what it would do, a key such as `b.1` or `d.pul` only those lines,
+`--all` everything, `--hear` lets a speech recogniser write down what a listener hears and lists the unclear
+ones, `--old` lists files that belong to no line). The key is read from `~/.elevenlabs/key`, never from the
+repository.
+
+- The words: `src/talk/lines*.ts` (scenes, calls, doors, weddings) and `tools/voice/lines.json` (the loudspeaker
+  of the police, the counter of the shop; the same words are in the strings `c.vp.*` and `d.*`: change both).
+- Who speaks with which voice, and in what tone a line is said (`angry`, `whispering`, `laughing`…):
+  `tools/voice/cast.json`. A new role needs a voice there, a new line may have a tone.
+- `[beep]` in the spoken text is the tone over a word nobody should hear. `{n}` at the start or the end of a line
+  is the player's name: the names are recorded apart for each voice that says them (`nm.<who>.<0–19>.mp3`).
+- The two songs of the wheel (`src/shared/songs.json`, our own words and tunes) are sung by
+  `node tools/voice/sing.mjs`: the voice sings freely, then every syllable is put on its beat and every note on
+  its pitch. The music around it is made in the browser (`src/shared/song.ts`).
+- Passers-by answer in a voice that fits how they look: `src/talk/who.ts` and `src/courier/mouth.ts`.
 
 The recordings are not in this repository. A line without a file is shown as text.
 

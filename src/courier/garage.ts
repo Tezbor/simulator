@@ -1,7 +1,7 @@
 // Before and after the driving: choosing a car, the end-of-shift summary, and the screen
 // that follows when the day ends badly.
 import { btn, clear, h, svg } from '../shared/dom';
-import { km, num, onLang, som, t, tr } from '../shared/i18n';
+import { dec, km, num, onLang, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { ICON, countUp, fargoLogo, langButton, share, soundButton, toast } from '../shared/ui';
@@ -304,6 +304,7 @@ export class Garage {
         h('div', { class: 'sum-fam' }, h('span', null, t('c.m.family')), h('b', null, som(st.family))),
         h('div', { class: 'bar' }, h('i', { style: { width: fam + '%' } })),
         h('p', { class: 'sum-line' }, t(st.violations === 0 ? 'c.sum.clean' : 'c.sum.viol', st.violations)),
+        s.rated ? h('p', { class: 'sum-line' }, '★ ' + t('c.d.avg', dec(g.jobs.rating)) + '. ' + t('c.d.avgHow') + '.') : null,
         up ? this.offerCar(up, isNew) : null,
         won.length ? h('div', { class: 'sum-medals' }, h('small', { class: 'sum-kicker' }, t('c.md.new')), h('div', { class: 'sum-medal-row' }, ...won.map((m) => h('span', { class: 'medal-chip t' + m.tier }, svg(medalIcon(m), 'ico'), t('c.md.' + m.id))))) : null,
         h('div', { class: 'sum-goals' }, h('small', { class: 'sum-kicker' }, t('c.goal.title') + ' · ' + g.prog.doneToday() + ' / 3'), ...g.prog.goals().map(goalRow)),

@@ -1170,7 +1170,8 @@ export class Game {
     if (this.wreck.dead) { d.throttle = 0; if (c.v < 0.4) d.brake = 0; c.v -= c.v * Math.min(1, dt * 0.4); }
     // a tired driver reacts late
     if (this.energy < 12) { this.tired += dt; d.steer += Math.sin(this.tired * 1.3) * 0.12; }
-    c.powerK = (1 - (this.damage / 100) * 0.4) * (this.energy < 12 ? 0.8 : 1) * this.octane * (this.lucky.turbo ? 1.9 : 1);
+    c.powerK = (1 - (this.damage / 100) * 0.4) * (this.energy < 12 ? 0.8 : 1) * this.octane * (this.lucky.turbo ? 2.2 : 1);
+    c.gripK = this.lucky.turbo ? 1.5 : 1;
     // on the rims: slow, loose and noisy
     c.flat = save().courier.flat;
     if (c.flat && c.kmh > 6) { d.steer += Math.sin(this.time * 8.3) * 0.07; if (Math.random() < dt * c.kmh * 0.4) { const k = Math.random() < 0.5 ? 1 : -1, r = Math.random() < 0.5 ? 1.2 : -1.2; this.fume.sparks(c.x + c.fx * r + c.fz * k * 0.7, 0.06, c.z + c.fz * r - c.fx * k * 0.7, 0, 0, c.wx, c.wz, 2); } }

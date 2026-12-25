@@ -8,13 +8,13 @@ import { canHear, heardOnly } from '../shared/tidy';
 import type { Person } from '../engine/people';
 import { speak } from '../engine/people';
 import { named, nameIndex } from '../shared/name';
-import { CAST, LINES, NAMES } from './all';
+import { LINES, NAMES } from './all';
 
 addTable(Object.fromEntries(Object.entries(LINES).map(([k, l]) => ['v.' + k, [l[1], l[2], l[3]] as [string, string, string]])));
 addTable(Object.fromEntries(Object.entries(NAMES).map(([k, n]) => ['who.' + k, n])));
 
 const FILES = import.meta.glob<string>('./voice/*.mp3', { eager: true, query: '?url', import: 'default' });
-export type Who = keyof typeof CAST;
+export type Who = string;
 
 export const lineOf = (id: string): string => named(t('v.' + id));
 export const whoOf = (id: string): string => LINES[id]?.[0] ?? 'me';

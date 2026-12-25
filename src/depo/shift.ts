@@ -1277,7 +1277,7 @@ export function playShift(
       h(
         'button',
         { type: 'button', class: 'scale' + (v.weighed ? ' on' : '') },
-        h('span', { class: 'p-parcel scale-box', html: parcelSvg(v.size, v.boxLook, v.step === 'out' || v.step === 'label') }),
+        h('span', { class: 'p-parcel scale-box', html: parcelSvg(v.size, v.boxLook, v.step === 'out' || v.step === 'label', 'depo') }),
         h('span', { class: 'scale-plate' }),
         h('span', { class: 'scale-disp' }, v.weighed ? kg(v.weight) : dec(0)),
       ),
@@ -1314,7 +1314,7 @@ export function playShift(
     h(
       'div',
       { class: 'label-row' },
-      h('span', { class: 'p-parcel label-box', html: parcelSvg(v.size, v.boxLook, !printing) }),
+      h('span', { class: 'p-parcel label-box', html: parcelSvg(v.size, v.boxLook, !printing, 'depo') }),
       h(
         'div',
         { class: 'label-card' + (printing ? ' printing' : '') + (cfg.printer ? '' : ' slow') },
@@ -1356,7 +1356,7 @@ export function playShift(
           h(
             'div',
             { class: 'book-card' },
-            h('span', { class: 'p-parcel book-box', html: parcelSvg(v.size, v.boxLook) }),
+            h('span', { class: 'p-parcel book-box', html: parcelSvg(v.size, v.boxLook, false, 'depo') }),
             h('div', null, h('b', null, t('dp.r.title')), h('span', null, t('dp.r.sub'))),
           ),
         );
@@ -1485,7 +1485,7 @@ export function playShift(
       h(
         'div',
         { class: 'book-card' },
-        h('span', { class: 'p-parcel book-box', html: parcelSvg(v.size, v.boxLook) }),
+        h('span', { class: 'p-parcel book-box', html: parcelSvg(v.size, v.boxLook, false, 'depo') }),
         h('div', null, h('b', null, v.opts[v.best].id + ' · ' + t('dp.size', v.size)), h('span', null, kg(v.weight) + ' · ' + place)),
         h('em', null, som(v.price)),
       ),

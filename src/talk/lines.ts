@@ -1,54 +1,8 @@
 // Everything people say aloud in the street scenes, on the phone and in the story, the way it is said in
-// Tashkent. Plain data without imports: tools/voice/talk.py reads this file to record the voices.
+// Tashkent. Plain data without imports: tools/voice/eleven.py reads this file to record the voices, and
+// tools/voice/cast.json says which voice a role has and in what tone a line is said.
 // A line: who says it, then Uzbek, Russian, English; the fifth text is for the voice when it must be
 // spelled differently from what is on the screen. [beep] in it stands for a word nobody should hear.
-
-export interface Voice { voice?: string; rate?: number; pitch?: number }
-/** Who speaks with which recorded voice. */
-export const CAST: Record<string, Voice> = {
-  me: { voice: 'en-US-BrianMultilingualNeural', rate: 6 },
-  police: { voice: 'uz-UZ-SardorNeural', rate: 5 },
-  azamat: { voice: 'en-US-AdamMultilingualNeural', rate: 4 },
-  sodiq: { voice: 'en-AU-WilliamMultilingualNeural', rate: 8, pitch: -4 },
-  ramil: { voice: 'es-ES-TristanMultilingualNeural', rate: 6 },
-  shukurillo: { voice: 'en-US-DustinMultilingualNeural', rate: 10, pitch: 6 },
-  boy: { voice: 'en-US-ChristopherMultilingualNeural' },
-  bek: { voice: 'ko-KR-HyunsuMultilingualNeural', rate: 6 },
-  doston: { voice: 'it-IT-AlessioMultilingualNeural', rate: 6 },
-  otash: { voice: 'en-US-SamuelMultilingualNeural', rate: 4 },
-  ilhom: { voice: 'en-US-LewisMultilingualNeural', rate: -8 },
-  opa: { voice: 'uz-UZ-MadinaNeural', rate: 2, pitch: -10 },
-  oshpaz: { voice: 'it-IT-GiuseppeMultilingualNeural', rate: 8 },
-  moyka: { voice: 'en-US-SteffanMultilingualNeural', rate: 6 },
-  ota: { voice: 'es-MX-JorgeMultilingualNeural', rate: -6, pitch: -6 },
-  qiz: { voice: 'en-US-AvaMultilingualNeural', rate: 8 },
-  aka: { voice: 'de-DE-FlorianMultilingualNeural', rate: 2 },
-  xola: { voice: 'es-ES-IsidoraMultilingualNeural', rate: 0, pitch: -8 },
-  bank: { voice: 'fr-FR-VivienneMultilingualNeural', rate: 4 },
-  egasi: { voice: 'en-US-NancyMultilingualNeural', rate: 2, pitch: -4 },
-  talaba: { voice: 'en-US-BrandonMultilingualNeural', rate: 8, pitch: 8 },
-  pm1: { voice: 'en-US-DavisMultilingualNeural', rate: 10 },
-  pm2: { voice: 'en-GB-OllieMultilingualNeural', rate: 10 },
-  pf1: { voice: 'it-IT-IsabellaMultilingualNeural', rate: 10 },
-  pf2: { voice: 'en-US-CoraMultilingualNeural', rate: 10 },
-  qodir: { voice: 'en-US-DerekMultilingualNeural', rate: 6, pitch: -9 },
-  boshliq: { voice: 'fr-FR-LucienMultilingualNeural', rate: 2, pitch: -4 },
-  kuryer: { voice: 'en-US-AndrewMultilingualNeural', rate: 2, pitch: -3 },
-  ijara: { voice: 'en-US-SerenaMultilingualNeural', rate: 6, pitch: -8 },
-  kapitan: { voice: 'fr-FR-RemyMultilingualNeural', rate: 4, pitch: -8 },
-  mirshab: { voice: 'it-IT-MarcelloMultilingualNeural', rate: 8 },
-  qaynona: { voice: 'en-US-EvelynMultilingualNeural', rate: 8, pitch: -6 },
-  usta: { voice: 'en-US-RyanMultilingualNeural', rate: 6 },
-  mezbon: { voice: 'pt-BR-MacerioMultilingualNeural', rate: 6, pitch: -4 },
-  mehmon: { voice: 'zh-CN-YunfanMultilingualNeural', rate: 6 },
-  xizmatchi: { voice: 'zh-CN-YunxiaoMultilingualNeural', rate: 12, pitch: 4 },
-  shaxmat: { voice: 'ja-JP-MasaruMultilingualNeural', rate: 10, pitch: 4 },
-  futbol: { voice: 'zh-CN-YunyiMultilingualNeural', rate: 2, pitch: -8 },
-  bloger: { voice: 'en-US-PhoebeMultilingualNeural', rate: 12 },
-  // recorded with ElevenLabs only (tools/voice/eleven.py)
-  dy: {}, da: {}, dq: {}, dx: {}, db: {}, pm3: {}, pf3: {}, ps: {}, pl: {}, pt: {}, pn: {}, bm: {},
-  kelin: {}, kuyov: {}, polvon: {}, xonanda: {}, sabohat: {},
-};
 
 /** What is written over their words. */
 export const NAMES: Record<string, [string, string, string]> = {
@@ -201,7 +155,6 @@ export const LINES: Record<string, Line> = {
   'w.5': ['me', 'Ishqilib, yo‘lda chuqur chiqmasin…', 'Только бы яма не попалась…', 'Please, no potholes now…'],
   'w.pm1': ['pm1', 'Nimaga shoshvossiz, okam?', 'Куда так спешите, братан?', 'What’s the hurry, bro?'],
   'w.pf1': ['pf1', 'Voy, bu yigitga nima bo‘ldi?', 'Ой, что это с парнем?', 'Goodness, what’s wrong with that boy?'],
-  'w.pm2': ['pm2', 'Marafonmi, uka?', 'Марафон, братишка?', 'Is it a marathon, brother?'],
   'w.o1': ['opa', 'Nimaga shoshvossiz, uka? Uch ming so‘m!', 'Куда спешите, братишка? Три тысячи!', 'What’s the hurry, brother? Three thousand!'],
   'w.o2': ['me', 'Opajon, keyin, keyin to‘layman!', 'Сестра, потом, потом заплачу!', 'Later, sister, I’ll pay you later!'],
   'w.o3': ['opa', 'Keyin bo‘lmaydi. Avval pul, keyin… ish.', 'Потом нельзя. Сначала деньги, потом… дела.', 'No later. Money first, then… business.'],

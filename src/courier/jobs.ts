@@ -727,7 +727,7 @@ export class Jobs {
 
     // a detour is over once the car stands there
     const away = this.detour;
-    if (away && g.mode === 'drive' && g.car.kmh < (away.pin && !away.front ? 24 : 2) && Math.hypot(g.car.x - away.x, g.car.z - away.z) < away.r) this.reached(away);
+    if (away && g.mode === 'drive' && g.car.kmh < (away.pin ? (away.front ? 12 : 24) : 2) && Math.hypot(g.car.x - away.x, g.car.z - away.z) < away.r) this.reached(away);
     else if (away?.pin && g.mode === 'foot' && Math.hypot(g.foot.x - away.x, g.foot.z - away.z) < Math.min(away.r, 9)) this.reached(away);
 
     // far from the car with the parcel in his arms: he means to go there on foot

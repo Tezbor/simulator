@@ -27,6 +27,8 @@ const REACT: Record<string, string> = { pm1: 'er.1.pm1', pm2: 'er.2.pm2', pm3: '
 export const moveOf = (e: Emote): string => (e.kind === 'sing' ? 'sing' : e.id);
 /** Dances for a crowd: something everybody knows. */
 export const CROWD = ['davra', 'yelka', 'qarsak', 'lazgi', 'polka'];
+/** Where the people from the street stand: metres to the side of the dancer and behind him, seen from the camera. */
+const SPOTS = [[-1.15, 1.9], [1.15, 1.9], [0.1, 2.9], [-2.2, 2.3], [2.2, 2.3], [-1.3, 3.4], [1.4, 3.5], [-3.3, 2], [3.3, 2]];
 
 /** Banknotes that turn over in the air on their way down. */
 export class Notes {
@@ -101,7 +103,7 @@ export class Party {
   private words: Words | null = null;
   private notes: Notes | null = null;
   private noteT = 0;
-  private crowd: { ped: Ped; line: boolean }[] = [];
+  private crowd: { ped: Ped; line: boolean; at: number }[] = [];
   private lookT = 0;
   private said = 0;
   private last = '';
@@ -165,8 +167,10 @@ export class Party {
     if (this.wheel && (g.mode !== 'foot' || g.blocking > 0 || f.pace > 0.6)) this.wheel.close();
     if (!this.on || !p) return;
     this.left -= dt;
-    // two steps and the dance is over
-    if (this.left <= 0 || g.mode !== 'foot' || f.pace > 0.5 || !f.free) { this.stop(); return; }
+    // he stands while he dances; whoever pushes him on for a moment wants to walk
+    const m = g.input.move;
+    this.pushT = Math.hypot(m.x, m.y) > 0.4 ? this.pushT + dt : 0;
+    if (this.left <= 0 || g.mode !== 'foot' || this.pushT > 0.16 || !f.free) { this.stop(); return; }
     if (this.music) { const s = this.music.tick(dt); p.beat = this.music.beat; this.words?.at(s, p); this.music.set(g.blocking ? 0 : 0.5); }
     if (this.e?.id === 'pul') { this.noteT -= dt; if (this.noteT <= 0) { this.noteT = 0.13; this.notes?.throw(f.x + Math.sin(f.heading) * 0.5, f.y + 1.75, f.z + Math.cos(f.heading) * 0.5, f.heading); } }
     this.gather(dt);
@@ -183,13 +187,18 @@ export class Party {
         if (this.crowd.some((c) => c.ped === q) || q.role !== 'none' || (q.state !== 'walk' && q.state !== 'idle')) continue;
         const d = Math.hypot(q.x - f.x, q.z - f.z);
         if (d > (wild ? 26 : 11) || d < 1.2 || (!wild && Math.random() < 0.35)) continue;
-        g.peds.hold(q, 'cheer');
-        this.crowd.push({ ped: q, line: false });
-        const e = this.e!;
-        if (wild || (e.kind === 'dance' && Math.random() < 0.3)) { q.p.move = wild && e.kind === 'dance' ? moveOf(e) : CROWD[this.crowd.length % CROWD.length]; q.p.pose = 'dance'; } else if (Math.random() < 0.35) q.p.pose = 'film'; else { q.p.move = 'qarsak'; q.p.pose = 'dance'; }
+        // they come over and make a half circle behind him: whoever films this wants everybody in the picture
+        const at = SPOTS.findIndex((_s, i) => !this.crowd.some((c) => c.at === i));
+        if (at < 0) break;
+        const [side, back] = SPOTS[at], fx = Math.sin(f.heading + 0.42), fz = Math.cos(f.heading + 0.42), e = this.e!;
+        let pose: Ped['p']['pose'] = 'cheer';
+        if (wild || (e.kind === 'dance' && Math.random() < 0.3)) { q.p.move = wild && e.kind === 'dance' ? moveOf(e) : CROWD[this.crowd.length % CROWD.length]; pose = 'dance'; } else if (Math.random() < 0.35) pose = 'film'; else { q.p.move = 'qarsak'; pose = 'dance'; }
+        this.crowd.push({ ped: q, line: false, at });
+        g.peds.come(q, f.x - fx * back - fz * side, f.z - fz * back + fx * side, pose);
       }
     }
     for (const c of this.crowd) {
+      if (c.ped.spot) continue;
       c.ped.heading = Math.atan2(f.x - c.ped.x, f.z - c.ped.z);
       if (c.ped.p.pose === 'dance') { c.ped.p.beat = this.music ? this.music.beat : (c.ped.p.beat ?? 0) + dt * 2; }
     }
@@ -205,6 +214,7 @@ export class Party {
     }
   }
   private paid = -1e9;
+  private pushT = 0;
 
   stop(): void {
     if (!this.on) return;
