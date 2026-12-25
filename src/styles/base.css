@@ -384,6 +384,22 @@ a:focus-visible {
   gap: 10px;
 }
 
+/* up to three buttons at the end of a sheet stay in sight; the text fades out under them */
+.sheet-body > .sheet-actions:last-child:not(:has(> :nth-child(4))) {
+  position: sticky;
+  bottom: -20px;
+  z-index: 2;
+  margin: -14px 0 -20px;
+  padding: 14px 0 20px;
+  background: linear-gradient(to top, var(--surface) calc(100% - 14px), transparent);
+}
+
+@media (max-height: 460px) {
+  .sheet-actions { flex-flow: row wrap; }
+  .sheet-actions > .btn { flex: 1 1 40%; }
+  .sheet-actions:has(> :nth-child(3):last-child) > .btn { flex-basis: 28%; padding-inline: 10px; font-size: 14px; line-height: 1.15; }
+}
+
 @media (min-width: 640px) and (min-height: 560px) {
   .sheet-wrap {
     align-items: center;

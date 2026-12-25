@@ -62,8 +62,7 @@ export function askName(open: (c: (Node | string)[], o: SheetOpts) => Sheet = sh
     const s = open([
       h('p', { class: 'sheet-text' }, t('name.text')),
       h('div', { class: 'name-list' }, FIRST_NAMES.map((x) => btn(x[LANG_AT[getLang()]], () => take(x[0]), 'name-chip' + (x[0] === now ? ' on' : '')))),
-      h('div', { class: 'name-row' }, own, ok),
-      btn(t('name.later'), () => take(now), 'btn btn-ghost btn-block'),
+      h('div', { class: 'sheet-actions' }, h('div', { class: 'name-row' }, own, ok), btn(t('name.later'), () => take(now), 'btn btn-ghost btn-block')),
     ], { title: t('name.title'), cls: 'name-sheet' });
   });
 }

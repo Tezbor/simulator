@@ -90,6 +90,10 @@ export interface SheetOpts {
 
 export function sheet(content: (Node | string)[], opts: SheetOpts = {}): Sheet {
   const body = h('div', { class: 'sheet-body' }, ...content);
+  // the buttons at the end stay in sight, however long the sheet is (base.css)
+  const row = h('div', { class: 'sheet-actions' });
+  while (body.lastElementChild?.matches('.btn')) row.prepend(body.lastElementChild);
+  if (row.childElementCount) body.append(row);
   const card = h('div', { class: 'sheet ' + (opts.cls ?? ''), role: 'dialog', 'aria-modal': 'true' });
   const wrap = h('div', { class: 'sheet-wrap' }, card);
   let closed = false;

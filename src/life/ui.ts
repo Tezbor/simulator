@@ -79,7 +79,7 @@ export function showMonth(r: MonthReport, purse: number, host: HTMLElement): Pro
       h('div', { class: 'life-lines' }, r.lines.map((x, i) => h('div', { class: 'life-line ' + (x.n < 0 ? 'neg' : 'pos'), style: { animationDelay: 0.15 + i * 0.14 + 's' } }, h('span', null, t('life.l.' + x.id)), h('b', null, (x.n < 0 ? '−' : '+') + som(Math.abs(x.n)))))),
       h('div', { class: 'life-total' }, h('span', null, t('life.saved')), total), h('div', { class: 'life-total big' }, h('span', null, t('life.purse')), left),
       r.evicted ? h('p', { class: 'life-warn' }, t('life.evicted')) : '',
-      btn(t('life.spend'), () => { sfx.tap(); close(); }, 'btn btn-primary btn-lg btn-block'), r.total > 0 && !r.evicted ? donateHint(r.month) : ''));
+      h('div', { class: 'life-next' }, btn(t('life.spend'), () => { sfx.tap(); close(); }, 'btn btn-primary btn-lg btn-block')), r.total > 0 && !r.evicted ? donateHint(r.month) : ''));
     countUp(total, 0, r.total, (n) => (n < 0 ? '−' : '+') + som(Math.abs(n)), 1200);
     left.classList.toggle('neg', purse < 0);
     countUp(left, purse - r.total, purse, som, 1500);

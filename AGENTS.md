@@ -26,6 +26,7 @@ Read `README.md` first for what it is and how it runs.
   up, on whatever has opened under it by then (`noClick` in `src/engine/input.ts` takes it away). The HUD lets touches
   through (`pointer-events: none`), so every button in it needs `pointer-events: auto`. Try new phone buttons with
   real touches (Playwright `hasTouch`, `touchscreen.tap`), not with `.click()` or keys, also at 320 px width.
+- **The way on is always in sight.** `sheet()` keeps the buttons at its end at the lower edge (`.sheet-actions`, up to three; four and more scroll), so put them last. A page of its own that can be longer than the screen needs the same (`.sum-next`, `.life-next`).
 - **One game, one folder, one stylesheet.** A game touches only its own folder and stylesheet,
   plus an additive section in `store.ts`. Shared code changes need a reason that holds for
   every game. Nobody real is in the games unless they agreed: no names, faces or voices of well-known

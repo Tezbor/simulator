@@ -444,8 +444,9 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
 .goal-streak .ico { width: 26px; height: 26px; flex: none; color: #ff9a3c; }
 .goal-streak span { display: flex; flex-direction: column; }
 .goal-streak small { color: var(--text-2); font-size: 12.5px; }
-.medals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.medal { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 10px 6px; border-radius: 14px; background: var(--surface-2); }
+.medals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 345px) { .medals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.medal { min-width: 0; overflow-wrap: anywhere; hyphens: auto; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 10px 6px; border-radius: 14px; background: var(--surface-2); }
 .medal-disc { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: #38332d; color: #8d857b; border: 3px solid #4a443d; }
 .medal-disc .ico { width: 24px; height: 24px; }
 .medal.have.t1 .medal-disc { background: linear-gradient(145deg, #e3a672, #9c5a2c); border-color: #f3c79e; color: #3c1e08; }
@@ -581,14 +582,14 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
 .tidy .sig { width: 34px; height: 34px; font-size: 13px; }
 .tidy .ind { order: 2; width: 44px; height: 44px; }
 .tidy .ind:not(.want):not(.on) { display: none; }
-.tidy .hud-bottom { left: auto; right: calc(12px + var(--safe-r)); bottom: calc(156px + var(--safe-b)); align-items: flex-end; padding: 0; max-width: 84vw; }
+/* never over the horn and the hazard button on the left: a long label takes two lines */
+.tidy .hud-bottom { left: auto; right: calc(12px + var(--safe-r)); bottom: calc(156px + var(--safe-b)); align-items: flex-end; padding: 0; max-width: calc(100vw - 130px - var(--safe-l) - var(--safe-r)); }
 .tidy .hud-actions, .tidy .courier[data-mode='foot'] .hud-actions { width: auto; max-width: 100%; align-items: flex-end; gap: 7px; }
-.tidy .hud-actions .btn, .tidy .courier[data-mode='foot'] .hud-actions .btn { width: auto; max-width: 100%; min-height: 46px; padding: 5px 16px; border-radius: 23px; font-size: 14.5px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); }
+.tidy .hud-actions .btn, .tidy .courier[data-mode='foot'] .hud-actions .btn { width: auto; max-width: 100%; min-height: 46px; padding: 5px 16px; border-radius: 23px; font-size: 14.5px; line-height: 1.15; text-wrap: balance; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); }
 .tidy .hud-actions .btn-dark { min-height: 44px; font-size: 14px; background: rgba(23, 19, 15, 0.64); }
 .tidy .courier[data-mode='foot'] .hud-bottom { bottom: calc(206px + var(--safe-b)); max-width: 56vw; }
 .tidy .courier.aiming[data-mode='foot'] .hud-bottom { bottom: calc(26px + var(--safe-b)); }
 .tidy .courier.aiming[data-mode='foot'] .hud-actions .btn-throw { min-height: 78px; padding: 8px 30px; border-radius: 39px; font-size: 21px; }
-.tidy .courier[data-mode='foot'] .hud-actions .btn { white-space: normal; }
 /* an offer rings where both thumbs reach it, and leaves the road ahead free */
 .tidy .offer-card { top: auto; bottom: calc(158px + var(--safe-b)); padding: 13px 12px 11px; gap: 6px; border-radius: 18px; animation-name: offer-up; }
 @keyframes offer-up { from { transform: translateY(30px) scale(0.96); opacity: 0; } }
@@ -621,6 +622,14 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
   .tidy .hud-toots { left: 50%; bottom: calc(60px + var(--safe-b)); transform: translateX(-50%); }
   .tidy .hud-bottom, .tidy .courier[data-mode='foot'] .hud-bottom { bottom: calc(122px + var(--safe-b)); flex-direction: column; justify-content: flex-end; align-items: flex-end; max-width: 40vw; }
   .tidy .courier[data-mode='foot'] .hud-bottom { right: calc(180px + var(--safe-r)); bottom: calc(16px + var(--safe-b)); }
+}
+/* tiny screens: the camera button goes to the left, the actions lie side by side */
+@media (max-aspect-ratio: 1/1) and (max-height: 600px) {
+  .tidy .hud-view { top: auto; right: auto; left: calc(12px + var(--safe-l)); bottom: calc(206px + var(--safe-b)); }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 350px) {
+  .tidy .hud-bottom { max-width: 84vw; }
+  .tidy .courier:not([data-mode='foot']) .hud-actions { flex-flow: row-reverse wrap; }
 }
 @media (max-width: 420px) {
   .g-top { gap: 7px; }
