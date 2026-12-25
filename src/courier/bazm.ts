@@ -94,12 +94,12 @@ export async function bazm(g: Game, hall: number, back: 'drive' | 'foot'): Promi
   // ---- music, and everybody in time with it
   let music = new Music('davra', 'me', 0.3), song: { w: Words; who: Actor } | null = null, show = 0, noise = 2;
   const notes = new Notes(s.scene, 60);
-  const play = (id: string, by = 'me'): Music => { music.stop(); music = new Music(id, by, 0.34); return music; };
+  const play = (id: string, by = 'me'): Music => { song?.w.remove(); song = null; music.stop(); music = new Music(id, by, 0.34); return music; };
   s.kit.moving.push((_t, dt) => {
     const sec = music.tick(dt);
     for (const a of s.actors) if (a.pose === 'dance') a.p.beat = music.beat;
     music.set(g.blocking ? 0 : s.talk.on && !show ? 0.09 : 0.34);
-    song?.w.at(sec, song.who.p);
+    song?.w.at(sec, song.who.p, s.talk.on && song.who !== me);
     notes.update(dt);
     if ((noise -= dt) <= 0) { noise = 1.2 + Math.random() * 2; if (!show) sfx.plates(); }
   });
@@ -322,6 +322,12 @@ export async function bazm(g: Game, hall: number, back: 'drive' | 'foot'): Promi
     const stops: [number, number][] = [[4.75, -0.2], [4.75, -3.6], [4.75, 3.2]];
     for (let i = 0; !s.gone && i < 400; i++) { const [x, z] = pick(stops); await w.walk({ x: x + 0.05, z }, 1.5, 'give'); w.face(6.5, z); w.pose = 'give'; await s.wait(1.6 + Math.random() * 2); await w.walk({ x: 8.25, z: 1.5 }, 1.6); await s.wait(1); }
   })();
+  // a famous singer opens the evening with a verse of her own
+  if (host) {
+    const hers = play('eshik', 'xonanda');
+    song = { w: new Words(g.el, 'eshik', true), who: singer };
+    void s.wait(lengthOf('eshik') + 0.4).then(() => { if (music === hers && !s.gone) play('davra'); });
+  }
   me.x = 0; me.z = 8.2;
   void me.walk({ x: 0, z: 5.6 }, 1.6);
   s.whole();
@@ -329,6 +335,7 @@ export async function bazm(g: Game, hall: number, back: 'drive' | 'foot'): Promi
   const ok = await new Promise<boolean>((r) => { out = r; s.kit.moving.push(() => { if (s.gone) r(false); }); if (!s.gone) again(); else r(false); });
   sfx.door();
   music.stop();
+  (song as { w: Words } | null)?.w.remove(); song = null;
   g.danceHere = null; g.el.classList.remove('can-dance');
   if (!ok || s.gone) { notes.dispose(); return false; }
   s.free = false; s.offer([]);

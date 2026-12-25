@@ -75,8 +75,8 @@ export class Words {
   private list: Verse[];
   constructor(host: HTMLElement, id: SongId, second = false) { this.list = words(id, second); this.el.hidden = true; host.appendChild(this.el); }
   /** Shows what is being sung and moves the lips. */
-  at(sec: number, p?: Person | null): void {
-    const i = this.list.findIndex((v) => sec >= v.t - 0.1 && sec < v.t + v.len - 0.1);
+  at(sec: number, p?: Person | null, hush = false): void {
+    const i = hush ? -1 : this.list.findIndex((v) => sec >= v.t - 0.1 && sec < v.t + v.len - 0.1);
     if (i === this.i) return;
     this.i = i;
     this.el.hidden = i < 0;
