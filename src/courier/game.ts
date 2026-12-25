@@ -25,6 +25,8 @@ import { Traffic, type AiCar, type Obstacle } from './traffic';
 import { Peds, type Ped } from './peds';
 import { Services } from './services';
 import { Brawl } from './brawl';
+import { pauseText } from '../shared/donate';
+import { Temper } from './temper';
 import { Mouth } from './mouth';
 import type { Place } from '../life/actors';
 import type { HomeId } from '../life/data';
@@ -119,6 +121,7 @@ export class Game {
   services: Services;
   /** fists, feet and things that fly */
   brawl: Brawl;
+  temper: Temper;
   /** who has the word in the street */
   mouth: Mouth;
   street: Street;
@@ -286,6 +289,7 @@ export class Game {
     this.calls = new Calls(this);
     this.mouth = new Mouth(this);
     this.brawl = new Brawl(this);
+    this.temper = new Temper(this);
     this.wreck = new Wreck(this);
     this.repair = new Repair(this);
     this.station = new Station(this);
@@ -388,7 +392,7 @@ export class Game {
     this.energy = 100;
     this.health = 100;
     this.strikes = 0;
-    this.wreck.clear(); this.repair.clear(); this.station.clear();
+    this.wreck.clear(); this.repair.clear(); this.station.clear(); this.temper.clear();
     // whoever left a wreck in the yard last night has a good neighbour
     if (s.damage > 80 || s.flat) { s.damage = Math.min(s.damage, 60); s.flat = false; this.wear(); toast(t('c.start.patched'), 'good', 5200); }
     this.fuel = s.fuel;
@@ -440,7 +444,7 @@ export class Game {
     this.mouth.clear();
     this.street.clear();
     this.calls.clear();
-    this.wreck.clear(); this.repair.clear(); this.station.clear();
+    this.wreck.clear(); this.repair.clear(); this.station.clear(); this.temper.clear();
     this.jobs.onShiftEnd();
     this.services.clear();
     if (this.stage) { this.stage.close(this.world.scene); this.stage = null; }
@@ -548,7 +552,7 @@ export class Game {
     if (this.lead) { if (!this.blocking) this.lead.leave(); return; }
     if (this.mode === 'menu') { this.exit(); return; }
     if (this.blocking) return;
-    const r = await this.choose(t('c.leave.title'), t('c.leave.text'), [
+    const r = await this.choose(t('c.leave.title'), pauseText(t('c.leave.text')), [
       { label: t('c.leave.stay'), cls: 'btn btn-primary' },
       { label: t('c.leave.end'), cls: 'btn' },
       { label: t('ui.menu'), cls: 'btn btn-ghost' },
@@ -562,6 +566,7 @@ export class Game {
     if (k === 'e' || k === 'enter') this.hud.runFirst();
     else if (k === 'p' || k === 'tab') this.jobs.openPhone();
     else if (k === 'h' && this.mode === 'drive' && this.time - this.hornT > 0.4) { this.hornT = this.time; hornSound(1, 0.34, 0.27); this.traffic.hoot(this.car.x, this.car.z, this.car.heading); }
+    else if (k === 'q' && this.mode === 'drive') this.temper.shout();
     else if (k === 'c' || k === 'v') this.nextView();
     else if (k === 'z' || k === ',') this.signal(-1);
     else if (k === 'x' || k === '.') this.signal(1);
@@ -823,6 +828,7 @@ export class Game {
     if (impact > 13) this.health = Math.max(0, this.health - (impact - 13) * 5);
     this.jobs.onCrash(impact);
     if (other && this.cool('angry', 7)) this.traffic.scold(other, (x, z, key) => this.hud.bubble(x, 2.5, z, t(key), 3400, 'b-angry'));
+    this.temper.hit(other, impact);
     if (this.health <= 0) { void this.wreck.hospital(); return; }
     if (!dead) { if (this.wreck.dead) this.wreck.die(); else this.repair.knock(impact); }
     if (other && impact > RULES.crashReport) {
@@ -974,6 +980,7 @@ export class Game {
       this.street.update(dt);
       this.calls.update(dt);
       this.brawl.update(dt);
+      this.temper.update(dt);
       this.wreck.update(dt);
       this.repair.update(dt);
       this.station.update(dt);
@@ -1044,6 +1051,7 @@ export class Game {
     this.yards.obstacles(ob);
     this.peds.update(dt, this.time, px, pz, withPlayer && this.mode === 'drive' ? this.car : null, ob);
     this.traffic.update(dt, this.time, px, pz, ob);
+    if (this.traffic.honked) this.temper.hooted(this.traffic.honkAt.x, this.traffic.honkAt.z, this.time - this.hornT < 4);
     if (this.traffic.honked && (this.mode === 'drive' || this.mode === 'foot')) hornSound(this.traffic.honkPitch, 0.25 + Math.random() * 0.5, 0.12, this.pan(this.traffic.honkAt.x, this.traffic.honkAt.z), Math.random() < 0.45 ? 2 : 1);
   }
 
@@ -1294,6 +1302,7 @@ export class Game {
         this.places.actions(a);
         this.foot.actions(a);
         this.repair.actions(a);
+        this.temper.actions(a);
       }
       this.hud.setActions(a.slice(0, 3));
     }

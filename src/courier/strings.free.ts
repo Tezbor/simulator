@@ -10,6 +10,7 @@ addTable({
   'c.tap.hit': ['Urish', 'Удар', 'Hit'],
   'c.tap.grab': ['Olish', 'Взять', 'Grab'],
   'c.tap.throw': ['Otish', 'Бросок', 'Throw'],
+  'c.tm.btn': ['Bir og‘iz gapirib qo‘yish', 'Сказать пару ласковых', 'Give them a piece of your mind'],
   'c.tap.shout': ['So‘kish', 'Ругаться', 'Tell off'],
   'c.act.takeOut': ['Posilkani olib chiqish', 'Достать посылку', 'Take the parcel out'],
   'c.act.here': ['Manzilga yetdim', 'Я на месте', 'I am there'],

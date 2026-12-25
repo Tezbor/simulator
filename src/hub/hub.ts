@@ -1,4 +1,5 @@
 // The start page: one story and three games, two taps to play.
+import { donateLink } from '../shared/donate';
 import { btn, h, svg } from '../shared/dom';
 import { som, t, num } from '../shared/i18n';
 import { persist, resetProgress, save } from '../shared/store';
@@ -235,6 +236,7 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
       'footer',
       { class: 'hub-foot' },
       h('p', null, h('a', { href: links.tezbor(), target: '_blank', rel: 'noopener' }, t('hub.foot.family'))),
+      donateLink(),
       h('p', { class: 'small' }, t('hub.foot.note')),
       btn(t('hub.reset'), async () => {
         const a = await ask(t('hub.reset'), t('hub.reset.ask'), [

@@ -15,6 +15,7 @@ import type { Action } from '../courier/hud';
 import type { Errand } from '../courier/street';
 import { planRoute } from '../courier/nav';
 import { DEBT, carById } from '../courier/config';
+import { pauseText } from '../shared/donate';
 import { Market } from '../depo/market';
 import { SEAT, type Actor } from '../life/actors';
 import { LOOKS } from '../life/cast';
@@ -681,7 +682,7 @@ export class Story implements Lead {
     const g = this.g, working = !!this.dayDone && !!g && (g.mode === 'drive' || g.mode === 'foot') && !this.onWay && g.st.delivered > 0;
     const o = [{ label: t('st.go'), cls: 'btn btn-primary' }, ...(working ? [{ label: t('st.leave.end'), cls: 'btn' }] : []), { label: t('ui.menu'), cls: 'btn btn-ghost' }];
     if (g) g.blocking++;
-    void ask(t('st.leave.title'), t('st.leave.text'), o, this.host).then((r) => {
+    void ask(t('st.leave.title'), pauseText(t('st.leave.text')), o, this.host).then((r) => {
       if (g) g.blocking--;
       if (working && r === 1) g!.endShift(); else if (r === o.length - 1 && r > 0) this.quit();
     });
