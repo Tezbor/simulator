@@ -14,15 +14,16 @@ import { LOOKS } from '../life/cast';
 import { held } from '../life/held';
 import { Talk, voice } from '../talk/talk';
 import type { Poi, PoiType, Pose as Along, Segment } from './city';
-import { FINES, STREET } from './config';
+import { FINES, STREET, TOY } from './config';
 import type { Game } from './game';
 import type { Action } from './hud';
 import { planRoute } from './nav';
 import type { Ped } from './peds';
 import type { Obstacle } from './traffic';
+import { Wedding } from './wedding';
 import './strings.street';
 
-export type Errand = 'check' | 'ride' | 'wc' | 'lunch';
+export type Errand = 'check' | 'ride' | 'wc' | 'lunch' | 'toy';
 
 /** The shift ended or the scene was cleared: whoever still waits for a line stops here. */
 class Cut extends Error {}
@@ -41,7 +42,7 @@ export interface Stand {
   at(right: number, ahead: number): { x: number; z: number };
   add(id: string, look: PersonLook, x: number, z: number, heading?: number): Actor;
   /** the driver gets out */
-  out(): Actor;
+  out(look?: PersonLook): Actor;
   /** the same place for the camera, or a few steps round the thing it looks at, so that no trunk or lamp post is in the way */
   sight(eye: { x: number; z: number }, to: { x: number; z: number }): { x: number; z: number };
   shots: Shots;
@@ -76,6 +77,8 @@ export class Street {
   private post: Post | null = null;
   private fare: Fare | null = null;
   private rush: Rush | null = null;
+  /** the wedding by the road */
+  toy: Wedding | null = null;
   private small: Talk;
   private big: Talk | null = null;
   private last = '';
@@ -103,6 +106,8 @@ export class Street {
     const at = (a: number, b: number) => a + Math.random() * (b - a);
     const first = save().courier.shifts < 1;
     this.plan = ([
+      // the first morning, and after that every other one
+      ...(save().courier.weddings < 1 || Math.random() < 0.5 ? [{ at: at(TOY.from, TOY.from + 30), what: 'toy' }] : []),
       { at: at(first ? 640 : 580, 660), what: 'check' }, { at: at(670, 710), what: 'ride' }, { at: 725, what: 'lunch' }, { at: at(800, 860), what: 'wc' },
       { at: at(890, 940), what: 'ride' }, { at: at(970, 1040), what: 'check' }, { at: at(1090, 1140), what: 'ride' },
     ] as { at: number; what: Errand }[]);
@@ -138,7 +143,7 @@ export class Street {
   /** Nothing else is going on that a scene would get in the way of. */
   private free(): boolean {
     const g = this.g;
-    return g.mode === 'drive' && g.blocking === 0 && !this.scene && !this.post && !this.fare && !this.rush && !this.small.on && !g.services.busy() && !g.jobs.offer && !g.jobs.detour && !g.jobs.busy() && !g.calls.on;
+    return g.mode === 'drive' && g.blocking === 0 && !this.scene && !this.post && !this.fare && !this.rush && !this.small.on && !g.services.busy() && !g.jobs.offer && !g.jobs.detour && !g.jobs.busy() && !g.calls.on && (!this.toy || (this.toy.past && this.toy.away > 60));
   }
 
   update(dt: number): void {
@@ -147,13 +152,16 @@ export class Street {
     if (g.mode === 'drive') {
       this.gap -= dt;
       const p = this.plan[0];
-      if (p && this.gap <= 0 && g.clock >= p.at && this.free()) {
+      // osh is eaten in the morning
+      if (p?.what === 'toy' && g.clock > TOY.till) this.plan.shift();
+      else if (p && this.gap <= 0 && g.clock >= p.at && this.free()) {
         if (this.start(p.what)) { this.plan.shift(); this.gap = STREET.gapSec; } else this.gap = 1.4;
       }
       this.jay(dt);
       this.watchFare();
       this.watchRush(dt);
     }
+    if (this.toy) { this.toy.update(dt); if (this.toy.away > 270) { this.toy.dispose(); this.toy = null; } }
     this.watchPost();
     this.smell(dt);
     for (let i = this.actors.length - 1; i >= 0; i--) {
@@ -167,10 +175,21 @@ export class Street {
     if (what === 'check') return this.setPost();
     if (what === 'ride') return this.setFare();
     if (what === 'wc') return this.setRush();
+    if (what === 'toy') return this.setToy();
     toast(t('c.st.lunch'), 'info', 5200);
     this.tea = { ...this.nearest('choyxona'), till: this.g.time + 45 };
     sfx.nav();
     return true;
+  }
+
+  /** Somebody gets married down the road. */
+  private setToy(): boolean {
+    if (this.toy) return true;
+    for (const room of [36, 26, 17]) {
+      const at = this.roadside(125, 270, room);
+      if (at) { this.toy = new Wedding(this.g, this, at, room); return true; }
+    }
+    return false;
   }
 
   /** The next of a few variants: none twice before all have had their turn. */
@@ -238,8 +257,9 @@ export class Street {
       const other = this.cast[this.last !== who && this.last ? this.last : who === 'me' ? this.lead : 'me'] ?? Object.values(this.cast).find((q) => q !== a);
       if (other) {
         a.eye = { x: other.x, z: other.z }; other.eye = { x: a.x, z: a.z };
-        this.shots.over(a, other, who === 'me' ? -this.side : this.side);
+        if (!a.shot) this.shots.over(a, other, who === 'me' ? -this.side : this.side);
       }
+      if (a.shot) this.shots.from(...a.shot);
       this.last = who;
     }
     return a.p;
@@ -286,12 +306,29 @@ export class Street {
     }).catch((e) => { if (!(e instanceof Cut)) throw e; });
   }
 
+  /** A scene among people who already stand there and stay when it is over; `cast` says who is who. */
+  among(cast: Record<string, Actor>, lead: string, f: (s: Scene, on: Stand) => Promise<void>): Promise<void> {
+    return new Promise((done) => this.play(async (s) => {
+      const extra: Actor[] = [];
+      this.begin(lead);
+      Object.assign(this.cast, cast);
+      try {
+        await f(s, this.stand((id, a) => { extra.push(a); this.cast[id] = a; }));
+      } finally { for (const k in cast) delete this.cast[k]; for (const a of extra) this.drop(a); }
+      this.end();
+      done();
+    }));
+  }
+  private stand(put: (id: string, a: Actor) => void): Stand {
+    return { at: (r, a) => this.beside(r, a), out: (look) => this.stepOut(look), shots: this.shots, sight: (e, o) => this.sight(e, o), add: (id, look, x, z, heading = 0) => { const a = this.actor(look, x, z, heading); put(id, a); return a; } };
+  }
+
   /** A short scene next to the car, written elsewhere: a mechanic, a knock on the window. Ends when it has been played, never when it was cut. */
   show(lead: string, f: (s: Scene, on: Stand) => Promise<void>): Promise<void> {
     return new Promise((done) => this.play(async (s) => {
       const extra: string[] = [], w = this.g.car.spec.wid / 2 + 1.4, l = this.g.car.spec.len / 2 + 1;
       this.begin(lead);
-      await f(s, { at: (r, a) => this.beside(r, a), out: () => this.stepOut(), shots: this.shots, sight: (e, o) => this.sight(e, o), add: (id, look, x, z, heading = 0) => { extra.push(id); return (this.cast[id] = this.actor(look, x, z, heading)); } });
+      await f(s, this.stand((id, a) => { extra.push(id); this.cast[id] = a; }));
       this.end();
       for (const id of extra) {
         const a = this.cast[id];
@@ -332,10 +369,10 @@ export class Street {
   private get look(): PersonLook { return this.g.me; }
 
   /** The driver gets out on the kerb side and stands there, turned to the front of the car. */
-  private stepOut(): Actor {
+  private stepOut(look = this.look): Actor {
     const c = this.g.car, w = c.spec.wid / 2 + 0.72;
     sfx.door();
-    return (this.cast.me = this.actor(this.look, c.x - c.fz * w + c.fx * 0.35, c.z + c.fx * w + c.fz * 0.35, c.heading));
+    return (this.cast.me = this.actor(look, c.x - c.fz * w + c.fx * 0.35, c.z + c.fx * w + c.fz * 0.35, c.heading));
   }
   /** A point next to the car: metres to its right and to its front. */
   private beside(right: number, ahead: number): { x: number; z: number } {
@@ -833,6 +870,7 @@ export class Street {
     if (tea && !this.scene && g.mode === 'drive' && !g.jobs.detour && !g.jobs.busy()) {
       if (g.time > tea.till) this.tea = null; else out.push({ id: 'lunch', label: t('c.act.lunch', dist(tea.d)), run: () => { this.tea = null; sfx.ok(); this.guide(tea.p); } });
     }
+    if (!this.scene && this.toy?.open && !this.busy) out.push({ id: 'toy', label: t('c.act.toy'), run: () => { if (this.toy?.open && !this.busy) void this.toy.enter(); } });
     if (this.scene || g.mode !== 'drive' || g.car.kmh > 7) return;
     if (f?.phase === 'waiting' && f.a && Math.hypot(f.at.x - g.car.x, f.at.z - g.car.z) < 19) out.push({ id: 'ride' + f.n, label: t('c.act.ride'), run: () => { if (this.fare === f && f.phase === 'waiting' && !this.scene) { this.small.hide(); this.takeIn(f); } } });
     for (const p of g.city.poisOf('wash')) if (g.nearPoi(p, 3)) out.push({ id: 'wash' + p.id, label: t('c.act.wash', som(STREET.wash)), run: () => { if (!this.scene) this.wash(); } });
@@ -841,6 +879,7 @@ export class Street {
   blips(out: { x: number; z: number; col: string }[]): void {
     if (this.post && this.post.phase !== 'over') out.push({ x: this.post.at.x, z: this.post.at.z, col: '#3b82f6' });
     if (this.fare?.phase === 'waiting') out.push({ x: this.fare.at.x, z: this.fare.at.z, col: '#ffd21f' });
+    if (this.toy && !this.toy.past) out.push({ x: this.toy.gate.x, z: this.toy.gate.z, col: '#f0b429' });
   }
 
   obstacles(out: Obstacle[]): void {
@@ -856,6 +895,7 @@ export class Street {
     this.big = null;
     if (this.scene) { this.scene = false; g.camScene = null; g.hud.show('play'); }
     if (this.post) { g.world.scene.remove(this.post.mesh.group); this.post.mesh.free?.(); this.post = null; }
+    this.toy?.dispose(); this.toy = null;
     for (const a of this.actors) a.remove();
     this.actors.length = 0;
     this.cast = {};

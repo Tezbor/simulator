@@ -58,7 +58,7 @@ interface Day { street: { at: number; what: Errand }[]; calls: { at: number; id:
 /** Every month has its own little adventures; after the eighth they come at random. */
 const DAYS: Day[] = [
   { street: [], calls: [{ at: 650, id: 's1' }, { at: 1000, id: 'r4' }] },
-  { street: [{ at: 900, what: 'ride' }], calls: [{ at: 620, id: 'h1' }, { at: 1050, id: 's3' }] },
+  { street: [{ at: 556, what: 'toy' }, { at: 900, what: 'ride' }], calls: [{ at: 700, id: 'h1' }, { at: 1050, id: 's3' }] },
   { street: [{ at: 640, what: 'check' }], calls: [{ at: 850, id: 'r1' }, { at: 1080, id: 's2' }] },
   { street: [{ at: 720, what: 'lunch' }], calls: [{ at: 600, id: 's4' }, { at: 980, id: 'r3' }], table: true },
   { street: [{ at: 720, what: 'wc' }], calls: [{ at: 610, id: 'r2' }, { at: 1000, id: 'h3' }] },
@@ -67,7 +67,7 @@ const DAYS: Day[] = [
   { street: [{ at: 660, what: 'ride' }, { at: 900, what: 'wc' }], calls: [{ at: 800, id: 'r3' }, { at: 1090, id: 's3' }] },
 ];
 const anyDay = (): Day => ({
-  street: [{ at: 640 + Math.random() * 60, what: pick(['check', 'ride', 'wc'], Math.random) as Errand }, { at: 930 + Math.random() * 60, what: pick(['check', 'ride', 'lunch'], Math.random) as Errand }],
+  street: [...(Math.random() < 0.35 ? [{ at: 556, what: 'toy' as Errand }] : []), { at: 640 + Math.random() * 60, what: pick(['check', 'ride', 'wc'], Math.random) as Errand }, { at: 930 + Math.random() * 60, what: pick(['check', 'ride', 'lunch'], Math.random) as Errand }],
   calls: [{ at: 800, id: pick(['s1', 's2', 's3', 's4', 'r1', 'r3', 'r4', 'h2', 'h3'], Math.random) }],
 });
 

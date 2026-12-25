@@ -441,9 +441,12 @@ export class City {
   districtAt(x: number, z: number): string { return districtAt(x, z); }
   streetAt(x: number, z: number): Road { return (this.locate(x, z).seg ?? this.nearestSeg(x, z, false).seg).road; }
 
+  /** things that stand there for a while: the arch of a wedding */
+  readonly loose: Solid[] = [];
   collidersNear(x: number, z: number, out: Solid[]): Solid[] {
     out.length = 0;
     for (const s of this.cell(this.solidGrid, x, z)) out.push(s);
+    for (const s of this.loose) if (x > s.x0 - 12 && x < s.x1 + 12 && z > s.z0 - 12 && z < s.z1 + 12) out.push(s);
     return out;
   }
   addSolid(s: Solid): void { this.put(this.solidGrid, s, 6, s); }

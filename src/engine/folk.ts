@@ -176,6 +176,18 @@ function sit(p: Part, skin: Float32Array, scale?: (y: number) => number): Float3
   return r;
 }
 
+/** The do‘ppi of the pack comes down to the brows like a fez. A real one sits on the crown: low and four-sided, with a ridge over the forehead. */
+function crown(q: Float32Array): Float32Array {
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (let i = 0; i < q.length; i++) { const k = i % 3; if (q[i] < lo[k]) lo[k] = q[i]; if (q[i] > hi[k]) hi[k] = q[i]; }
+  const cx = (lo[0] + hi[0]) / 2, cz = (lo[2] + hi[2]) / 2, rx = (hi[0] - lo[0]) / 2, rz = (hi[2] - lo[2]) / 2;
+  for (let i = 0; i < q.length; i += 3) {
+    const u = (q[i] - cx) / rx, w = (q[i + 2] - cz) / rz, p = 2 - 0.5 * clamp(((q[i + 1] - lo[1]) / (hi[1] - lo[1])) * 1.6), l = Math.pow(Math.abs(u) ** p + Math.abs(w) ** p, 1 / p) || 1, k = Math.hypot(u, w) / l;
+    q[i] = cx + u * k * rx; q[i + 2] = cz + w * k * rz; q[i + 1] = hi[1] - (hi[1] - q[i + 1]) * 0.68;
+  }
+  return q;
+}
+
 /** Hair cut for the other sex: put on the head it was made for, then moved to this one by the marks of both. */
 function borrowed(p: Part, sex: 'm' | 'f', skin: Float32Array): Float32Array {
   const other = part('body-' + (sex === 'm' ? 'f' : 'm'))!, a = other.meta.landmarks as Record<string, number>, b = part('body-' + sex)!.meta.landmarks as Record<string, number>, r = sit(p, plain(other));
@@ -263,7 +275,7 @@ function build(s: Spec): Built {
   const gear = s.gear.flatMap((g): Piece[] => {
     const p = part(`gear-${s.sex}-${g}`); // cut to fit one body: the other sex's would hang in shreds
     if (!p) return [];
-    const q = sit(p, bare), [t, l, id] = lodTris(p);
+    const q = g === 'doppi' ? crown(sit(p, bare)) : sit(p, bare), [t, l, id] = lodTris(p);
     return [{ geo: shell(p, q, normals(q, t, p.has('weld') ? p.get('weld') : null), id), lods: l }];
   });
   b = { skin: { geo: skin, lods }, cloth: { geo: cloth, lods: cl }, hair, gear, eye, rest, users: 0 };

@@ -232,6 +232,9 @@ export const STREET = {
   aside: 0.25,
 };
 
+/** A wedding in the morning: strength from the osh (and from the osh taken home), minutes at the table, what one may give the host. */
+export const TOY = { rest: 45, home: 40, min: 20, gift: [50_000, 100_000], from: 552, till: 700 };
+
 /** At noon in the teahouse: a bowl for one, a dish for four. */
 export const LUNCH = { lagmon: 38_000, plov: 140_000 };
 

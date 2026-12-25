@@ -340,6 +340,9 @@ export class Peds {
     ped.seg = l.seg; ped.side = l.side; ped.s = endS(l.seg, l.end); ped.dir = l.end ? -1 : 1; ped.link = null; ped.state = 'walk';
   }
 
+  /** a stretch of pavement full of people who have nothing to do with the passers-by: they turn round there */
+  shut: { seg: Segment; side: 1 | -1; s: number; r: number } | null = null;
+
   update(dt: number, time: number, px: number, pz: number, car: Vehicle | null, obstacles: Obstacle[]): void {
     this.eventT -= dt;
     if (this.eventT <= 0) { this.eventT = 14 + this.rnd() * 12; this.stage(px, pz); }
@@ -357,6 +360,8 @@ export class Peds {
             // walk towards a point that moves along the pavement just ahead
             const q = besideLine(this.city, ped.seg, ped.s, walkOff(ped.seg, ped.side, ped.jit), this.tmp);
             if (Math.hypot(q.x - ped.x, q.z - ped.z) < 1.1) ped.s += pace * dt * ped.dir * 1.6;
+            const no = this.shut;
+            if (no && ped.seg === no.seg && ped.side === no.side && Math.abs(ped.s - no.s) < no.r) { ped.dir = ped.s > no.s ? 1 : -1; if (Math.abs(ped.s - no.s) < no.r - 3) ped.s = no.s + ped.dir * no.r; }
             if (ped.dir > 0 ? ped.s > endS(ped.seg, 1) : ped.s < endS(ped.seg, 0)) { this.corner(ped, time); break; }
             ped.tx = q.x; ped.tz = q.z;
           }

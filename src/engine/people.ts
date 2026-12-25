@@ -51,7 +51,9 @@ export type Pose = 'idle' | 'walk' | 'wave' | 'shake' | 'give' | 'punch' | 'angr
   /** on the back, hands on the blanket */
   | 'rest'
   /** the other fist, a foot, an arm drawn back and let go, down to the ground, fists up, a telephone held out to film with */
-  | 'jab' | 'kick' | 'aim' | 'throw' | 'pick' | 'guard' | 'film';
+  | 'jab' | 'kick' | 'aim' | 'throw' | 'pick' | 'guard' | 'film'
+  /** a wedding: the hand on the heart, open palms for good wishes, a meal at a table, a long horn, a frame drum */
+  | 'heart' | 'bless' | 'dine' | 'horn' | 'drum';
 
 interface Anim {
   cur: Float32Array;
@@ -355,7 +357,7 @@ function realPerson(look: PersonLook): Person {
 }
 
 /** Hands of the real people: how far they are closed in each pose, left and right. */
-const FIST: Partial<Record<Pose, [number, number]>> = { punch: [0.95, 1], jab: [1, 0.95], guard: [1, 1], kick: [0.8, 0.8], aim: [0.5, 0.75], throw: [0.4, 0.1], pick: [0.3, 0.4], film: [0.5, 0.6], salute: [0.24, 0.02], halt: [0.24, 0.8], drive: [0.75, 0.75], eat: [0.3, 0.5], play: [0.5, 0.5], stir: [0.8, 0.85], fold: [0.35, 0.35], hips: [0.5, 0.5], ask: [0.12, 0.04], cheer: [0.8, 0.8], flex: [0.95, 0.95], hurry: [0.4, 0.4], phone: [0.22, 0.62], angry: [0.1, 0.1], carry: [0.42, 0.42], give: [0.36, 0.36], shake: [0.2, 0.4], wave: [0.2, 0.02], walk: [0.3, 0.3], sit: [0.3, 0.3] };
+const FIST: Partial<Record<Pose, [number, number]>> = { punch: [0.95, 1], jab: [1, 0.95], guard: [1, 1], kick: [0.8, 0.8], aim: [0.5, 0.75], throw: [0.4, 0.1], pick: [0.3, 0.4], film: [0.5, 0.6], salute: [0.24, 0.02], halt: [0.24, 0.8], drive: [0.75, 0.75], eat: [0.3, 0.5], play: [0.5, 0.5], stir: [0.8, 0.85], fold: [0.35, 0.35], hips: [0.5, 0.5], ask: [0.12, 0.04], cheer: [0.8, 0.8], flex: [0.95, 0.95], hurry: [0.4, 0.4], phone: [0.22, 0.62], angry: [0.1, 0.1], carry: [0.42, 0.42], give: [0.36, 0.36], shake: [0.2, 0.4], wave: [0.2, 0.02], walk: [0.3, 0.3], sit: [0.3, 0.3], heart: [0.25, 0.05], bless: [0.08, 0.08], dine: [0.3, 0.5], horn: [0.72, 0.72], drum: [0.62, 0.1] };
 
 /** The bottom rests on something, so the legs do not lift the body. */
 const SITS = new Set<Pose>(['drive', 'floor', 'eat', 'play']);
@@ -467,6 +469,34 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
     case 'sit':
       T[LLX] = -1.5; T[LRX] = -1.5; T[SLX] = 1.5; T[SRX] = 1.5; T[ALX] = -0.4; T[ARX] = -0.4; T[FLX] = -0.9; T[FRX] = -0.9;
       break;
+    case 'dine': {
+      // from the dish to the mouth, now and then a word to the neighbour
+      const k = sm(-0.2, 0.7, Math.sin(a.t * 1.5 + a.seed));
+      T[LLX] = -1.5; T[LRX] = -1.5; T[SLX] = 1.5; T[SRX] = 1.5; T[ALX] = -0.72; T[ALZ] = 0.16; T[FLX] = -0.82; T[FLZ] = -0.3; T[ARX] = -0.7 - 0.34 * k; T[FRX] = -0.75 - 1.45 * k; T[ARZ] = -0.14;
+      T[CRX] += 0.12 * (1 - k); T[NRX] += 0.14 * (1 - k); T[NRY] = Math.sin(a.t * 0.5 + a.seed) * 0.3;
+      break;
+    }
+    case 'heart': {
+      // the hand on the heart and a small bow, over and over: "Keling, keling!"
+      const k = sm(0, 0.9, Math.sin(a.t * 1.15 + a.seed));
+      T[ARX] = 0.1; T[ARY] = 0.26; T[ARZ] = -0.14; T[FRX] = -2.2; T[FRZ] = 0.86; T[ALX] = -0.05; T[CRX] += 0.05 + 0.2 * k; T[NRX] += 0.1 * k; T[BRX] = 0.03 * k;
+      break;
+    }
+    case 'bless':
+      // at the table, after the meal
+      T[LLX] = T[LRX] = -1.5; T[SLX] = T[SRX] = 1.5; T[ALX] = T[ARX] = -0.55; T[ALZ] = 0.06; T[ARZ] = -0.06; T[FLX] = T[FRX] = -1.7; T[FLZ] = -0.14; T[FRZ] = 0.14; T[NRX] += 0.14; T[CRX] += 0.03;
+      break;
+    case 'horn': {
+      // two metres of brass pointed at the sky, swung from side to side
+      const k = Math.sin(a.t * 0.9 + a.seed);
+      T[ALX] = -1.86; T[ALZ] = -0.14; T[FLX] = -0.4; T[ARX] = -1.42; T[ARZ] = 0.12; T[FRX] = -1.36; T[CRX] = -0.12; T[NRX] = -0.16; T[CRY] = k * 0.14; T[LLX] = -0.12; T[LRX] = 0.1;
+      break;
+    }
+    case 'drum': {
+      const k = Math.abs(Math.sin(a.t * 6.6)), q = Math.sin(a.t * 3.3);
+      T[ALX] = -0.72; T[ALZ] = 0.06; T[FLX] = -1.5; T[FLZ] = -0.35; T[ARX] = -0.6; T[ARZ] = -0.1; T[FRX] = -1.35 - 0.24 * k; T[FRZ] = 0.4 - 0.2 * k; T[CRZ] = q * 0.04; T[CRY] = q * 0.06; T[BY] = Math.abs(q) * 0.012;
+      break;
+    }
     case 'salute':
       T[ARX] = -0.36; T[ARZ] = -1.2; T[FRX] = -0.2; T[FRZ] = -2.72; T[NRX] -= 0.03; T[CRX] = -0.03;
       break;

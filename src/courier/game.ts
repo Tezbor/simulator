@@ -374,6 +374,10 @@ export class Game {
 
   parkAt(p: Poi): void {
     this.car.place(p.front.cx, p.front.cz, Math.atan2(p.front.dx, p.front.dz));
+    this.refreshCar();
+  }
+  /** The car has been put somewhere else: flat on its wheels, the camera behind it. */
+  refreshCar(): void {
     this.car.y = this.car.yf = this.car.yr = 0;
     this.camYaw = this.car.heading;
     this.car.apply(this.carMesh, 0.016);
@@ -884,6 +888,9 @@ export class Game {
   }
   draw(): void { if (this.calls.live) this.calls.line.render(); else if (this.stage) this.stage.render(); else this.world.render(); }
 
+  /** Cars that stand about: at the filling stations and in front of a wedding. */
+  standing(out: AiCar[]): void { this.yards.bodies(out); this.street.toy?.bodies(out); }
+
   /** Shows a room; the city stands still meanwhile. */
   openStage(id: SetId): Stage {
     this.stage?.close(this.world.scene);
@@ -1079,7 +1086,7 @@ export class Game {
 
     const boxes = this.mesh.posts(c.x, c.z, this.city.collidersNear(c.x, c.z, this.boxes));
     const hb = c.hitBoxes(boxes);
-    this.yards.bodies(this.yardCars);
+    this.standing(this.yardCars);
     this.brawl.things.run(c.x, c.z, c.wx, c.wz, this.spec.wid * 0.62);
     const hc = this.traffic.collide(c, this.yardCars), hp = this.services.units.length ? this.services.meet(c) : null;
     const b = this.city.bounds;

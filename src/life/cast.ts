@@ -33,6 +33,10 @@ export const LOOKS: Record<string, PersonLook> = {
   egasi: { shirt: 0x7a5a8c, pants: 0x3a3340, skin: SKIN[0], hair: 0x4a2f1c, female: true, outfit: 'dress', build: 'heavy', real: { years: 54, face: 15, wear: 'dress', cut: 'bun' } },
   bank: { shirt: 0x1f6b5d, pants: 0x20242c, skin: SKIN[3], hair: 0x241a14, female: true, outfit: 'suit', real: { years: 29, face: 7, wear: 'suit', cut: 'bob', smile: 1.2 } },
   talaba: { shirt: 0x7fa3c4, pants: 0x3d434d, skin: SKIN[2], hair: 0x17120f, outfit: 'tshirt', build: 'slim', real: { years: 20, face: 13, wear: 'polo', cut: 'crop' } },
+  // a wedding in the morning: the host, the neighbour at the table, the boy who parks cars and carries dishes
+  mezbon: { shirt: 0xf2efe6, pants: 0x23262b, skin: SKIN[1], hair: 0x6b655c, outfit: 'chopon', pattern: 0, hat: 'doppi', build: 'heavy', beard: 'moustache', beardColor: 0x4a4640, real: { years: 58, face: 12, wear: 'chapan', cut: 'short', gear: ['doppi'], smile: 1.35 } },
+  mehmon: { shirt: 0x7a9cc4, pants: 0x2b3038, skin: SKIN[2], hair: 0x1c1512, outfit: 'shirt', build: 'heavy', beard: 'moustache', real: { years: 41, face: 9, wear: 'shirt', cut: 'crop', smile: 1.45 } },
+  xizmatchi: { shirt: 0xf6f5f0, pants: 0x1b1c1f, skin: SKIN[0], hair: 0x17120f, outfit: 'shirt', build: 'slim', real: { years: 19, face: 5, wear: 'shirt', cut: 'short', smile: 1.2 } },
   // the teahouse
   oshpaz: { shirt: 0xf3f1ea, pants: 0x3a3d42, skin: SKIN[2], hair: 0x2a2624, outfit: 'shirt', build: 'heavy', beard: 'moustache', real: { years: 48, face: 18, wear: 'shirt', cut: 'short', gear: ['doppi'], smile: 1.1 } },
   pm1: { shirt: 0x3a6b4a, pants: 0x23262b, skin: SKIN[1], hair: 0x17120f, outfit: 'shirt', real: { years: 33, face: 1, wear: 'shirt', cut: 'short' } },

@@ -152,6 +152,8 @@ export class Kit {
   constructor(readonly few: boolean) {}
 
   private keep<T extends { dispose(): void }>(o: T): T { this.trash.push(o); return o; }
+  /** Something made elsewhere that goes when the room goes. */
+  own<T extends { dispose(): void }>(o: T): T { return this.keep(o); }
   paint(w: number, h: number, draw: (g: C2, w: number, h: number) => void, repeat = true): THREE.CanvasTexture {
     const k = this.few ? 0.5 : 1, t = this.keep(canvasTexture(w * k, h * k, (g) => { g.scale(k, k); draw(g, w, h); }, repeat));
     t.anisotropy = 8;
