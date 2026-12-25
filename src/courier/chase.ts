@@ -10,7 +10,7 @@ import { Builder, mat } from '../engine/geo';
 import { insideSolid, type Solid } from '../engine/solid';
 import { CHASE, FINES, RELIABILITY } from './config';
 import type { Game } from './game';
-import { plateFame } from './plates';
+import { plateFame } from '../life/plates';
 import type { Role } from './patrol';
 import type { Services, Unit, Walker } from './services';
 import { hush, police, type PoliceLine } from './voice';

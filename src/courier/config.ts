@@ -237,8 +237,8 @@ export const LUNCH = { lagmon: 38_000, plov: 140_000 };
 
 /** Out of fuel on the road: another courier brings a can. */
 export const RESCUE = { price: 40_000, fuel: 0.4 };
-/** A shift never starts with less than this in the wallet. */
-export const START_MONEY = 100_000;
+/** The three cars a new courier can begin with, and what the dealer wants at once: nobody has it, so the account goes red. */
+export const STARTERS = [{ id: 'spark', now: 0 }, { id: 'nexia', now: 2_500_000 }, { id: 'damas', now: 4_000_000 }] as const;
 
 /** Turn indicators: how fast they blink, and how often a driver who forgets them is reminded. */
 export const SIGNALS = { hz: 1.4, cancelDeg: 50, forgetSec: 22, remindSec: 75 };

@@ -205,7 +205,13 @@ export function randomLook(rnd: () => number, want: { female?: boolean; age?: Ag
 // The courier: a vest in the service's colour with a pale band across it, and a cap, so the
 // player knows his own back in a crowd. No logo.
 export const COURIER_LOOK: PersonLook = { shirt: 0xe4e8ee, pants: 0x2a3550, skin: 0xd6a47a, hair: 0x17120f, hat: 'cap', hatColor: 0x2a3550, outfit: 'tshirt', sleeves: 'short', vest: 0x3d7ab8, vestStripe: 0xe8edf2, shoes: 0x23262b, real: { years: 24, face: 2, smile: 1.1 } };
+/** The vest and the cap of the company whose mark is on the car. */
 export const COURIER_FARGO_LOOK: PersonLook = { shirt: 0x2a2624, pants: 0x17130f, skin: 0xd6a47a, hair: 0x17120f, hat: 'cap', hatColor: 0xed1f2b, outfit: 'tshirt', sleeves: 'long', vest: 0xed1f2b, vestStripe: 0xf2f2ee, shoes: 0x17130f, real: { years: 24, face: 2, smile: 1.1 } };
+export const VEST: Record<'fargo' | 'tezbor' | 'tezride', PersonLook> = {
+  fargo: COURIER_FARGO_LOOK,
+  tezbor: { ...COURIER_FARGO_LOOK, vest: 0x46a339, hatColor: 0x46a339 },
+  tezride: { ...COURIER_FARGO_LOOK, vest: 0x0c63e0, hatColor: 0x0c63e0 },
+};
 export const POLICE_LOOK: PersonLook = { shirt: 0xa9cbe8, pants: 0x1d2c4a, skin: 0xd6a47a, hair: 0x17120f, hat: 'police', hatColor: 0x1d2c4a, outfit: 'shirt', sleeves: 'short', beard: 'moustache', shoes: 0x15161a };
 export const MEDIC_LOOK: PersonLook = { shirt: 0xf5f5f5, pants: 0x3f7fb5, skin: 0xe2b48c, hair: 0x17120f, hat: 'none', outfit: 'coat', shoes: 0xe9e7e0 };
 export const FIREMAN_LOOK: PersonLook = { shirt: 0x3a3320, pants: 0x3a3320, skin: 0xd6a47a, hair: 0x17120f, hat: 'helmet', hatColor: 0xc7201f, outfit: 'jacket', vest: 0xf2c318, vestStripe: 0xd9dde0, shoes: 0x15161a };

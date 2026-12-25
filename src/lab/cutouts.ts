@@ -37,11 +37,11 @@ const PEOPLE: Record<string, { look: PersonLook; pose: Pose; hold?: Held; turn?:
   xola: { look: LOOKS.xola, pose: 'hips', turn: -10, lo: 0.78, hi: 1.74, w: 1.2 },
 };
 /** Which car, its paint, the angle round it (180 is from the front), and how high the camera stands. */
-const CARS: Record<string, { m: string; color: number; fargo?: boolean; az: number; el: number }> = {
-  spark: { m: 'spark', color: 0xf4f4f1, fargo: true, az: 142, el: 7 },
-  damas: { m: 'damas', color: 0xf4f4f1, fargo: true, az: 218, el: 7 },
+const CARS: Record<string, { m: string; color: number; brand?: 'fargo'; az: number; el: number }> = {
+  spark: { m: 'spark', color: 0xf4f4f1, brand: 'fargo', az: 142, el: 7 },
+  damas: { m: 'damas', color: 0xf4f4f1, brand: 'fargo', az: 218, el: 7 },
   gspark: { m: 'spark', color: 0x2f9a1d, az: 142, el: 7 },
-  labo: { m: 'labo', color: 0xf4f4f1, fargo: true, az: 140, el: 8 },
+  labo: { m: 'labo', color: 0xf4f4f1, brand: 'fargo', az: 140, el: 8 },
 };
 
 const H = 560, renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -111,7 +111,7 @@ for (const [name, o] of Object.entries(PEOPLE)) {
   scene.remove(p.group);
 }
 for (const [name, o] of Object.entries(CARS)) {
-  const d = (MODEL_DIMS as Record<string, Parameters<typeof buildCar>[0]>)[o.m], car = buildCar(d, { color: o.color, fargo: o.fargo });
+  const d = (MODEL_DIMS as Record<string, Parameters<typeof buildCar>[0]>)[o.m], car = buildCar(d, { color: o.color, brand: o.brand });
   // no shadow under it: the poster draws its own
   car.group.traverse((q) => { const m = q as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).transparent && (m.material as THREE.MeshBasicMaterial).isMeshBasicMaterial) m.visible = false; });
   scene.add(car.group);

@@ -7,6 +7,8 @@ import { persist } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { ICON, ask, countUp, toast } from '../shared/ui';
 import { BORDER, CAR_LADDER, HOMES, REGIONS, carPrice, carWorth, homeOf, homeRank, type HomeId } from './data';
+import { plateCanvas } from '../shared/plate';
+import { CODES, WINDOW, buyPlate, fameOf, parse, priceOf, rude, type Numbers } from './plates';
 import { buyCar, buyHome, carDeposit, carPayment, homeDeposit, homePayment, nextHome, openShop, outgoings, rentHome, shopsProfit, type LifeSave, type MonthReport, type Purse, type Wheels } from './life';
 import { carPicture } from './thumbs';
 
@@ -19,6 +21,10 @@ export interface LifeCtx {
   cars: Wheels;
   /** the owner of Depo+ shops can open more of them */
   shops: boolean;
+  /** the numbers of whoever drives for a living: his page of the shop for number plates */
+  plates?: Numbers;
+  /** how far below nothing the purse may go */
+  credit?: number;
   /** shows the home as a place to walk in, when the game can */
   look?: (id: HomeId) => Promise<void>;
   /** what the button at the bottom says; "Off to work" if left out */
@@ -57,12 +63,13 @@ export function showMonth(r: MonthReport, purse: number, host: HTMLElement): Pro
       r.evicted ? h('p', { class: 'life-warn' }, t('life.evicted')) : '',
       btn(t('life.spend'), () => { sfx.tap(); close(); }, 'btn btn-primary btn-lg btn-block')));
     countUp(total, 0, r.total, (n) => (n < 0 ? '−' : '+') + som(Math.abs(n)), 1200);
-    countUp(left, purse - r.total, purse, (n) => som(Math.max(0, n)), 1500);
+    left.classList.toggle('neg', purse < 0);
+    countUp(left, purse - r.total, purse, som, 1500);
     if (r.total > 0) sfx.cash();
   });
 }
 
-type Tab = 'home' | 'car' | 'shops';
+export type Tab = 'home' | 'car' | 'plate' | 'shops';
 
 const MW = 100, MH = 63, mx = (lon: number): number => 2 + ((lon - 55.9) / 17.3) * 96, my = (lat: number): number => 2 + ((45.6 - lat) / 8.6) * 59;
 /** Uzbekistan with the shops on it; `spot` is the one that is chosen. */
@@ -76,6 +83,9 @@ export function shopMap(own: readonly string[], spot = ''): string {
 export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'shops' : 'home'): Promise<void> {
   return page(host, 'life-full', (el, close) => {
     const body = h('div', { class: 'life-body' }), tabs = h('div', { class: 'life-tabs' }), money = h('b'), costs = h('small');
+    const credit = c.credit ?? 0;
+    // the number being put together
+    const mine = { region: '01', digits: '', letters: '' };
     let cur = tab, spot = REGIONS.find((r) => !c.life.shops.includes(r.id))?.id ?? 'tas';
     const pay = (ok: boolean, say: string): void => {
       if (!ok) return;
@@ -84,22 +94,22 @@ export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'sh
       toast(say, 'good', 3200);
       draw();
     };
-    const can = (n: number): boolean => c.purse.money >= n;
-    // big money asks once more
-    const sure = async (label: string, now: number): Promise<boolean> => now < 20_000_000
+    const can = (n: number): boolean => c.purse.money + credit >= n;
+    // big money asks once more, and so does money that is not there
+    const sure = async (label: string, now: number): Promise<boolean> => (now < 20_000_000 && c.purse.money >= now)
       || (await ask(label, t('life.sure', som(c.purse.money - now)), [{ label: t('life.sure.yes'), cls: 'btn btn-go' }, { label: t('ui.cancel'), cls: 'btn' }], host)) === 0;
     const buyBtn = (label: string, now: number, run: () => void, cls = 'btn-go'): HTMLElement => {
-      const b = btn(label, () => { if (!can(now)) { sfx.bad(); toast(t('life.poor', short(now - c.purse.money)), 'bad'); return; } void sure(label, now).then((yes) => { if (yes) run(); }); }, 'btn ' + (can(now) ? cls : 'btn-off'));
-      return h('div', { class: 'life-buy' }, b, can(now) ? '' : h('div', { class: 'life-prog' }, h('i', { style: { width: Math.min(100, (c.purse.money / now) * 100) + '%' } })));
+      const b = btn(label, () => { if (!can(now)) { sfx.bad(); toast(t(credit && c.purse.money < 0 ? 'life.limit' : 'life.poor', short(now - c.purse.money - credit)), 'bad'); return; } void sure(label, now).then((yes) => { if (yes) run(); }); }, 'btn ' + (can(now) ? cls : 'btn-off'));
+      return h('div', { class: 'life-buy' }, b, can(now) ? '' : h('div', { class: 'life-prog' }, h('i', { style: { width: Math.max(0, Math.min(100, (c.purse.money / now) * 100)) + '%' } })));
     };
     const homes = (): HTMLElement[] => HOMES.map((x) => {
       const here = c.life.home === x.id, own = c.life.own.includes(x.id), debt = c.life.homeLoan.left > 0;
       const see = c.look ? h('button', { type: 'button', class: 'life-see', onclick: async () => { sfx.tap(); el.hidden = true; await c.look!(x.id); el.hidden = false; } }, t('life.lookHome')) : '';
       const acts: (HTMLElement | string)[] = here ? [h('span', { class: 'life-here' }, t('life.here'))]
         : own ? [btn(t('life.moveIn'), () => { c.life.home = x.id; pay(true, t('life.moved')); }, 'btn btn-go')]
-          : x.rent ? [buyBtn(t('life.rent', short(x.rent)), x.rent, () => pay(rentHome(c.life, c.purse, x.id), t('life.moved')))]
-            : [debt ? h('p', { class: 'life-note' }, t('life.oneLoan', short(c.life.homeLoan.left))) : buyBtn(t('life.mortgage', short(homeDeposit(x.id)), short(homePayment(x.id))), homeDeposit(x.id), () => pay(buyHome(c.life, c.purse, x.id, true), t('life.moved'))),
-              can(x.price) ? buyBtn(t('life.cash', short(x.price)), x.price, () => pay(buyHome(c.life, c.purse, x.id, false), t('life.moved')), '') : ''];
+          : x.rent ? [buyBtn(t('life.rent', short(x.rent)), x.rent, () => pay(rentHome(c.life, c.purse, x.id, credit), t('life.moved')))]
+            : [debt ? h('p', { class: 'life-note' }, t('life.oneLoan', short(c.life.homeLoan.left))) : buyBtn(t('life.mortgage', short(homeDeposit(x.id)), short(homePayment(x.id))), homeDeposit(x.id), () => pay(buyHome(c.life, c.purse, x.id, true, credit), t('life.moved'))),
+              can(x.price) ? buyBtn(t('life.cash', short(x.price)), x.price, () => pay(buyHome(c.life, c.purse, x.id, false, credit), t('life.moved')), '') : ''];
       return h('article', { class: 'life-item' + (here ? ' on' : '') }, h('div', { class: 'life-pic home-' + x.id }, PICS[x.id] ? h('img', { src: PICS[x.id], alt: '', class: 'life-home', loading: 'lazy' }) : h('span', null, x.sign), see),
         h('div', { class: 'life-info' }, h('h3', null, t('life.home.' + x.id)), h('p', null, t('life.home.' + x.id + '.d')), h('div', { class: 'life-price' }, x.rent ? t('life.perMonth', som(x.rent)) : som(x.price)), ...acts));
     });
@@ -114,8 +124,8 @@ export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'sh
             ...(on ? [h('span', { class: 'life-here' }, t('life.driving'))] : have ? [btn(t('life.drive'), () => { c.cars.car = x.id; pay(true, x.name); }, 'btn btn-go')]
               : x.price ? [
                 worth ? h('p', { class: 'life-note' }, t('life.tradeIn', short(worth))) : '',
-                buyBtn(diff < 0 ? t('life.swap', short(-diff)) : t('life.cash', short(cost)), cost, () => pay(buyCar(c.life, c.cars, c.purse, x.id, false), t('life.carNew'))),
-                debt ? '' : cost > 0 && !can(cost) ? buyBtn(t('life.carLoan', short(down), short(carPayment(cost))), down, () => pay(buyCar(c.life, c.cars, c.purse, x.id, true), t('life.carNew'))) : '',
+                buyBtn(diff < 0 ? t('life.swap', short(-diff)) : t('life.cash', short(cost)), cost, () => pay(buyCar(c.life, c.cars, c.purse, x.id, false, credit), t('life.carNew'))),
+                debt ? '' : cost > 0 && !can(cost) ? buyBtn(t('life.carLoan', short(down), short(carPayment(cost))), down, () => pay(buyCar(c.life, c.cars, c.purse, x.id, true, credit), t('life.carNew'))) : '',
               ] : [])));
       });
     };
@@ -128,25 +138,55 @@ export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'sh
           own ? h('div', { class: 'life-price' }, '+' + t('life.perMonth', som(r.profit))) : buyBtn(t('life.shop.open', short(r.cost)), r.cost, () => { const name = tr(r.name); pay(openShop(c.life, c.purse, r.id), t('life.shopNew', name)); }))),
         h('div', { class: 'life-chips' }, REGIONS.map((x) => btn((c.life.shops.includes(x.id) ? '✓ ' : '') + tr(x.name), () => { spot = x.id; sfx.tap(); draw(); }, 'life-chip' + (x.id === spot ? ' sel' : '') + (c.life.shops.includes(x.id) ? ' own' : ''))))];
     };
+    const numbers = (): HTMLElement[] => {
+      const own = c.plates!, fame = fameOf(own.plate);
+      // what stands under a number: it is on the car, it lies in the drawer, or it has a price
+      const deal = (text: string): HTMLElement => (own.plate === text ? h('span', { class: 'life-here' }, t('life.pl.on'))
+        : own.plates.includes(text) ? btn(t('life.pl.put'), () => { own.plate = text; pay(true, t('life.pl.new', text)); }, 'btn btn-go')
+          : buyBtn(t('life.pl.buy', short(priceOf(text))), priceOf(text), () => pay(buyPlate(text, c.purse, own, credit), t('life.pl.new', text))));
+      const field = (key: 'digits' | 'letters', bad: RegExp): HTMLInputElement => h('input', {
+        type: 'text', value: mine[key], maxLength: 3, placeholder: t('life.pl.' + key), 'aria-label': t('life.pl.' + key), inputMode: key === 'digits' ? 'numeric' : 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false',
+        oninput: (e: Event) => { const i = e.target as HTMLInputElement; i.value = mine[key] = i.value.toUpperCase().replace(bad, ''); show(); },
+      });
+      const face = h('div', { class: 'pl-face' }), act = h('div', { class: 'pl-act' });
+      const show = (): void => {
+        const text = `${mine.region} ${mine.digits.padEnd(3, '·')} ${mine.letters.padEnd(3, '·')}`;
+        clear(face); clear(act);
+        face.append(plateCanvas(text));
+        act.append(!parse(text) ? h('p', { class: 'life-note' }, t('life.pl.type')) : rude(text) || mine.digits === '000' ? h('p', { class: 'life-warn' }, t('life.pl.rude')) : deal(text));
+      };
+      show();
+      const others = own.plates.filter((x) => x !== own.plate && !WINDOW.some((w) => w.text === x));
+      return [
+        h('article', { class: 'life-item flat pl-now' }, h('div', { class: 'life-info' }, h('h3', null, t('life.pl.now')), plateCanvas(own.plate), h('p', null, t(fame > 0.4 ? 'life.pl.f2' : fame > 0 ? 'life.pl.f1' : 'life.pl.f0')))),
+        ...(others.length ? [h('h3', null, t('life.pl.mine')), h('div', { class: 'pl-grid' }, others.map((x) => h('article', { class: 'pl-card' }, plateCanvas(x), deal(x))))] : []),
+        h('article', { class: 'life-item flat' }, h('div', { class: 'life-info' }, h('h3', null, t('life.pl.own')), face,
+          h('div', { class: 'pl-fields' }, h('select', { 'aria-label': t('life.pl.region'), onchange: (e: Event) => { mine.region = (e.target as HTMLSelectElement).value; show(); } }, CODES.map(([k, name]) => h('option', { value: k, selected: k === mine.region ? true : null }, k + ' · ' + tr(name)))), field('digits', /[^0-9]/g), field('letters', /[^A-Z]/g)), act)),
+        h('h3', null, t('life.pl.shop')),
+        h('div', { class: 'pl-grid' }, WINDOW.map((x) => h('article', { class: 'pl-card' + (own.plate === x.text ? ' on' : '') }, plateCanvas(x.text), h('p', null, tr(x.say)), deal(x.text)))),
+      ];
+    };
     const goal = (): HTMLElement | string => {
       const up = nextHome(c.life);
       if (!up || c.life.homeLoan.left > 0) return '';
       const x = homeOf(up), need = x.rent || homeDeposit(up);
-      return h('button', { type: 'button', class: 'life-goal', onclick: () => { cur = 'home'; sfx.tap(); draw(); body.scrollTop = homeRank(up) * 150; } }, h('span', null, t('life.next') + ': ' + t('life.home.' + up)), h('b', null, short(Math.min(c.purse.money, need)) + ' / ' + short(need)), h('div', { class: 'life-prog' }, h('i', { style: { width: Math.min(100, (c.purse.money / need) * 100) + '%' } })));
+      return h('button', { type: 'button', class: 'life-goal', onclick: () => { cur = 'home'; sfx.tap(); draw(); body.scrollTop = homeRank(up) * 150; } }, h('span', null, t('life.next') + ': ' + t('life.home.' + up)), h('b', null, short(Math.max(0, Math.min(c.purse.money, need))) + ' / ' + short(need)), h('div', { class: 'life-prog' }, h('i', { style: { width: Math.max(0, Math.min(100, (c.purse.money / need) * 100)) + '%' } })));
     };
     const goalBox = h('div');
     const draw = (): void => {
       money.textContent = som(c.purse.money);
+      money.classList.toggle('neg', c.purse.money < 0);
       costs.textContent = t('life.out', short(outgoings(c.life)));
       clear(tabs); clear(goalBox);
       const names: [Tab, string][] = [['home', t('life.tab.home')], ['car', t('life.tab.car')]];
+      if (c.plates) names.push(['plate', t('life.tab.plate')]);
       if (c.shops) names.unshift(['shops', t('life.tab.shops')]);
       for (const [id, label] of names) tabs.append(btn(label, () => { cur = id; sfx.tap(); draw(); body.scrollTop = 0; }, cur === id ? 'on' : ''));
       goalBox.append(goal());
       const y = body.scrollTop;
       clear(body);
       const debts = [c.life.homeLoan, c.life.carLoan].filter((d) => d.left > 0).map((d) => h('p', { class: 'life-note' }, t('life.debt', short(d.left), short(Math.min(d.left, d.pay)))));
-      body.append(...debts.slice(cur === 'car' ? -1 : 0), ...(cur === 'home' ? homes() : cur === 'car' ? cars() : shops()));
+      body.append(...(credit && c.purse.money < 0 ? [h('p', { class: 'life-warn' }, t('life.red', short(-c.purse.money), short(credit)))] : []), ...(cur === 'plate' ? [] : debts.slice(cur === 'car' ? -1 : 0)), ...(cur === 'home' ? homes() : cur === 'car' ? cars() : cur === 'plate' ? numbers() : shops()));
       body.scrollTop = y;
     };
     draw();

@@ -57,6 +57,21 @@
 .life-here { color: #17803a; font-weight: 700; font-size: 14px; }
 .life-buy { display: flex; flex-direction: column; gap: 5px; }
 .life-foot { padding-top: 8px; }
+.life-purse .neg { color: #b3261e; }
+.pick-top { display: flex; flex-direction: column; gap: 6px; padding: 4px 2px 6px; }
+.life-page .plate { width: 100%; max-width: 280px; height: auto; border-radius: 6px; box-shadow: 0 2px 8px rgba(60, 40, 20, 0.22); }
+.pl-now .life-info, .pl-face { align-items: center; text-align: center; }
+.pl-face { display: flex; justify-content: center; }
+.pl-fields { display: grid; grid-template-columns: 1.7fr 1fr 1fr; gap: 6px; }
+.pl-fields > * { min-width: 0; min-height: 46px; border-radius: 12px; border: 1px solid #d9d0c3; background: #fff; color: #201a15; padding: 0 10px; font: inherit; font-size: 16px; font-weight: 700; }
+.pl-fields input { text-align: center; letter-spacing: 0.08em; text-transform: uppercase; }
+.pl-act { min-height: 46px; display: flex; flex-direction: column; justify-content: center; }
+.pl-act .life-here { text-align: center; }
+.pl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; flex: none; }
+.pl-card { background: #fff; border-radius: 16px; border: 2px solid transparent; padding: 12px 10px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; text-align: center; }
+.pl-card.on { border-color: #1b9a43; }
+.pl-card p { font-size: 13px; color: #5d544b; }
+.pl-card .life-buy, .pl-card > .btn { width: 100%; }
 .life-count { font-weight: 700; }
 .life-map { background: #dfe9ee; border-radius: 18px; padding: 6px; flex: none; }
 .life-map svg { width: 100%; display: block; }

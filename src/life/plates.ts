@@ -33,6 +33,13 @@ const TOP: Record<string, number> = { '777': 118, '001': 98, '007': 88, '999': 6
 const WORDS = ['UZZ', 'BOS', 'BXT', 'LUX', 'ZOR', 'PUL', 'BOY', 'TEZ', 'OSH', 'TOY', 'GAZ', 'OKA', 'AKA', 'XAN', 'BEK', 'SHR', 'VIP', 'UZB', 'QRZ', 'YOQ', 'ISH', 'ONA', 'TOM', 'QIZ', 'ZAR'];
 const RUDE = ['SIK', 'QOT', 'KOT', 'KUT', 'QUT', 'AMK', 'AMJ', 'XUY', 'HUY', 'HUI', 'XUI', 'BLD', 'BLA', 'PZD', 'EBL', 'YBL', 'FUK', 'FUC', 'FAK', 'SEX', 'SUK', 'CYK', 'KKK', 'SSS', 'GAY', 'GEY', 'JAL', 'DAL', 'ISI', 'NAZ', 'XXX', 'ASS', 'POP'];
 
+/** The first two digits: the region a car is registered in. */
+export const CODES: readonly (readonly [string, Row])[] = [
+  ['01', ['Toshkent shahri', 'Город Ташкент', 'Tashkent city']], ['10', ['Toshkent viloyati', 'Ташкентская обл.', 'Tashkent region']], ['20', ['Sirdaryo', 'Сырдарья', 'Syrdarya']], ['25', ['Jizzax', 'Джизак', 'Jizzakh']],
+  ['30', ['Samarqand', 'Самарканд', 'Samarkand']], ['40', ['Farg‘ona', 'Фергана', 'Fergana']], ['50', ['Namangan', 'Наманган', 'Namangan']], ['60', ['Andijon', 'Андижан', 'Andijan']], ['70', ['Qashqadaryo', 'Кашкадарья', 'Kashkadarya']],
+  ['75', ['Surxondaryo', 'Сурхандарья', 'Surkhandarya']], ['80', ['Buxoro', 'Бухара', 'Bukhara']], ['85', ['Navoiy', 'Навои', 'Navoi']], ['90', ['Xorazm', 'Хорезм', 'Khorezm']], ['95', ['Qoraqalpog‘iston', 'Каракалпакстан', 'Karakalpakstan']],
+];
+
 export interface Parsed { region: string; digits: string; letters: string }
 export function parse(text: string): Parsed | null {
   const m = /^(\d\d) (?:([A-Z]) (\d{3}) ([A-Z]{2})|(\d{3}) ([A-Z]{3}))$/.exec(text);
@@ -63,12 +70,14 @@ export function fameOf(text: string): number {
 export const plateNow = (): string => save().courier.plate || PLAIN;
 export const plateFame = (): number => fameOf(plateNow());
 
+/** The number on a car and the others in the drawer. */
+export interface Numbers { plate: string; plates: string[] }
 /** Buys a number and screws it on. */
-export function buyPlate(text: string, purse: { money: number }, own: { plate: string; plates: string[] }): boolean {
+export function buyPlate(text: string, purse: { money: number }, own: Numbers, credit = 0): boolean {
   if (!parse(text) || rude(text)) return false;
   if (!own.plates.includes(text)) {
     const n = priceOf(text);
-    if (purse.money < n) return false;
+    if (purse.money + credit < n) return false;
     purse.money -= n;
     own.plates.push(text);
   }

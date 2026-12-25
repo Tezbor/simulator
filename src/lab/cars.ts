@@ -8,7 +8,7 @@
 //   chase=1          the game's chase camera behind the focused car
 //   col=f5f5f2       paint for every car     lamps=1  indicators and brake lamps lit
 //   ortho=1          no perspective (to compare side views)     live=1  the player's turning wheels
-//   fargo=1          the courier sticker     night=1  dusk light
+//   brand=fargo      the company's mark (tezbor, tezride)     no=01 777 UZZ  a number of its own     night=1  dusk light
 //   real=1           the detailed bodies, a real sky and shadows; t=13 is the hour; lod=hi|mid|lo; dent=1 has them crashed
 import * as THREE from 'three';
 import { MODEL_DIMS, SERVICE, buildCar, type CarDims, type CarLook, type CarMesh } from '../engine/cars';
@@ -78,7 +78,8 @@ for (const n of names) {
   const look: CarLook = { ...(def ? def.look : { color: 0xf5f5f2 }) };
   if (col !== null && !def) look.color = col;
   if (q.has('live')) look.liveWheels = true;
-  if (q.has('fargo')) look.fargo = true;
+  if (q.has('brand')) look.brand = q.get('brand') as CarLook['brand'];
+  if (q.has('no')) look.number = q.get('no')!;
   const t0 = performance.now();
   const car = buildCar(d, look);
   const ms = performance.now() - t0;
@@ -136,5 +137,7 @@ function render(): void {
   renderer.render(scene, cam);
 }
 render();
+// the marks of two of the companies are files that arrive a moment later
+for (const ms of [400, 1500]) window.setTimeout(render, ms);
 window.addEventListener('resize', render);
 (window as unknown as { __lab: unknown }).__lab = { render, stats, cars, scene, renderer };

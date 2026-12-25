@@ -405,7 +405,7 @@ export class Places {
     this.busy = true;
     sfx.bad();
     await g.choose(t('c.empty.title'), t('c.empty.text', som(RESCUE.price)), [{ label: t('c.empty.tow'), cls: 'btn btn-primary' }]);
-    g.pay(-Math.min(RESCUE.price, Math.max(0, save().courier.money)), 'fuel');
+    g.pay(-RESCUE.price, 'fuel');
     g.addTime(10);
     g.fuel = RESCUE.fuel;
     g.emptyReset();

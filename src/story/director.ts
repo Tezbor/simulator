@@ -14,7 +14,7 @@ import { Game, type Lead } from '../courier/game';
 import type { Action } from '../courier/hud';
 import type { Errand } from '../courier/street';
 import { planRoute } from '../courier/nav';
-import { carById } from '../courier/config';
+import { DEBT, carById } from '../courier/config';
 import { Market } from '../depo/market';
 import { SEAT, type Actor } from '../life/actors';
 import { LOOKS } from '../life/cast';
@@ -462,7 +462,8 @@ export class Story implements Lead {
     this.barOn(false); this.skipping(null);
     g.dress = null;
     g.jobs.rest = false;
-    if (!s.sticker) { s.sticker = true; g.setCar(s.car); }
+    s.sticker = true;
+    g.showCar(s.car);
     g.parkAt(g.city.home);
     g.startShift();
     g.street.plan = day.street.map((x) => ({ ...x }));
@@ -484,14 +485,14 @@ export class Story implements Lead {
     await this.fade();
     let s = this.atHome();
     // whoever drives a parcel himself leaves the shop to a manager
-    const r = closeMonth(l, purse, net + (what === 'work' && this.owner ? (st.shopNet || 9_000_000) * FAST : 0));
+    const r = closeMonth(l, purse, net + (what === 'work' && this.owner ? (st.shopNet || 9_000_000) * FAST : 0), DEBT);
     persist();
     this.barOn(false); this.skipping(null);
     await this.sleep(700);
     await this._(showMonth(r, st.money, this.host));
     if (r.evicted) s = this.atHome();
     if (!this.saw('d1') && this.g && what === 'work') { this.mark('d1'); await this._(s.wait(0.6)); await this._(this.g.calls.line.call('d1')); }
-    await this._(openLife({ life: l, purse, shops: this.owner, cars, look: async (id) => { await visit(this.open(SET_OF[id]), id, this.look); s = this.atHome(); }, go: t('st.on') }, this.host, this.owner ? 'shops' : 'home'));
+    await this._(openLife({ life: l, purse, shops: this.owner, cars, plates: cars, credit: DEBT, look: async (id) => { await visit(this.open(SET_OF[id]), id, this.look); s = this.atHome(); }, go: t('st.on') }, this.host, this.owner ? 'shops' : 'home'));
     persist();
     if (l.home !== was.home) await this.moved(l.home, was.home);
     if (cars.car !== was.car) await this.newCar();

@@ -15,7 +15,9 @@ export interface CourierSave {
   money: number;
   cars: string[];
   car: string;
+  /** the company's mark on the car, and which company's */
   sticker: boolean;
+  logo: 'fargo' | 'tezbor' | 'tezride';
   delivered: number;
   reliability: number;
   family: number;
@@ -138,7 +140,8 @@ function freshCourier(money = 150_000): CourierSave {
     money,
     cars: ['spark'],
     car: 'spark',
-    sticker: false,
+    sticker: true,
+    logo: 'fargo',
     delivered: 0,
     reliability: 90,
     family: 0,
@@ -203,7 +206,7 @@ function fresh(): Save {
       storyDone: false,
       tutorialDone: false,
     },
-    story: { at: '', money: 120_000, home: freshLife(), courier: freshCourier(0), depo: freshDepo(0), seen: [], net: 0, shopNet: 0, fast: false, film: false },
+    story: { at: '', money: 120_000, home: freshLife(), courier: { ...freshCourier(0), sticker: false }, depo: freshDepo(0), seen: [], net: 0, shopNet: 0, fast: false, film: false },
   };
 }
 
@@ -240,6 +243,8 @@ function lift(d: Save, from: number): void {
     d.settings.slow = 0;
     // who has driven before has his car
     for (const c of [d.courier, d.story.courier]) c.chosen = c.shifts > 0 || c.cars.length > 1;
+    // the mark sits on the rear window now, where the driver sees it himself: on for everybody, and a tap takes it off
+    d.courier.sticker = true;
   }
   // a garage is never empty
   if (!d.courier.cars.length) d.courier.cars = ['spark'];

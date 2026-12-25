@@ -44,7 +44,7 @@ export function carPicture(id: string): Promise<string> {
     s.scene.add(car.group);
     car.group.rotation.y = 0.72;
     car.pose?.(0.28, 0, 0);
-    const far = d.len * 2.15;
+    const far = Math.max(d.len * 1.7, d.hgt * 3.7);
     s.cam.position.set(0, d.hgt * 0.95, far);
     s.cam.lookAt(0, d.hgt * 0.42, 0);
     s.r.render(s.scene, s.cam);

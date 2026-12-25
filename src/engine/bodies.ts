@@ -140,6 +140,10 @@ export interface CoatUniforms {
   /** a picture drawn on the sides of the car: stripes and words */
   uSide: { value: THREE.Texture | null };
   uSideOn: { value: number };
+  /** a mark on the back, seen from behind: its place is x0, x1, y0, y1 */
+  uTail: { value: THREE.Texture | null };
+  uTailOn: { value: number };
+  uTailBox: { value: THREE.Vector4 };
 }
 
 /** Paint, glass, lamps, chrome and plastic in one material. `fine` adds a clear coat (the player's car). */
@@ -148,18 +152,19 @@ export function coatMaterial(b: Body, color: number, fine: boolean, side: THREE.
   m.u = {
     uPaint: { value: new THREE.Color(color) }, uBrake: { value: 0 }, uLamps: { value: 0 }, uInd: { value: new THREE.Vector2() },
     uSide: { value: side ?? blank() }, uSideOn: { value: side ? 1 : 0 },
+    uTail: { value: blank() }, uTailOn: { value: 0 }, uTailBox: { value: new THREE.Vector4(0, 1, 0, 1) },
   };
   const box = b.geometry.boundingBox!, info = b.info;
   const place = { uBox: { value: new THREE.Vector4(box.min.z, box.max.z, box.min.y, box.max.y) }, uLampX: { value: new THREE.Vector2(Math.abs(info.head[0]) + 0.02, Math.abs(info.tail[0]) + 0.01) } };
   m.envMapIntensity = fine ? 1.15 : 1;
-  m.customProgramCacheKey = () => 'coat-6' + (fine ? 'f' : '');
+  m.customProgramCacheKey = () => 'coat-7' + (fine ? 'f' : '');
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, m.u, place, { uShape: { value: b.maps[0] }, uTint: { value: b.maps[1] }, uFinish: { value: b.maps[2] } });
     s.vertexShader = 'attribute float wear;varying float vWear;varying vec2 vSkin;varying vec3 vCar,vBase;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWear=wear;vSkin=uv;vCar=position;vBase=normal;');
-    s.fragmentShader = `uniform sampler2D uShape,uTint,uFinish;uniform vec3 uPaint;uniform float uBrake,uLamps,uSideOn;uniform vec2 uInd,uLampX;uniform vec4 uBox;uniform sampler2D uSide;
+    s.fragmentShader = `uniform sampler2D uShape,uTint,uFinish;uniform vec3 uPaint;uniform float uBrake,uLamps,uSideOn,uTailOn;uniform vec2 uInd,uLampX;uniform vec4 uBox,uTailBox;uniform sampler2D uSide,uTail;
 uniform mat3 normalMatrix;
 varying float vWear;varying vec2 vSkin;varying vec3 vCar,vBase;
-float gPaint,gGlass,gBright,gOcc;
+float gPaint,gGlass,gBright,gOcc,gStick;vec3 gMark;
 float hash21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),mix(hash21(i+vec2(0,1)),hash21(i+1.),f.x),f.y);}
 ` + s.fragmentShader
@@ -178,9 +183,12 @@ if(uSideOn>.5&&abs(vBase.x)>.45){float u=(vCar.z-uBox.x)/(uBox.y-uBox.x);if(vCar
 float coatK=mix(.86,.72,smoothstep(.35,.8,dot(uPaint,vec3(.2126,.7152,.0722))));
 diffuseColor.rgb=tintT+coat*coatK*gPaint*(1.-scratch)*(1.-.22*rub)+mix(vec3(.30,.295,.285),vec3(.07,.065,.062),smoothstep(.62,.95,rub)*chips)*scratch*gPaint;
 gBright=smoothstep(.22,.55,tintT.g)*smoothstep(.17,.13,finT.r);
-if(gGlass>.5){diffuseColor.rgb=vec3(.006,.009,.014);if(rub>.25){float cr=smoothstep(.05,.0,abs(vnoise(side*22.)-.5))*smoothstep(.25,.5,rub);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.6,.62),cr*.8);gBright=0.;}}`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=max(.07,finT.r+scratch*.4);if(gGlass>.5)roughnessFactor=.05;')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gGlass>.5?.0:max(gBright*.9,mix(0.,.35,gPaint));')
+if(gGlass>.5){diffuseColor.rgb=vec3(.006,.009,.014);if(rub>.25){float cr=smoothstep(.05,.0,abs(vnoise(side*22.)-.5))*smoothstep(.25,.5,rub);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.6,.62),cr*.8);gBright=0.;}}
+gStick=0.;gMark=vec3(0.);
+if(uTailOn>.5){vec2 t=vec2((uTailBox.y-vCar.x)/(uTailBox.y-uTailBox.x),(vCar.y-uTailBox.z)/(uTailBox.w-uTailBox.z));vec4 pic=texture2D(uTail,clamp(t,0.,1.));
+vec2 in01=step(vec2(0.),t)*step(t,vec2(1.));gStick=pic.a*in01.x*in01.y*step(vBase.z,-.02)*step(vCar.z,0.)*(1.-scratch);gMark=pic.rgb;diffuseColor.rgb=mix(diffuseColor.rgb,gMark,gStick);}`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=max(.07,finT.r+scratch*.4);if(gGlass>.5)roughnessFactor=.05;roughnessFactor=mix(roughnessFactor,.5,gStick);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gGlass>.5?.0:max(gBright*.9,mix(0.,.35,gPaint));metalnessFactor*=1.-gStick;')
       .replace('#include <normal_fragment_maps>', `{
 float sd=vCar.x<0.?-1.:1.;
 vec3 b=normalize(vBase);b.x*=sd;b.z*=-1.;
@@ -198,12 +206,14 @@ float dead=1.-smoothstep(.3,.6,rub);
 totalEmissiveRadiance=dead*(vec3(1.,.95,.86)*front*front*uLamps*mix(tintT*1.6,vec3(6.),smoothstep(.6,.95,front))
 +rear*red*(diffuseColor.rgb*(.08+uLamps*2.2)+uBrake*vec3(3.4,.10,.05)*(.35+finT.g))
 +vec3(4.2,1.35,.08)*(vCar.x>0.?uInd.x:uInd.y)*(front*step(uLampX.x,abs(vCar.x))+rear*step(uLampX.y,abs(vCar.x))));
+// it throws a little of the street's light back, as such foils do
+totalEmissiveRadiance+=gMark*gStick*uLamps*.22;
 }`)
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse*=gOcc;reflectedLight.indirectSpecular*=mix(.25,1.,gOcc);
 reflectedLight.directDiffuse*=mix(1.,gOcc,.35);reflectedLight.directSpecular*=mix(1.,gOcc,.6);`);
     if (fine) {
       s.fragmentShader = s.fragmentShader
-        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat*=max(gPaint*(1.-scratch),gGlass);');
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat*=max(gPaint*(1.-scratch),gGlass)*(1.-gStick*.8);');
     }
   };
   return m;

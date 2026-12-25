@@ -88,7 +88,7 @@ export class Wreck {
     if (!near) {
       const k = this.kerb();
       if (k) {
-        const mesh = buildCar(MODEL_DIMS.damas, { color: 0xf4f4f0, fargo: true }), heading = Math.atan2(k.tx, k.tz);
+        const mesh = buildCar(MODEL_DIMS.damas, { color: 0xf4f4f0, brand: 'fargo' }), heading = Math.atan2(k.tx, k.tz);
         mesh.group.position.set(k.x, 0, k.z); mesh.group.rotation.y = heading;
         g.world.scene.add(mesh.group);
         this.van = { mesh, x: k.x, z: k.z, heading };

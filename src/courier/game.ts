@@ -18,7 +18,7 @@ import type { DriveInput } from '../engine/vehicle';
 import { World, pickQuality, type Quality } from '../engine/world';
 import { City, type Located, type Node as Crossing, type Poi, type Pose, type Segment } from './city';
 import { CURB_H, buildCityMesh, type CityMesh } from './citymesh';
-import { DEBT, FINES, RELIABILITY, RULES, SHIFT, SIGNALS, START_MONEY, STREET, carById, type CarSpec } from './config';
+import { DEBT, FINES, RELIABILITY, RULES, SHIFT, SIGNALS, STREET, carById, type CarSpec } from './config';
 import { Hud, type Action } from './hud';
 import { planRoute, type NavTarget, type Route } from './nav';
 import { Traffic, type AiCar, type Obstacle } from './traffic';
@@ -31,7 +31,7 @@ import type { HomeId } from '../life/data';
 import { ROOMS, type SetId } from '../life/rooms';
 import { Stage } from '../life/stage';
 import { SET_OF, visit } from '../life/visit';
-import { COURIER_FARGO_LOOK, COURIER_LOOK, type PersonLook } from '../engine/people';
+import { COURIER_LOOK, VEST, type PersonLook } from '../engine/people';
 import { Calls } from './calls';
 import { Street } from './street';
 import { Jobs } from './jobs';
@@ -333,17 +333,25 @@ export class Game {
   // ---- the car -----------------------------------------------------------------------------------
 
   setCar(id: string, sticker = save().courier.sticker): void {
-    const spec = carById(id);
+    const spec = carById(id), s = save().courier;
     const old = this.car;
     if (this.carMesh) { this.world.scene.remove(this.carMesh.group); this.carMesh.free?.(); }
     this.spec = spec;
-    this.carMesh = buildCar({ body: spec.body, model: spec.model, len: spec.len, wid: spec.wid, hgt: spec.hgt, wheelR: spec.wheelR }, { color: spec.color, fargo: sticker, liveWheels: true });
+    this.carMesh = buildCar({ body: spec.body, model: spec.model, len: spec.len, wid: spec.wid, hgt: spec.hgt, wheelR: spec.wheelR }, { color: spec.color, brand: sticker ? s.logo : undefined, number: s.cars.includes(id) ? s.plate : undefined, liveWheels: true });
     this.world.scene.add(this.carMesh.group);
     this.car = new Car({ len: spec.len, wid: spec.wid, wheelbase: this.carMesh.wheelbase, top: spec.top / 3.6, accel: spec.accel, grip: spec.grip }, spec.model);
     if (old) { this.car.place(old.x, old.z, old.heading); this.car.yf = this.car.yr = old.y; }
     this.car.apply(this.carMesh, 0.016);
     this.wear();
+    this.worn = this.outfit(id);
   }
+  private worn = '';
+  /** in the garage: how far down the free part of the screen has its middle, and for how long to look at the car from behind */
+  middle = 0.5; fromBehind = 0;
+  private behindK = 0;
+  private outfit(id: string): string { const s = save().courier; return [id, s.plate, s.sticker && s.logo, s.cars.includes(id)].join(); }
+  /** The same, but only when the car, its number or its mark has changed. */
+  showCar(id: string): void { if (this.worn !== this.outfit(id)) this.setCar(id); }
 
   /** The marks of earlier days: a damaged car looks it until the workshop has seen it. */
   wear(): void {
@@ -371,7 +379,7 @@ export class Game {
 
   startShift(): void {
     const s = save().courier;
-    if (s.money < START_MONEY) { s.money = START_MONEY; toast(t('c.start.help', som(START_MONEY)), 'good', 4200); }
+    if (s.money < 0) toast(t('c.start.red', som(s.money)), 'info', 4600);
     if (s.fuel < 0.35) s.fuel = 0.35;
     this.st = freshStats();
     this.reds = [];
@@ -884,7 +892,7 @@ export class Game {
   /** 0–1: how loud the player's car is, so that people in a film can be heard */
   quietCar(k: number): void { this.sound?.level(k); }
   /** What the player looks like: in the shirt with the logo or not. */
-  get me(): PersonLook { return this.dress ?? (save().courier.sticker ? COURIER_FARGO_LOOK : COURIER_LOOK); }
+  get me(): PersonLook { return this.dress ?? (save().courier.sticker ? VEST[save().courier.logo] : COURIER_LOOK); }
   /** other clothes, for the story */
   dress: PersonLook | null = null;
 
@@ -939,11 +947,15 @@ export class Game {
       // the garage panel covers the lower half on a phone, the right side on a wide screen
       const cam = this.world.camera;
       const portrait = cam.aspect < 1;
-      const r = portrait ? 9.4 : 8.2;
-      // swing to and fro on the road side of the car, where no tree or lamp post stands in the way
-      const ang = Math.atan2(this.car.fz, -this.car.fx) + Math.sin(this.menuAng) * 1.05;
+      const r = portrait ? 8.8 : 8.2;
+      // swing to and fro on the road side of the car, where no tree or lamp post stands in the way;
+      // a new mark or number is looked at from behind
+      this.fromBehind -= dt;
+      const k = (this.behindK += ((this.fromBehind > 0 ? 1 : 0) - this.behindK) * Math.min(1, dt * 3.2));
+      const side = Math.atan2(this.car.fz, -this.car.fx), back = Math.atan2(-this.car.fx, -this.car.fz) - side;
+      const ang = side + Math.sin(this.menuAng) * 1.05 * (1 - k) + Math.atan2(Math.sin(back), Math.cos(back)) * 0.86 * k;
       cam.position.set(this.car.x + Math.sin(ang) * r, 2.6, this.car.z + Math.cos(ang) * r);
-      cam.lookAt(this.car.x, portrait ? -1.9 : 0.5, this.car.z);
+      cam.lookAt(this.car.x, portrait ? 0.8 : 0.5, this.car.z);
       this.ambient(dt, px, pz, false);
       this.traffic.hideNear(this.car.x, this.car.z, 26);
     } else if (run) {
@@ -979,7 +991,7 @@ export class Game {
     // keep the car clear of what lies over the picture: the garage panel, the pedals and buttons
     const cam = this.world.camera;
     const tall = cam.aspect < 1;
-    if (this.mode === 'menu') this.shiftView(tall ? 0 : 0.2, 0);
+    if (this.mode === 'menu') this.shiftView(tall ? 0 : 0.2, tall ? 0.5 - this.middle : 0);
     else if (tall && !this.camScene && (this.mode === 'drive' || this.mode === 'foot')) this.shiftView(0, 0.13);
     else this.shiftView(0, 0);
 

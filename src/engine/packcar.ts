@@ -2,9 +2,9 @@
 // on its sides, behind the same CarMesh the drawn cars have. Bodies come in three levels of detail;
 // a car takes what is loaded and changes to the better one when it arrives.
 import * as THREE from 'three';
-import { FARGO } from '../shared/ui';
+import { RATIO, markTexture, paintMark, plateTexture, type Brand } from './brand';
 import type { CarDims, CarLook, CarMesh } from './cars';
-import { AXLES, bodyNow, coatMaterial, loadBody, type Body, type Lod } from './bodies';
+import { AXLES, bodyNow, coatMaterial, loadBody, type Body, type CoatUniforms, type Lod } from './bodies';
 import { COACH_AXLES, coachGlass, coachMaterial, coachNow, loadCoach, type CoachId } from './coach';
 import { canvasTexture } from './geo';
 import { hasPack, packReady } from './pack';
@@ -71,11 +71,10 @@ function sidePicture(look: CarLook): THREE.CanvasTexture | null {
   if (look.lightbar === 'ambulance') return sideTexture('ambulance', (g, w, h) => { g.fillStyle = '#d42027'; g.fillRect(0, h * 0.5, w, h * 0.1); g.font = `900 64px ${FONT}`; g.textAlign = 'center'; g.fillText('103', w * 0.55, h * 0.46); });
   // white lettering on dark paint
   const c = look.color, dark = ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11 < 105;
-  if (look.fargo) return sideTexture(dark ? 'fargo-w' : 'fargo', (g, w, h) => {
-    g.translate(w * 0.5 - 150, h * 0.475); g.scale(3.15, 3.15);
-    g.fillStyle = dark ? '#ffffff' : '#282a2d'; g.fill(new Path2D(FARGO.ink + FARGO.word), 'evenodd');
-    g.fillStyle = '#e52a2f'; g.fill(new Path2D(FARGO.red));
-  });
+  if (look.brand) {
+    const b = look.brand, wide = b === 'fargo' ? 300 : 236, t: THREE.CanvasTexture = sideTexture(b + dark, (g, w, h) => paintMark(g, b, dark, (w - wide) / 2, h * 0.54 - wide / RATIO[b] / 2, wide, () => { t.needsUpdate = true; }));
+    return t;
+  }
   if (look.taxi) return sideTexture('taxi', (g, w, h) => { for (let i = 0; i < 64; i++) for (let k = 0; k < 2; k++) { g.fillStyle = (i + k) % 2 ? '#111' : '#fff'; g.fillRect(i * 16, h * 0.5 + k * 13, 16, 13); } });
   return null;
 }
@@ -89,16 +88,30 @@ function part(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeomet
   return g;
 }
 
+// The place for a mark on the back of the bodies a player can own: the middle of the rear window, how wide and how
+// tall it may get, and how much a leaning pane is seen shortened from straight behind. The last one sits on the paint.
+const TAIL: Record<string, [number, number, number, number, 1?]> = {
+  spark: [1.2, 0.8, 0.2, 0.95], nexia: [1.175, 0.92, 0.18, 0.75], damas: [1.45, 0.88, 0.3, 1], cobalt: [1.285, 0.92, 0.19, 0.75], gentra: [1.215, 0.94, 0.2, 0.75], song: [1.365, 0.96, 0.15, 0.75],
+  chazor: [1.28, 0.98, 0.18, 0.7], m5: [1.24, 1, 0.2, 0.72], g63: [1.69, 0.84, 0.18, 1], zeekr001: [0.8, 0.95, 0.2, 1, 1],
+};
+function tail(b: Body, u: CoatUniforms, brand: Brand, color: number): void {
+  const [y, w, h, lean, paint] = TAIL[b.id] ?? [b.info.plates.rear.at[1] + 0.25, 0.8, 0.18, 1, 1], tall = Math.min(h, (w / RATIO[brand]) * lean), wide = (tall / lean) * RATIO[brand];
+  const lum = ((color >> 16) & 255) * 0.3 + ((color >> 8) & 255) * 0.59 + (color & 255) * 0.11;
+  u.uTail.value = markTexture(brand, !paint || lum < 105);
+  u.uTailOn.value = 1;
+  u.uTailBox.value.set(-wide / 2, wide / 2, y - tall / 2, y + tall / 2);
+}
+
 export interface PlateSheet { tex: THREE.Texture; uv(n: number): [number, number, number, number]; count: number }
 let sheet: PlateSheet | null = null;
 let plateMat: THREE.MeshStandardMaterial | null = null;
 export function usePlates(s: PlateSheet): void { sheet = s; }
 
-function plates(b: Body, no: number): THREE.Mesh | null {
+function plates(b: Body, no: number, own?: string): THREE.Mesh | null {
   if (!sheet) return null;
   plateMat ??= new THREE.MeshStandardMaterial({ map: sheet.tex, roughness: 0.4, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  const g = part(`plate|${b.id}|${no}`, () => {
-    const pos: number[] = [], nor: number[] = [], uv: number[] = [], [u0, v0, u1, v1] = sheet!.uv(no);
+  const g = part(`plate|${b.id}|${own ? 'own' : no}`, () => {
+    const pos: number[] = [], nor: number[] = [], uv: number[] = [], [u0, v0, u1, v1] = own ? [0, 0, 1, 1] : sheet!.uv(no);
     for (const p of [b.info.plates.front, b.info.plates.rear]) {
       const n = new THREE.Vector3(-p.n[0], p.n[1], -p.n[2]), r = new THREE.Vector3(0, 1, 0).cross(n).normalize(), u = new THREE.Vector3().crossVectors(n, r);
       const c = new THREE.Vector3(-p.at[0], p.at[1], -p.at[2]).addScaledVector(n, 0.012);
@@ -114,7 +127,10 @@ function plates(b: Body, no: number): THREE.Mesh | null {
     o.computeBoundingSphere();
     return o;
   });
-  return new THREE.Mesh(g, plateMat);
+  if (!own) return new THREE.Mesh(g, plateMat);
+  const m = plateMat.clone();
+  m.map = plateTexture(own);
+  return new THREE.Mesh(g, m);
 }
 
 /** Something that is switched on by its `visible` flag, like the lamps of the drawn cars. */
@@ -213,6 +229,7 @@ export function buildPackCar(d: CarDims, look: CarLook, shadow: () => THREE.Mesh
   group.add(chassis);
   const ax = first.axles, side = sidePicture(look), fine = !!look.liveWheels;
   let mat = coatMaterial(first, look.color, fine, side);
+  if (look.brand) tail(first, mat.u, look.brand, look.color);
   lit.add(mat.u);
   mat.u.uLamps.value = night;
   const mesh = new THREE.Mesh(first.geometry, mat);
@@ -224,7 +241,7 @@ export function buildPackCar(d: CarDims, look: CarLook, shadow: () => THREE.Mesh
   mesh.scale.copy(stretch);
   const wheels = new WheelSet({ ...ax, f: ax.f * stretch.z, r: ax.r * stretch.z, x: ax.x * stretch.x, wr: ax.wr * stretch.y }, fine);
   group.add(wheels.mesh);
-  const pl = plates(first, (look.color * 7 + id.length * 13 + id.charCodeAt(0) + (look.plate ?? 0)) % (sheet?.count ?? 1));
+  const pl = plates(first, (look.color * 7 + id.length * 13 + id.charCodeAt(0) + (look.plate ?? 0)) % (sheet?.count ?? 1), look.number);
   if (pl) { pl.scale.copy(stretch); chassis.add(pl); }
   blob(d, shadow(), group);
   const out: CarMesh = {
@@ -239,7 +256,7 @@ export function buildPackCar(d: CarDims, look: CarLook, shadow: () => THREE.Mesh
       const old = mat;
       me.have = b;
       mat = coatMaterial(b, look.color, fine, side);
-      mat.u = Object.assign(mat.u, { uInd: old.u.uInd, uBrake: old.u.uBrake, uLamps: old.u.uLamps });
+      mat.u = Object.assign(mat.u, { uInd: old.u.uInd, uBrake: old.u.uBrake, uLamps: old.u.uLamps, uTail: old.u.uTail, uTailOn: old.u.uTailOn, uTailBox: old.u.uTailBox });
       mesh.geometry = b.geometry; mesh.material = mat;
       old.dispose();
     },
@@ -252,7 +269,7 @@ export function buildPackCar(d: CarDims, look: CarLook, shadow: () => THREE.Mesh
     dentBody(mesh.geometry, x, y, z, dx, dz, k);
   };
   out.mend = () => { if (own) { mesh.geometry.dispose(); own = false; mesh.geometry = me.have.geometry; } };
-  out.free = () => { live.delete(me); lit.delete(mat.u); if (own) mesh.geometry.dispose(); mat.dispose(); wheels.mesh.dispose(); };
+  out.free = () => { live.delete(me); lit.delete(mat.u); if (own) mesh.geometry.dispose(); mat.dispose(); wheels.mesh.dispose(); if (look.number) (pl?.material as THREE.Material | undefined)?.dispose(); };
   if (look.lightbar) barParts(out, box.max.y - 0.03, id === 'damas' ? 0.35 : -0.12, Math.min(1.15, box.max.x * 1.15), look.lightbar);
   if (look.taxi) {
     const sign = new THREE.Mesh(part('taxisign', () => new THREE.BoxGeometry(0.62, 0.15, 0.2)), taxiMats());
