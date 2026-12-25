@@ -46,7 +46,7 @@ export const CAST: Record<string, Voice> = {
   futbol: { voice: 'zh-CN-YunyiMultilingualNeural', rate: 2, pitch: -8 },
   bloger: { voice: 'en-US-PhoebeMultilingualNeural', rate: 12 },
   // recorded with ElevenLabs only (tools/voice/eleven.py)
-  dy: {}, da: {}, dq: {}, dx: {}, db: {}, pm3: {}, pf3: {}, ps: {}, pl: {}, pt: {}, pn: {},
+  dy: {}, da: {}, dq: {}, dx: {}, db: {}, pm3: {}, pf3: {}, ps: {}, pl: {}, pt: {}, pn: {}, bm: {},
 };
 
 /** What is written over their words. */
@@ -64,6 +64,7 @@ export const NAMES: Record<string, [string, string, string]> = {
   shaxmat: ['Shaxmatchi', 'Шахматист', 'Chess player'], futbol: ['Futbolchi', 'Футболист', 'Footballer'], bloger: ['Bloger', 'Блогерша', 'Blogger'],
   ps: ['Kapitan Normatov', 'Капитан Норматов', 'Captain Normatov'], pl: ['Serjant Azimov', 'Сержант Азимов', 'Sergeant Azimov'],
   pt: ['Katta serjant Yo‘ldoshev', 'Старший сержант Юлдашев', 'Senior Sergeant Yoldoshev'], pn: ['Serjant Salimov', 'Сержант Салимов', 'Sergeant Salimov'],
+  bm: ['Depo+ punktim', 'Мой пункт Depo+', 'My Depo+ point'],
   dy: ['Mijoz', 'Клиент', 'Customer'], da: ['Mijoz', 'Клиент', 'Customer'], dq: ['Mijoz', 'Клиентка', 'Customer'], dx: ['Mijoz', 'Клиентка', 'Customer'], db: ['Bola', 'Ребёнок', 'A child'],
   pm3: ['Otaxon', 'Дедушка', 'Old man'], pf3: ['Buvijon', 'Бабушка', 'Old lady'],
 };

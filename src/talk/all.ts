@@ -3,7 +3,8 @@
 import { CAST, LINES as OLD, NAMES, type Line } from './lines';
 import { DOOR } from './lines.door';
 import { LAW } from './lines.law';
+import { BIZ_LINES } from './lines.biz';
 
-export const LINES: Record<string, Line> = { ...OLD, ...DOOR, ...LAW };
+export const LINES: Record<string, Line> = { ...OLD, ...DOOR, ...LAW, ...BIZ_LINES };
 export { CAST, NAMES };
 export type { Line };

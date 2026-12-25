@@ -32,6 +32,7 @@ import { pauseText } from '../shared/donate';
 import { Temper } from './temper';
 import { Throwing } from './throwing';
 import { Party } from './party';
+import { Biz } from './biz';
 import { carryFor } from '../engine/box';
 import { Horn } from './horn';
 import { KEYS } from './strings.play';
@@ -62,6 +63,8 @@ export type Mode = 'menu' | 'drive' | 'foot' | 'scene' | 'stage' | 'call';
 export interface Stats {
   jobs: number;
   tips: number;
+  /** from his own Depo+ points */
+  biz: number;
   fines: number;
   fuel: number;
   food: number;
@@ -81,7 +84,7 @@ export interface Stats {
   noSignal: number;
 }
 
-export type MoneyKind = 'jobs' | 'tips' | 'bonus' | 'fines' | 'fuel' | 'food' | 'repair' | 'family' | 'other';
+export type MoneyKind = 'jobs' | 'tips' | 'bonus' | 'biz' | 'fines' | 'fuel' | 'food' | 'repair' | 'family' | 'other';
 
 /** The story takes over what the garage does between shifts. */
 export interface Lead {
@@ -117,7 +120,7 @@ function angle(a: number): number {
   return a;
 }
 
-const freshStats = (): Stats => ({ jobs: 0, tips: 0, fines: 0, fuel: 0, food: 0, repair: 0, other: 0, family: 0, delivered: 0, failed: 0, onTime: 0, km: 0, kind: 0, violations: 0, bonus: 0, signals: 0, noSignal: 0 });
+const freshStats = (): Stats => ({ jobs: 0, tips: 0, biz: 0, fines: 0, fuel: 0, food: 0, repair: 0, other: 0, family: 0, delivered: 0, failed: 0, onTime: 0, km: 0, kind: 0, violations: 0, bonus: 0, signals: 0, noSignal: 0 });
 
 export class Game {
   el: HTMLElement;
@@ -138,6 +141,8 @@ export class Game {
   throwing: Throwing;
   /** songs, dances and what else the wheel offers */
   party: Party;
+  /** Depo+ points of his own */
+  biz: Biz;
   /** who has the word in the street */
   mouth: Mouth;
   street: Street;
@@ -313,6 +318,7 @@ export class Game {
     this.horn = new Horn(this);
     this.throwing = new Throwing(this);
     this.party = new Party(this);
+    this.biz = new Biz(this);
     this.wreck = new Wreck(this);
     this.repair = new Repair(this);
     this.station = new Station(this);
@@ -441,6 +447,7 @@ export class Game {
     this.jobs.onShiftStart();
     this.street.onShiftStart();
     this.calls.onShiftStart();
+    this.biz.onShiftStart();
     s.shifts++;
     // days in a row, by the player's own calendar
     const today = dayKey();
@@ -465,6 +472,7 @@ export class Game {
     s.damage = this.damage;
     // a shift with real work in it and not one violation
     if (this.st.violations === 0 && this.st.delivered >= 2) this.prog.bump('clean');
+    this.biz.onShiftEnd();
     const net = this.net();
     if (net > s.bestShift) s.bestShift = net;
     this.ind = 0;
@@ -488,7 +496,7 @@ export class Game {
 
   net(): number {
     const s = this.st;
-    return s.jobs + s.tips + s.bonus - s.fines - s.fuel - s.food - s.repair - s.other;
+    return s.jobs + s.tips + s.bonus + s.biz - s.fines - s.fuel - s.food - s.repair - s.other;
   }
 
   setMode(m: Mode): void {
@@ -512,7 +520,7 @@ export class Game {
     // a courier may be in debt, but not without end
     if (amount < 0) amount = -Math.min(-amount, Math.max(0, s.money + DEBT));
     s.money += amount;
-    if (kind === 'jobs' || kind === 'tips' || kind === 'bonus') this.st[kind] += amount; else this.st[kind] -= amount;
+    if (kind === 'jobs' || kind === 'tips' || kind === 'bonus' || kind === 'biz') this.st[kind] += amount; else this.st[kind] -= amount;
     this.hud.setMoney(s.money);
     if ((kind === 'jobs' || kind === 'tips') && amount > 0) this.prog.bump('earned', amount);
     else if (kind === 'family' && amount < 0) this.prog.bump('family', -amount);
@@ -1062,6 +1070,7 @@ export class Game {
       this.brawl.update(dt);
       this.throwing.update(dt);
       this.party.update(dt);
+      this.biz.update(dt);
       this.temper.update(dt);
       this.horn.update(dt);
       this.wreck.update(dt);
@@ -1394,6 +1403,7 @@ export class Game {
       else if (!a.length && !(this.jobs.offer && this.mode === 'drive')) {
         this.jobs.actions(a);
         this.throwing.actions(a);
+        this.biz.actions(a);
         this.places.actions(a);
         this.foot.actions(a);
         this.repair.actions(a);

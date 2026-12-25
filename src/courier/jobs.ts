@@ -858,14 +858,15 @@ export class Jobs {
 
   // ---- the phone ---------------------------------------------------------------------------------
 
-  openPhone(tab?: 'offers' | 'job' | 'money' | 'places'): void {
+  openPhone(tab?: 'offers' | 'job' | 'money' | 'places' | 'biz'): void {
     const g = this.g;
     if (g.blocking || (g.mode !== 'drive' && g.mode !== 'foot')) return;
     sfx.tap();
     let cur = tab ?? (this.job ? 'job' : 'offers');
     const body = h('div', { class: 'ph-body' });
     const tabs = h('div', { class: 'ph-tabs' });
-    const names: [typeof cur, string][] = [['offers', t('c.ph.offers')], ['job', t('c.ph.job')], ['money', t('c.ph.money')], ['places', t('c.ph.places')]];
+    const names: [typeof cur, string][] = [['offers', t('c.ph.offers')], ['job', t('c.ph.job')], ['money', t('c.ph.money')], ['places', t('c.ph.places')], ...(g.lead ? [] : [['biz', t('c.ph.biz')] as [typeof cur, string]])];
+    tabs.classList.toggle('five', names.length > 4);
     const draw = () => {
       clear(tabs);
       for (const [id, label] of names) tabs.appendChild(btn(label, () => { cur = id; sfx.tap(); draw(); }, 'ph-tab' + (cur === id ? ' on' : '')));
@@ -873,6 +874,7 @@ export class Jobs {
       if (cur === 'offers') this.tabOffers(body);
       else if (cur === 'job') this.tabJob(body, () => s.close());
       else if (cur === 'money') this.tabMoney(body);
+      else if (cur === 'biz') g.biz.tab(body, () => s.close());
       else this.tabPlaces(body, () => s.close());
     };
     const s = g.modal([h('div', { class: 'ph-head' }, h('b', null, 'Fargo'), h('span', null, t('c.ph.app')), h('span', { class: 'grow' }), save().courier.rated ? h('span', { class: 'ph-star' }, '★ ' + dec(this.rating)) : null, h('span', { class: 'ph-rel' }, t('c.ph.rel', Math.round(save().courier.reliability)))), tabs, body],
@@ -931,7 +933,7 @@ export class Jobs {
     const row = (label: string, v: number, sign = 1) => h('div', { class: 'ph-row' + (sign < 0 && v > 0 ? ' neg' : '') }, h('span', null, label), h('b', null, (sign < 0 && v > 0 ? '−' : '') + som(v)));
     body.append(
       h('div', { class: 'ph-big' }, h('small', null, t('c.ph.today')), h('b', null, som(g.net()))),
-      row(t('c.m.jobs'), s.jobs), row(t('c.m.tips'), s.tips), s.bonus > 0 ? row(t('c.m.bonus'), s.bonus) : '', row(t('c.m.fuel'), s.fuel, -1), row(t('c.m.food'), s.food, -1), row(t('c.m.repair'), s.repair, -1), row(t('c.m.fines'), s.fines, -1),
+      row(t('c.m.jobs'), s.jobs), row(t('c.m.tips'), s.tips), s.bonus > 0 ? row(t('c.m.bonus'), s.bonus) : '', s.biz ? row(t('c.m.biz'), Math.abs(s.biz), Math.sign(s.biz)) : '', row(t('c.m.fuel'), s.fuel, -1), row(t('c.m.food'), s.food, -1), row(t('c.m.repair'), s.repair, -1), row(t('c.m.fines'), s.fines, -1),
       h('div', { class: 'ph-row' }, h('span', null, t('c.m.delivered')), h('b', null, String(s.delivered))),
       h('div', { class: 'ph-row' }, h('span', null, t('c.m.family')), h('b', null, som(s.family))),
       h('div', { class: 'ph-row' }, h('span', null, t('c.m.rank')), h('b', null, tr(RANKS[rankFor(c.delivered)].name))),

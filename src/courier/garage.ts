@@ -290,7 +290,7 @@ export class Garage {
         h('h2', null, t(net >= 900_000 ? 'c.sum.great' : net >= 400_000 ? 'c.sum.good' : net >= 0 ? 'c.sum.ok' : 'c.sum.bad')),
         big,
         h('div', { class: 'sum-rows' },
-          row(t('c.m.jobs'), som(st.jobs)), row(t('c.m.tips'), som(st.tips)), st.bonus > 0 ? row(t('c.m.bonus'), som(st.bonus)) : null, row(t('c.m.fuel'), minus(st.fuel), 'neg'), row(t('c.m.food'), minus(st.food), 'neg'),
+          row(t('c.m.jobs'), som(st.jobs)), row(t('c.m.tips'), som(st.tips)), st.bonus > 0 ? row(t('c.m.bonus'), som(st.bonus)) : null, st.biz ? row(t('c.m.biz'), som(st.biz), st.biz < 0 ? 'neg' : '') : null, row(t('c.m.fuel'), minus(st.fuel), 'neg'), row(t('c.m.food'), minus(st.food), 'neg'),
           row(t('c.m.repair'), minus(st.repair + st.other), 'neg'), row(t('c.m.fines'), minus(st.fines), 'neg')),
         h('div', { class: 'sum-facts' },
           h('div', null, h('b', null, String(st.delivered)), h('small', null, t('c.m.delivered'))),

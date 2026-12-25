@@ -163,6 +163,26 @@ export const FINES = {
   ped: 500_000,
 };
 
+/** Depo+ points of his own (biz.ts). Sums an hour; three lists go by level. */
+export const BIZ = {
+  /** what a point costs: this much, and more for every parcel an hour that people there want */
+  base: 1_400_000,
+  perHead: 140_000,
+  /** what a parcel brings, and a coffee with it */
+  fee: 6_000,
+  coffee: 900,
+  coffeeCost: 1_200_000,
+  wage: 14_000,
+  /** parcels an hour from one pair of hands, and from the cells */
+  hands: 22,
+  cells: [22, 38, 64],
+  cellsCost: [0, 900_000, 2_200_000],
+  ads: [0, 7_000, 16_000],
+  adsPull: [1, 1.3, 1.6],
+  repair: 40_000,
+  sell: 0.8,
+};
+
 /** The traffic police and somebody who does not stop. Lists go by the number of stars, 0 to 5. */
 export const CHASE = {
   /** seconds from a call to 102 until the patrol comes, and how far away he then has to be */

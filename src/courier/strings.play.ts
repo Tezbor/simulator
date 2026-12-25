@@ -2,6 +2,12 @@
 import { addTable } from '../shared/i18n';
 
 addTable({
+  'c.md.biz1': ['Tadbirkor', 'Предприниматель', 'In business'],
+  'c.md.biz1.d': ['Telefondagi Biznes bo‘limidan Depo+ punktini sotib oling', 'Купите пункт Depo+ в разделе «Бизнес» телефона', 'Buy a Depo+ point on the phone’s Business page'],
+  'c.md.biz5': ['Depo+ tarmog‘i', 'Сеть Depo+', 'A chain of Depo+'],
+  'c.md.biz5.d': ['Beshta Depo+ punktiga ega bo‘ling', 'Станьте хозяином пяти пунктов Depo+', 'Own five Depo+ points'],
+  'c.md.catch': ['Uchar posilka', 'Летающие посылки', 'Flying parcels'],
+  'c.md.catch.d': ['Posilkani otib, 5 marta tuttiring', 'Бросьте посылку так, чтобы её поймали 5 раз', 'Have five thrown parcels caught'],
   'c.horn': ['Signal', 'Сигнал', 'Horn'],
   'c.hazard': ['Avariya chiroqlari', 'Аварийка', 'Hazard lights'],
   'c.horn.sorry': ['Kechirasiz, o‘tavering!', 'Простите, проходите!', 'Sorry, go ahead!'],
