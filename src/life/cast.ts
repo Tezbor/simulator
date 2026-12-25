@@ -1,5 +1,5 @@
 // Everybody with a name and a face: the four of the shared room, the people of Fargo, and those one meets.
-import type { PersonLook } from '../engine/people';
+import { COURIER_FARGO_LOOK, type PersonLook } from '../engine/people';
 
 const SKIN = [0xe3b48c, 0xd6a57e, 0xcb986f, 0xeac4a2];
 export const LOOKS: Record<string, PersonLook> = {
@@ -10,6 +10,10 @@ export const LOOKS: Record<string, PersonLook> = {
   ilhom: { shirt: 0x7f8fb0, pants: 0x3b3f46, skin: SKIN[3], hair: 0x2a1c12, outfit: 'tshirt', real: { years: 21, face: 14, wear: 'polo', cut: 'side', gear: ['glasses'] } },
   // before Fargo: a T-shirt that has seen better days
   student: { shirt: 0x8a8f98, pants: 0x3d434d, skin: SKIN[1], hair: 0x17120f, outfit: 'tshirt', real: { years: 23, face: 2, wear: 'polo', cut: 'short' } },
+  /** the film before the story: whom he owes, whom he works for, and whom he nearly ran over */
+  qodir: { shirt: 0x2a2320, pants: 0x1c1d21, skin: SKIN[2], hair: 0x17120f, outfit: 'jacket', build: 'heavy', height: 1.84, beard: 'moustache', real: { years: 45, face: 13, wear: 'jacket', cut: 'crop', smile: 0.2 } },
+  boshliq: { shirt: 0x5c5f63, pants: 0x4b4e52, skin: SKIN[3], hair: 0x6b655c, outfit: 'suit', build: 'heavy', real: { years: 56, face: 21, wear: 'suit', cut: 'receding', gear: ['glasses'], smile: 1.3 } },
+  kuryer: { ...COURIER_FARGO_LOOK, skin: SKIN[2], hair: 0x1c1512, beard: 'short', real: { years: 38, face: 4, smile: 1.25 } },
   /** the one who made it, and what the player will wear when he has */
   boy: { shirt: 0x20242c, pants: 0x20242c, skin: SKIN[0], hair: 0x221a15, outfit: 'suit', real: { years: 42, face: 9, wear: 'suit', cut: 'side', gear: ['glasses'], smile: 1.2 } },
   /** the same young man in his first own shop */

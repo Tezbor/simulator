@@ -342,7 +342,7 @@ export function hairMaterial(map: THREE.Texture | null, colour: THREE.Color, sha
       .replace('#include <alphatest_fragment>', '')
       .replace('#include <normal_fragment_maps>', 'normal=normalize(vNormal);if(dot(normal,normalize(vViewPosition))<0.)normal=normalize(mix(-normal,normal,.3));')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.62,.46,lock_);')
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular*=.35*shine;reflectedLight.directSpecular*=.55*shine;reflectedLight.indirectDiffuse*=mix(.35,1.,vAux.r);');
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular*=.35*shine;reflectedLight.directSpecular*=(shell>.5?.10:.55)*shine;reflectedLight.indirectDiffuse*=mix(.35,1.,vAux.r);');
   };
   return mat;
 }

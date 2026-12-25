@@ -1,7 +1,7 @@
 // Everything people say aloud in the street scenes, on the phone and in the story, the way it is said in
 // Tashkent. Plain data without imports: tools/voice/talk.py reads this file to record the voices.
 // A line: who says it, then Uzbek, Russian, English; the fifth text is for the voice when it must be
-// spelled differently from what is on the screen.
+// spelled differently from what is on the screen. [beep] in it stands for a word nobody should hear.
 
 export interface Voice { voice: string; rate?: number; pitch?: number }
 /** Who speaks with which recorded voice. */
@@ -31,6 +31,10 @@ export const CAST: Record<string, Voice> = {
   pm2: { voice: 'en-GB-OllieMultilingualNeural', rate: 10 },
   pf1: { voice: 'it-IT-IsabellaMultilingualNeural', rate: 10 },
   pf2: { voice: 'en-US-CoraMultilingualNeural', rate: 10 },
+  qodir: { voice: 'en-US-DerekMultilingualNeural', rate: 6, pitch: -9 },
+  boshliq: { voice: 'fr-FR-LucienMultilingualNeural', rate: 2, pitch: -4 },
+  kuryer: { voice: 'en-US-AndrewMultilingualNeural', rate: 2, pitch: -3 },
+  ijara: { voice: 'en-US-SerenaMultilingualNeural', rate: 6, pitch: -8 },
 };
 
 /** What is written over their words. */
@@ -42,6 +46,7 @@ export const NAMES: Record<string, [string, string, string]> = {
   ota: ['Otaxon', 'Дедушка', 'Grandfather'], qiz: ['Talaba qiz', 'Студентка', 'Student'], aka: ['Biznesmen aka', 'Бизнесмен', 'Businessman'], xola: ['Xola', 'Тётушка', 'Auntie'],
   bank: ['Bank xodimi', 'Сотрудница банка', 'Bank clerk'], egasi: ['Uy egasi', 'Хозяйка', 'Landlady'], talaba: ['Talaba', 'Студент', 'Student'], pm1: ['Yo‘lovchi', 'Прохожий', 'Passer-by'], pm2: ['Yo‘lovchi', 'Прохожий', 'Passer-by'],
   pf1: ['Ayol', 'Женщина', 'Woman'], pf2: ['Ayol', 'Женщина', 'Woman'],
+  qodir: ['Qodir aka', 'Кадыр ака', 'Qodir'], boshliq: ['Boshliq', 'Начальник', 'The boss'], kuryer: ['Kuryer', 'Курьер', 'The courier'], ijara: ['Uy egasi', 'Хозяйка', 'Landlady'],
 };
 
 export type Line = [who: string, uz: string, ru: string, en: string, say?: string];
@@ -364,4 +369,66 @@ export const LINES: Record<string, Line> = {
   'z.2': ['me', 'Avval bitta savol: besh kishi bitta xonada yashaysanmi?', 'Сначала вопрос: впятером в одной комнате живёшь?', 'One question first: do five of you share a room?'],
   'z.3': ['talaba', 'Qayerdan bildingiz?', 'Откуда вы знаете?', 'How did you know?'],
   'z.4': ['me', 'Paypoqdan, uka, paypoqdan. O‘tir, aytib beraman.', 'По носкам, братишка, по носкам. Садись, расскажу.', 'The socks, brother, the socks. Get in, I’ll tell you.'],
+  // ---- the film before the story: payday ----
+  'i.1': ['qodir', 'Pul qani, uka? Bugun oxirgi kun!', 'Где деньги, братишка? Сегодня последний день!', 'Where’s the money, brother? Today is the last day!'],
+  'i.2': ['me', 'Qodir aka, bir hafta bering! Oylik bugun chiqdi…', 'Кадыр ака, дайте неделю! Зарплату сегодня дали…', 'Qodir, give me a week! I got paid today…'],
+  'i.3': ['qodir', 'Chiqqan bo‘lsa, pul qani?!', 'Раз дали, где она?!', 'If you got paid, where is it?!'],
+  'i.4': ['me', 'Tugadi, aka. Kelgan kuniyoq tugadi…', 'Кончилась, ака. В тот же день и кончилась…', 'It’s gone. Gone the very day it came…'],
+  'i.5': ['qodir', 'Unda ertaga mashinangni opketaman!', 'Тогда завтра забираю твою машину!', 'Then tomorrow I’m taking your car!'],
+  'i.7': ['me', 'Ha, bu men. Qanday qilib shu ahvolga tushdim, deysizmi?', 'Да, это я. Хотите знать, как я до этого докатился?', 'Yes, that’s me. You’re wondering how I ended up like this?'],
+  'i.8': ['boshliq', 'Mana oyliging. To‘rt million ikki yuz ming.', 'Вот твоя зарплата. Четыре миллиона двести тысяч.', 'Here’s your salary. Four million two hundred thousand.'],
+  'i.9': ['me', 'Yakshanba kunlari ham chiqdim-ku. Ularga-chi?', 'Я же и по воскресеньям выходил. А за них?', 'I worked the Sundays too. What about those?'],
+  'i.10': ['boshliq', 'Ular uchun tajriba olding, uka. Tajriba bebaho!', 'За них ты получил опыт, братишка. Опыт бесценен!', 'For those you got experience, brother. Experience is priceless!'],
+  'i.11': ['me', 'Oylik ertalab keldi.', 'Зарплата пришла утром.', 'My salary arrived in the morning.'],
+  'i.12': ['me', 'Tushgacha ketdi. Xayrlashmadi ham.', 'К обеду ушла. Даже не попрощалась.', 'By noon it had left. It didn’t even say goodbye.'],
+  'i.13': ['me', 'Qoldi bir yuz yigirma ming. Bir oyga!', 'Осталось сто двадцать тысяч. На месяц!', 'One hundred and twenty thousand left. For a month!'],
+  'i.14': ['ijara', 'Ijara qani, bolalar? Bilaman, uyg‘oqsizlar!', 'Где деньги за аренду, ребята? Я знаю, что вы не спите!', 'Where’s the rent, boys? I know you’re awake!'],
+  'i.15': ['ilhom', 'Yo‘qmiz… Uyda hech kim yo‘q…', 'Нас нет… Дома никого…', 'We’re not here… Nobody’s home…'],
+  'i.16': ['me', 'Besh kishi, bitta xona. Nafas olish ham navbat bilan.', 'Пять человек, одна комната. Даже дышим по очереди.', 'Five people, one room. Even breathing is done in turns.'],
+  'i.17': ['kuryer', 'Tormozing zo‘r ekan, uka. Asabing-chi?', 'Тормоза у тебя отличные, братишка. А нервы?', 'Good brakes, brother. How are your nerves?'],
+  'i.18': ['me', 'Asab qolmadi, aka. Pul ham.', 'Нервов не осталось, ака. Денег тоже.', 'No nerves left. No money either.'],
+  'i.19': ['kuryer', 'Ishlamaysanmi?', 'Не работаешь?', 'Don’t you have a job?'],
+  'i.20': ['me', 'Ishlayman! Ertalabdan kechgacha. Oylik esa bir kunda tugaydi!', 'Работаю! С утра до ночи. А зарплата кончается за день!', 'I do! From morning till night. And the pay is gone in a day!'],
+  'i.21': ['kuryer', 'Men ham ishlayman. Kechqurun esa ikki-uch soat posilka tarqataman.', 'Я тоже работаю. А вечером часа два-три развожу посылки.', 'I have a job too. And in the evenings I deliver parcels for two or three hours.'],
+  'i.22': ['me', 'Ishdan bo‘shamasdanmi?', 'Не увольняясь?', 'Without quitting your job?'],
+  'i.23': ['kuryer', 'Ha-da! Bo‘sh vaqtingda, o‘z mashinangda. Baqiradigan boshliq ham yo‘q.', 'Ну да! В свободное время, на своей машине. И начальник не орёт.', 'Of course! In your free time, in your own car. And no boss shouting at you.'],
+  'i.24': ['me', 'Xo‘sh, puli qancha?', 'Ну а деньги?', 'And the money?'],
+  'i.25': ['kuryer', 'Mana, bugungisi.', 'Вот, за сегодня.', 'Look, this is today’s.'],
+  'i.26': ['me', 'Uch yuz yigirma ming?! Bu mening ikki kunlik oyligim-ku!', 'Триста двадцать тысяч?! Это же моя зарплата за два дня!', 'Three hundred and twenty thousand?! That’s two days of my salary!'],
+  'i.27': ['kuryer', 'Bitta posilkadan boshla, uka. Qolgani o‘zi keladi.', 'Начни с одной посылки, братишка. Остальное придёт само.', 'Start with one parcel, brother. The rest will come.'],
+  'i.28': ['me', 'O‘sha kecha uxlay olmadim. Hammasi ko‘z oldimga keldi…', 'В ту ночь я не мог уснуть. Я всё это видел…', 'I couldn’t sleep that night. I could see it all…'],
+  'i.29': ['me', 'Birinchi posilka. Birinchi rahmat.', 'Первая посылка. Первое спасибо.', 'The first parcel. The first thank-you.'],
+  'i.30': ['me', 'Qarzlar tugaydi.', 'Долгов больше нет.', 'No more debts.'],
+  'i.31': ['me', 'O‘zimning kalitim. O‘zimning uyim.', 'Свой ключ. Свой дом.', 'A key of my own. A home of my own.'],
+  'i.32': ['me', 'Hayotni bitta posilka ham o‘zgartirar ekan.', 'Оказывается, жизнь может изменить и одна посылка.', 'It turns out a single parcel can change a life.'],
+
+  // ---- what one says behind the wheel when the others drive ----
+  'x.d1': ['me', 'Ko‘zingni och, galvars!', 'Глаза разуй, балбес!', 'Open your eyes, you dolt!'],
+  'x.d2': ['me', 'Pravani bozordan oganmisan?', 'Права на базаре купил?', 'Did you buy your licence at the bazaar?'],
+  'x.d3': ['me', 'Povorotnikni yoqsang, puling ketadimi?', 'Поворотник включить — денег стоит?', 'Does using your indicator cost you money?'],
+  'x.d4': ['me', 'Signal chalaverma, uchib ketolmayman-ku!', 'Не сигналь, я же не взлечу!', 'Stop honking, I can’t fly!'],
+  'x.d5': ['me', 'Ey, sani ***! Qayoqqa qarayapsan?!', 'Эй, твою ***! Куда смотришь?!', 'Hey, you ***! Where are you looking?!', 'Ey, sani [beep]! Qayoqqa qarayapsan?!'],
+  'x.d6': ['me', 'Voy, kallavaram! Yo‘l seniki emas!', 'Ну и дурень! Дорога не твоя!', 'You cabbagehead! It isn’t your road!'],
+  'x.d7': ['me', 'Bu shaharda haydashni hech kim bilmaydi. Mendan boshqa!', 'В этом городе никто не умеет водить. Кроме меня!', 'Nobody in this city can drive. Except me!'],
+  'x.d8': ['me', 'Voy, mashinam! Endi buni kim to‘laydi?!', 'Ой, моя машина! И кто теперь заплатит?!', 'Oh, my car! Who’s going to pay for this?!'],
+  'x.d9': ['me', 'Voy, ***! Ozgina qoldi-ku!', 'Ох, ***! Чуть не врезались!', 'Oh, ***! That was close!', 'Voy, [beep]! Ozgina qoldi-ku!'],
+
+  // ---- a courier who has had enough ----
+  'x.m1': ['me', 'Mana senga! Imzo ham kerak emas!', 'Вот тебе! И подпись не нужна!', 'There you go! No signature needed!'],
+  'x.m2': ['me', 'Uzr, qo‘lim o‘zi ketib qoldi!', 'Извините, рука сама!', 'Sorry, my hand slipped!'],
+  'x.m3': ['me', 'Ushla! Ekspress-yetkazma!', 'Лови! Экспресс-доставка!', 'Catch! Express delivery!'],
+  'x.m4': ['me', 'Voy, tizzam!', 'Ой, колено!', 'Ow, my knee!'],
+  'x.m5': ['me', 'Qoch yo‘ldan, ***! Shoshvotman!', 'Уйди с дороги, ***! Я спешу!', 'Out of my way, ***! I’m in a hurry!', 'Qoch yo‘ldan, [beep]! Shoshvotman!'],
+  'x.v1': ['pm1', 'Nimaga urvossan? Jinnimisan?', 'Ты чего дерёшься? Псих, что ли?', 'What are you hitting me for? Are you crazy?'],
+  'x.v2': ['pm2', 'Hozir ko‘rsatib qo‘yaman sanga!', 'Сейчас я тебе покажу!', 'I’ll show you now!'],
+  'x.v3': ['pm1', 'Militsiya! Bu kuryer jinni bo‘lib qolibdi!', 'Милиция! Курьер с ума сошёл!', 'Police! The courier has gone mad!'],
+  'x.v4': ['pm2', 'Videoga olvomman! Telegramga chiqaraman!', 'Я снимаю! В Телеграм выложу!', 'I’m filming this! It’s going on Telegram!'],
+  'x.v5': ['pm2', 'Sani ***! Qara, nima qilding!', 'Да ты ***! Смотри, что наделал!', 'You ***! Look what you’ve done!', 'Sani [beep]! Qara, nima qilding!'],
+  'x.w1': ['pf1', 'Uyalmaysanmi? Mana senga, sumka bilan!', 'Не стыдно? Вот тебе, сумкой!', 'Shame on you! Here, have some handbag!'],
+  'x.w2': ['pf2', 'Hozir onangga telefon qilaman!', 'Сейчас твоей маме позвоню!', 'I’m calling your mother right now!'],
+  'x.o1': ['ota', 'Hassam bilan tanishib qo‘y, bolam!', 'Познакомься с моей тростью, сынок!', 'Meet my walking stick, my son!'],
+  'x.t1': ['pm1', 'Ko‘ylagim yangi edi-ku!', 'Рубашка же новая была!', 'That shirt was new!'],
+  'x.t2': ['pf1', 'Voy, shuncha tarvuz uvol bo‘ldi!', 'Ой, такой арбуз пропал!', 'Oh, what a waste of a watermelon!'],
+  'x.t3': ['pm2', 'Menga uzat, menga!', 'Мне пас, мне!', 'Pass it to me, to me!'],
+  'x.r1': ['pm2', 'Tush mashinamdan! Kecha bo‘yattirganman!', 'Слезь с моей машины! Вчера покрасил!', 'Get off my car! I had it painted yesterday!'],
 };

@@ -25,6 +25,8 @@ export interface Layout {
   /** outdoors: under the city's own sky */
   sky?: boolean;
   back?: number;
+  /** the last of the light, from above and below: less for a room in the dark */
+  hemi?: number;
   /** walkable floor */
   floor: [number, number, number, number];
   ground?: (x: number, z: number) => number;
@@ -87,7 +89,7 @@ export class Stage implements Place {
     this.sun.castShadow = true;
     s.mapSize.set(size, size); s.bias = -0.0004; s.normalBias = 0.02; s.radius = 4;
     Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 40 });
-    this.scene.add(new THREE.HemisphereLight(0xfff6ea, 0x8a7a66, 0.32));
+    this.scene.add(new THREE.HemisphereLight(0xfff6ea, 0x8a7a66, l.hemi ?? 0.32));
     o.el.appendChild(this.ui);
     this.talk = new Talk(o.el, { wait: (t) => this.wait(t), with: (who) => this.film(who) });
     this.resize();
@@ -105,6 +107,8 @@ export class Stage implements Place {
     for (const a of this.actors) a.arrive();
   }
   hasty = false;
+  /** somebody else holds the camera */
+  eyes: ((dt: number) => void) | null = null;
   /** Seconds on the stage's own clock. */
   wait(sec: number): Promise<void> { return this.gone || this.hasty ? Promise.resolve() : new Promise((r) => this.waits.push({ t: sec, r })); }
 
@@ -186,13 +190,15 @@ export class Stage implements Place {
   }
   private people(): Solid[] { return this.actors.filter((a) => a !== this.me && !a.lift).map((a) => ({ x0: a.x - 0.16, x1: a.x + 0.16, z0: a.z - 0.16, z1: a.z + 0.16 })); }
 
+  /** Everybody where they belong before the first picture. */
+  settle(): void { for (const a of this.actors) a.update(0); }
   update(dt: number): void {
     this.time += dt;
     for (let i = this.waits.length - 1; i >= 0; i--) { const w = this.waits[i]; w.t -= dt; if (w.t <= 0) { this.waits.splice(i, 1); w.r(); } }
     this.stroll(dt);
     for (const a of this.actors) a.update(dt);
     for (const f of this.kit.moving) f(this.time, dt);
-    if (this.wide) { this.shots.show(); this.overview(dt); } else this.shots.update(dt);
+    if (this.eyes) this.eyes(dt); else if (this.wide) { this.shots.show(); this.overview(dt); } else this.shots.update(dt);
     this.labels();
   }
 

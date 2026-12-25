@@ -9,7 +9,7 @@
 The key and region are read from ~/.azure-speech/key and ~/.azure-speech/region and are never printed.
 Needs node (22.18 or newer) and ffmpeg.
 """
-import difflib, http.client, json, pathlib, re, subprocess, sys, time, urllib.error, urllib.request
+import difflib, http.client, json, math, pathlib, re, struct, subprocess, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from xml.sax.saxutils import escape
 
@@ -34,15 +34,29 @@ def post(host, path, body, headers):
     sys.exit("Azure does not answer.")
 
 
-def record(job):
-    name, who, words = job
+def spoken(who, words):
+    """One piece of speech as raw 24 kHz samples, the silence at both ends cut off."""
     v = CAST[who]
     tone = f'rate="{v.get("rate", 0):+d}%" pitch="{v.get("pitch", 0):+d}%"'
     ssml = f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="uz-UZ"><voice name="{v["voice"]}"><lang xml:lang="uz-UZ"><prosody {tone}>{escape(words)}</prosody></lang></voice></speak>'
     wav = post("tts", "cognitiveservices/v1", ssml.encode(), {"Content-Type": "application/ssml+xml", "X-Microsoft-OutputFormat": "riff-24khz-16bit-mono-pcm"})
     cut = "silenceremove=start_periods=1:start_threshold=-45dB"
+    return subprocess.run(["ffmpeg", "-v", "error", "-i", "pipe:0", "-af", f"{cut},areverse,{cut},areverse,loudnorm=I=-16:TP=-1.5", "-ar", "24000", "-ac", "1", "-f", "s16le", "-"], input=wav, capture_output=True, check=True).stdout
+
+
+def beep(sec=0.5):
+    """What television puts over a word nobody should hear."""
+    n = int(24000 * sec)
+    edge = lambda i: min(1, i / 120, (n - i) / 120)
+    return struct.pack(f"<{n}h", *(int(5200 * edge(i) * math.sin(2 * math.pi * 1000 * i / 24000)) for i in range(n)))
+
+
+def record(job):
+    name, who, words = job
+    parts = [w.strip() for w in words.split("[beep]")]
+    pcm = beep().join(spoken(who, w) if re.search(r"\w", w) else b"" for w in parts)
     f = OUT / f"{name}.mp3"
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", "pipe:0", "-af", f"{cut},areverse,{cut},areverse,loudnorm=I=-16:TP=-1.5", "-ar", "24000", "-ac", "1", "-b:a", "40k", str(f)], input=wav, check=True)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0", "-b:a", "40k", str(f)], input=pcm, check=True)
     return f.stat().st_size
 
 

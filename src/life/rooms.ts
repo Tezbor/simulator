@@ -6,7 +6,7 @@ import { hasTrees, treeDepth, treeGeometry, treeMaterial } from '../engine/trees
 import { FURN as F, Kit, PAINT, shade } from './kit';
 import type { Layout, SetOf } from './stage';
 
-export type SetId = 'shared' | 'studio' | 'one' | 'own' | 'house' | 'bank' | 'office' | 'choyxona' | 'cabin';
+export type SetId = 'shared' | 'dark' | 'grey' | 'wheel' | 'studio' | 'one' | 'own' | 'house' | 'bank' | 'office' | 'choyxona' | 'cabin';
 const PI = Math.PI;
 const IKAT = [['#7a1f4d', '#e8b53a', '#1f7a5c', '#f3ead2', '#b8262e'], ['#1d3f8c', '#e9d27a', '#c22f3a', '#f6f0dd', '#2d8f86'], ['#b5262b', '#f0d9a0', '#1d6d57', '#e9a13b', '#2a2350']];
 
@@ -29,11 +29,12 @@ function litter(k: Kit, x: number, y: number, z: number): void {
   k.turned('gloss', x - 0.16, y, z + 0.06, [[0, 0], [0.032, 0], [0.036, 0.09], [0.033, 0.09], [0.03, 0.01], [0, 0.01]], 0x37618f, 16);
 }
 
-const shared: SetOf = (k) => {
+/** The room for five; `night` with the lights out. */
+const five = (night: boolean): SetOf => (k) => {
   const W = 5.6, D = 4.7, H = 2.75, silk = k.paint(256, 256, PAINT.ikat(IKAT[1]));
   k.stuff('silk', new THREE.MeshStandardMaterial({ map: silk, roughness: 0.9, vertexColors: true }), 0.7);
-  F.shell(k, W, D, H, { floor: k.paint(512, 512, PAINT.boards(0x8a6a48)), per: 2.1, rough: 0.6, paper: k.paint(256, 256, PAINT.paper(0xd8cdab, 0xa58c58, 0)), paperPer: 0.8, holes: [[0.1, 0.95, 1.6, 2.2]], skirt: 0x7b5a3a });
-  F.window(k, 0.1, 0.95, 1.6, 2.2, -D / 2, k.paint(768, 512, PAINT.town(0), false), { curtain: 0xa9835a, frame: 0xe4ddcd });
+  F.shell(k, W, D, H, { floor: k.paint(512, 512, PAINT.boards(0x8a6a48)), per: 2.1, rough: 0.6, paper: k.paint(256, 256, PAINT.paper(0xd8cdab, 0xa58c58, 0)), paperPer: 0.8, holes: [[0.1, 0.95, 1.6, 2.2]], skirt: 0x7b5a3a, glow: night ? 0.004 : 0.3 });
+  F.window(k, 0.1, 0.95, 1.6, 2.2, -D / 2, k.paint(768, 512, PAINT.town(night ? 1 : 0), false), { curtain: 0xa9835a, frame: 0xe4ddcd, dim: night ? 0.5 : 1 });
   k.at(0.85, -D / 2, 0, () => F.radiator(k, 1.2));
   k.at(-0.92, -D / 2, 0, () => F.door(k, 0x7c5636));
   // two bunks, and a mattress for the fifth
@@ -68,9 +69,52 @@ const shared: SetOf = (k) => {
   k.at(-0.2, 1.9, 0.6, () => { k.soft('cloth', 0, 0.2, 0, 0.32, 0.4, 0.18, 0.08, 0x2a3140); k.soft('cloth', 0, 0.14, 0.1, 0.24, 0.2, 0.07, 0.03, 0x39424f); });
   k.at(W / 2 - 0.02, 1.62, -PI / 2, () => k.pic(k.paint(640, 440, PAINT.carpet(), false), 0, 1.6, 0.006, 1.35, 0.95, { rough: 1 }));
   k.at(-W / 2 + 0.02, 1.35, PI / 2, () => { const g = (c: CanvasRenderingContext2D, w: number, h: number): void => { pitch(c, w, h); c.fillStyle = 'rgba(10,14,30,0.55)'; c.fillRect(0, h * 0.8, w, h * 0.2); words(c, 'O‘ZBEKISTON', w / 2, h * 0.9, w * 0.11, '#fff'); }; framed(k, 0, 1.62, 0, 0.62, 0.86, g, 0xcac4b6); });
-  k.at(0, 0.6, 0, () => F.pendant(k, 2.35, 0xffd9a0));
-  k.lamp(0, 2.2, 0.6, 0xffc98c, 9, 6.5); k.lamp(0.85, 1.7, -1.5, 0xdceaff, 5, 4.5);
-  return { cam: [0.15, 2.0, 5.3, 0.05, 1.0, -0.6], env: 0.3, sun: [1.6, 5, 3.4, 1.5, 0xffe6c4], floor: [-W / 2, -D / 2, W / 2, D / 2], back: 0x1b1611 };
+  k.at(0, 0.6, 0, () => F.pendant(k, 2.35, night ? 0x2a2620 : 0xffd9a0));
+  const cam: Layout['cam'] = [0.15, 2.0, 5.3, 0.05, 1.0, -0.6], floor: Layout['floor'] = [-W / 2, -D / 2, W / 2, D / 2];
+  if (!night) {
+    k.lamp(0, 2.2, 0.6, 0xffc98c, 9, 6.5); k.lamp(0.85, 1.7, -1.5, 0xdceaff, 5, 4.5);
+    return { cam, env: 0.3, sun: [1.6, 5, 3.4, 1.5, 0xffe6c4], floor, back: 0x1b1611 };
+  }
+  // the moon and a street lamp at the window, light from the corridor under the door, a telephone that does not sleep
+  k.box('glow', -1.33, 0.004, -D / 2 + 0.07, -0.5, 0.024, -D / 2 + 0.085, 0xffc070);
+  for (const x of [-1.02, -0.86]) k.box('satin', x, 0.002, -D / 2 + 0.08, x + 0.075, 0.03, -D / 2 + 0.096, 0x050404);
+  k.lamp(-0.92, 0.12, -2.1, 0xffb060, 1.5, 2.6); k.lamp(0.85, 1.75, -1.9, 0x86a4ff, 5.2, 6.5);
+  return { cam, env: 0.06, hemi: 0.1, sun: [1.1, 2.6, -3.4, 0.42, 0x9db4ff], floor, back: 0x05060a };
+};
+const shared = five(false), dark = five(true);
+
+/** Where a salary is earned: grey walls, a tube that flickers, and the boss at the far end. */
+const grey: SetOf = (k) => {
+  const W = 7.6, D = 5.6, H = 2.7, z = -D / 2, tube = new THREE.MeshBasicMaterial({ color: 0xeaf2ff, toneMapped: false });
+  F.shell(k, W, D, H, { floor: k.paint(512, 512, PAINT.tiles(0x8d8d86, 0x82827c, 4, '#6d6d66')), per: 2.4, rough: 0.5, wall: 0x9ba09a, skirt: 0x565a56, holes: [[-3.3, 1.0, -1.9, 2.15]], glow: 0.12 });
+  F.window(k, -3.3, 1.0, -1.9, 2.15, z, k.paint(512, 340, (g, w, h) => { PAINT.town(0)(g, w, h); g.fillStyle = 'rgba(120,128,136,0.72)'; g.fillRect(0, 0, w, h); }, false), { frame: 0xbdbdb4, dim: 0.75 });
+  k.at(-2.6, z, 0, () => F.radiator(k, 1.2));
+  // a computer from the last century, papers, a mug
+  const post = (x: number, zz: number, ry: number, seed: number): void => k.at(x, zz, ry, () => {
+    F.desk(k, 1.35, 0x8f8676, false);
+    k.soft('satin', -0.3, 0.98, -0.02, 0.42, 0.38, 0.4, 0.03, 0xc9c5b6); k.soft('satin', -0.3, 0.785, -0.02, 0.26, 0.04, 0.24, 0.01, 0xb8b4a5);
+    k.at(-0.3, -0.225, PI, () => k.pic(k.paint(256, 200, (g, w, h) => { g.fillStyle = '#0d2016'; g.fillRect(0, 0, w, h); g.fillStyle = '#58c47c'; for (let r = 0; r < 14; r++) for (let c = 0; c < 5; c++) g.fillRect(10 + c * 48, 10 + r * 13, 14 + ((r * 7 + c * 13 + seed) % 26), 5); }, false), 0, 0.99, 0, 0.32, 0.27, { glow: true, dim: 0.8 }));
+    k.soft('satin', -0.28, 0.775, -0.3, 0.4, 0.025, 0.13, 0.006, 0xb8b4a5);
+    for (let i = 0; i < 7; i++) k.soft('matt', 0.36 + (i % 2) * 0.02, 0.775 + i * 0.034, 0.04, 0.23, 0.032, 0.31, 0.004, [0xd9d4c4, 0x6f7a86, 0x8a5a4a, 0xcfcabb][(i + seed) % 4], 0, i * 0.09 - 0.2);
+    k.turned('gloss', 0.12, 0.762, -0.2, [[0, 0], [0.036, 0], [0.04, 0.09], [0.036, 0.09], [0.033, 0.01], [0, 0.01]], [0x7a8a92, 0xa85a3a][seed % 2], 16);
+  });
+  post(-2.3, 0.35, PI, 1); post(-0.35, 1.45, PI, 4); post(-2.3, 2.1, PI, 7);
+  for (const [x, zz] of [[-2.3, 1.06], [-0.35, 2.16]]) k.at(x, zz, PI, () => F.chair(k, 0x4a4d50, 0x5f646a));
+  // the boss: a wider desk, a higher chair, his own tea
+  k.at(1.75, -1.35, 0, () => { F.desk(k, 2.0, 0x5a3520, false); F.tea(k, 0.55, 0.762, 0.05, 2); k.soft('gloss', -0.62, 0.79, 0.12, 0.34, 0.05, 0.11, 0.01, 0x2b1a10); k.pic(k.paint(300, 80, (g, w, h) => { g.fillStyle = '#c9a24a'; g.fillRect(0, 0, w, h); words(g, 'BOSHLIQ', w / 2, h / 2 + 3, 46, '#2b1a10', 900); }, false), -0.62, 0.79, 0.178, 0.3, 0.07, { rough: 0.3 }); for (let i = 0; i < 3; i++) k.soft('satin', 0.05, 0.768 + i * 0.008, -0.05, 0.21, 0.008, 0.3, 0.002, 0xf4f1e6, 0, i * 0.12); });
+  k.at(1.75, -2.15, 0, () => { k.soft('gloss', 0, 0.5, 0, 0.62, 0.12, 0.56, 0.05, 0x1c1a19); k.soft('gloss', 0, 1.05, -0.29, 0.62, 1.05, 0.13, 0.06, 0x1c1a19, -0.08); for (const s of [-1, 1]) k.soft('gloss', s * 0.33, 0.7, 0, 0.09, 0.08, 0.44, 0.03, 0x1c1a19); k.rod('metal', 0, 0.06, 0, 0, 0.45, 0, 0.03, 0x8a8d90); });
+  // five to nine, for ever; and a word of comfort from the management
+  k.pic(k.paint(256, 256, (g, w) => { const c = w / 2; g.clearRect(0, 0, w, w); g.fillStyle = '#2c2f33'; g.beginPath(); g.arc(c, c, c - 2, 0, 7); g.fill(); g.fillStyle = '#f2f0e8'; g.beginPath(); g.arc(c, c, c - 14, 0, 7); g.fill(); g.strokeStyle = '#2c2f33'; g.lineCap = 'round'; for (let i = 0; i < 12; i++) { const a = (i * PI) / 6; g.lineWidth = i % 3 ? 4 : 9; g.beginPath(); g.moveTo(c + Math.sin(a) * 88, c - Math.cos(a) * 88); g.lineTo(c + Math.sin(a) * 102, c - Math.cos(a) * 102); g.stroke(); } for (const [a, l, q] of [[(8.92 / 12) * 2 * PI, 54, 12], [(55 / 60) * 2 * PI, 82, 7]]) { g.lineWidth = q; g.beginPath(); g.moveTo(c, c); g.lineTo(c + Math.sin(a) * l, c - Math.cos(a) * l); g.stroke(); } }, false), 0.15, 2.05, z + 0.03, 0.42, 0.42, { clear: true });
+  k.at(W / 2 - 0.02, -0.6, -PI / 2, () => framed(k, 0, 1.6, 0, 1.3, 0.8, (g, w, h) => { g.fillStyle = '#5b6b78'; g.fillRect(0, 0, w, h); words(g, 'SABR QILING.', w / 2, h * 0.36, h * 0.17, '#fff', 900); words(g, 'OYLIK KELADI.', w / 2, h * 0.6, h * 0.17, '#fff', 900); words(g, 'Rahbariyat', w / 2, h * 0.84, h * 0.09, '#cdd6dd', 600); }, 0x3a3d40));
+  k.at(-W / 2 + 0.02, 1.95, PI / 2, () => framed(k, 0, 1.5, 0, 0.62, 0.8, (g, w, h) => { g.fillStyle = '#f0eee6'; g.fillRect(0, 0, w, h); g.fillStyle = '#7d8790'; g.fillRect(0, 0, w, h * 0.2); for (let i = 0; i < 31; i++) words(g, String(i + 1), w * (0.12 + (i % 7) * 0.127), h * (0.32 + Math.floor(i / 7) * 0.14), h * 0.07, '#4b5258', 700); g.strokeStyle = '#d3222b'; g.lineWidth = 6; g.beginPath(); g.arc(w * (0.12 + 4 * 0.127), h * 0.315, h * 0.065, 0, 7); g.stroke(); }, 0x8a8d90));
+  k.at(3.45, -2.4, 0, () => { k.turned('satin', 0, 0, 0, [[0, 0], [0.13, 0], [0.17, 0.3], [0.15, 0.3], [0, 0.27]], 0x7a5a44); for (let i = 0; i < 6; i++) { const a = i * 1.05; k.rod('matt', 0, 0.28, 0, Math.cos(a) * 0.12, 0.62, Math.sin(a) * 0.12, 0.006, 0x7a6a3a); k.soft('matt', Math.cos(a) * 0.2, 0.56, Math.sin(a) * 0.2, 0.09, 0.01, 0.2, 0.004, 0x8f7a3a, 0.9, PI / 2 - a); } });
+  k.stuff('tube', tube, 1, false);
+  for (const x of [-1.9, 1.5]) { k.box('satin', x - 0.7, H - 0.07, -0.42, x + 0.7, H, -0.1, 0xc9ccc8); k.box('tube', x - 0.64, H - 0.1, -0.34, x + 0.64, H - 0.07, -0.18, 0xffffff); }
+  k.lamp(0.9, 1.75, -1.75, 0xeaf0ff, 2.6, 4.2); // the window behind the boss, on the faces of those who come to him
+  const a = k.lamp(-1.9, 2.45, -0.25, 0xdfeaff, 7, 6.5), b = k.lamp(1.5, 2.45, -0.25, 0xdfeaff, 7, 6.5);
+  let bad = 0, on = 1;
+  k.moving.push((_t, dt) => { bad -= dt; if (bad <= 0) { on = on < 1 ? 1 : 0.35 + Math.random() * 0.3; bad = on < 1 ? 0.03 + Math.random() * 0.08 : Math.random() < 0.6 ? 0.05 + Math.random() * 0.1 : 0.8 + Math.random() * 2.2; } a.intensity = 7 * on; b.intensity = 7 * (0.75 + 0.25 * on); tube.color.setScalar(0.72 + 0.28 * on); });
+  return { cam: [0.3, 1.9, 5.4, 0.1, 1.05, -0.8], env: 0.2, hemi: 0.2, sun: [-1.2, 4, 3.0, 0.7, 0xdfe8f4], floor: [-W / 2, -D / 2, W / 2, D / 2], back: 0x15171a };
 };
 
 const studio: SetOf = (k) => {
@@ -316,8 +360,8 @@ function trees(k: Kit): void {
   }
 }
 
-/** Inside the car, seen from the dashboard: only for telephone calls. The driver sits at the origin. */
-const cabin: SetOf = (k) => {
+/** Inside the car, seen from the dashboard: for telephone calls, and at night for a film. The driver sits at the origin. */
+const inside = (night: boolean): SetOf => (k) => {
   const cloth = 0x53565c, dark = 0x26282c, trim = 0xc9c5bb;
   for (const x of [0, -0.74]) k.at(x, 0, 0, () => {
     k.soft('cloth', 0, 0.43, 0.06, 0.52, 0.17, 0.54, 0.06, cloth); k.soft('cloth', 0, 0.86, -0.25, 0.5, 0.74, 0.17, 0.075, cloth, -0.15);
@@ -326,7 +370,7 @@ const cabin: SetOf = (k) => {
   });
   k.soft('cloth', -0.37, 0.8, -1.28, 1.34, 0.72, 0.17, 0.07, shade(cloth, 0.8), -0.2); k.soft('cloth', -0.37, 0.42, -1.02, 1.34, 0.2, 0.52, 0.07, shade(cloth, 0.8));
   // the street behind the glass, brighter than anything inside
-  const town = k.paint(1024, 420, PAINT.town(0), false), glass = { glow: true, dim: 1.05 };
+  const town = k.paint(1024, 420, night ? wetGlass : PAINT.town(0), false), glass = { glow: true, dim: night ? 0.8 : 1.05 };
   k.pic(town, -0.37, 1.32, -2.0, 2.0, 0.82, glass);
   k.at(0.74, -0.2, -PI / 2, () => k.pic(town, 0, 1.36, 0, 2.6, 0.86, glass)); k.at(-1.5, -0.2, PI / 2, () => k.pic(town, 0, 1.36, 0, 2.6, 0.86, glass));
   for (const s of [-1, 1]) {
@@ -338,11 +382,30 @@ const cabin: SetOf = (k) => {
   k.box('cloth', -1.35, 1.57, -1.3, 0.62, 1.62, 1.0, trim); k.box('satin', -1.3, 0.9, -1.62, 0.56, 0.95, -1.36, dark); k.box('satin', -1.3, 1.5, -1.5, 0.56, 1.6, -1.2, trim);
   // the belt that the inspector always asks about
   for (let i = 0; i < 9; i++) { const a = i / 9, b = (i + 1.05) / 9, p = (q: number): [number, number, number] => [0.19 - 0.34 * q, 1.13 - 0.52 * q, 0.05 + Math.sin(Math.min(1, q * 1.25) * PI * 0.62) * 0.135]; const [x0, y0, z0] = p(a), [x1, y1, z1] = p(b); k.rod('cloth', x0, y0, z0, x1, y1, z1, 0.021, 0x1a1b1e); }
+  if (night) {
+    // one street lamp after another goes over the face; the dashboard glows from below
+    const over = [k.lamp(0.9, 1.5, 1.2, 0xffc27a, 0, 3.4), k.lamp(-1.2, 1.5, 1.2, 0xffc27a, 0, 3.4)], blue = k.lamp(0.02, 0.86, 0.62, 0x7fb4ff, 0.32, 1.5);
+    k.moving.push((t) => { over.forEach((l, i) => { const q = (t * 0.86 + i * 0.5) % 1; l.position.set(i ? -1.0 : 0.72, 1.62, 1.9 - 3.4 * q); l.intensity = 4.6 * Math.max(0, Math.sin(q * PI)) ** 3; }); blue.intensity = 0.3 + 0.05 * Math.sin(t * 9); });
+    return { cam: [0.34, 1.3, 1.62, 0.02, 1.13, 0], env: 0.03, hemi: 0.05, sun: [1.4, 2.6, 3.2, 0.1, 0x9db4ff], floor: [-1, -1, 1, 1], back: 0x05070c };
+  }
   k.lamp(0.1, 1.45, 0.9, 0xfff1de, 2.2, 3);
   return { cam: [0.34, 1.3, 1.62, 0.02, 1.13, 0], env: 0.75, sun: [1.4, 2.6, 3.2, 2.1, 0xfff0da], floor: [-1, -1, 1, 1], back: 0xbfd3e2 };
 };
 
-export const ROOMS: Record<SetId, SetOf> = { shared, studio, one, own, house, bank, office, choyxona, cabin };
+const cabin = inside(false), wheel = inside(true);
+/** The lamps of a street at night through a window with rain on it. */
+function wetGlass(g: CanvasRenderingContext2D, w: number, h: number): void {
+  const sky = g.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#05070d'); sky.addColorStop(0.62, '#101624'); sky.addColorStop(1, '#0a0c12');
+  g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  const rnd = (i: number): number => { const v = Math.sin(i * 127.1) * 43758.5453; return v - Math.floor(v); };
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 46; i++) { const x = rnd(i) * w, y = h * (0.34 + rnd(i + 90) * 0.38), r = 7 + rnd(i + 40) * 26, c = ['255,190,110', '255,90,60', '255,236,200', '120,170,255', '90,220,140'][Math.floor(rnd(i + 7) * 5)], q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${c},0.55)`); q.addColorStop(0.75, `rgba(${c},0.34)`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  g.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 420; i++) { const x = rnd(i + 200) * w, y = rnd(i + 700) * h, r = 0.7 + rnd(i + 300) * 2.2; g.fillStyle = 'rgba(8,10,16,0.55)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = 'rgba(230,238,255,0.65)'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.35, r * 0.36, 0, 7); g.fill(); }
+}
+
+export const ROOMS: Record<SetId, SetOf> = { shared, dark, grey, wheel, studio, one, own, house, bank, office, choyxona, cabin };
 /** A car on a set. */
 export function carOn(id: string, x: number, z: number, heading: number, color?: number): THREE.Group {
   const c = buildCar(MODEL_DIMS[id as keyof typeof MODEL_DIMS], { color: color ?? 0x15171b });

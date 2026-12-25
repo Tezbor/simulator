@@ -37,6 +37,8 @@ export interface TalkOpts {
   speaker?: (who: string) => boolean;
   /** heard through the telephone */
   phone?: (who: string) => boolean;
+  /** behind a door */
+  muffled?: (who: string) => boolean;
   cls?: string;
 }
 
@@ -84,7 +86,7 @@ export class Talk {
       let next = (): void => undefined;
       const tapped = new Promise<void>((r) => { next = r; });
       this.skip = () => { sfx.tap(); next(); };
-      const sec = await Promise.race([voice(id, { p, speaker: this.o.speaker?.(who), phone: this.o.phone?.(who) }), tapped.then(() => 0)]);
+      const sec = await Promise.race([voice(id, { p, speaker: this.o.speaker?.(who), phone: this.o.phone?.(who), muffled: this.o.muffled?.(who) }), tapped.then(() => 0)]);
       if (sec) await Promise.race([this.o.wait(sec + 0.28), tapped]);
       this.skip = null;
       hush();

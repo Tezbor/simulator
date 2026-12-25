@@ -27,6 +27,7 @@ import { openLife, short, showMonth } from '../life/ui';
 import { DOOR, SET_OF, restAt, thingsAt, visit } from '../life/visit';
 import { caption, confetti, endCard, lostCard, memory, morningCard, shopCard, sumCard, titleCard } from './cards';
 import { Corner, kerbSide } from './corner';
+import { Film } from './film';
 import { signPapers } from './sign';
 
 /** The evening at home, filmed so that the one who came back tired is in the picture. */
@@ -107,11 +108,16 @@ export class Story implements Lead {
   async run(): Promise<void> {
     try {
       await this.city();
-      if (await this._(titleCard(this.host, { month: this.st.home.month, begun: !!this.st.at, leave: () => this.quit() })) === 'again') { restartStory(); this.g!.setCar(save().courier.car); }
-      if (!this.st.at) this.to('room');
+      for (;;) {
+        const what = await this._(titleCard(this.host, { month: this.st.home.month, begun: !!this.st.at, film: this.st.film, leave: () => this.quit() }));
+        if (what === 'film') { await this.film(); this.shut(); continue; }
+        if (what === 'again') { restartStory(); this.g!.setCar(save().courier.car); }
+        break;
+      }
+      if (!this.st.at) this.to('film');
       for (;;) {
         const at = this.st.at;
-        if (at === 'room') await this.room();
+        if (at === 'film') { await this.film(); this.to('room'); } else if (at === 'room') await this.room();
         else if (at === 'street') await this.meeting();
         else if (at === 'drive') await this.toOffice();
         else if (at === 'office') await this.office();
@@ -154,7 +160,8 @@ export class Story implements Lead {
       });
     }));
   }
-  private closeCity(): void { this.giveUp?.(); this.bar.remove(); this.g?.dispose(); this.g = null; }
+  private reel: Film | null = null;
+  private closeCity(): void { this.giveUp?.(); this.reel?.close(); this.reel = null; this.bar.remove(); this.g?.dispose(); this.g = null; }
   private closeShop(): void { this.giveUp?.(); this.bar.remove(); this.mk?.dispose(); this.mk = null; this.box?.remove(); this.box = null; }
 
   /** What the player wears. */
@@ -175,6 +182,16 @@ export class Story implements Lead {
   private barOn(on: boolean): void { this.showBar = on; this.bar.hidden = !on && !this.skip; }
 
   // ---- the beginning --------------------------------------------------------------------------------
+
+  /** How it came to this: a debt, a wet road, and a man with a parcel. */
+  private async film(): Promise<void> {
+    const f = (this.reel = new Film(await this.city()));
+    this.barOn(true); this.skipping(() => f.skip());
+    await this._(f.play());
+    this.reel = null;
+    this.skipping(null); this.barOn(false);
+    this.st.film = true; persist();
+  }
 
   /** One room, five people, eleven socks. */
   private async room(): Promise<void> {
@@ -686,6 +703,7 @@ export class Story implements Lead {
     this.dead = true;
     this.end();
     this.giveUp?.();
+    this.reel?.close();
     stopClips();
     this.g?.dispose(); this.mk?.dispose();
     this.box?.remove(); this.bar.remove();

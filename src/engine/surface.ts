@@ -26,6 +26,10 @@ function flatLayers(): THREE.DataArrayTexture {
 export const SURF = {
   uRoad: { value: null as THREE.Texture | null }, uStone: { value: null as THREE.Texture | null }, uSoil: { value: null as THREE.Texture | null },
   uDetail: { value: null as THREE.DataArrayTexture | null }, uClock: { value: 0 }, uNight: { value: 0 }, uWetness: { value: 0 }, uSunAt: { value: new THREE.Vector3(0.4, 0.8, 0.3) },
+  /** after rain: the world as the wet road mirrors it (see rain.ts), and the clock of the falling drops (−1: it has stopped) */
+  uGlass: { value: null as THREE.Texture | null }, uGlassM: { value: new THREE.Matrix4() }, uDrops: { value: -1 },
+  /** the nearest street lamps, and how strongly they light the road by themselves */
+  uLampAt: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, -999, 0)) }, uLampK: { value: 0 },
 };
 let started = false;
 export async function loadSurfaces(small: boolean): Promise<void> {
@@ -49,15 +53,44 @@ vAt=(modelMatrix*vec4(position,1.)).xyz;vWn=mat3(modelMatrix)*normal;
 #endif
 `;
 const NOISE = `varying vec3 vAt,vWn;
-uniform sampler2D uRoad,uStone,uSoil;uniform mediump sampler2DArray uDetail;uniform float uClock,uNight,uWetness;uniform vec3 uSunAt;
+uniform sampler2D uRoad,uStone,uSoil;uniform mediump sampler2DArray uDetail;uniform float uClock,uNight,uWetness,uDrops;uniform vec3 uSunAt;uniform sampler2D uGlass;uniform mat4 uGlassM;uniform vec3 uLampAt[8];uniform float uLampK;
 float gh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return gn(p)*.5+gn(p*2.1+7.)*.28+gn(p*4.3+3.)*.15+gn(p*9.1)*.07;}
 float ridge(vec2 p){float a=.52,s=0.;for(int i=0;i<4;i++){float n=1.-abs(gn(p)*2.-1.);s+=a*n*n;p=mat2(1.6,1.2,-1.2,1.6)*p+3.7;a*=.5;}return s;}
-vec3 gRelief=vec3(0.,0.,1.);float gRough=.9,gOcc=1.;
+vec3 gRelief=vec3(0.,0.,1.);float gRough=.9,gOcc=1.,gWet=0.,gPool=0.;
 vec3 layer(float l,vec2 p){return texture(uDetail,vec3(p,l)).rgb;}
+vec3 unfilm(vec3 y){y=min(y,vec3(.995));vec3 a=2.51-2.43*y,b=.59*y-.03;return .6*(b+sqrt(b*b+.56*a*y))/(2.*a);}
 vec2 tilt(vec3 t){vec2 q=(t.rg*255.-127.5)/127.5;return q;}
+// one drop after another falls into every square of a grid and sends out a ring
+vec2 rings(vec2 p,float t){vec2 i=floor(p),f=fract(p)-.5;float n=t+gh(i)*9.,k=floor(n),q=n-k;vec2 d=f-(vec2(gh(i+k*1.7),gh(i+k*2.9+4.))-.5)*.55;float r=length(d),w=r-q*.4;return d/max(r,.01)*sin(clamp(w*46.,-6.3,6.3))*smoothstep(.13,0.,abs(w))*(1.-q)*(1.-q);}
 `;
+// The film of water on a road: puddles where the ground is low, everything darker, and the mirror of the world.
+const WET = `
+  if(uWetness>.002&&up&&k!=7){
+    float hard=k==1?1.:k==2||k==5||k==10?.85:.0,lie=fbm(p*.17+20.)*.8+gn(p*1.9)*.2;
+    gPool=smoothstep(.53,.60,lie)*hard*uWetness;gWet=uWetness*max(hard,.35);
+    diffuseColor.rgb*=mix(1.,.46,gWet)*mix(1.,.5,gPool);
+    gRelief.xy*=1.-.55*gWet-.43*gPool;
+    if(uDrops>=0.&&far<26.)gRelief.xy+=(rings(p*3.1,uDrops*2.1)+rings(p*4.7+9.,uDrops*2.6))*(.10+.32*gPool)*hard*(1.-smoothstep(9.,26.,far));
+    gRough=mix(gRough,mix(.46,.22,gPool),gWet*step(.5,hard));gWet*=step(.5,hard);
+  }`;
+const GLASS = `
+if(uLampK>0.){
+  float l=0.;
+  for(int i=0;i<8;i++){vec3 e=uLampAt[i]-vAt;float r=dot(e,e);l+=max(0.,dot(normal,(viewMatrix*vec4(e,0.)).xyz))/(r*sqrt(r)+1.);}
+  totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.70,.40)*l*uLampK*(1.-.6*gPool);
+}
+if(gWet>0.){
+  // back from the colours of the screen to light: what is white there may be a lamp
+  #define LIGHT(c) unfilm(pow(c,vec3(2.2)))
+  vec3 v=normalize(cameraPosition-vAt);vec4 q=uGlassM*vec4(vAt,1.);vec2 turn=(normal-(viewMatrix*vec4(0.,1.,0.,0.)).xyz).xy;
+  float c=clamp(v.y,0.,1.),f=mix(.045+.955*pow(1.-c,3.6),.02+.98*pow(1.-c,5.),gPool),rough=mix(1.,.05,gPool),j=gh(floor(gl_FragCoord.xy)*.73)-.5,sum=0.;
+  vec2 uv=q.xy/q.w+turn*vec2(.05,.16);vec3 r=vec3(0.);
+  // a rough film draws every light out into a streak towards the eye
+  for(int i=0;i<7;i++){float t=(float(i)-3.+j)/3.,w=exp(-t*t*1.5);r+=LIGHT(texture2D(uGlass,uv+vec2(0.,t*rough*.075),rough*3.1).rgb)*w;sum+=w;}
+  totalEmissiveRadiance+=min(r/sum,vec3(6.))*f*gWet*mix(.9,.95,gPool);
+}`;
 
 const GROUND = `
 {
@@ -125,6 +158,7 @@ const GROUND = `
     vec3 an=abs(vWn);vec2 q=an.y>.7?p:an.x>an.z?vec2(vAt.z,vAt.y):vec2(vAt.x,vAt.y);
     float d=fbm(q*.5);diffuseColor.rgb=base*(.84+.32*d);gRelief.xy=tilt(layer(2.,q/2.4))*near*.8;gRough=.8;
   }
+${WET}
 }`;
 
 const BEND = `{
@@ -152,8 +186,9 @@ function patch(m: THREE.MeshStandardMaterial, key: string, vs: string, colour: s
 export function groundMaterial(o: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, ...o });
   // the haze lies low: a far mountain fades at its foot and stays blue and clear at the top
-  patch(m, 'ground-9', 'attribute float kind;varying float vKind;\n', GROUND, (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
+  patch(m, 'ground-10', 'attribute float kind;varying float vKind;\n', GROUND, (s) => {
+    // what a wet road reflects is in the mirror already
+    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', GLASS).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColorBlended*=1.-.75*gWet;material.specularF90*=1.-.9*gWet;').replace('#include <fog_fragment>', `#ifdef USE_FOG
   float fogFactor=smoothstep(fogNear,fogFar,vFogDepth),peak=vKind>11.5?smoothstep(8.,120.,vAt.y-cameraPosition.y):0.;
   gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(fogColor,fogColor*vec3(.70,.80,.93),peak),fogFactor*(1.-.36*peak));
 #endif`);
@@ -164,7 +199,7 @@ export function groundMaterial(o: THREE.MeshStandardMaterialParameters = {}): TH
 /** Road paint: worn at the edges and where wheels run. */
 export function paintMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, transparent: true, depthWrite: false });
-  patch(m, 'paint-2', '', '{float w=fbm(vAt.xz*2.3),g=gn(vAt.xz*21.);diffuseColor.rgb*=.80;diffuseColor.a=smoothstep(.06,.34,w*.8+g*.34);gRough=.7;}');
+  patch(m, 'paint-3', '', '{float w=fbm(vAt.xz*2.3),g=gn(vAt.xz*21.);diffuseColor.rgb*=.80-.42*uWetness;diffuseColor.a=smoothstep(.06,.34,w*.8+g*.34);gRough=.7;}');
   return m;
 }
 

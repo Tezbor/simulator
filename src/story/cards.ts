@@ -26,15 +26,16 @@ function choice<T>(host: HTMLElement, cls: string, build: (pick: (v: T) => void)
   });
 }
 
-export function titleCard(host: HTMLElement, o: { month: number; begun: boolean; leave: () => void }): Promise<'go' | 'again'> {
+export function titleCard(host: HTMLElement, o: { month: number; begun: boolean; film: boolean; leave: () => void }): Promise<'go' | 'again' | 'film'> {
   return new Promise((done) => {
     let el: HTMLElement;
-    const end = (v: 'go' | 'again'): void => { unlockAudio(); sfx.fanfare(); el.classList.add('out'); window.setTimeout(() => el.remove(), 260); done(v); };
+    const end = (v: 'go' | 'again' | 'film'): void => { unlockAudio(); if (v === 'film') sfx.tap(); else sfx.fanfare(); el.classList.add('out'); window.setTimeout(() => el.remove(), 260); done(v); };
     const draw = (): HTMLElement => h('div', { class: 'st-page st-title' },
       h('div', { class: 'st-top' }, btn(svg(ICON.back), o.leave, 'icon-btn', { 'aria-label': t('ui.menu') }), h('span', { class: 'grow' }), langButton(() => { const n = draw(); el.replaceWith(n); el = n; }), soundButton()),
       h('div', { class: 'st-hero' }, h('div', { class: 'st-logos' }, fargoLogo('on-dark'), depoLogo(true)), h('small', null, t('st.kicker')), h('h1', null, t('st.name')), h('p', null, t('st.pitch')),
         btn([svg(ICON.play), o.begun ? (o.month > 1 ? t('st.goMonth', o.month) : t('st.go')) : t('st.start')], () => end('go'), 'btn btn-primary btn-lg btn-block'),
         o.begun ? btn(t('st.again'), async () => { if ((await ask(t('st.again'), t('st.again.ask'), [{ label: t('ui.cancel'), cls: 'btn btn-primary' }, { label: t('st.again'), cls: 'btn' }], host)) === 1) end('again'); }, 'btn btn-ghost btn-block') : null,
+        o.film ? btn([svg(ICON.play), t('film.again')], () => end('film'), 'btn btn-ghost btn-block') : null,
         h('p', { class: 'st-note' }, t('st.time'))));
     host.append((el = draw()));
   });

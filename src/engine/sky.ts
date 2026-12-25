@@ -7,7 +7,7 @@ const VS = `varying vec3 vPos;
 void main(){vPos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
 // Colours are light, not screen colours: the renderer's tone mapping turns them into the picture.
 // `edge` is the colour of the haze at the horizon as the screen shows it, the same as the fog.
-const FS = `uniform sampler2D noon,dawn,clouds;uniform vec4 mixes;uniform vec3 edge,edgeLight,sunDir,sunCol,tint;uniform vec3 turn;uniform float night,env,time;
+const FS = `uniform sampler2D noon,dawn,clouds;uniform vec4 mixes;uniform vec3 edge,edgeLight,sunDir,sunCol,tint;uniform vec3 turn;uniform float night,env,time,veil,glare;
 varying vec3 vPos;
 float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 vec3 pano(sampler2D t,vec3 d,float turn,float gain){
@@ -23,7 +23,11 @@ void main(){
   c*=tint;
   float s=max(dot(d,normalize(sunDir)),0.);
   c+=sunCol*(pow(s,350.)*2.+pow(s,24.)*.16+(env<.5?smoothstep(.99985,.99994,s)*60.:pow(s,900.)*8.))*(1.-night);
-  if(night>.25&&d.y>0.&&env<.5){float st=step(.9985,hash(floor(d*230.)));c+=vec3(st)*(night-.25)*.9*smoothstep(0.,.3,d.y);}
+  if(night>.25&&d.y>0.&&env<.5){vec3 q=d*190.,i=floor(q);float st=hash(i);st=step(.9972,st)*(.35+.65*hash(i+7.))*smoothstep(.34,.06,length(fract(q)-.5));c+=vec3(st)*(night-.25)*(1.-veil)*smoothstep(0.,.3,d.y);}
+  // straight into the rising sun
+  if(glare>0.&&env<.5)c+=sunCol*glare*(pow(s,14.)*.35+pow(s,110.)*1.6+smoothstep(.9990,.9995,s)*30.);
+  // rain clouds, lit from below by the town
+  if(veil>0.)c=mix(c,vec3(.010,.012,.020)+vec3(.060,.038,.022)*pow(1.-max(d.y,0.),4.)*(.7+.3*sin(d.x*5.+d.z*3.)),veil);
   if(env>.5){
     vec3 g=edgeLight*vec3(.34,.32,.29);
     c=mix(g,mix(edgeLight,c,smoothstep(0.,.16,d.y)),smoothstep(-.04,.03,d.y));
@@ -82,6 +86,10 @@ export class RealSky {
   sunCol = new THREE.Color();
   sunI = 4;
   night = 0;
+  /** 0–1: how much the camera is dazzled by the sun */
+  set glare(k: number) { this.mat.uniforms.glare.value = k; }
+  /** 0–1: how much of the sky is behind rain clouds */
+  set veil(k: number) { this.mat.uniforms.veil.value = k; }
   /** the haze as the screen shows it: the fog must have this colour */
   edge = new THREE.Color();
   envI = 1;
@@ -100,7 +108,7 @@ export class RealSky {
       uniforms: {
         noon: { value: blank[0] }, dawn: { value: blank[1] }, clouds: { value: blank[2] }, mixes: { value: new THREE.Vector4(1, 0, 0, 0) },
         edge: { value: this.edge }, edgeLight: { value: new THREE.Color() }, sunDir: { value: this.sunDir }, sunCol: { value: this.sunCol }, tint: { value: new THREE.Color(1, 1, 1) },
-        turn: { value: new THREE.Vector3() }, night: { value: 0 }, env: { value: 0 }, time: { value: 0 },
+        turn: { value: new THREE.Vector3() }, night: { value: 0 }, env: { value: 0 }, time: { value: 0 }, veil: { value: 0 }, glare: { value: 0 },
       },
     });
     const g = new THREE.SphereGeometry(2000, 32, 16);

@@ -2,6 +2,23 @@
 import { addTable } from '../shared/i18n';
 
 addTable({
+  'film.t1': ['Toshkent', 'Ташкент', 'Tashkent'],
+  'film.t2': ['Oylik kuni', 'День зарплаты', 'Payday'],
+  'film.t2.s': ['15 soat oldin', '15 часов назад', '15 hours earlier'],
+  'film.t3': ['Ertasi kuni…', 'На следующий день…', 'The next day…'],
+  'film.t4': ['O‘sha kuni kechqurun', 'Тем же вечером', 'That same evening'],
+  'film.pay': ['Oylik, so‘m', 'Зарплата, сум', 'Salary, so‘m'],
+  'film.c1': ['Telefon krediti', 'Кредит за телефон', 'Phone loan'],
+  'film.c2': ['Do‘kondagi qarz daftar', 'Долг в магазине', 'Tab at the corner shop'],
+  'film.c3': ['Uchta to‘yga to‘yona', 'Подарки на три свадьбы', 'Gifts for three weddings'],
+  'film.c4': ['Benzin', 'Бензин', 'Petrol'],
+  'film.c5': ['Svet, gaz, suv', 'Свет, газ, вода', 'Power, gas and water'],
+  'film.c6': ['Onamga', 'Маме', 'For Mum'],
+  'film.phone': ['Bugungi daromad', 'Заработано сегодня', 'Earned today'],
+  'film.phone.s': ['9 posilka · 2 soat 40 daqiqa', '9 посылок · 2 ч 40 мин', '9 parcels · 2 h 40 min'],
+  'film.ok': ['Posilka yetkazildi', 'Посылка доставлена', 'Parcel delivered'],
+  'film.debt': ['Qarzim, so‘m', 'Мой долг, сум', 'What I owe, so‘m'],
+  'film.again': ['Filmni ko‘rish', 'Посмотреть фильм', 'Watch the film'],
   'st.name': ['Bitta posilkadan', 'С одной посылки', 'From One Parcel'],
   'st.kicker': ['Tezbor hikoyasi', 'История Tezbor', 'A Tezbor story'],
   'st.pitch': ['Besh kishilik xonadan o‘z uyingizgacha. Posilka tarqating, pul yig‘ing, Depo+ do‘konini oching va Li haydab yuring.', 'Из комнаты на пятерых в собственный дом. Развозите посылки, копите, откройте магазин Depo+ и пересядьте на Li.', 'From a room for five to a home of your own. Deliver parcels, save up, open a Depo+ shop and drive a Li.'],

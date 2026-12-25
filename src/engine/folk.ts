@@ -377,6 +377,13 @@ export class Folk {
     turn.rotation.y = Math.PI; turn.add(o); g.add(turn); g.matrixAutoUpdate = false; this.group.add(g);
   }
 
+  /** Where the thing in the hand is, in the world. */
+  handAt(side: 'L' | 'R', out: THREE.Vector3): THREE.Vector3 {
+    const h = this.held[side];
+    this.group.updateWorldMatrix(true, false);
+    return (h ? out.setFromMatrixPosition(h.matrix) : out.set(0, 1.1, 0.3)).applyMatrix4(this.group.matrixWorld);
+  }
+
   private put(n: string, q: THREE.Quaternion, o: THREE.Vector3, r: THREE.Vector3, u = 1): void {
     const i = this.at[n] * 16, m = this.bones.boneMatrices!, { x, y, z, w } = q;
     const a = u * (1 - 2 * (y * y + z * z)), b = u * 2 * (x * y + z * w), c = u * 2 * (x * z - y * w), d = u * 2 * (x * y - z * w), e = u * (1 - 2 * (x * x + z * z)), f = u * 2 * (y * z + x * w), g = u * 2 * (x * z + y * w), h = u * 2 * (y * z - x * w), k = u * (1 - 2 * (x * x + y * y));

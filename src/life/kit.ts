@@ -290,12 +290,12 @@ const LINEN = 0xf0ede6;
 
 export const FURN = {
   /** Four walls, a floor and a ceiling, each seen from inside only. */
-  shell(k: Kit, w: number, d: number, h: number, o: { floor: THREE.Texture; per: number; rough?: number; paper?: THREE.Texture; paperPer?: number; wall?: number; skirt?: number; holes?: [number, number, number, number][] }): void {
+  shell(k: Kit, w: number, d: number, h: number, o: { floor: THREE.Texture; per: number; rough?: number; paper?: THREE.Texture; paperPer?: number; wall?: number; skirt?: number; holes?: [number, number, number, number][]; /** how bright the ceiling is by itself */ glow?: number }): void {
     // floor, ceiling and side walls go on past the missing wall, to where the camera stands
     const x = w / 2, z = d / 2, e = z + 5, wall = new THREE.MeshStandardMaterial({ map: o.paper ?? null, color: o.wall ?? 0xffffff, roughness: 0.94, vertexColors: true });
     k.stuff('floor', new THREE.MeshStandardMaterial({ map: o.floor, roughness: o.rough ?? 0.45, vertexColors: true }), o.per, false);
     k.stuff('paper', wall, o.paperPer ?? 1.2, false);
-    k.stuff('ceiling', new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true, emissive: 0xfff8ee, emissiveIntensity: 0.3 }), 1, false);
+    k.stuff('ceiling', new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true, emissive: 0xfff8ee, emissiveIntensity: o.glow ?? 0.3 }), 1, false);
     const b = new Builder(), f = new Builder(), c = new Builder(), W = 0xffffff;
     f.floor(-x, -z, x, e, 0, W);
     // the back wall, with holes for windows: x0, y0, x1, y1

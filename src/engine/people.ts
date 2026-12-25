@@ -45,7 +45,11 @@ export type Pose = 'idle' | 'walk' | 'wave' | 'shake' | 'give' | 'punch' | 'angr
   /** a policeman's greeting, and his raised baton */
   | 'salute' | 'halt'
   /** at the wheel; on the heels at a low table; the same with food; on the back in bed; bent over a phone; at the kazan; arms folded; hands on the hips; a hand held out */
-  | 'drive' | 'floor' | 'eat' | 'lie' | 'play' | 'stir' | 'fold' | 'hips' | 'ask' | 'cheer' | 'hurry' | 'flex';
+  | 'drive' | 'floor' | 'eat' | 'lie' | 'play' | 'stir' | 'fold' | 'hips' | 'ask' | 'cheer' | 'hurry' | 'flex'
+  /** a car comes straight at him */
+  | 'fright'
+  /** on the back, hands on the blanket */
+  | 'rest';
 
 interface Anim {
   cur: Float32Array;
@@ -442,6 +446,10 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
       if (pose === 'eat') { const k = sm(-0.2, 0.7, Math.sin(a.t * 1.5 + a.seed)); T[ARX] = -0.62 - 0.42 * k; T[FRX] = -0.85 - 1.35 * k; T[ARZ] = -0.2; T[CRX] += 0.1 * (1 - k); T[NRX] += 0.16 * (1 - k); }
       if (pose === 'play') { T[ALX] = T[ARX] = -0.7; T[FLX] = T[FRX] = -1.25 + Math.sin(ph * 5) * 0.03; T[ALZ] = -0.06; T[ARZ] = 0.06; T[CRX] += 0.2; T[NRX] += 0.34; T[NRY] = Math.sin(ph) * 0.05; }
       break;
+    case 'rest':
+      // asleep, or trying to be
+      T[BRX] = -Math.PI / 2; T[BY] = 0.12; T[ALZ] = 0.22; T[ARZ] = -0.26; T[FLX] = -0.18; T[ARX] = -0.12; T[FRX] = -0.62; T[FRZ] = 0.5; T[LRX] = -0.12; T[SRX] = 0.22; T[NRY] = Math.sin(a.t * 0.3) * 0.1; T[NRX] = 0.1; T[CRX] = Math.sin(a.t * 1.1) * 0.025;
+      break;
     case 'lie':
       T[BRX] = -Math.PI / 2; T[BY] = 0.12; T[ALZ] = 0.35; T[ARZ] = -0.35; T[FLX] = -0.4; T[FRX] = -1.7; T[ARX] = -0.3; T[LRX] = -0.35; T[SRX] = 0.6; T[NRY] = 0.45; T[CRX] = Math.sin(a.t * 1.1) * 0.025;
       break;
@@ -480,6 +488,13 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
         T[LLX] = 0.34 * s - 0.2 * fl; T[LRX] = -0.34 * s - 0.2 * fr; T[SLX] = 0.12 + 0.95 * fl; T[SRX] = 0.12 + 0.95 * fr; T[HRZ] = 0.06 * c;
       } else { const k = Math.sin(a.t * 9); T[LLZ] = -0.05; T[LRZ] = 0.05; T[SLX] = 0.2 + 0.14 * k; T[SRX] = 0.2 - 0.14 * k; T[LLX] = -0.1 - 0.07 * k; T[LRX] = -0.1 + 0.07 * k; }
       break;
+    case 'fright': {
+      // a car comes straight at him
+      const k = Math.sin(a.t * 7) * 0.05;
+      T[ALX] = -1.55 + k; T[ARX] = -1.45 - k; T[ALZ] = 0.5; T[ARZ] = -0.55; T[FLX] = -0.75; T[FRX] = -0.9; T[CRX] = -0.26; T[NRX] = -0.06; T[BRX] = -0.1;
+      T[LLX] = -0.5; T[SLX] = 0.62; T[LRX] = 0.3; T[SRX] = 0.28;
+      break;
+    }
     case 'fallen':
       T[BRX] = -Math.PI / 2; T[BY] = 0.13; T[ALZ] = 0.6; T[ARZ] = -0.45; T[FLX] = -0.3; T[FRX] = -0.5;
       T[LLX] = -0.3; T[SLX] = 0.55; T[LRX] = -0.04; T[SRX] = 0.08; T[NRY] = 0.35; T[CRX] = 0; T[NRX] = 0;
@@ -547,6 +562,14 @@ export function holdIn(p: Person, side: 'L' | 'R', o: THREE.Object3D | null): vo
   const was = p.bones[i].getObjectByName('held');
   if (was) p.bones[i].remove(was);
   if (o) { o.name = 'held'; o.position.set(0, -0.3, 0); p.bones[i].add(o); }
+}
+
+/** Where the thing in somebody's hand is, in the world. */
+export function handAt(p: Person, side: 'L' | 'R', out: THREE.Vector3): THREE.Vector3 {
+  if (p.folk) return p.folk.handAt(side, out);
+  const b = p.bones[side === 'L' ? 4 : 6];
+  b.updateWorldMatrix(true, false);
+  return out.set(0, -0.34, 0).applyMatrix4(b.matrixWorld);
 }
 
 /** How much of the graphics card one person costs: for the lab and for reports. */

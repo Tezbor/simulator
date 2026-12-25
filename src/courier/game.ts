@@ -5,7 +5,7 @@ import { h, vibrate } from '../shared/dom';
 import { som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { audioOut, sfx, speak, startCar, stopEngine, stopSiren } from '../shared/audio';
-import { StreetSound, crashSound, hornSound, kerbSound, type CarSound } from '../shared/carsound';
+import { StreetSound, crashSound, hornSound, kerbSound, type CarSound, type CarState } from '../shared/carsound';
 import { ask, sheet, toast, type Sheet, type SheetOpts } from '../shared/ui';
 import { getLang } from '../shared/i18n';
 import { buildCar, type CarMesh } from '../engine/cars';
@@ -137,6 +137,12 @@ export class Game {
   blocking = 0;
   time = 0;
   clock = SHIFT.startMin;
+  /** 1 is real time; less slows everything down but the camera of a film */
+  tempo = 1;
+  /** seconds the last picture took by the clock on the wall */
+  real = 0;
+  /** a film drives the car and says what is to be heard */
+  playing: CarState | null = null;
   /** game minutes per second: the story's days are shorter */
   pace: number = SHIFT.minPerSec;
   /** how many times more parcels an address gets: short days pay like long ones */
@@ -165,7 +171,7 @@ export class Game {
   private waits: { t: number; r: () => void }[] = [];
   /** smoke, sparks, broken glass and rubber on the road */
   fume: Fx;
-  private lights: NightLights;
+  lights: NightLights;
   private mine = { x: 0, z: 0, heading: 0, len: 4, wid: 1.7 };
   sound: CarSound | null = null;
   private town: StreetSound | null = null;
@@ -178,7 +184,7 @@ export class Game {
   /** 0 behind the car, 1 further back, 2 from the bonnet */
   camView = 0;
   private camKmh = 0;
-  private fumeSky = new THREE.Color();
+  fumeSky = new THREE.Color();
   private fumeSun = new THREE.Color();
 
   private raf = 0;
@@ -304,13 +310,12 @@ export class Game {
 
   // ---- the car -----------------------------------------------------------------------------------
 
-  setCar(id: string): void {
-    const s = save().courier;
+  setCar(id: string, sticker = save().courier.sticker): void {
     const spec = carById(id);
     const old = this.car;
     if (this.carMesh) { this.world.scene.remove(this.carMesh.group); this.carMesh.free?.(); }
     this.spec = spec;
-    this.carMesh = buildCar({ body: spec.body, model: spec.model, len: spec.len, wid: spec.wid, hgt: spec.hgt, wheelR: spec.wheelR }, { color: spec.color, fargo: s.sticker, liveWheels: true });
+    this.carMesh = buildCar({ body: spec.body, model: spec.model, len: spec.len, wid: spec.wid, hgt: spec.hgt, wheelR: spec.wheelR }, { color: spec.color, fargo: sticker, liveWheels: true });
     this.world.scene.add(this.carMesh.group);
     this.car = new Car({ len: spec.len, wid: spec.wid, wheelbase: this.carMesh.wheelbase, top: spec.top / 3.6, accel: spec.accel, grip: spec.grip }, spec.model);
     if (old) { this.car.place(old.x, old.z, old.heading); this.car.yf = this.car.yr = old.y; }
@@ -745,7 +750,7 @@ export class Game {
     const m = this.carMesh as CarMesh & Lamps;
     if (m.indL) m.indL.visible = lit && (hazard || this.ind < 0);
     if (m.indR) m.indR.visible = lit && (hazard || this.ind > 0);
-    if (m.brake) m.brake.visible = driving && (c.braking || this.slow > 0);
+    if (m.brake) m.brake.visible = this.playing ? this.playing.hand : driving && (c.braking || this.slow > 0);
   }
 
   /** What a hit looks and sounds like, however small. */
@@ -830,6 +835,8 @@ export class Game {
   }
   /** Engine off, while people stand next to the car and talk. */
   hushCar(): void { stopEngine(); this.sound = null; }
+  /** 0–1: how loud the player's car is, so that people in a film can be heard */
+  quietCar(k: number): void { this.sound?.level(k); }
   /** What the player looks like: in the shirt with the logo or not. */
   get me(): PersonLook { return this.dress ?? (save().courier.sticker ? COURIER_FARGO_LOOK : COURIER_LOOK); }
   /** other clothes, for the story */
@@ -866,6 +873,8 @@ export class Game {
   /** Advance the game. Split from `frame` so tests can run it without a visible tab. */
   step(dt: number): void {
     const run = this.blocking === 0;
+    this.real = dt;
+    dt *= this.tempo;
     this.input.update(dt);
     if (this.calls.live) {
       if (run) { this.time += dt; this.tickWaits(dt); this.calls.line.update(dt); }
@@ -1064,7 +1073,7 @@ export class Game {
   private hear(dt: number): void {
     const c = this.car, d = this.drv, driving = this.mode === 'drive' && this.blocking === 0;
     this.scrapeT -= dt;
-    this.sound?.update({
+    this.sound?.update(this.playing ?? {
       rpm: driving ? c.rpm : c.d.idle, redline: c.d.redline, load: driving ? c.load : 0, speed: driving ? c.v : 0, gas: driving && d.throttle > 0.05, gear: c.gear, shifting: c.shiftT > 0,
       slipF: driving ? c.slipF : 0, slipR: driving ? c.slipR : 0, hand: d.handbrake, soft: this.wasSoft && driving, scrape: this.scrapeT > 0 && c.kmh > 9 ? 0.5 : 0, inside: this.camView === 2 ? 0.6 : 0,
     }, dt);

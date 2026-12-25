@@ -90,6 +90,7 @@ function noise(dur: number, vol = 0.3, freq = 1200, q = 0.7, when = 0, type: Biq
 }
 
 export const sfx = {
+  keys: () => { for (let i = 0; i < 6; i++) tone(2600 + (i * 911) % 1700, 0.05, 'triangle', 0.09, i * 0.055 + (i % 2) * 0.02); },
   knock: () => { for (const at of [0, 0.17, 0.34]) tone(150, 0.07, 'triangle', 0.5, at, 85); },
   tap: () => tone(520, 0.06, 'triangle', 0.12),
   ok: () => {

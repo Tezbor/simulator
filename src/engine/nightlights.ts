@@ -7,7 +7,7 @@ const VS = `attribute vec4 aim;attribute vec3 tint;uniform float night,scale;var
 void main(){
   vec3 w=(modelMatrix*vec4(position,1.)).xyz,c=normalize(cameraPosition-w);
   float face=dot(aim.xyz,aim.xyz)<.5?1.:smoothstep(-.02,.55,dot(aim.xyz,c));
-  vec4 m=viewMatrix*vec4(w+c*.35,1.);float d=max(.1,-m.z);
+  vec4 m=viewMatrix*vec4(w+c*.5,1.);float d=max(.1,-m.z);
   vC=tint*face*night*exp(-d*.0035);gl_Position=projectionMatrix*m;
   gl_PointSize=face*night<.01?0.:clamp(aim.w*scale/d,1.5,150.);
 }`;
@@ -32,7 +32,7 @@ export function glowPoints(lamps: Lamp[], mat: THREE.ShaderMaterial): THREE.Poin
   return m;
 }
 
-export interface LitCar { x: number; z: number; heading: number; len: number; wid: number; v?: number }
+export interface LitCar { x: number; z: number; heading: number; len: number; wid: number; v?: number; /** a hidden car has no lights */ mesh?: { group: { visible: boolean } } }
 const MAX = 72;
 
 export class NightLights {
@@ -50,6 +50,9 @@ export class NightLights {
   private v = new THREE.Vector3();
   private one = new THREE.Vector3(1, 1, 1);
   private up = new THREE.Vector3(0, 1, 0);
+
+  /** how strong the headlights are: a camera that looks into them wants less */
+  power = 1;
 
   constructor(private scene: THREE.Scene, few: boolean) {
     const tex = canvasTexture(128, 256, (g, w, h) => {
@@ -90,9 +93,9 @@ export class NightLights {
     GLOW.night.value = k;
     GLOW.scale.value = pixels * 0.5 * cam.projectionMatrix.elements[5];
     this.beams.visible = this.glow.visible = k > 0;
-    if (this.spot) this.spot.intensity = mine ? k * 260 : 0;
+    if (this.spot) this.spot.intensity = mine ? k * 260 * this.power : 0;
     if (k <= 0) { return; }
-    this.mat.opacity = k * 0.62;
+    this.mat.opacity = k * 0.62 * this.power;
     let n = 0, p = 0;
     const lamp = (x: number, y: number, z: number, ax: number, az: number, size: number, r: number, g: number, b: number): void => {
       this.pos.setXYZ(p, x, y, z); this.aim.setXYZW(p, ax, 0, az, size); this.tint.setXYZ(p, r, g, b); p++;
@@ -102,7 +105,7 @@ export class NightLights {
       const fx = Math.sin(c.heading), fz = Math.cos(c.heading), lx = fz, lz = -fx, h = c.len / 2, w = c.wid * 0.36, y = c.len > 6 ? 0.85 : 0.68;
       this.beams.setMatrixAt(n++, this.m4.compose(this.v.set(c.x + fx * h, 0, c.z + fz * h), this.q.setFromAxisAngle(this.up, c.heading), this.one));
       for (const s of [-1, 1]) {
-        lamp(c.x + fx * h + lx * w * s, y, c.z + fz * h + lz * w * s, fx, fz, 1.5 * beam, 1, 0.93, 0.78);
+        lamp(c.x + fx * (h - 0.2) + lx * w * s, y, c.z + fz * (h - 0.2) + lz * w * s, fx, fz, 1.5 * beam, 1, 0.93, 0.78);
         lamp(c.x - fx * h + lx * w * s, y + 0.12, c.z - fz * h + lz * w * s, -fx, -fz, 0.7, 0.85, 0.06, 0.04);
       }
     };
@@ -115,7 +118,7 @@ export class NightLights {
       }
     }
     const cx = cam.position.x, cz = cam.position.z;
-    for (const c of cars) if (Math.abs(c.x - cx) < 230 && Math.abs(c.z - cz) < 230) put(c, 1);
+    for (const c of cars) if (c.mesh?.group.visible !== false && Math.abs(c.x - cx) < 230 && Math.abs(c.z - cz) < 230) put(c, 1);
     this.beams.count = n;
     this.beams.instanceMatrix.needsUpdate = true;
     this.glow.geometry.setDrawRange(0, p);

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Builder, mat } from '../engine/geo';
 
-export type Held = 'baton' | 'phone' | 'call' | 'ladle' | 'bowl' | 'spoon' | 'skewer' | 'hose' | 'keys' | 'paper' | 'pen' | 'bag' | 'tablet';
+export type Held = 'baton' | 'phone' | 'call' | 'ladle' | 'bowl' | 'spoon' | 'skewer' | 'hose' | 'keys' | 'paper' | 'pen' | 'bag' | 'tablet' | 'cash';
 
 let paint: THREE.MeshStandardMaterial | null = null;
 const shapes = new Map<Held, THREE.BufferGeometry>();
@@ -35,8 +35,17 @@ const DRAW: Record<Held, (b: Builder) => void> = {
   spoon: (b) => { rod(b, 0.004, 0.15, 0, 0, 0.05, Math.PI / 2, 0xd4d7da); const s = new THREE.SphereGeometry(0.02, 10, 6); b.add(s, mat(0, 0, 0.135, 0, 0, 0, 0.8, 0.35, 1.3), 0xd4d7da); s.dispose(); },
   skewer: (b) => { rod(b, 0.003, 0.5, 0, 0, 0.16, Math.PI / 2, 0xc2c5c8); for (let i = 0; i < 5; i++) b.box(-0.018, -0.016, 0.13 + i * 0.05, 0.018, 0.018, 0.17 + i * 0.05, i % 3 === 2 ? 0xd9b48a : 0x6b3a1e, { bottom: true }); },
   hose: (b) => { rod(b, 0.014, 0.6, 0, -0.32, 0.02, 0, 0x24262a, 0.008); rod(b, 0.02, 0.14, 0, 0, 0.01, 0.35, 0xc7361f); },
-  keys: (b) => { rod(b, 0.012, 0.004, 0, -0.03, 0.05, 0, 0xd8b24a); b.box(-0.006, -0.09, 0.047, 0.006, -0.03, 0.051, 0xd8dadc, { bottom: true }); b.box(-0.02, -0.075, 0.049, -0.008, -0.03, 0.053, 0xc9a13c, { bottom: true }); },
+  // the head of the key between thumb and finger, a second one and a red tag on the ring
+  keys: (b) => {
+    const ring = new THREE.TorusGeometry(0.013, 0.0016, 6, 18); b.add(ring, mat(0, 0.004, 0.034), 0xd4d7da); ring.dispose();
+    const head = new THREE.CylinderGeometry(0.0125, 0.0125, 0.0035, 14).rotateX(Math.PI / 2); b.add(head, mat(0, -0.016, 0.036), 0xd8b24a); head.dispose();
+    b.box(-0.0035, -0.075, 0.0345, 0.0035, -0.02, 0.0372, 0xd8b24a, { bottom: true });
+    for (const [y, w] of [[-0.05, 0.009], [-0.058, 0.007], [-0.067, 0.01]]) b.box(0.0035, y, 0.0348, w, y + 0.005, 0.0369, 0xd8b24a, { bottom: true });
+    b.box(-0.03, -0.012, 0.0355, -0.012, 0.02, 0.0385, 0xdb2a2a, { bottom: true });
+  },
   paper: (b) => { b.box(-0.105, -0.06, 0.02, 0.105, 0.24, 0.024, 0xfbfaf5, { bottom: true }); for (let i = 0; i < 7; i++) b.box(-0.08, 0.2 - i * 0.032, 0.0242, 0.08 - (i % 3) * 0.03, 0.206 - i * 0.032, 0.0246, 0x7c838c); },
+  // an envelope with the month's pay sticking out of it
+  cash: (b) => { for (let i = 0; i < 4; i++) b.box(-0.055 + i * 0.004, 0.02, 0.018 + i * 0.004, 0.047 + i * 0.004, 0.155 + (i % 2) * 0.012, 0.021 + i * 0.004, [0x6f9a7c, 0x7ba889, 0x5f8a96, 0x86ae92][i], { bottom: true }); b.box(-0.062, -0.05, 0.012, 0.062, 0.115, 0.038, 0xd9c79a, { bottom: true }); },
   pen: (b) => rod(b, 0.004, 0.14, 0, 0, 0.03, Math.PI / 2, 0x1f4f9c),
   bag: (b) => { b.box(-0.17, -0.52, -0.08, 0.17, -0.14, 0.08, 0x3f7a4a, { bottom: true }); for (const x of [-0.1, 0.1]) b.box(x - 0.012, -0.15, -0.012, x + 0.012, 0.01, 0.012, 0x2f5a37); },
   tablet: (b) => { b.box(-0.12, -0.03, 0.02, 0.12, 0.15, 0.03, 0x1b1d21, { bottom: true }); b.box(-0.11, -0.02, 0.03, 0.11, 0.14, 0.0305, 0xf3f6f9); b.box(-0.11, 0.115, 0.0305, 0.11, 0.14, 0.031, 0xed1f2b); },

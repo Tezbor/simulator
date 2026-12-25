@@ -24,11 +24,15 @@ export type Quality = 'low' | 'medium' | 'high';
 export interface CityMesh {
   group: THREE.Group;
   setNight(k: number): void;
+  /** 1: so late that most windows are dark, and the lamps light the wet road themselves (see rain.ts) */
+  late: number;
   updateSignals(time: number): void;
   /** hide patches that are lost in the haze, keep the mountains on the horizon */
   update(x: number, z: number, time: number): void;
   /** where the billboards stand */
   boards: BoardSpot[];
+  /** the heads of the street lamps */
+  lamps: { x: number; y: number; z: number }[];
   /** adds the trunks, lamp posts and board legs around a point to the list */
   posts(x: number, z: number, out: Solid[]): Solid[];
   dispose(): void;
@@ -500,15 +504,17 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
   return {
     group,
     boards,
+    lamps: poles.map((q) => ({ x: q.x + Math.sin(q.ry) * 1.2, y: 7.45, z: q.z + Math.cos(q.ry) * 1.2 })),
     posts(x: number, z: number, out: Solid[]): Solid[] { const l = grid.get(square(x, z)); if (l) for (const s of l) out.push(s); return out; },
     updateSignals,
+    late: 0,
     setNight(k: number): void {
       night = k;
-      merged.setNight(k);
+      merged.setNight(k * (1 - 0.5 * this.late));
       ads.setNight(k);
       headMat.color.copy(dayHead).lerp(nightHead, k);
       pools.visible = glows.visible = k > 0.05;
-      poolMat.opacity = k * 0.9;
+      poolMat.opacity = k * 0.9 * (1 - this.late);
       mtMat.color.setScalar(1 - k * 0.72);
     },
     update(x: number, z: number, time: number): void {

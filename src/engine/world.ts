@@ -35,6 +35,12 @@ export class World {
   /** what the player looks at: shadows are drawn around it */
   focus = new THREE.Vector3();
   followFocus = false;
+  /** a light of one's own in place of sun and moon: where it comes from, its strength and colour */
+  key: { x: number; y: number; z: number; power: number; color: number } | null = null;
+  /** less light from everywhere, for a night that is really dark */
+  dim = 1;
+  /** draws what the picture itself needs, such as the mirror in a wet road */
+  before: (() => void) | null = null;
   /** call its tick once a frame with the real time it took */
   pace: Pace;
   private ro: ResizeObserver;
@@ -106,8 +112,8 @@ export class World {
     this.night = r.night;
     this.sun.color.copy(r.sunCol);
     this.sun.intensity = r.sunI;
-    this.scene.environmentIntensity = r.envI;
-    this.hemi.intensity = 0.15 + r.night * 1.15;
+    this.scene.environmentIntensity = r.envI * this.dim;
+    this.hemi.intensity = (0.15 + r.night * 1.15) * this.dim;
     (this.scene.fog as THREE.Fog).color.copy(r.edge);
     SURF.uSunAt.value.copy(r.sunDir);
     SURF.uNight.value = r.night;
@@ -116,7 +122,8 @@ export class World {
 
   /** Keep the sky centred on the camera so it never comes closer, and the shadows around the player. */
   render(): void {
-    const c = this.camera, d = this.real.sunDir;
+    const c = this.camera, k = this.key, d = k ? _d.set(k.x, k.y, k.z).normalize() : this.real.sunDir;
+    if (k) { this.sun.intensity = k.power; this.sun.color.setHex(k.color); }
     this.real.mesh.position.copy(c.position);
     SURF.uClock.value = (performance.now() / 1000) % 3600;
     if (!this.followFocus) { c.getWorldDirection(this.focus); this.focus.y = 0; this.focus.normalize().multiplyScalar(this.R * 0.62).add(c.position); this.focus.y = 0; }
@@ -129,6 +136,7 @@ export class World {
       t.addScaledVector(right, a).addScaledVector(up, b);
     }
     this.sun.position.copy(t).addScaledVector(d, 200);
+    this.before?.();
     this.renderer.render(this.scene, c);
   }
 
@@ -140,4 +148,4 @@ export class World {
     this.renderer.domElement.remove();
   }
 }
-const _r = new THREE.Vector3(), _u = new THREE.Vector3();
+const _r = new THREE.Vector3(), _u = new THREE.Vector3(), _d = new THREE.Vector3();

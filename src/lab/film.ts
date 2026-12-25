@@ -5,7 +5,9 @@ import type { Game } from '../courier/game';
 const game = (): Game => (window as unknown as { __sim: { g: Game } }).__sim.g;
 const nap = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 let shots: [string, HTMLCanvasElement][] = [];
-const W = 230;
+let W = 230;
+/** How wide one picture on the sheet is. */
+export const wide = (px: number): void => { W = px; };
 
 export function snap(name: string, draw: () => void = () => game().draw(), cv: HTMLCanvasElement = game().world.renderer.domElement): void {
   draw();

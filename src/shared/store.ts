@@ -93,6 +93,8 @@ export interface StorySave {
   net: number;
   shopNet: number;
   fast: boolean;
+  /** the film before the story has been shown */
+  film: boolean;
 }
 
 export interface TezrideSave {
@@ -181,7 +183,7 @@ function fresh(): Save {
       storyDone: false,
       tutorialDone: false,
     },
-    story: { at: '', money: 120_000, home: freshLife(), courier: freshCourier(0), depo: freshDepo(0), seen: [], net: 0, shopNet: 0, fast: false },
+    story: { at: '', money: 120_000, home: freshLife(), courier: freshCourier(0), depo: freshDepo(0), seen: [], net: 0, shopNet: 0, fast: false, film: false },
   };
 }
 
@@ -249,7 +251,7 @@ export const inStory = (): boolean => slot === 'story';
 
 /** The story from the beginning. */
 export function restartStory(): void {
-  data.story = fresh().story;
+  data.story = { ...fresh().story, film: data.story.film };
   link(data);
   persist();
 }

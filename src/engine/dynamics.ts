@@ -407,6 +407,22 @@ export class Car extends Vehicle {
     return this.bangA;
   }
 
+  /** Moves the car along a path that a film has chosen; body, wheels and engine follow as if it were driven. `lock` 1: the wheels stand still. */
+  glide(dt: number, x: number, z: number, heading: number, steer = 0, lock = 0): void {
+    if (dt <= 0) return;
+    if (Math.hypot(x - this.x, z - this.z) > 4) { this.place(x, z, heading); return; }
+    const f = Math.sin(heading), c = Math.cos(heading), wx = (x - this.x) / dt, wz = (z - this.z) / dt, v = wx * f + wz * c, vy = wx * c - wz * f, r = Math.atan2(Math.sin(heading - this.heading), Math.cos(heading - this.heading)) / dt;
+    const ax = clamp((v - this.v) / dt - vy * r, -11, 11), ay = clamp((vy - this.vy) / dt + v * r, -11, 11), d = this.d;
+    this.ax += (ax - this.ax) * Math.min(1, dt * 9); this.ay += (ay - this.ay) * Math.min(1, dt * 16);
+    this.x = x; this.z = z; this.heading = heading; this.v = v; this.vy = vy; this.yawRate = r; this.steerAngle = steer;
+    this.wf = this.wr = v * (1 - lock); this.spinF += this.wf * dt; this.spinR += this.wr * dt;
+    this.slipF = this.slipR = this.slide = clamp(Math.abs(vy) / 5 + lock * Math.min(1, Math.abs(v) / 4), 0, 1);
+    const kmh = Math.abs(v) * 3.6;
+    let g = 1;
+    while (g < d.reach.length && (kmh / d.reach[g - 1]) * d.redline > d.redline * 0.7) g++;
+    this.gear = g; this.rpm = Math.max(d.idle, (kmh / d.reach[g - 1]) * d.redline * (1 - lock)); this.last = v;
+  }
+
   /** A kerb or a pothole. */
   jolt(k: number): void { this.heaveV += k; this.pitchV += k * 0.35; }
 

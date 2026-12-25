@@ -99,6 +99,8 @@ function markFor(kind: 'alert' | 'hello' | 'grr'): THREE.Sprite {
 
 export class Peds {
   list: Ped[] = [];
+  /** nobody goes out at this hour */
+  away = false;
   private rnd = Math.random;
   private tmp: LanePoint = { x: 0, z: 0, heading: 0 };
   private near: Nearby;
@@ -378,7 +380,7 @@ export class Peds {
       g.position.set(ped.x, ped.y, ped.z);
       g.rotation.y = ped.heading;
       if (dp < 90) animatePerson(ped.p, dt, moving);
-      g.visible = dp < 170;
+      g.visible = dp < 170 && !this.away;
     }
   }
 
