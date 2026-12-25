@@ -17,9 +17,10 @@
 .life-line b { white-space: nowrap; }
 .life-line.neg b, .life-total .neg { color: #b3261e; }
 .life-line.pos b { color: #17803a; }
-.life-total { display: flex; justify-content: space-between; align-items: baseline; font-variant-numeric: tabular-nums; }
+.life-total { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-variant-numeric: tabular-nums; }
 .life-total b { font-family: var(--display); font-weight: 800; font-size: 18px; }
-.life-total.big b { font-size: 26px; }
+.life-total b { white-space: nowrap; }
+.life-total.big b { font-size: clamp(19px, 5.6vw, 26px); }
 .life-warn { background: #fbe4e1; color: #8f1a10; border-radius: 12px; padding: 10px 12px; font-size: 14px; font-weight: 600; }
 .life-full > * { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
 .life-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 2px 2px 10px; }

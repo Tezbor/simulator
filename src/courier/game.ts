@@ -116,6 +116,8 @@ export class Game {
   blocking = 0;
   time = 0;
   clock = SHIFT.startMin;
+  /** game minutes per second: the story's days are shorter */
+  pace: number = SHIFT.minPerSec;
   fuel = 0.5;
   damage = 0;
   energy = 100;
@@ -819,7 +821,7 @@ export class Game {
       this.tickWaits(dt);
       if (this.mode !== 'over' && !this.street.scene) {
         const before = this.clock;
-        this.clock += dt * SHIFT.minPerSec;
+        this.clock += dt * this.pace;
         this.energy = Math.max(0, this.energy - (this.clock - before) * SHIFT.energyPerMin);
       }
       if (this.mode === 'drive') this.drive(dt);

@@ -154,7 +154,7 @@ function freshDepo(money = 300_000): DepoSave {
 
 function fresh(): Save {
   return {
-    v: 1,
+    v: 2,
     lang: null,
     nick: '',
     settings: { sound: true, quality: 'auto', steer: 'buttons', vibrate: true, voice: true },
@@ -200,6 +200,19 @@ function merge<T>(base: T, got: unknown): T {
   return out as T;
 }
 
+/** Saves from before every stop stood for several parcels. */
+function lift(d: Save, from: number): void {
+  if (from < 2) {
+    const c = d.courier;
+    c.delivered *= 5; c.life.onTime *= 5; c.life.sticker *= 5;
+    c.daily.date = '';
+  }
+  // a garage is never empty
+  if (!d.courier.cars.length) d.courier.cars = ['spark'];
+  for (const l of [d.courier.home, d.depo.home, d.story.home]) if (!l.cars.length) { l.cars = ['spark']; l.car = 'spark'; }
+  d.v = 2;
+}
+
 let data: Save = link(fresh());
 let slot: 'main' | 'story' = 'main';
 /** The games read the story's courier and shop through this, and know nothing about it. */
@@ -211,7 +224,7 @@ const story = new Proxy({} as Save, {
 export function loadSave(): Save {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) data = link(merge(fresh(), JSON.parse(raw)));
+    if (raw) { const got = JSON.parse(raw) as Partial<Save>; data = link(merge(fresh(), got)); lift(data, got.v ?? 1); }
   } catch {
     data = link(fresh());
   }

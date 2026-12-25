@@ -15,7 +15,7 @@ import { PAY, RANKS, RELIABILITY, SHIFT, SIZE_RANK, rankFor, type SizeClass } fr
 import { goalRow } from './garage';
 import type { Game, Target } from './game';
 import type { Action } from './hud';
-import { driveDistance } from './nav';
+import { driveDistance, planRoute } from './nav';
 import { changeOptions, codeOptions, loading, pickOne, timing } from './minigames';
 
 type PKind = 'plain' | 'cod' | 'code';
@@ -31,6 +31,8 @@ interface Parcel {
   code: string;
   mood: 'nice' | 'plain' | 'rude';
   home: boolean;
+  /** how many parcels go to this address, and what they pay together */
+  n: number;
   pay: number;
   state: 'todo' | 'ok' | 'depo' | 'failed';
 }
@@ -77,6 +79,7 @@ export class Jobs {
   private priceEl: HTMLElement | null = null;
   private barEl: HTMLElement | null = null;
   private upEl: HTMLElement | null = null;
+  private eachEl: HTMLElement | null = null;
   private nextT = 6;
   private routeDone = false;
   private listed: Offer[] = [];
@@ -101,15 +104,22 @@ export class Jobs {
 
   // ---- offers ----------------------------------------------------------------------------------
 
-  private parcel(to: Address | null, depo: Poi | null, payEach: number, late = false): Parcel {
+  private parcel(to: Address | null, depo: Poi | null, payEach: number, n: number): Parcel {
     const [name, female] = pick(NAMES);
     const r = Math.random();
     const kind: PKind = depo ? 'plain' : r < 0.5 ? 'plain' : r < 0.75 ? 'cod' : 'code';
     const m = Math.random();
     return {
       to, depo, name, female, note: randInt(0, NOTES - 1), kind, cod: randInt(4, 38) * 5_000 + pick([0, 1_000, 2_000, 3_000]),
-      code: String(randInt(1000, 9999)), mood: m < (late ? 0.5 : 0.17) ? 'rude' : m < 0.6 ? 'nice' : 'plain', home: depo ? true : Math.random() < 0.86, pay: payEach, state: 'todo',
+      code: String(randInt(1000, 9999)), mood: m < 0.17 ? 'rude' : m < 0.6 ? 'nice' : 'plain', home: depo ? true : Math.random() < 0.86, n, pay: payEach * n, state: 'todo',
     };
+  }
+
+  /** A few of many, by chance. */
+  private some<T>(list: T[], n: number): T[] {
+    const a = list.slice();
+    for (let i = 0; i < Math.min(n, a.length); i++) { const k = randInt(i, a.length - 1); [a[i], a[k]] = [a[k], a[i]]; }
+    return a.slice(0, n);
   }
 
   private relK(): number {
@@ -119,47 +129,47 @@ export class Jobs {
   private makeExpress(): Offer | null {
     const g = this.g;
     const px = g.car.x, pz = g.car.z;
-    const shops = g.city.poisOf('shop').map((p) => ({ p, d: Math.abs(p.x - px) + Math.abs(p.z - pz) })).filter((s) => s.d > 60).sort((a, b) => a.d - b.d);
+    // near by the streets, not by the ruler: one-way streets make long ways round
+    const shops = g.city.poisOf('shop').map((p) => ({ p, d: Math.hypot(p.x - px, p.z - pz) })).filter((s) => s.d > 60).sort((a, b) => a.d - b.d).slice(0, 6)
+      .map((s) => ({ p: s.p, d: planRoute(g.city, px, pz, g.car.heading, { x: s.p.x, z: s.p.z, front: s.p.front }).total })).sort((a, b) => a.d - b.d);
     if (!shops.length) return null;
-    const from = shops[Math.min(shops.length - 1, Math.floor(Math.random() * Math.min(5, shops.length)))].p;
-    const homes = g.city.addressable().filter((b) => { const d = Math.abs(b.front.cx - from.x) + Math.abs(b.front.cz - from.z); return d > 200 && d < 760; });
+    const from = shops[Math.floor(Math.random() * Math.min(2, shops.length))].p;
+    const homes = this.some(g.city.addressable().filter((b) => { const d = Math.hypot(b.front.cx - from.x, b.front.cz - from.z); return d > 130 && d < 560; }), 12)
+      .map((b) => ({ b, d: driveDistance(g.city, from.x, from.z, { x: b.front.cx, z: b.front.cz, front: b.front }) })).sort((a, b) => a.d - b.d);
     if (!homes.length) return null;
-    const to = pick(homes);
+    const fit = homes.filter((q) => q.d > PAY.expressWay[0] && q.d < PAY.expressWay[1]), to = (fit.length ? pick(fit) : homes[0]).b;
     const toDepo = Math.random() < 0.2;
     const depo = toDepo ? g.city.nearestPoi('depo', to.front.cx, to.front.cz) : null;
     const end = depo ? { x: depo.x, z: depo.z, front: depo.front } : { x: to.front.cx, z: to.front.cz, front: to.front };
     const metres = driveDistance(g.city, from.x, from.z, end);
     const r = Math.random();
     const size: SizeClass = r < 0.7 ? 'S' : r < 0.92 ? 'M' : 'L';
-    const price = round500((PAY.expressBase + (PAY.expressPerKm * metres) / 1000 + SIZE_RANK[size] * 3_000) * this.relK());
+    const n = randInt(...PAY.bundle[size]), each = round500((PAY.expressBase + (PAY.expressPerKm * metres) / 1000) * this.relK());
     const toPickup = driveDistance(g.city, px, pz, { x: from.x, z: from.z, front: from.front });
     // driving at city speed plus the two stops, with some slack
     const allow = Math.round((((metres + toPickup) / 7.5 + 75) * 1.5) / 10) * 10;
     return {
-      type: 'express', from, parcels: [this.parcel(depo ? null : to, depo, price)], price, km: metres / 1000, size,
+      type: 'express', from, parcels: [this.parcel(depo ? null : to, depo, each, n)], price: each * n, km: metres / 1000, size,
       locked: SIZE_RANK[size] > SIZE_RANK[g.spec.size], allow, step: 0, t: 20, stepT: PAY.expressStepSec, code: '',
     };
   }
 
   private makeRoute(): Offer | null {
     const g = this.g;
-    const n = g.spec.size === 'S' ? 4 : g.spec.size === 'M' ? 6 : 8;
+    const n = PAY.routeStops[g.spec.size];
     const hub = g.city.hub;
-    const all = g.city.addressable();
-    const districts = [...new Set(all.map((b) => g.city.districtAt(b.front.cx, b.front.cz)))].filter((d) => d !== hub.district);
-    const d1 = pick(districts);
-    const pool = all.filter((b) => g.city.districtAt(b.front.cx, b.front.cz) === d1);
-    if (pool.length < n) return null;
-    const chosen: Address[] = [];
-    while (chosen.length < n) { const b = pick(pool); if (!chosen.includes(b)) chosen.push(b); }
-    // the order a sensible courier would drive it: always the nearest next
-    const order: Address[] = [];
-    let cx = hub.x, cz = hub.z;
-    while (chosen.length) {
-      chosen.sort((a, b) => Math.abs(a.front.cx - cx) + Math.abs(a.front.cz - cz) - (Math.abs(b.front.cx - cx) + Math.abs(b.front.cz - cz)));
-      const b = chosen.shift()!;
-      order.push(b);
-      cx = b.front.cx; cz = b.front.cz;
+    // one neighbourhood not far from the hub; from door to door always the nearest next
+    const all = g.city.addressable().filter((b) => Math.hypot(b.front.cx - hub.x, b.front.cz - hub.z) < PAY.routeWithin);
+    if (all.length < n) return null;
+    const way = (x: number, z: number, b: Address): number => driveDistance(g.city, x, z, { x: b.front.cx, z: b.front.cz, front: b.front });
+    const starts = this.some(all.filter((b) => Math.hypot(b.front.cx - hub.x, b.front.cz - hub.z) > 220), 8).map((b) => ({ b, d: way(hub.x, hub.z, b) })).sort((a, b) => a.d - b.d);
+    if (!starts.length) return null;
+    const order: Address[] = [starts[Math.floor(Math.random() * Math.min(4, starts.length))].b];
+    while (order.length < n) {
+      const l = order[order.length - 1].front;
+      const near = all.filter((b) => order.every((q) => Math.hypot(q.front.cx - b.front.cx, q.front.cz - b.front.cz) > 45)).sort((a, b) => Math.hypot(a.front.cx - l.cx, a.front.cz - l.cz) - Math.hypot(b.front.cx - l.cx, b.front.cz - l.cz)).slice(0, 7);
+      if (!near.length) return null;
+      order.push(near.map((b) => ({ b, d: way(l.cx, l.cz, b) })).sort((a, b) => a.d - b.d)[0].b);
     }
     const each = round500(PAY.routePerParcel * this.relK());
     let metres = 0;
@@ -168,8 +178,9 @@ export class Jobs {
     const code = String.fromCharCode(65 + randInt(0, 5)) + randInt(10, 99);
     // the drive to the hub and round the addresses, loading, and a walk to every door
     const toHub = driveDistance(g.city, g.car.x, g.car.z, { x: hub.x, z: hub.z, front: hub.front });
+    const parcels = order.map((b) => this.parcel(b, null, each, randInt(PAY.routeBundle[0], PAY.routeBundle[1])));
     return {
-      type: 'route', from: hub, parcels: order.map((b) => this.parcel(b, null, each)), price: each * n, km: metres / 1000, size: g.spec.size,
+      type: 'route', from: hub, parcels, price: parcels.reduce((a, p) => a + p.pay, 0), km: metres / 1000, size: g.spec.size,
       locked: false, allow: Math.round(((metres + toHub) / 6.5 + n * 45 + 80) / 10) * 10, step: 0, t: 30, stepT: 99, code,
     };
   }
@@ -183,7 +194,9 @@ export class Jobs {
     const toName = o.type === 'route' ? t('c.offer.stops', o.parcels.length) + ' · ' + g.city.districtAt(p0.to!.front.cx, p0.to!.front.cz)
       : p0.depo ? tr(p0.depo.name) : g.city.address(p0.to!);
     const away = driveDistance(g.city, g.car.x, g.car.z, { x: o.from.x, z: o.from.z, front: o.from.front });
+    const many = o.parcels.reduce((a, p) => a + p.n, 0);
     this.priceEl = h('b', { class: 'offer-price' }, som(o.price));
+    this.eachEl = h('span', { class: 'offer-each' }, t('c.offer.sum', many, num(Math.round(o.price / many))));
     this.upEl = h('span', { class: 'offer-up' });
     this.barEl = h('i');
     const accept = btn(t('c.offer.accept'), () => this.accept(o), 'btn btn-go btn-lg grow');
@@ -197,7 +210,7 @@ export class Jobs {
         h('span', { class: 'offer-till' }, t('c.offer.till', mmss(o.allow)))),
       h('div', { class: 'offer-way' }, h('i', { class: 'dot a' }), h('span', null, tr(o.from.name)), h('i', { class: 'dot b' }), h('span', null, toName)),
       h('div', { class: 'offer-meta' }, t('c.offer.meta', km(away), km(o.km * 1000))),
-      h('div', { class: 'offer-money' }, this.priceEl, this.upEl),
+      h('div', { class: 'offer-money' }, this.priceEl, this.eachEl, this.upEl),
       o.locked ? h('p', { class: 'offer-locked' }, t('c.offer.locked', o.size)) : null,
       h('div', { class: 'offer-actions' }, btn(t(o.locked ? 'ui.close' : 'c.offer.decline'), () => this.decline(), 'btn'), accept),
     );
@@ -211,6 +224,9 @@ export class Jobs {
     this.offer = null;
     this.g.hud.setBadge(0);
   }
+
+  /** Something happens in the street: no offers now. */
+  hush(): void { if (this.offer) this.closeCard(); this.nextT = Math.max(this.nextT, 5); }
 
   private decline(): void {
     sfx.tap();
@@ -354,6 +370,7 @@ export class Jobs {
     const lines = h('div', { class: 'stop-card' },
       h('div', { class: 'stop-name' }, p.name, h('span', { class: 'chip' }, t(p.kind === 'cod' ? 'c.stop.cod' : p.kind === 'code' ? 'c.stop.code' : 'c.stop.plain'))),
       h('div', { class: 'stop-addr' }, g.city.address(b)),
+      p.n > 1 ? h('div', { class: 'stop-many' }, t('c.stop.many', p.n, p.name)) : null,
       h('div', { class: 'stop-note' }, h('small', null, t('c.stop.note')), h('p', null, t('c.note.' + p.note))),
       p.kind === 'cod' ? h('div', { class: 'stop-cod' }, t('c.stop.collect'), ' ', h('b', null, som(p.cod))) : null,
     );
@@ -396,7 +413,7 @@ export class Jobs {
     g.setMode('scene');
     const mistakes = await loading(g, j.offer.code, j.offer.parcels.length);
     g.addTime(12);
-    if (mistakes > 0) { g.reliability(-1); toast(t('c.load.mistake'), 'bad', 3000); } else toast(t('c.load.done', j.offer.parcels.length), 'good', 3000);
+    if (mistakes > 0) { g.reliability(-1); toast(t('c.load.mistake'), 'bad', 3000); } else toast(t('c.load.done', j.offer.parcels.reduce((a, p) => a + p.n, 0)), 'good', 3000);
     this.flow = false;
     g.setMode('drive');
     j.phase = 'toDrop';
@@ -603,13 +620,13 @@ export class Jobs {
     if (s.sticker) amount = Math.round(amount * (1 + PAY.stickerBonus));
     g.pay(amount, 'jobs');
     if (tip > 0) window.setTimeout(() => { g.pay(tip, 'tips', true); sfx.coin(); toast(t('c.tip', som(tip)), 'money'); }, 900);
-    g.st.delivered++;
-    s.delivered++;
-    if (s.sticker) s.life.sticker++;
-    if (!late) g.st.onTime++;
+    g.st.delivered += p.n;
+    s.delivered += p.n;
+    if (s.sticker) s.life.sticker += p.n;
+    if (!late) g.st.onTime += p.n;
     g.reliability(late ? RELIABILITY.late : RELIABILITY.onTime);
-    g.prog.bump('delivered');
-    if (!late) g.prog.bump('onTime');
+    g.prog.bump('delivered', p.n);
+    if (!late) g.prog.bump('onTime', p.n);
     j.greeted = j.greeted || greeted;
     this.afterStop(j, true);
   }
@@ -652,7 +669,7 @@ export class Jobs {
     this.clearDoor();
     this.removeNpc();
     g.foot.carry(false);
-    this.nextT = 5 + Math.random() * 4;
+    this.nextT = 3 + Math.random() * 3;
     if (j && done) {
       const ok = j.offer.parcels.filter((p) => p.state === 'ok' || p.state === 'depo').length;
       if (j.offer.type === 'route') {
@@ -692,16 +709,17 @@ export class Jobs {
           o.stepT = PAY.expressStepSec;
           if (Math.random() < PAY.expressTakenChance[o.step]) { this.lost(); return; }
           o.step++;
-          const up = round500(randInt(PAY.expressStep[0], PAY.expressStep[1]));
+          const many = o.parcels[0].n, up = round500(randInt(PAY.expressStep[0], PAY.expressStep[1])) * many;
           o.price += up;
           o.parcels[0].pay = o.price;
+          if (this.eachEl) this.eachEl.textContent = t('c.offer.sum', many, num(Math.round(o.price / many)));
           if (this.priceEl) this.priceEl.textContent = som(o.price);
           if (this.upEl) { this.upEl.textContent = t('c.offer.up', num(up)); this.upEl.classList.remove('pop'); void this.upEl.offsetWidth; this.upEl.classList.add('pop'); }
           sfx.raise();
         }
       }
       if (o.t <= 0) { if (o.type === 'express' && !o.locked) this.lost(); else this.decline(); }
-    } else if (!this.job && !g.services.busy() && g.mode === 'drive') {
+    } else if (!this.job && !g.services.busy() && !g.street.busy && g.mode === 'drive') {
       this.nextT -= dt;
       if (this.nextT <= 0) {
         const first = !save().courier.tutorialDone;
@@ -827,7 +845,7 @@ export class Jobs {
       const b = btn(t('c.offer.accept'), () => this.accept(o), 'btn btn-go');
       if (o.locked) b.disabled = true;
       body.appendChild(h('div', { class: 'ph-offer' },
-        h('div', { class: 'offer-head' }, h('span', { class: 'chip ' + (o.type === 'route' ? 'chip-blue' : 'chip-go') }, t(o.type === 'route' ? 'c.offer.route' : 'c.offer.express')), h('span', { class: 'chip' }, t('c.offer.size', o.size)), h('span', { class: 'grow' }), h('b', null, som(o.price))),
+        h('div', { class: 'offer-head' }, h('span', { class: 'chip ' + (o.type === 'route' ? 'chip-blue' : 'chip-go') }, t(o.type === 'route' ? 'c.offer.route' : 'c.offer.express')), h('span', { class: 'chip' }, t('c.offer.size', o.size)), h('span', { class: 'chip' }, t('c.car.parcels', o.parcels.reduce((a, p) => a + p.n, 0))), h('span', { class: 'grow' }), h('b', null, som(o.price))),
         h('div', { class: 'offer-way' }, h('i', { class: 'dot a' }), h('span', null, tr(o.from.name)), h('i', { class: 'dot b' }), h('span', null, toName)),
         h('div', { class: 'row-between' }, h('small', { class: 'muted' }, o.locked ? t('c.offer.locked', o.size) : km(o.km * 1000) + ' · ' + t('c.offer.till', mmss(o.allow))), b)));
     }
@@ -846,7 +864,7 @@ export class Jobs {
       const now = i === j.idx && j.phase !== 'toPickup' && j.phase !== 'walkPickup' && j.phase !== 'carry';
       list.appendChild(h('li', { class: p.state !== 'todo' ? (p.state === 'failed' ? 'fail' : 'done') : now ? 'now' : '' },
         h('b', null, p.depo ? tr(p.depo.name) : g.city.address(p.to!)),
-        h('small', null, p.name + ' · ' + t(p.kind === 'cod' ? 'c.stop.cod' : p.kind === 'code' ? 'c.stop.code' : 'c.stop.plain'))));
+        h('small', null, p.name + ' · ' + t('c.car.parcels', p.n) + ' · ' + t(p.kind === 'cod' ? 'c.stop.cod' : p.kind === 'code' ? 'c.stop.code' : 'c.stop.plain'))));
     });
     body.appendChild(list);
     body.appendChild(btn(t('c.ph.release'), async () => {

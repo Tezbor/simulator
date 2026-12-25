@@ -94,6 +94,8 @@ export class Street {
     this.jayT = first ? 40 : 18;
   }
 
+  /** Somebody talks, sits in the car or is in a hurry: no time for offers. */
+  get busy(): boolean { return this.scene || !!this.rush || !!this.post || this.fare?.phase === 'riding'; }
   /** Nothing else is going on that a scene would get in the way of. */
   private free(): boolean {
     const g = this.g;
@@ -208,6 +210,7 @@ export class Street {
   private begin(lead: string, side = 1): void {
     const g = this.g;
     this.scene = true;
+    this.g.jobs.hush();
     this.side = side; this.lead = lead; this.last = '';
     this.since = g.time;
     this.small.hide();

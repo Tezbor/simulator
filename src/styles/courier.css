@@ -218,6 +218,9 @@ body[data-route='kuryer']:has(.hud-alert:not(.hidden)) .toasts { top: calc(var(-
 .how { margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 9px; color: var(--text-2); font-size: 15px; }
 
 /* ---- mini-games ---- */
+/* the sum of an offer: parcels times the price of one */
+.offer-each { font: 600 13px var(--font, inherit); opacity: 0.72; align-self: center; }
+.stop-many { font-weight: 700; color: var(--go); margin-top: 2px; }
 .tm-frame { position: relative; height: 150px; border-radius: 16px; background: linear-gradient(#d9d2c4, #bdb5a5); overflow: hidden; display: grid; place-items: center; --off: 0px; }
 .tm-parcel { width: 120px; height: 86px; background: #c99a5b; border-radius: 6px; box-shadow: inset 0 -10px 0 rgba(0, 0, 0, 0.12), 0 8px 14px rgba(0, 0, 0, 0.3); display: grid; place-items: center; transform: translateX(var(--off)); }
 .tm-parcel span { background: #fff; color: #ed1f2b; font: 900 italic 15px var(--display); padding: 3px 9px; border-radius: 3px; }

@@ -7,6 +7,8 @@ import { sfx } from '../shared/audio';
 import { ICON, countUp, fargoLogo, langButton, share, soundButton, toast } from '../shared/ui';
 import { links, openLink } from '../shared/links';
 import { CARS, FAMILY_GOAL, PAY, RANKS, REWARDS, SHIFT, rankFor } from './config';
+import { closeMonth } from '../life/life';
+import { openLife, short, showMonth } from '../life/ui';
 import type { Cause, Game } from './game';
 import { FLAME, GOAL_ICON, MEDALS, TARGET, medalIcon, type Goal } from './progress';
 
@@ -80,17 +82,8 @@ export class Garage {
         if (!s.tutorialDone) this.how();
       }, 'btn btn-primary btn-lg btn-block');
     } else {
-      main = btn(t('c.g.buy', som(car.price)), () => {
-        if (s.money < car.price) { sfx.bad(); toast(t('c.g.poor', som(car.price - s.money)), 'bad', 3200); return; }
-        s.money -= car.price;
-        s.cars.push(car.id);
-        s.car = car.id;
-        persist();
-        sfx.fanfare();
-        toast(t('c.g.bought', car.name), 'good', 3200);
-        g.prog.check();
-        this.draw();
-      }, 'btn btn-lg btn-block ' + (s.money >= car.price ? 'btn-go' : 'btn-dark'));
+      // the dealer takes the old car, and the bank helps
+      main = btn(t('c.g.dealer', short(car.price)), () => { sfx.tap(); void this.life('car'); }, 'btn btn-lg btn-block btn-dark');
     }
 
     const sticker = h('button', { type: 'button', class: 'g-sticker' + (s.sticker ? ' on' : ''), onclick: () => { s.sticker = !s.sticker; persist(); sfx.tap(); g.setCar(car.id); this.draw(); } },
@@ -115,7 +108,7 @@ export class Garage {
         h('div', { class: 'g-chips' },
           h('span', { class: 'chip' }, t('c.offer.size', car.size)),
           h('span', { class: 'chip' }, t(FUEL_KEY[car.fuel])),
-          h('span', { class: 'chip' }, t('c.car.parcels', car.size === 'S' ? 4 : car.size === 'M' ? 6 : 8)),
+          h('span', { class: 'chip' }, t('c.car.parcels', Math.round(PAY.routeStops[car.size] * 6.5))),
           h('span', { class: 'chip' }, car.top + ' ' + t('c.kmh'))),
         h('p', { class: 'g-blurb' }, tr(car.blurb)),
         sticker,
@@ -124,9 +117,28 @@ export class Garage {
           h('div', null, h('b', null, num(s.delivered)), h('small', null, t('c.m.delivered'))),
           h('div', null, h('b', null, tr(RANKS[rank].name)), h('small', null, nextRank ? t('c.g.nextRank', nextRank.at - s.delivered) : t('c.g.topRank'))),
           h('div', null, h('b', null, Math.round(s.reliability) + '%'), h('small', null, t('c.g.rel')))),
-        h('div', { class: 'g-links' }, btn(t('c.g.how'), () => this.how(), 'btn btn-ghost'), btn(t('c.cta.courier'), () => openLink(links.courier()), 'btn btn-ghost')),
+        h('div', { class: 'g-links' }, btn(t('life.title'), () => { sfx.tap(); void this.life('home'); }, 'btn btn-ghost'), btn(t('c.g.how'), () => this.how(), 'btn btn-ghost'), btn(t('c.cta.courier'), () => openLink(links.courier()), 'btn btn-ghost')),
       ),
     );
+  }
+
+  /** Homes and cars: what the money is for. */
+  private async life(tab: 'home' | 'car'): Promise<void> {
+    const s = save().courier;
+    await openLife({ life: s.home, purse: s, cars: s, shops: false, go: t('ui.back') }, this.g.el, tab);
+    this.g.prog.check();
+    this.idx = Math.max(0, CARS.findIndex((c) => c.id === s.car));
+    this.draw();
+  }
+
+  /** The shift that is over counts for the whole month: rent, family and bank are paid, and there is time to spend. */
+  private async month(net: number): Promise<void> {
+    const g = this.g, s = save().courier, r = closeMonth(s.home, s, net);
+    persist();
+    await showMonth(r, s.money, g.el);
+    await openLife({ life: s.home, purse: s, cars: s, shops: false }, g.el);
+    g.prog.check();
+    this.open();
   }
 
   /** Today's three goals and the run of days. */
@@ -188,7 +200,7 @@ export class Garage {
     this.el = h('div', { class: 'garage sum' },
       h('div', { class: 'sum-card' },
         h('small', { class: 'sum-kicker' }, t('c.sum.kicker', Math.round((g.clock - SHIFT.startMin) / 60))),
-        h('h2', null, t(net >= 150_000 ? 'c.sum.great' : net >= 40_000 ? 'c.sum.good' : net >= 0 ? 'c.sum.ok' : 'c.sum.bad')),
+        h('h2', null, t(net >= 900_000 ? 'c.sum.great' : net >= 400_000 ? 'c.sum.good' : net >= 0 ? 'c.sum.ok' : 'c.sum.bad')),
         big,
         h('div', { class: 'sum-rows' },
           row(t('c.m.jobs'), som(st.jobs)), row(t('c.m.tips'), som(st.tips)), st.bonus > 0 ? row(t('c.m.bonus'), som(st.bonus)) : null, row(t('c.m.fuel'), minus(st.fuel), 'neg'), row(t('c.m.food'), minus(st.food), 'neg'),
@@ -207,7 +219,7 @@ export class Garage {
         h('div', { class: 'sum-goals' }, h('small', { class: 'sum-kicker' }, t('c.goal.title') + ' · ' + g.prog.doneToday() + ' / 3'), ...g.prog.goals().map(goalRow)),
         h('div', { class: 'sum-cta' }, h('p', null, t('c.cta.text')), btn(t('c.cta.courier'), () => openLink(links.courier()), 'btn btn-primary btn-block')),
         h('div', { class: 'sheet-actions' },
-          btn(t('c.sum.again'), () => this.open(), 'btn btn-go'),
+          btn(t('c.sum.month'), () => { sfx.tap(); void this.month(net); }, 'btn btn-go'),
           btn([svg(ICON.share), t('ui.share')], () => void share(t('c.sum.share', som(net), st.delivered)), 'btn'),
           btn(t('ui.menu'), () => g.exit(), 'btn btn-ghost')),
       ));
