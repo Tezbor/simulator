@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import '../styles/controls.css';
 import '../styles/market.css';
 import { btn, clear, h, pick, randInt, svg } from '../shared/dom';
-import { clock, num, som, t } from '../shared/i18n';
+import { clock, dec, num, som, t } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx, unlockAudio } from '../shared/audio';
 import { ICON, countUp, sheet, soundButton, toast } from '../shared/ui';
@@ -592,7 +592,7 @@ export class Market {
     this.moneyEl.textContent = som(save().depo.market.money);
     this.profitEl.textContent = t('mk.today') + ' ' + (profit < 0 ? '−' : '+') + som(Math.abs(profit));
     this.clockEl.textContent = clock(OPEN + Math.min(1, this.time / DAY_SEC) * HOURS);
-    this.starEl.textContent = '★ ' + starsOf(save().depo.market.service).toFixed(1).replace('.', ',') + ' · ' + t('mk.day', save().depo.market.day);
+    this.starEl.textContent = '★ ' + dec(starsOf(save().depo.market.service)) + ' · ' + t('mk.day', save().depo.market.day);
   }
 
   step(dt: number): void {
@@ -696,7 +696,7 @@ export class Market {
       row(t('mk.end.sales', num(s.crowd + s.served)), som(s.sales)), row(t('mk.end.cost'), '−' + som(s.sales - s.goods), 'sub'),
       row(t('mk.end.goods'), som(s.goods)), row(t('mk.end.fees', num(s.parcels)), som(s.fees)), s.loss ? row(t('mk.end.loss'), '−' + som(s.loss)) : '',
       row(t('mk.end.wages', TRADE.team), '−' + som(wages)), row(t('mk.end.rent'), '−' + som(house)),
-      h('div', { class: 'mk-sum big' }, h('span', null, t('mk.end.profit')), total), h('p', { class: 'mk-q' }, t('mk.end.served', s.served, s.left), ' ★ ' + starsOf(d.service).toFixed(1).replace('.', ',')),
+      h('div', { class: 'mk-sum big' }, h('span', null, t('mk.end.profit')), total), h('p', { class: 'mk-q' }, t('mk.end.served', s.served, s.left), ' ★ ' + dec(starsOf(d.service))),
       h('div', { class: 'mk-opts' }, btn(t('life.toMonth'), () => { sh.close(); if (this.lead) this.lead.dayOver(profit); else void this.month(profit); }, 'btn btn-primary')),
     ], { title: t('mk.end'), host: this.el });
     countUp(total, 0, profit, (n) => (n < 0 ? '−' : '') + som(Math.abs(n)), 1300);

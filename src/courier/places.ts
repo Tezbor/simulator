@@ -1,7 +1,7 @@
 // Where the courier stops for something other than a parcel: fuel (with the methane queue),
 // the mechanic, the teahouse and home.
 import { btn, h, pick, randInt } from '../shared/dom';
-import { dist, num, som, t, tr } from '../shared/i18n';
+import { dec, dist, num, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { toast } from '../shared/ui';
@@ -136,7 +136,7 @@ export class Places {
       sfx.fuel();
       const iv = window.setInterval(() => {
         const k = Math.min(1, (performance.now() - t0) / ms);
-        a.textContent = (units * k).toFixed(1).replace('.', ',');
+        a.textContent = dec(units * k);
         b.textContent = num(cost * k);
         bar.style.width = k * 100 + '%';
         if (Math.random() < 0.2) sfx.fuel();
@@ -236,7 +236,7 @@ export class Places {
       q.fillT += dt;
       const k = Math.min(1, q.fillT / 3);
       g.fuel = q.from + (1 - q.from) * k;
-      g.hud.setAlert(t('c.queue.filling', (q.units * k).toFixed(1).replace('.', ','), num(q.cost * k), q.grade === 'methane' ? t('c.queue.methane') : q.grade === 'ai92' ? 'AI-92' : 'AI-95', q.grade === 'methane' ? 'm³' : 'l'), 'info');
+      g.hud.setAlert(t('c.queue.filling', dec(q.units * k), num(q.cost * k), q.grade === 'methane' ? t('c.queue.methane') : q.grade === 'ai92' ? 'AI-92' : 'AI-95', q.grade === 'methane' ? 'm³' : 'l'), 'info');
       if (Math.random() < dt * 3) sfx.fuel();
       g.refreshHud();
       if (k >= 1) {
