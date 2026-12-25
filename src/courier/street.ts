@@ -7,7 +7,7 @@ import { sfx } from '../shared/audio';
 import { save } from '../shared/store';
 import { toast } from '../shared/ui';
 import { SERVICE, buildCar, type CarMesh } from '../engine/cars';
-import { COURIER_FARGO_LOOK, COURIER_LOOK, POLICE_LOOK, holdIn, type Person, type PersonLook } from '../engine/people';
+import { POLICE_LOOK, holdIn, type Person, type PersonLook } from '../engine/people';
 import { insideSolid, type Solid } from '../engine/solid';
 import { Actor, Shots } from '../life/actors';
 import { LOOKS } from '../life/cast';
@@ -246,7 +246,7 @@ export class Street {
     }).catch((e) => { if (!(e instanceof Cut)) throw e; });
   }
 
-  private get look(): PersonLook { return save().courier.sticker ? COURIER_FARGO_LOOK : COURIER_LOOK; }
+  private get look(): PersonLook { return this.g.me; }
 
   /** The driver gets out on the kerb side and stands there, turned to the front of the car. */
   private stepOut(): Actor {

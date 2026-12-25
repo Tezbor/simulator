@@ -63,6 +63,7 @@ export function slotPos(shelf: number, slot: number): { x: number; y: number; z:
 
 export interface ShopScene {
   scene: THREE.Scene;
+  renderer: THREE.WebGLRenderer;
   camera: THREE.PerspectiveCamera;
   parcelMesh(out: boolean): THREE.Mesh;
   addParcels(m: THREE.Mesh[]): void;
@@ -324,6 +325,7 @@ export function buildShop(host: HTMLElement): ShopScene {
   const cam = new THREE.Vector3(3, 6, 15), look = new THREE.Vector3(3, 1, 4);
   let first = true;
   return {
+    renderer,
     scene, camera,
     parcelMesh: (out) => { const m = new THREE.Mesh(pGeo, pMat[out ? 1 : 0]); m.castShadow = true; m.visible = false; return m; },
     addParcels: (l) => l.forEach((m) => scene.add(m)),

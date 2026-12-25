@@ -312,6 +312,7 @@ addTable({
   'c.home.goal': ['Bugungi maqsad: {0}', 'Цель на сегодня: {0}', 'Today’s goal: {0}'],
   'c.home.poor': ['Hamyonda buncha pul yo‘q', 'В кошельке нет столько', 'Not that much in the wallet'],
   'c.home.sent': ['Oilaga {0} berdingiz. Barakalla!', 'Вы отдали семье {0}. Молодец!', 'You gave the family {0}. Well done!'],
+  'c.home.in': ['Uyga kirish', 'Зайти домой', 'Go inside'],
   'c.home.rest': ['Dam olish (30 daqiqa)', 'Отдохнуть (30 минут)', 'Rest (30 minutes)'],
   'c.home.rested': ['Dam oldingiz', 'Вы отдохнули', 'You had a rest'],
   'c.home.end': ['Smenani tugatish', 'Закончить смену', 'End the shift'],

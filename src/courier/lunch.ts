@@ -5,7 +5,7 @@ import { som, t } from '../shared/i18n';
 import { sfx } from '../shared/audio';
 import { save } from '../shared/store';
 import { toast } from '../shared/ui';
-import { COURIER_FARGO_LOOK, COURIER_LOOK, holdIn, randomLook } from '../engine/people';
+import { holdIn, randomLook } from '../engine/people';
 import type { Actor } from '../life/actors';
 import { LOOKS } from '../life/cast';
 import { held } from '../life/held';
@@ -44,7 +44,7 @@ export async function lunch(g: Game): Promise<void> {
   const t0 = g.time;
   g.curtain(1.5);
   await g.wait(0.6);
-  const s = g.openStage('choyxona'), { cook, crowd } = fill(s), look = save().courier.sticker ? COURIER_FARGO_LOOK : COURIER_LOOK;
+  const s = g.openStage('choyxona'), { cook, crowd } = fill(s), look = g.me;
   let noise = 0;
   s.kit.moving.push((_t, dt) => { noise -= dt; if (noise <= 0) { noise = 1.1 + Math.random() * 1.6; if (Math.random() < 0.7) sfx.plates(); else sfx.sizzle(1.6); } });
   const me = s.add('me', look, 1.9, 3.1, PI);

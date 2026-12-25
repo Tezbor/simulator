@@ -25,7 +25,7 @@ addTable({
   'life.home.room': ['Umumiy xona', 'Общая комната', 'Shared room'],
   'life.home.room.d': ['Besh kishi, bitta xona, o‘nta paypoq', 'Пятеро, одна комната, десять носков', 'Five people, one room, ten socks'],
   'life.home.studio': ['Studiya', 'Студия', 'Studio'],
-  'life.home.studio.d': ['Oshxona ham, yotoq ham bitta xonada, lekin yolg‘iz', 'Кухня и спальня в одной комнате, зато один', 'Kitchen and bed in one room, but all yours'],
+  'life.home.studio.d': ['Oshxona ham, yotoq ham bitta xonada, lekin yolg‘iz', 'Кухня и спальня в одной комнате, зато без соседей', 'Kitchen and bed in one room, but all yours'],
   'life.home.one': ['1 yotoqxonali kvartira', 'Квартира с одной спальней', 'One-bedroom flat'],
   'life.home.one.d': ['Alohida yotoqxona. Mehmon chaqirsa bo‘ladi', 'Отдельная спальня. Можно звать гостей', 'A bedroom of its own. Guests are welcome'],
   'life.home.flat': ['O‘z kvartirangiz', 'Своя квартира', 'A flat of your own'],
@@ -56,5 +56,5 @@ addTable({
   'life.shopNew': ['{0}: do‘kon ochildi!', '{0}: магазин открыт!', '{0}: the shop is open!'],
   'life.mln': ['{0} mln', '{0} млн', '{0}M'],
   'life.mlrd': ['{0} mlrd', '{0} млрд', '{0}B'],
-  'life.lookHome': ['Uyni ko‘rish', 'Посмотреть дом', 'See the place'],
+  'life.lookHome': ['Ichini ko‘rish', 'Зайти внутрь', 'Look inside'],
 });

@@ -125,7 +125,7 @@ export class Garage {
   /** Homes and cars: what the money is for. */
   private async life(tab: 'home' | 'car'): Promise<void> {
     const s = save().courier;
-    await openLife({ life: s.home, purse: s, cars: s, shops: false, go: t('ui.back') }, this.g.el, tab);
+    await openLife({ life: s.home, purse: s, cars: s, shops: false, look: (id) => this.g.visit(id), go: t('ui.back') }, this.g.el, tab);
     this.g.prog.check();
     this.idx = Math.max(0, CARS.findIndex((c) => c.id === s.car));
     this.draw();
@@ -136,7 +136,7 @@ export class Garage {
     const g = this.g, s = save().courier, r = closeMonth(s.home, s, net);
     persist();
     await showMonth(r, s.money, g.el);
-    await openLife({ life: s.home, purse: s, cars: s, shops: false }, g.el);
+    await openLife({ life: s.home, purse: s, cars: s, shops: false, look: (id) => g.visit(id) }, g.el);
     g.prog.check();
     this.open();
   }

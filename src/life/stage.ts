@@ -64,7 +64,7 @@ export class Stage implements Place {
   private eye = new THREE.Vector3();
   private set = false;
   private last = '';
-  private hots: { o: Hot; el: HTMLButtonElement }[] = [];
+  private hots: { o: Hot; el: HTMLButtonElement; wide?: number }[] = [];
   private ui = h('div', { class: 'stage-ui' });
   private wall: Push = { nx: 0, nz: 0, pen: 0 };
   private fov = 46;
@@ -190,7 +190,7 @@ export class Stage implements Place {
   /** The whole room; on a tall screen it is wider than the picture, which then goes with the player. */
   private overview(dt: number): void {
     const [x, y, z, tx, ty, tz] = this.layout.cam, tall = this.camera.aspect < 0.95, m = this.me;
-    const dx = tall && m ? Math.max(-3, Math.min(3, m.x - tx)) * 0.8 : 0, back = tall ? 1.16 : 1;
+    const dx = tall && m ? Math.max(-3, Math.min(3, m.x - tx)) * 0.8 : 0, back = tall ? 1.06 : 1;
     _a.set(tx + (x - tx) * back + dx, y * (tall ? 1.12 : 1), tz + (z - tz) * back); _b.set(tx + dx, ty - (tall ? 0.22 : 0), tz);
     if (!this.set) { this.eye.copy(_a); this.look.copy(_b); this.set = true; }
     const k = 1 - Math.exp(-dt * 3);
@@ -205,10 +205,14 @@ export class Stage implements Place {
     this.ui.hidden = !on;
     if (!on) return;
     this.camera.updateMatrixWorld();
-    for (const q of this.hots) {
-      _a.set(q.o.x, q.o.y ?? 1.5, q.o.z).project(this.camera);
-      const px = Math.max(70, Math.min(w - 70, (_a.x * 0.5 + 0.5) * w)), py = Math.max(96, Math.min(hh - 90, (-_a.y * 0.5 + 0.5) * hh));
-      q.el.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(-50%, -100%)`;
+    // from the top down, and none on top of another
+    const put: { x: number; y: number; w: number }[] = [];
+    const at = this.hots.map((q) => { _a.set(q.o.x, q.o.y ?? 1.5, q.o.z).project(this.camera); return { q, x: (_a.x * 0.5 + 0.5) * w, y: (-_a.y * 0.5 + 0.5) * hh, w: (q.wide ||= q.el.offsetWidth) / 2 + 6 }; }).sort((a, b) => a.y - b.y);
+    for (const a of at) {
+      a.x = Math.max(a.w, Math.min(w - a.w, a.x)); a.y = Math.max(118, Math.min(hh - 60, a.y));
+      for (let again = true; again;) { again = false; for (const p of put) if (Math.abs(p.x - a.x) < p.w + a.w && Math.abs(p.y - a.y) < 52) { a.y = p.y + 52.5; again = true; } }
+      put.push(a);
+      a.q.el.style.transform = `translate(${a.x.toFixed(1)}px, ${a.y.toFixed(1)}px) translate(-50%, -100%)`;
     }
   }
 
@@ -216,7 +220,7 @@ export class Stage implements Place {
     const c = this.o.renderer.domElement, a = c.width / Math.max(1, c.height);
     if (Math.abs(a - this.camera.aspect) < 1e-3 && this.set) return;
     this.camera.aspect = a;
-    this.fov = a < 0.95 ? Math.min(74, 46 + (0.95 - a) * 46) : 46;
+    this.fov = a < 0.95 ? Math.min(66, 46 + (0.95 - a) * 32) : 46;
     this.camera.fov = this.fov / this.zoomK;
     this.camera.updateProjectionMatrix();
   }

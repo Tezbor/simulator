@@ -447,3 +447,6 @@ body[data-route='kuryer']:has(.hud-alert:not(.hidden)) .toasts { top: calc(var(-
 .hojat-end { flex: none; text-align: right; display: flex; flex-direction: column; gap: 2px; }
 .hojat-end b { font-size: 16px; color: #1f6fb0; }
 .hojat-foot { font-size: 13px; color: #5c6670; text-align: center; margin: 6px 0 2px; }
+
+/* a room is shown: the garage waits behind it */
+.courier[data-mode="stage"] .garage { display: none; }

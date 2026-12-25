@@ -5,7 +5,7 @@ import { t } from '../shared/i18n';
 import { save } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { toast } from '../shared/ui';
-import { COURIER_FARGO_LOOK, COURIER_LOOK, animatePerson, buildPerson, type Person, type Pose } from '../engine/people';
+import { animatePerson, buildPerson, type Person, type PersonLook, type Pose } from '../engine/people';
 import { insideSolid, pushOut, type Push, type Solid } from '../engine/solid';
 import { CURB_H } from './citymesh';
 import type { Game } from './game';
@@ -19,7 +19,7 @@ export class Foot {
   y = 0;
   heading = 0;
   private person: Person | null = null;
-  private fargo = false;
+  private look: PersonLook | null = null;
   private carrying = false;
   private forced: Pose | null = null;
   private yaw = 0;
@@ -39,11 +39,11 @@ export class Foot {
     const g = this.g;
     if (this.active) return;
     const c = g.car;
-    const fargo = save().courier.sticker;
-    if (!this.person || fargo !== this.fargo) {
+    const look = g.me;
+    if (!this.person || look !== this.look) {
       if (this.person) g.world.scene.remove(this.person.group);
-      this.person = buildPerson(fargo ? COURIER_FARGO_LOOK : COURIER_LOOK);
-      this.fargo = fargo;
+      this.person = buildPerson(look);
+      this.look = look;
     }
     c.v = 0;
     const rx = -c.fz, rz = c.fx; // the car's right

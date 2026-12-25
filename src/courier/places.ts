@@ -6,7 +6,7 @@ import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { toast } from '../shared/ui';
 import { TRAFFIC_COLORS, buildCar, type CarMesh } from '../engine/cars';
-import { COURIER_FARGO_LOOK, COURIER_LOOK, buildPerson, type Person } from '../engine/people';
+import { buildPerson, type Person } from '../engine/people';
 import type { Poi, Station } from './city';
 import { FAMILY_GOAL, FUEL, LOW_FUEL, PRICES, QUEUE, RESCUE, SHIFT, type Grade } from './config';
 import type { Game } from './game';
@@ -291,7 +291,7 @@ export class Places {
     if (q.grade === 'methane') await g.choose(t('c.queue.rule.title'), t('c.queue.rule.text'), [{ label: t('c.queue.rule.ok'), cls: 'btn btn-go' }]);
     if (!this.q) return;
     sfx.door();
-    const me = buildPerson(save().courier.sticker ? COURIER_FARGO_LOOK : COURIER_LOOK);
+    const me = buildPerson(g.me);
     const fr = q.st.front;
     me.group.position.set(g.car.x - fr.ix * 2.4 - fr.dx * 1.5, 0, g.car.z - fr.iz * 2.4 - fr.dz * 1.5);
     me.group.rotation.y = Math.atan2(fr.ix, fr.iz);
@@ -392,6 +392,7 @@ export class Places {
       h('small', { class: 'muted' }, t('c.home.goal', som(FAMILY_GOAL))),
       h('div', { class: 'pick-row' }, send(50_000), send(100_000), send(200_000)),
       h('div', { class: 'sheet-actions' },
+        btn(t('c.home.in'), () => { sh.close(); void g.visit(s.home.home).then(() => { g.addTime(20); g.rest(24); }); }, 'btn'),
         btn(t('c.home.rest'), () => { g.addTime(30); g.rest(28); toast(t('c.home.rested'), 'good'); sh.close(); }, 'btn'),
         btn(t('c.home.end'), () => { sh.close(); window.setTimeout(() => g.endShift(), 200); }, 'btn btn-primary')),
     ], { title: t('c.home.title'), dismissable: true, onClose: done });

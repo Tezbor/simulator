@@ -25,8 +25,11 @@ import { Traffic, type AiCar, type Obstacle } from './traffic';
 import { Peds, type Ped } from './peds';
 import { Services } from './services';
 import type { Place } from '../life/actors';
+import type { HomeId } from '../life/data';
 import { ROOMS, type SetId } from '../life/rooms';
 import { Stage } from '../life/stage';
+import { SET_OF, visit } from '../life/visit';
+import { COURIER_FARGO_LOOK, COURIER_LOOK, type PersonLook } from '../engine/people';
 import { Street } from './street';
 import { Jobs } from './jobs';
 import { Places } from './places';
@@ -775,6 +778,23 @@ export class Game {
     this.setMode('stage');
     this.hud.show('scene');
     return this.stage;
+  }
+  /** What the player looks like: in the shirt with the logo or not. */
+  get me(): PersonLook { return this.dress ?? (save().courier.sticker ? COURIER_FARGO_LOOK : COURIER_LOOK); }
+  /** other clothes, for the story */
+  dress: PersonLook | null = null;
+
+  /** A home from inside; ends where it began. */
+  async visit(id: HomeId): Promise<void> {
+    const back = this.mode, hud = this.hud.shown, menu = back === 'menu';
+    // the garage's page lies over the city, so there is nothing to fade
+    if (!menu) { this.curtain(1.1); await this.wait(0.45); }
+    const s = this.openStage(SET_OF[id]);
+    await visit(s, id, this.me);
+    if (!menu) { this.curtain(1.1); await s.wait(0.45); }
+    if (s.gone) return;
+    this.closeStage(back);
+    this.hud.show(hud);
   }
   closeStage(to: Mode = 'drive'): void {
     if (!this.stage) return;

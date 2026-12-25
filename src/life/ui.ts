@@ -10,6 +10,9 @@ import { BORDER, CAR_LADDER, HOMES, REGIONS, carPrice, carWorth, homeOf, homeRan
 import { buyCar, buyHome, carDeposit, carPayment, homeDeposit, homePayment, nextHome, openShop, outgoings, rentHome, shopsProfit, type LifeSave, type MonthReport, type Purse, type Wheels } from './life';
 import { carPicture } from './thumbs';
 
+/** Pictures of the homes, taken in our own rooms. */
+const PICS = Object.fromEntries(Object.entries(import.meta.glob<string>('./homes/*.webp', { eager: true, import: 'default', query: '?url' })).map(([k, v]) => [k.slice(8, -5), v]));
+
 export interface LifeCtx {
   life: LifeSave;
   purse: Purse;
@@ -17,7 +20,7 @@ export interface LifeCtx {
   /** the owner of Depo+ shops can open more of them */
   shops: boolean;
   /** shows the home as a place to walk in, when the game can */
-  look?: (id: HomeId) => void;
+  look?: (id: HomeId) => Promise<void>;
   /** what the button at the bottom says; "Off to work" if left out */
   go?: string;
 }
@@ -74,12 +77,13 @@ export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'sh
     };
     const homes = (): HTMLElement[] => HOMES.map((x) => {
       const here = c.life.home === x.id, own = c.life.own.includes(x.id), debt = c.life.homeLoan.left > 0;
-      const acts: (HTMLElement | string)[] = here ? [h('span', { class: 'life-here' }, t('life.here')), c.look ? btn(t('life.lookHome'), () => { sfx.tap(); close(); c.look!(x.id); }, 'btn') : '']
+      const see = c.look ? h('button', { type: 'button', class: 'life-see', onclick: async () => { sfx.tap(); el.hidden = true; await c.look!(x.id); el.hidden = false; } }, t('life.lookHome')) : '';
+      const acts: (HTMLElement | string)[] = here ? [h('span', { class: 'life-here' }, t('life.here'))]
         : own ? [btn(t('life.moveIn'), () => { c.life.home = x.id; pay(true, t('life.moved')); }, 'btn btn-go')]
           : x.rent ? [buyBtn(t('life.rent', short(x.rent)), x.rent, () => pay(rentHome(c.life, c.purse, x.id), t('life.moved')))]
             : [debt ? h('p', { class: 'life-note' }, t('life.oneLoan', short(c.life.homeLoan.left))) : buyBtn(t('life.mortgage', short(homeDeposit(x.id)), short(homePayment(x.id))), homeDeposit(x.id), () => pay(buyHome(c.life, c.purse, x.id, true), t('life.moved'))),
               can(x.price) ? buyBtn(t('life.cash', short(x.price)), x.price, () => pay(buyHome(c.life, c.purse, x.id, false), t('life.moved')), '') : ''];
-      return h('article', { class: 'life-item' + (here ? ' on' : '') }, h('div', { class: 'life-pic home-' + x.id }, h('span', null, x.sign)),
+      return h('article', { class: 'life-item' + (here ? ' on' : '') }, h('div', { class: 'life-pic home-' + x.id }, PICS[x.id] ? h('img', { src: PICS[x.id], alt: '', class: 'life-home', loading: 'lazy' }) : h('span', null, x.sign), see),
         h('div', { class: 'life-info' }, h('h3', null, t('life.home.' + x.id)), h('p', null, t('life.home.' + x.id + '.d')), h('div', { class: 'life-price' }, x.rent ? t('life.perMonth', som(x.rent)) : som(x.price)), ...acts));
     });
     const cars = (): HTMLElement[] => {

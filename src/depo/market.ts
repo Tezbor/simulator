@@ -13,7 +13,11 @@ import { pickQuality } from '../engine/world';
 import { COURIER_FARGO_LOOK, animatePerson, buildPerson, lookTo, randomLook, speak, type Person, type PersonLook } from '../engine/people';
 import { preload } from '../engine/preload';
 import { closeMonth } from '../life/life';
+import type { HomeId } from '../life/data';
+import { ROOMS } from '../life/rooms';
+import { Stage } from '../life/stage';
 import { openLife, showMonth } from '../life/ui';
+import { SET_OF, visit } from '../life/visit';
 import { DEPTH, FEES3D, GOODS, ON_RACK, RACK_WEIGHT, SERVICE, TRADE, goodName, starsOf } from './marketData';
 import { SHELVES, STANDS, blocked, buildShop, slotPos, wayBetween, type Pt, type ShopScene } from './marketScene';
 import { customerSays, ownerSays, type OwnerLine, type ShopLine, type Voice } from './marketVoice';
@@ -84,6 +88,8 @@ export class Market {
   st = { sales: 0, goods: 0, fees: 0, parcels: 0, loss: 0, served: 0, left: 0, crowd: 0 };
   helper: Person;
   sheetOpen = false;
+  /** a home that is looked at in place of the shop */
+  private room: Stage | null = null;
   private actions: Action[] = [];
   private bubbles: Bubble[] = [];
   private input: Input;
@@ -586,6 +592,7 @@ export class Market {
 
   step(dt: number): void {
     this.input.update(dt);
+    if (this.room) { this.room.update(dt); return; }
     if (this.over) return;
     const still = this.sheetOpen;
     const m = this.input.move;
@@ -653,6 +660,7 @@ export class Market {
   }
 
   render(): void {
+    if (this.room) { this.room.render(); return; }
     this.shop.view(this.pos);
     const w = this.host.clientWidth, hh = this.host.clientHeight, v = new THREE.Vector3();
     this.bubbles = this.bubbles.filter((b) => {
@@ -695,11 +703,24 @@ export class Market {
     const r = closeMonth(l, purse, profit);
     persist();
     await showMonth(r, purse.money, this.el);
-    await openLife({ life: l, purse, shops: true, cars: l }, this.el);
+    await openLife({ life: l, purse, shops: true, cars: l, look: (id) => this.visit(id) }, this.el);
     this.nav.market();
   }
 
+  /** The owner at home. */
+  private async visit(id: HomeId): Promise<void> {
+    const s = (this.room = new Stage({ renderer: this.shop.renderer, few: this.few, el: this.el, input: this.input }, ROOMS[SET_OF[id]]));
+    this.el.dataset.room = '1';
+    this.input.setMode('foot');
+    await visit(s, id, OWNER_LOOK);
+    this.input.setMode('none');
+    delete this.el.dataset.room;
+    s.close();
+    this.room = null;
+  }
+
   dispose(): void {
+    this.room?.close();
     cancelAnimationFrame(this.raf);
     this.timers.forEach((x) => clearTimeout(x));
     this.input.dispose();

@@ -377,6 +377,7 @@ export class Hud {
     return false;
   }
 
+  get shown(): 'play' | 'menu' | 'scene' { return (this.el.dataset.mode as 'play') ?? 'play'; }
   show(mode: 'play' | 'menu' | 'scene'): void {
     this.el.dataset.mode = mode;
   }
