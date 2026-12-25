@@ -19,7 +19,7 @@
 .talk.low .talk-text { font-size: 16px; }
 
 /* in the hand: what is heard is not written as well, unless somebody wants it (shared/tidy.ts) */
-.talk.unsaid .talk-box, .talk.low .talk-words { display: none; }
+.talk.unsaid .talk-box, .talk.bare .talk-box, .talk.low .talk-words { display: none; }
 .talk.unsaid:not(.low) { min-height: 46%; justify-content: flex-end; }
 .talk-words { order: -1; align-self: flex-end; min-height: 36px; padding: 0 13px; border-radius: 18px; background: rgba(18, 16, 14, 0.55); color: rgba(255, 255, 255, 0.92); font-size: 12.5px; font-weight: 650; }
 .talk-words[hidden] { display: none; }

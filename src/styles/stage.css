@@ -8,3 +8,7 @@
 .hot::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; margin-left: -5px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
 .hot.main { background: #e52a2f; }
 .hot:active { transform-origin: 50% 100%; filter: brightness(1.25); }
+/* in a big hall: something farther away is only a dot, but still as big as a thumb */
+.hot.far { width: 22px; min-height: 22px; height: 22px; padding: 0; border-radius: 50%; font-size: 0; background: rgba(255, 213, 74, 0.94); border: 3px solid rgba(20, 20, 22, 0.78); }
+.hot.far::after { display: none; }
+.hot.far::before { content: ''; position: absolute; inset: -14px; }

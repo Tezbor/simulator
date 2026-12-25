@@ -1,16 +1,17 @@
 // The moves of the emote wheel: what there is, what it is called, and what opens it. How they look is in engine/moves.ts,
 // what is said in talk/lines.ts, and the songs in shared/song.ts.
 import { addTable, num, t } from './i18n';
+import type { SongId } from './song';
 import { save, type CourierSave } from './store';
 
 export type EmoteKind = 'dance' | 'say' | 'sing' | 'move';
 export type Need = 'delivered' | 'kind' | 'weddings' | 'shifts' | 'sights' | 'drift' | 'caught';
-export interface Emote { id: string; kind: EmoteKind; sign: string; name: readonly [string, string, string]; need?: readonly [Need, number] }
+export interface Emote { id: string; kind: EmoteKind; sign: string; name: readonly [string, string, string]; need?: readonly [Need, number]; /** what is sung, for a song */ song?: SongId }
 
 export const EMOTES: readonly Emote[] = [
   { id: 'salom', kind: 'say', sign: '🙏', name: ['Salom', 'Привет', 'Hello'] },
   { id: 'davra', kind: 'dance', sign: '🕺', name: ['Davra', 'Давра', 'The circle'] },
-  { id: 'qoshiq', kind: 'sing', sign: '🎤', name: ['Eshigingda', 'У твоей двери', 'At your door'] },
+  { id: 'qoshiq', kind: 'sing', sign: '🎤', name: ['Eshigingda', 'У твоей двери', 'At your door'], song: 'eshik' },
   { id: 'qarsak', kind: 'move', sign: '👏', name: ['Qarsak', 'Хлопки', 'Clap'] },
   { id: 'zor', kind: 'say', sign: '👍', name: ['Zo‘r!', 'Класс!', 'Great!'] },
   { id: 'yelka', kind: 'dance', sign: '💃', name: ['Yelka', 'Плечи', 'Shoulders'] },
@@ -23,7 +24,7 @@ export const EMOTES: readonly Emote[] = [
   { id: 'polka', kind: 'dance', sign: '🥁', name: ['Vodiy polkasi', 'Полька', 'Valley polka'], need: ['delivered', 80] },
   { id: 'xafa', kind: 'say', sign: '🤝', name: ['Xafa bo‘lmang', 'Не обижайтесь', 'No hard feelings'], need: ['kind', 10] },
   { id: 'robot', kind: 'dance', sign: '🤖', name: ['Robot kuryer', 'Робот-курьер', 'Robot courier'], need: ['caught', 3] },
-  { id: 'yor', kind: 'sing', sign: '🎶', name: ['Yo‘l bo‘lsin', 'Счастливого пути', 'Safe roads'], need: ['shifts', 3] },
+  { id: 'yor', kind: 'sing', sign: '🎶', name: ['Yo‘l bo‘lsin', 'Счастливого пути', 'Safe roads'], need: ['shifts', 3], song: 'yol' },
 ];
 
 addTable({

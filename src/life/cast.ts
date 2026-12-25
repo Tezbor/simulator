@@ -30,7 +30,7 @@ export const LOOKS: Record<string, PersonLook> = {
   ypx: { ...POLICE_LOOK, real: { years: 38, wear: 'ypxs', gear: ['ypxcap'] } },
   usta: { shirt: 0x2c4a7c, pants: 0x2a3140, skin: SKIN[2], hair: 0x3a3430, outfit: 'shirt', beard: 'moustache', real: { years: 51, face: 13, wear: 'shirt', cut: 'crop', gear: ['cap'], smile: 1.35 } },
   // where money goes
-  egasi: { shirt: 0x7a5a8c, pants: 0x3a3340, skin: SKIN[0], hair: 0x4a2f1c, female: true, outfit: 'dress', build: 'heavy', real: { years: 54, face: 15, wear: 'dress', cut: 'bun' } },
+  egasi: { shirt: 0x7a5a8c, pants: 0x3a3340, skin: SKIN[0], hair: 0x4a2f1c, female: true, outfit: 'dress', build: 'heavy', real: { years: 54, face: 15, wear: 'dress', cut: 'wavy' } },
   bank: { shirt: 0x1f6b5d, pants: 0x20242c, skin: SKIN[3], hair: 0x241a14, female: true, outfit: 'suit', real: { years: 29, face: 7, wear: 'suit', cut: 'bob', smile: 1.2 } },
   talaba: { shirt: 0x7fa3c4, pants: 0x3d434d, skin: SKIN[2], hair: 0x17120f, outfit: 'tshirt', build: 'slim', real: { years: 20, face: 13, wear: 'polo', cut: 'crop' } },
   // a wedding in the morning: the host, the neighbour at the table, the boy who parks cars and carries dishes
@@ -45,11 +45,18 @@ export const LOOKS: Record<string, PersonLook> = {
   pf2: { shirt: 0xb23a48, pants: 0x8a2f5c, skin: SKIN[0], hair: 0x2b1d12, female: true, outfit: 'atlas', real: { years: 41, face: 10, wear: 'atlas', cut: 'scarf' } },
   ota: { shirt: 0xe9e6dc, pants: 0x3a3f4a, skin: SKIN[2], hair: 0xd8d8d4, outfit: 'chopon', age: 'elder', beard: 'full', beardColor: 0xe2e2de, hat: 'doppi', real: { years: 74, face: 16, wear: 'chapan', gear: ['doppi'], cut: 'short', beardLong: 1.2 } },
   aka: { shirt: 0xf2f2ee, pants: 0x1f2a44, skin: SKIN[1], hair: 0x1c1512, outfit: 'suit', build: 'heavy', beard: 'moustache', real: { years: 46, face: 19, wear: 'suit', cut: 'side' } },
-  qiz: { shirt: 0xf2e2b0, pants: 0x2c3a52, skin: SKIN[3], hair: 0x1c1512, female: true, real: { years: 20, face: 2, wear: 'blouse', cut: 'ponytail', gear: ['glasses'] } },
+  qiz: { shirt: 0xf2e2b0, pants: 0x2c3a52, skin: SKIN[3], hair: 0x1c1512, female: true, real: { years: 20, face: 2, wear: 'blouse', cut: 'long', gear: ['glasses'] } },
   xola: { shirt: 0xb23a48, pants: 0x8a2f5c, skin: SKIN[0], hair: 0x2b1d12, female: true, outfit: 'atlas', build: 'heavy', hat: 'scarf', real: { years: 58, face: 21, wear: 'atlas', cut: 'scarf' } },
-  // three who are famous in this game only
-  shaxmat: { shirt: 0x5a2430, pants: 0x26282e, skin: SKIN[3], hair: 0x4a2f1c, outfit: 'suit', build: 'slim', real: { years: 26, face: 14, wear: 'suit', cut: 'wavy', gear: ['glasses'], smile: 0.6 } },
-  futbol: { shirt: 0x2f9e5a, pants: 0x16181c, skin: SKIN[2], hair: 0x17120f, outfit: 'tshirt', height: 1.95, beard: 'full', beardColor: 0x17120f, real: { years: 32, face: 13, wear: 'polo', cut: 'receding', muscles: 0.45, smile: 1.1 } },
+  // the evening of a wedding
+  kelin: { shirt: 0xfffdf8, pants: 0xfffdf8, skin: SKIN[3], hair: 0x241a14, female: true, outfit: 'dress', build: 'slim', real: { years: 23, face: 7, wear: 'dress', cut: 'bun', smile: 1.15 } },
+  kuyov: { shirt: 0x17181d, pants: 0x17181d, skin: SKIN[1], hair: 0x17120f, outfit: 'suit', build: 'slim', real: { years: 26, face: 3, wear: 'suit', cut: 'side', smile: 1.2 } },
+  hofiz: { shirt: 0x4a1f5e, pants: 0x1b1c1f, skin: SKIN[2], hair: 0x17120f, outfit: 'suit', beard: 'short', real: { years: 35, face: 16, wear: 'suit', cut: 'wavy', smile: 1.35 } },
+  // six who are famous in this game only (courier/stars.ts)
+  shaxmat: { shirt: 0x5a2430, pants: 0x26282e, skin: SKIN[3], hair: 0x3a332c, outfit: 'suit', build: 'slim', beard: 'moustache', beardColor: 0x3a332c, real: { years: 44, face: 14, wear: 'suit', cut: 'receding', gear: ['glasses'], smile: 0.6 } },
+  polvon: { shirt: 0x8f3c5a, pants: 0x2b2d33, skin: SKIN[2], hair: 0x5a544c, outfit: 'shirt', build: 'heavy', height: 1.88, beard: 'short', beardColor: 0x8a857c, real: { years: 52, face: 17, wear: 'shirt', cut: 'bald', muscles: 1, smile: 1.25 } },
+  xonanda: { shirt: 0x5a2f8a, pants: 0x5a2f8a, skin: SKIN[0], hair: 0xb9b6b0, female: true, outfit: 'dress', real: { years: 58, face: 15, wear: 'dress', cut: 'bob', gear: ['glasses'], smile: 1.3 } },
+  sabohat: { shirt: 0xc8553a, pants: 0x3a3340, skin: SKIN[1], hair: 0x2b1d12, female: true, outfit: 'dress', build: 'heavy', height: 1.76, real: { years: 38, face: 10, wear: 'blouse', cut: 'braids', muscles: 0.7, smile: 1.35 } },
+  futbol: { shirt: 0x2f9e5a, pants: 0x16181c, skin: SKIN[2], hair: 0x17120f, outfit: 'tshirt', height: 1.95, beard: 'full', beardColor: 0x17120f, real: { years: 36, face: 13, wear: 'polo', cut: 'receding', muscles: 0.45, smile: 1.1 } },
   bloger: { shirt: 0xf3c23a, pants: 0x3a5f8a, skin: SKIN[3], hair: 0x7a2c48, female: true, outfit: 'tshirt', real: { years: 24, face: 6, wear: 'blouse', cut: 'bob', smile: 1.4 } },
   opa: { shirt: 0x2f6f73, pants: 0x2f6f73, skin: SKIN[1], hair: 0x2b1d12, female: true, outfit: 'dress', build: 'heavy', hat: 'scarf', real: { years: 55, face: 22, wear: 'dress', cut: 'scarf' } },
 };

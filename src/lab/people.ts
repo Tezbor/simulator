@@ -109,6 +109,14 @@ if (set === 'poses') {
     if (thing) holdIn(p, 'R', held(thing));
     if (po === 'drive') p.group.position.y = -0.4;
   });
+} else if (set === 'hair') {
+  // every haircut of a woman (or sex=m), on faces one after another
+  const f = q.get('sex') !== 'm', cuts = f ? ['ponytail', 'bun', 'lowbun', 'bob', 'long', 'wavy', 'layered', 'fringe', 'braids', 'pixie'] : ['short', 'side', 'wavy', 'crop', 'receding', 'bald'];
+  await wantFolk(f ? 'f' : 'm', { hair: cuts });
+  cuts.forEach((cut, i) => add(cut, { ...base, shirt: 0x6a4a5a, pants: 0x2c3a52, female: f, outfit: f ? 'dress' : 'shirt', real: { years: num('years', 32), face: num('face', i), cut } }, (i - (cuts.length - 1) / 2) * 0.62, 0, num('turn', 0), pose, speed));
+} else if (set === 'faces') {
+  const f = q.get('sex') !== 'm';
+  for (let i = 0; i < 12; i++) add('', { ...base, shirt: 0x6a4a5a, pants: 0x2c3a52, female: f, outfit: f ? 'dress' : 'shirt', real: { years: num('years', 32), face: num('from', 0) + i, cut: q.get('cut') ?? (f ? 'long' : 'short') } }, (i - 5.5) * 0.52, 0, num('turn', 0), pose, speed);
 } else if (set === 'crowd') {
   const rnd = mulberry32(num('seed', 7));
   for (let i = 0; i < num('n', 40); i++) add('', randomLook(rnd), (i % 10 - 4.5) * 0.9, -Math.floor(i / 10) * 1.6, num('turn', 0), pose, speed);

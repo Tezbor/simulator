@@ -102,7 +102,7 @@
 .stick.run .stick-run { opacity: 1; }
 
 /* ---- the right thumb of somebody on foot: the biggest button lies where the thumb rests ---- */
-.tap-pads { position: absolute; right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); width: 188px; height: 196px; pointer-events: none; display: none; }
+.tap-pads { position: absolute; right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); width: 224px; height: 196px; pointer-events: none; display: none; }
 .controls[data-mode='foot'] .tap-pads { display: block; }
 .tap { position: absolute; border-radius: 50%; pointer-events: auto; align-content: center; gap: 1px; letter-spacing: 0; }
 .tap .ctl-ico { width: 30px; height: 30px; }
@@ -113,11 +113,23 @@
 .tap-grab { right: 20px; bottom: 112px; width: 66px; height: 66px; border-color: rgba(120, 190, 255, 0.9); }
 .tap-shout { right: 104px; bottom: 92px; width: 58px; height: 58px; }
 .tap-shout .ctl-ico { width: 25px; height: 25px; }
+.tap-dance { right: 168px; bottom: 74px; width: 52px; height: 52px; border-color: rgba(255, 140, 210, 0.9); }
+.tap-dance .ctl-ico { width: 25px; height: 25px; }
+.tap-dance small { display: none; }
 .tap-jump.on { background: rgba(60, 200, 100, 0.5); }
 .tap-hit.on { background: rgba(230, 70, 60, 0.5); }
 .tap-grab.on { background: rgba(60, 140, 240, 0.5); }
 .tap-grab.off { opacity: 0.38; }
 .aiming .controls[data-mode='foot'] .tap-pads { display: none; }
+/* somebody who dances neither hits nor shouts */
+.dancing[data-mode='foot'] .tap:not(.tap-dance) { display: none; }
+/* in a room nobody jumps or hits; in the wedding hall one dances */
+.courier[data-mode='stage'] .controls[data-mode='foot'] .tap-pads { display: none; }
+.courier.can-dance[data-mode='stage'] .controls[data-mode='foot'] .tap-pads { display: block; }
+.can-dance[data-mode='stage'] .tap:not(.tap-dance) { display: none; }
+.can-dance[data-mode='stage'] .tap-dance { right: 16px; bottom: 26px; width: 78px; height: 78px; background: rgba(160, 32, 100, 0.72); }
+.can-dance[data-mode='stage'] .tap-dance .ctl-ico { width: 36px; height: 36px; }
+.can-dance[data-mode='stage'] .tap-dance small { display: block; }
 .tap-grab.armed { background: rgba(40, 120, 230, 0.62); animation: tap-hot 1s ease-in-out infinite; }
 @keyframes tap-hot { 50% { transform: scale(1.08); } }
 
@@ -139,6 +151,7 @@
   .tap-hit { right: 92px; bottom: 10px; width: 60px; height: 60px; }
   .tap-grab { bottom: 90px; width: 60px; height: 60px; }
   .tap-shout { right: 90px; bottom: 80px; width: 52px; height: 52px; }
+  .tap-dance { right: 150px; bottom: 62px; }
 }
 
 /* in the hand the street shows through */

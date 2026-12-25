@@ -6,6 +6,7 @@ import { mulberry32, pick } from '../shared/dom';
 import { inPoly, insideSolid, polyOf, type Poly, type Solid } from '../engine/solid';
 import { CLASS_GREEN, SIDEWALK, SIGNAL, districtAt } from './config';
 import { LANDMARKS, busStop, metroEntrance, placePoint, type ModelDef } from './landmarks';
+import { HALLS, PLOT, saroy } from './saroy';
 import { SIGHTS } from './sights';
 
 interface MapFile {
@@ -79,7 +80,7 @@ export interface Segment {
 }
 
 export type BuildingKind = 'apart' | 'modern' | 'mahalla' | 'shops' | 'industrial';
-export type PoiType = 'hub' | 'depo' | 'shop' | 'methane' | 'petrol' | 'charger' | 'usta' | 'choyxona' | 'home' | 'wc' | 'wash';
+export type PoiType = 'hub' | 'depo' | 'shop' | 'methane' | 'petrol' | 'charger' | 'usta' | 'choyxona' | 'home' | 'wc' | 'wash' | 'hall';
 
 export interface Frontage {
   seg: Segment;
@@ -130,12 +131,13 @@ export interface Poi {
   doorZ: number;
   building?: Building;
   station?: Station;
+  /** the ground of a wedding hall */
+  plot?: Plot;
   district: string;
 }
 
 /** A forecourt beside the street. Its own axes: u along the traffic, v away from the road. */
-export interface Station {
-  type: 'methane' | 'petrol' | 'charger';
+export interface Plot {
   front: Frontage;
   x: number;
   z: number;
@@ -143,6 +145,9 @@ export interface Station {
   vx: number; vz: number;
   w: number;
   d: number;
+}
+export interface Station extends Plot {
+  type: 'methane' | 'petrol' | 'charger';
   pumpX: number;
   pumpZ: number;
   queue: { x: number; z: number }[];
@@ -191,6 +196,8 @@ export class City {
   stops = metres(MAP.stops);
   pois: Poi[] = [];
   stations: Station[] = [];
+  /** everything with a forecourt: the filling stations and the wedding halls */
+  plots: Plot[] = [];
   /** the speed cameras, looking against the traffic of `seg` */
   cameras: { x: number; z: number; tx: number; tz: number; px: number; pz: number }[] = [];
   landmarks: Landmark[] = [];
@@ -212,6 +219,7 @@ export class City {
     for (const [kind, p] of MAP.areas) this.areas.push({ kind, poly: polyOf(metres(p)) });
     this.makeStations();
     this.makePois();
+    this.makeHalls();
     this.makeSights();
     this.makeCameras();
     this.makeProps();
@@ -409,7 +417,7 @@ export class City {
       if (over > 0 && over < SIDEWALK && (p.lat > 0 ? seg.walkR : seg.walkL)) walk = true;
     }
     if (best) return best;
-    for (const st of this.stations) if (this.onForecourt(st, x, z)) return { block: FORECOURT };
+    for (const st of this.plots) if (this.onForecourt(st, x, z)) return { block: FORECOURT };
     return { block: walk ? WALK : LAND };
   }
 
@@ -418,7 +426,7 @@ export class City {
     return this.locate(x, z).block?.kind === 'walk' ? curb : 0;
   }
 
-  onForecourt(st: Station, x: number, z: number, pad = 0): boolean {
+  onForecourt(st: Plot, x: number, z: number, pad = 0): boolean {
     const rx = x - st.x, rz = z - st.z;
     const u = rx * st.ux + rz * st.uz, v = rx * st.vx + rz * st.vz;
     return Math.abs(u) < st.w / 2 + pad && v > -SIDEWALK - pad && v < st.d + pad;
@@ -577,7 +585,7 @@ export class City {
       }
       const st = best as Station | null;
       if (!st) return;
-      this.stations.push(st);
+      this.stations.push(st); this.plots.push(st);
       // the cashier's kiosk, or the charging posts
       if (type !== 'charger') this.addSolid(polyOf(this.stationRect(st, -5, 5, st.d - 4, st.d - 0.5)));
     };
@@ -656,6 +664,37 @@ export class City {
     for (const [x, z, name] of tea) this.poiFrom(this.take(low, x, z), 'choyxona', name);
   }
 
+  /** The wedding halls, each on the free ground nearest to where it was meant to be. */
+  private makeHalls(): void {
+    const pose: Pose = { x: 0, z: 0, tx: 0, tz: 0 }, { w, d } = PLOT;
+    for (const h of HALLS) {
+      let best: Plot | null = null, score = 260;
+      for (const seg of this.segs) {
+        if (!seg.walkR || !seg.open || seg.len < w + 24 || seg.road.cls > 2) continue;
+        for (let s = w / 2 + 11; s < seg.len - w / 2 - 11; s += 4) {
+          this.pose(seg, s, pose);
+          const off = seg.road.half + SIDEWALK, vx = -pose.tz, vz = pose.tx, x = pose.x + vx * off, z = pose.z + vz * off, far = Math.hypot(h.x - x, h.z - z);
+          if (far >= score || this.plots.some((q) => Math.hypot(q.x - x, q.z - z) < 74)) continue;
+          let ok = true;
+          for (let u = -w / 2; u <= w / 2 && ok; u += 3.2) for (let v = 1; v <= d && ok; v += 3.2) {
+            const px = x + pose.tx * u + vx * v, pz = z + pose.tz * u + vz * v, loc = this.locate(px, pz);
+            ok = !loc.seg && !loc.node && !this.cell(this.solidGrid, px, pz).some((q) => insideSolid(q, px, pz, 1)) && !this.areas.some((a) => a.kind === 'w' && inPoly(a.poly.pts, px, pz));
+          }
+          if (!ok) continue;
+          score = far;
+          const kerb = seg.road.half - 1.5;
+          best = { x, z, ux: pose.tx, uz: pose.tz, vx, vz, w, d, front: { seg, s, dir: 1, cx: pose.x + vx * kerb, cz: pose.z + vz * kerb, dx: pose.tx, dz: pose.tz, ix: vx, iz: vz } };
+        }
+      }
+      const p = best as Plot | null;
+      if (!p) continue;
+      this.plots.push(p);
+      const mid = { x: p.x + (p.vx * d) / 2, z: p.z + (p.vz * d) / 2 }, away = d / 2 - PLOT.arch;
+      this.placeSolid(saroy(h), mid.x, mid.z, Math.atan2(-p.vx, -p.vz));
+      this.pois.push({ id: this.pois.length, type: 'hall', name: h.name, x: p.front.cx, z: p.front.cz, r: 12, front: p.front, doorX: p.x + p.vx * away, doorZ: p.z + p.vz * away, plot: p, district: this.districtAt(mid.x, mid.z) });
+    }
+  }
+
   /** Two cameras on the longest avenues, far from home, from each other and from the stations. */
   private makeCameras(): void {
     const pose: Pose = { x: 0, z: 0, tx: 0, tz: 0 };
@@ -690,7 +729,7 @@ export class City {
   /** Metro entrances where they are, bus shelters at the back of the pavement nearest to the mapped stop. */
   private makeProps(): void {
     const free = (x: number, z: number, r: number) =>
-      !this.cell(this.solidGrid, x, z).some((s) => insideSolid(s, x, z, r)) && !this.stations.some((s) => this.onForecourt(s, x, z, r)) && !this.pois.some((p) => Math.hypot(p.x - x, p.z - z) < 14);
+      !this.cell(this.solidGrid, x, z).some((s) => insideSolid(s, x, z, r)) && !this.plots.some((s) => this.onForecourt(s, x, z, r)) && !this.pois.some((p) => Math.hypot(p.x - x, p.z - z) < 14);
     const pose: Pose = { x: 0, z: 0, tx: 0, tz: 0 };
     for (let i = 0; i < this.metro.length; i += 2) {
       const x = this.metro[i], z = this.metro[i + 1];

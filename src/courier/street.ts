@@ -8,11 +8,13 @@ import { save } from '../shared/store';
 import { toast } from '../shared/ui';
 import { SERVICE, buildCar, type CarMesh } from '../engine/cars';
 import { holdIn, type Person, type PersonLook, type Pose } from '../engine/people';
+import { wantFolk } from '../engine/folk';
 import { insideSolid, type Solid } from '../engine/solid';
 import { Actor, Shots } from '../life/actors';
 import { LOOKS } from '../life/cast';
 import { held, type Held } from '../life/held';
 import { heard, Talk, voice } from '../talk/talk';
+import { streetVoice } from '../talk/who';
 import type { Poi, PoiType, Pose as Along, Segment } from './city';
 import { FINES, RULES, STREET, TOY } from './config';
 import type { Game } from './game';
@@ -63,7 +65,7 @@ const FARES: { who: string; pay: number; snack?: number; bag?: Held; films?: boo
   { who: 'shaxmat', pay: 20_000, bag: 'board' }, { who: 'futbol', pay: 25_000, bag: 'ball' }, { who: 'bloger', pay: 15_000, films: true, thanks: 'film' },
 ];
 const MOYKA: PersonLook = { shirt: 0x1f6fb0, pants: 0x23262b, skin: 0xc8946a, hair: 0x17120f, outfit: 'tshirt', real: { years: 24, wear: 'polo', cut: 'crop', gear: ['cap'] } };
-const JAY = { m: ['jay.m1', 'jay.m2', 'jay.m3', 'jay.m4', 'jay.m5', 'jay.m6', 'jay.m7'], f: ['jay.f1', 'jay.f2', 'jay.f3'] };
+const JAY = { o: ['jay.o1', 'jay.o2'], b: ['jay.b1', 'jay.b2'], m: ['jay.m1', 'jay.m2', 'jay.m3', 'jay.m4', 'jay.m5', 'jay.m6', 'jay.m7'], f: ['jay.f1', 'jay.f2', 'jay.f3'] };
 
 export class Street {
   /** people are talking and the car stands: nothing else begins, and the clock waits */
@@ -82,8 +84,13 @@ export class Street {
   private post: Post | null = null;
   private fare: Fare | null = null;
   private rush: Rush | null = null;
-  /** the wedding by the road */
+  /** the wedding in the house nearest to the player */
   toy: Wedding | null = null;
+  /** the wedding plov of today has been eaten */
+  osh = false;
+  private toyT = 0;
+  /** where one is invited to a wedding this morning */
+  private bid: { p: Poi; d: number; till: number } | null = null;
   private small: Talk;
   private big: Talk | null = null;
   private last = '';
@@ -108,6 +115,7 @@ export class Street {
 
   onShiftStart(): void {
     this.clear();
+    this.osh = false; this.g.party.seen.clear();
     const at = (a: number, b: number) => a + Math.random() * (b - a);
     const first = save().courier.shifts < 1;
     this.plan = ([
@@ -148,7 +156,7 @@ export class Street {
   /** Nothing else is going on that a scene would get in the way of. */
   private free(): boolean {
     const g = this.g;
-    return g.mode === 'drive' && g.blocking === 0 && !this.scene && !this.post && !this.fare && !this.rush && !this.small.on && !g.services.busy() && !g.jobs.offer && !g.jobs.detour && !g.jobs.busy() && !g.calls.on && (!this.toy || (this.toy.past && this.toy.away > 60));
+    return g.mode === 'drive' && g.blocking === 0 && !this.scene && !this.post && !this.fare && !this.rush && !this.small.on && !g.services.busy() && !g.jobs.offer && !g.jobs.detour && !g.jobs.busy() && !g.calls.on && (!this.toy || this.toy.away > 60);
   }
 
   update(dt: number): void {
@@ -166,7 +174,7 @@ export class Street {
       this.watchFare();
       this.watchRush(dt);
     }
-    if (this.toy) { this.toy.update(dt); if (this.toy.away > 270) { this.toy.dispose(); this.toy = null; } }
+    this.halls(dt);
     this.watchPost();
     this.smell(dt);
     for (let i = this.actors.length - 1; i >= 0; i--) {
@@ -187,14 +195,26 @@ export class Street {
     return true;
   }
 
-  /** Somebody gets married down the road. */
+  /** Somebody gets married every day of the year: the people of the nearest house are there when one can see them. */
+  private halls(dt: number): void {
+    const g = this.g;
+    if (this.toy) { this.toy.update(dt); if (this.toy.away > 300) { this.toy.dispose(); this.toy = null; } return; }
+    if ((this.toyT -= dt) > 0 || (g.mode !== 'drive' && g.mode !== 'foot')) return;
+    this.toyT = 0.5;
+    const me = g.mode === 'foot' ? g.foot : g.car, p = g.city.poisOf('hall').find((q) => Math.hypot(q.doorX - me.x, q.doorZ - me.z) < 235);
+    if (!p) return;
+    this.toy = new Wedding(g, this, p);
+    // a groom needs a suit, on a phone as well
+    void wantFolk('m', { wear: ['suit'], hair: ['side', 'receding'] }, g.quality === 'low');
+    void wantFolk('f', { hair: ['bun', 'wavy'] }, g.quality === 'low');
+  }
+  /** An invitation for this morning, to the house nearest by road. */
   private setToy(): boolean {
-    if (this.toy) return true;
-    for (const room of [36, 26, 17]) {
-      const at = this.roadside(125, 270, room);
-      if (at) { this.toy = new Wedding(this.g, this, at, room); return true; }
-    }
-    return false;
+    if (this.osh || !this.g.city.poisOf('hall').length) return true;
+    this.bid = { ...this.nearest('hall'), till: this.g.time + 60 };
+    toast(t('c.ty.bid', tr(this.bid.p.name)), 'info', 6200);
+    sfx.nav();
+    return true;
   }
 
   /** The next of a few variants: none twice before all have had their turn. */
@@ -234,7 +254,7 @@ export class Street {
     const p = city.pose(seg, loc.s, this.along), k = p.tx * hx + p.tz * hz, dir: 1 | -1 = k >= 0 ? 1 : -1;
     if (Math.abs(k) < 0.85 || (dir < 0 && seg.r === 0) || !(dir > 0 ? seg.walkR : seg.walkL)) return null;
     const tx = p.tx * dir, tz = p.tz * dir, nx = -tz, nz = tx, off = seg.road.half - 1.4, kx = p.x + nx * off, kz = p.z + nz * off;
-    if (city.stations.some((s) => city.onForecourt(s, kx, kz, 16)) || city.pois.some((q) => Math.hypot(q.x - kx, q.z - kz) < 24)) return null;
+    if (city.plots.some((s) => city.onForecourt(s, kx, kz, 16)) || city.pois.some((q) => Math.hypot(q.x - kx, q.z - kz) < 24)) return null;
     const free = (o: number, r: number): boolean => { const qx = p.x + nx * (seg.road.half + o), qz = p.z + nz * (seg.road.half + o); return !city.collidersNear(qx, qz, this.solids).some((s) => insideSolid(s, qx, qz, r)); };
     return free(1.2, 1) ? { seg, s: loc.s, dir, x: kx, z: kz, tx, tz, nx, nz } : null;
   }
@@ -432,10 +452,10 @@ export class Street {
 
   /** The window goes down. */
   private async scold(p: Ped): Promise<void> {
-    const f = !!p.p.look.female, line = this.next(f ? 'jf' : 'jm', f ? JAY.f : JAY.m), mine = this.epoch, g = this.g;
+    const f = !!p.p.look.female, old = p.p.look.age === 'elder', line = this.next((old ? 'o' : 'j') + (f ? 'f' : 'm'), old ? (f ? JAY.b : JAY.o) : f ? JAY.f : JAY.m), mine = this.epoch, g = this.g, his = streetVoice(p.p.look);
     await this.small.say(line);
-    if (mine === this.epoch && Math.random() < 0.7) {
-      const who = f ? pick(['pf1', 'pf2'], Math.random) : pick(['pm1', 'pm2'], Math.random), back = `jr.${who}.${1 + Math.floor(Math.random() * 2)}`, d = Math.hypot(p.x - g.car.x, p.z - g.car.z);
+    if (mine === this.epoch && his && Math.random() < 0.7) {
+      const back = `jr.${his}.${1 + Math.floor(Math.random() * 2)}`, d = Math.hypot(p.x - g.car.x, p.z - g.car.z);
       if (d < 45) { if (!heard(back)) g.hud.bubble(p.x, 2.4, p.z, t('v.' + back), 3000, 'b-angry'); void voice(back, { volume: Math.max(0.35, 1 - d / 60), p: p.p }); await g.wait(2.2); }
     }
     if (mine === this.epoch) this.small.hide();
@@ -865,7 +885,11 @@ export class Street {
     if (tea && !this.scene && g.mode === 'drive' && !g.jobs.detour && !g.jobs.busy()) {
       if (g.time > tea.till) this.tea = null; else out.push({ id: 'lunch', label: t('c.act.lunch', dist(tea.d)), run: () => { this.tea = null; sfx.ok(); this.guide(tea.p); } });
     }
-    if (!this.scene && this.toy?.open && !this.busy) out.push({ id: 'toy', label: t('c.act.toy'), run: () => { if (this.toy?.open && !this.busy) void this.toy.enter(); } });
+    const bid = this.bid;
+    if (bid && !this.scene && g.mode === 'drive' && !g.jobs.detour && !g.jobs.busy()) {
+      if (g.time > bid.till || this.osh || this.toy?.poi === bid.p) this.bid = null; else out.push({ id: 'toy-go', label: t('c.act.toygo', dist(bid.d)), run: () => { this.bid = null; sfx.ok(); this.guide(bid.p); } });
+    }
+    if (!this.scene && this.toy?.open && !this.busy) out.push({ id: 'toy', label: this.toy.label, run: () => { if (this.toy?.open && !this.busy) void this.toy.enter(); } });
     if (this.scene || g.mode !== 'drive' || g.car.kmh > 7) return;
     if (f?.phase === 'waiting' && f.a && Math.hypot(f.at.x - g.car.x, f.at.z - g.car.z) < 19) out.push({ id: 'ride' + f.n, label: t('c.act.ride'), run: () => { if (this.fare === f && f.phase === 'waiting' && !this.scene) { this.small.hide(); this.takeIn(f); } } });
     for (const p of g.city.poisOf('wash')) if (g.nearPoi(p, 3)) out.push({ id: 'wash' + p.id, label: t('c.act.wash', som(STREET.wash)), run: () => { if (!this.scene) this.wash(); } });
@@ -874,7 +898,7 @@ export class Street {
   blips(out: { x: number; z: number; col: string }[]): void {
     if (this.post && this.post.phase !== 'over') out.push({ x: this.post.at.x, z: this.post.at.z, col: '#3b82f6' });
     if (this.fare?.phase === 'waiting') out.push({ x: this.fare.at.x, z: this.fare.at.z, col: '#ffd21f' });
-    if (this.toy && !this.toy.past) out.push({ x: this.toy.gate.x, z: this.toy.gate.z, col: '#f0b429' });
+
   }
 
   obstacles(out: Obstacle[]): void {
@@ -894,7 +918,7 @@ export class Street {
     for (const a of this.actors) a.remove();
     this.actors.length = 0;
     this.cast = {};
-    this.fare = null; this.rush = null; this.runner = null; this.left = null; this.tea = null;
+    this.fare = null; this.rush = null; this.runner = null; this.left = null; this.tea = null; this.bid = null;
     this.dirty = false;
     this.table(null);
     this.suds(false);

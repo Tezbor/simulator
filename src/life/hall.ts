@@ -10,7 +10,7 @@ const LEAF = [0x5d8a45, 0x7ba35a, 0x44713a];
 const words = (g: CanvasRenderingContext2D, s: string, x: number, y: number, px: number, color: string, weight = 800, font = 'Montserrat'): void => { g.fillStyle = color; g.font = `${weight} ${px}px ${font}, "Segoe UI", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y); };
 
 /** Flowers along a line of points, `per` to the metre, in one mesh. */
-function garlands(k: Kit, lines: { pts: [number, number, number][]; r: number; per: number }[]): void {
+export function garlands(k: Kit, lines: { pts: [number, number, number][]; r: number; per: number }[]): void {
   const at: { x: number; y: number; z: number; s: number; c: number }[] = [];
   for (const l of lines) for (let i = 1; i < l.pts.length; i++) {
     const a = l.pts[i - 1], b = l.pts[i], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * l.per * (k.few ? 0.5 : 1)));
@@ -29,7 +29,7 @@ function garlands(k: Kit, lines: { pts: [number, number, number][]; r: number; p
   k.root.add(mesh);
   k.own(mesh);
 }
-const bow = (r: number, y: number, from = 0, to = PI, n = 14): [number, number, number][] => Array.from({ length: n + 1 }, (_, i) => { const a = from + ((to - from) * i) / n; return [Math.cos(a) * r, y + Math.sin(a) * r, 0]; });
+export const bow = (r: number, y: number, from = 0, to = PI, n = 14): [number, number, number][] => Array.from({ length: n + 1 }, (_, i) => { const a = from + ((to - from) * i) / n; return [Math.cos(a) * r, y + Math.sin(a) * r, 0]; });
 
 /** A look through the open door: long white tables down the hall, everybody in a doppi. Few pixels on purpose: it is
  *  out of focus from the street. */
@@ -58,13 +58,14 @@ function glimpse(g: CanvasRenderingContext2D, w: number, h: number): void {
   for (const z of [14, 9.5, 6]) { const x = X(0, z), y = Y(3.7, z), r = (1.7 / z) * f, q = g.createRadialGradient(x, y, 1, x, y, r); q.addColorStop(0, 'rgba(255,250,228,1)'); q.addColorStop(0.35, 'rgba(255,226,160,0.6)'); q.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
 }
 
-/** The way in, by the pavement: the front looks along +z, and the carpet runs `deep` metres to the kerb. */
-export function weddingGate(k: Kit, deep: number): void {
+/** An arch of flowers before the doors of a wedding house, which stand `back` metres behind it; the front looks along +z. */
+export function weddingGate(k: Kit, deep: number, back: number): void {
   const W = 3.1, H = 3.28;
   k.stuff('drape', new THREE.MeshStandardMaterial({ map: k.paint(256, 64, (g, w, h) => { for (let x = 0; x < w; x++) { const v = 214 + Math.round(38 * Math.abs(Math.sin((x / w) * PI * 8))); g.fillStyle = `rgb(${v},${v - 3},${v - 9})`; g.fillRect(x, 0, 1, h); } }), roughness: 0.9, vertexColors: true }), 1.6);
-  k.box('drape', -W, 0, -0.32, W, H, -0.06, 0xffffff);
+  for (const s of [-1, 1]) k.box('drape', s < 0 ? -W : 1.2, 0, -0.2, s < 0 ? -1.2 : W, H, -0.06, 0xffffff);
+  k.box('drape', -1.2, 2.5, -0.2, 1.2, H, -0.06, 0xffffff);
   // inside it is warm and everybody is already eating
-  k.pic(k.paint(150, 177, glimpse, false), 0, 1.24, -0.05, 2.1, 2.48, { glow: true, dim: 0.72 });
+  k.pic(k.paint(150, 177, glimpse, false), 0, 1.53, -back, 3.0, 3.04, { glow: true, dim: 0.72 });
   for (const s of [-1, 1]) {
     k.rod('satin', s * 1.16, 0, 0.04, s * 1.16, 2.5, 0.04, 0.055, WHITE); k.rod('satin', s * W, 0, 0, s * W, H + 0.7, 0, 0.07, WHITE);
     for (const y of [0.05, 2.5]) k.turned('satin', s * 1.16, y, 0.04, [[0.1, 0], [0.1, 0.05], [0.07, 0.09]], GOLD, 16);

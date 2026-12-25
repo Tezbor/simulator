@@ -251,6 +251,7 @@ export class Hud {
       else if (p.type === 'depo') dot(p.x, p.z, '#ff6501', '+');
       else if (p.type === 'wc') dot(p.x, p.z, '#1f6fb0', 'WC');
       else if (p.type === 'wash') dot(p.x, p.z, '#0b86a8', 'A');
+      else if (p.type === 'hall') dot(p.x, p.z, '#c2275a', '♥');
     }
     return cv;
   }

@@ -291,7 +291,7 @@ export class Game {
     this.hud = new Hud(this.el, this.city, { menu: () => this.askLeave(), phone: () => this.jobs.openPhone(), map: () => this.map.open(), view: () => this.nextView(), signal: (side) => this.signal(side), horn: () => this.horn.toot(), hazard: () => this.hazard() });
     this.input = new Input(this.el, {
       onKey: (k) => this.key(k), labels: { gas: t('c.gas'), brake: t('c.brake') }, hand: t('c.hand'),
-      onTap: (k) => this.brawl.tap(k), taps: { jump: t('c.tap.jump'), hit: t('c.tap.hit'), grab: t('c.tap.grab'), throw: t('c.tap.throw'), shout: t('c.tap.shout') },
+      onTap: (k) => { if (k === 'dance') { if (this.mode === 'stage') this.danceHere?.(); else this.party.toggle(); } else if (!this.party.choosing) this.brawl.tap(k); }, taps: { dance: t('c.tap.dance'), jump: t('c.tap.jump'), hit: t('c.tap.hit'), grab: t('c.tap.grab'), throw: t('c.tap.throw'), shout: t('c.tap.shout') },
     });
 
     const home = this.city.home;
@@ -595,7 +595,7 @@ export class Game {
   private resume(): void {
     this.last = performance.now();
     if (this.mode === 'drive') this.input.setMode('drive');
-    else if (this.mode === 'foot') this.input.setMode('foot');
+    else if (this.mode === 'foot' || (this.mode === 'stage' && this.stage?.steers)) this.input.setMode('foot');
   }
 
   /** Name, codes, switches, a fresh start. */
@@ -633,7 +633,7 @@ export class Game {
   }
 
   private key(k: string): void {
-    if (this.blocking) return;
+    if (this.blocking || this.party.key(k)) return;
     if (k === 'e' || k === 'enter') this.hud.runFirst();
     else if (k === 'p' || k === 'tab') this.jobs.openPhone();
     else if (k === 'm') this.map.open();
@@ -987,6 +987,8 @@ export class Game {
   quietCar(k: number): void { this.sound?.level(k); }
   /** What the player looks like: in the shirt with the logo or not. */
   get me(): PersonLook { return this.dress ?? (save().courier.sticker ? VEST[save().courier.logo] : COURIER_LOOK); }
+  /** in a hall where one may dance: what the button for it does */
+  danceHere: (() => void) | null = null;
   /** other clothes, for the story */
   dress: PersonLook | null = null;
 
@@ -1264,7 +1266,7 @@ export class Game {
     this.slideM = 0;
     if (m <= 8 || this.time < this.bangT + 0.3) { this.hud.setSlide(0); return; }
     const best = m > 20 && m > s.bestDrift;
-    if (m > s.bestDrift) { s.bestDrift = Math.round(m); this.persistT = 2; }
+    if (m > s.bestDrift) { s.bestDrift = Math.round(m); this.persistT = 2; this.prog.check(); }
     this.hud.setSlide(m, best ? 2 : 1);
     if (best) sfx.coin();
   }
@@ -1427,7 +1429,7 @@ export class Game {
 
   private debug(): Record<string, unknown> {
     return {
-      g: this,
+      g: this, save,
       tp: (x: number, z: number, heading?: number) => { this.car.place(x, z, heading ?? this.car.heading); this.camYaw = this.car.heading; },
       poi: (type: string, i = 0) => { const p = this.city.pois.filter((q) => q.type === type)[i]; if (p) { this.car.place(p.x, p.z, Math.atan2(p.front.dx, p.front.dz)); this.camYaw = this.car.heading; } return p; },
       toTarget: () => { const tg = this.target; if (tg) { const f = tg.front; this.car.place(tg.x, tg.z, f ? Math.atan2(f.dx, f.dz) : this.car.heading); this.camYaw = this.car.heading; } return tg; },

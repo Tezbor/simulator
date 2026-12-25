@@ -1,8 +1,10 @@
 // One loudspeaker for the street: the courier, the people he meets and the drivers he annoys take turns.
 import { t } from '../shared/i18n';
-import { heard, lineOf, voice } from '../talk/talk';
+import { heard, lineOf, voice, whoOf } from '../talk/talk';
+import { streetVoice } from '../talk/who';
 import type { Person } from '../engine/people';
 import type { Game } from './game';
+import type { Ped } from './peds';
 
 /** Whoever says it. The words follow him when he moves. */
 export interface Speaker { x: number; z: number; y?: number; p?: Person | null }
@@ -46,6 +48,17 @@ export class Mouth {
     return id;
   }
   private used = new Map<string, string[]>();
+
+  /** The one of these lines that suits this person: a line belongs to a voice, and a voice to a body. */
+  fit(p: Ped, ids: string[]): string | null {
+    const v = streetVoice(p.p.look), his = ids.filter((id) => whoOf(id) === v);
+    return his.length ? this.next(...his) : null;
+  }
+  /** Somebody in the street says whichever of these is his. False if none is, or if there is no room for it. */
+  by(p: Ped, ids: string[], cls = 'b-angry', now = false): boolean {
+    const id = this.shut || (!now && this.g.time < this.till) ? null : this.fit(p, ids);
+    return !!id && this.say(id, p, cls, now);
+  }
 
   /** Only the words. */
   text(key: string, who: Speaker, cls = ''): void { this.g.hud.bubble(who.x, 2.3, who.z, t(key), 2700, cls, who); }

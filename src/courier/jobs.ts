@@ -950,6 +950,7 @@ export class Jobs {
     const items: [Poi | null, string][] = [
       [g.city.nearestPoi(fuelType, px, pz), t('c.pl.fuel')],
       [g.city.nearestPoi('choyxona', px, pz), t('c.pl.food')],
+      [g.city.nearestPoi('hall', px, pz), t('c.pl.hall')],
       [g.city.nearestPoi('usta', px, pz), t('c.pl.usta')],
       [g.city.nearestPoi('wash', px, pz), t('c.pl.wash')],
       [g.city.nearestPoi('wc', px, pz), t('c.pl.wc')],

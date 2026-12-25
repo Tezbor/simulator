@@ -177,6 +177,7 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
 .sheet.phone .btn-go, .sheet.phone-sheet .btn-go, .sheet.phone .btn-primary { color: #fff; }
 .sheet.phone { height: min(86dvh, 720px); }
 .ph-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--go); color: #fff; }
+.ph-head > * { white-space: nowrap; }
 .ph-head b { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 18px; }
 .ph-rel { font-size: 13px; font-weight: 750; background: rgba(255, 255, 255, 0.2); padding: 3px 9px; border-radius: 10px; }
 .ph-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: #f1f5f2; padding: 4px; border-radius: 14px; }
@@ -623,3 +624,9 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
   .g-top > .icon-btn, .g-top > .chip-btn { flex: none; }
   .g-title { display: none; }
 }
+
+/* arm wrestling: her side on the left, his on the right */
+.tug-how { margin: 0 0 10px; text-align: center; font-size: 16px; font-weight: 700; }
+.tug-bar { --k: 0.5; position: relative; height: 34px; margin: 0 6px 16px; border-radius: 17px; background: linear-gradient(90deg, #c8553a 0 calc(var(--k) * 100%), #e8ecef calc(var(--k) * 100%)); overflow: hidden; }
+.tug-mark { position: absolute; top: -3px; width: 8px; height: 40px; margin-left: -4px; border-radius: 4px; background: #1b1d22; }
+.tug-go { width: 100%; min-height: 84px; font-size: 24px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }

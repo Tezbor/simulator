@@ -223,6 +223,8 @@ export const DOOR: Record<string, Line> = {
   'hn.z.pf3': ['pf3', 'Hoy bola, uyingda ham shunaqa chalasanmi?', 'Эй, парень, ты и дома так гудишь?', 'Hey boy, do you honk like that at home?'],
   'hn.s.pm1': ['pm1', 'Endi umuman shoshmayman.', 'Теперь вообще не спешу.', 'Now I’m not hurrying at all.'],
   'hn.s.pf1': ['pf1', 'Mana endi ataylab sekin yuraman!', 'А теперь специально пойду медленно!', 'Now I’ll walk slowly on purpose!'],
+  'hn.s.pm2': ['pm2', 'Mana, to‘xtab telefonimni ham ko‘raman!', 'Вот остановлюсь и телефон проверю!', 'There, I’ll stop and check my phone too!'],
+  'hn.s.pf2': ['pf2', 'Siz signal chaling, men selfi olaman!', 'Вы сигнальте, а я селфи сделаю!', 'You honk, I’ll take a selfie!'],
   'hn.s.pm3': ['pm3', 'Shoshgan qiz erga yolchimaydi, bolam.', 'Поспешишь — людей насмешишь, сынок.', 'More haste, less speed, son.'],
   'hn.s.pf3': ['pf3', 'Yana chalsang, shu yerda o‘tirib olaman!', 'Ещё раз посигналишь — сяду прямо тут!', 'Honk again and I’ll sit down right here!'],
   // ---- … on the pavement ----
@@ -235,4 +237,8 @@ export const DOOR: Record<string, Line> = {
   'hn.me': ['me', 'Kechirasiz, o‘tavering!', 'Извините, проходите!', 'Sorry, go ahead!'],
   'hn.ok.pm1': ['pm1', 'Rahmat, baraka toping!', 'Спасибо, всего доброго!', 'Thank you, bless you!'],
   'hn.ok.pf1': ['pf1', 'Rahmat, uka, oq yo‘l!', 'Спасибо, доброго пути!', 'Thank you, safe travels!'],
+  'hn.ok.pm2': ['pm2', 'Mana bu boshqa gap! Rahmat!', 'Вот это другое дело! Спасибо!', 'Now that’s better! Thanks!'],
+  'hn.ok.pm3': ['pm3', 'Umringdan baraka top, bolam!', 'Долгих тебе лет, сынок!', 'Bless you, son!'],
+  'hn.ok.pf2': ['pf2', 'Voy, qanday madaniyatli haydovchi!', 'Ой, какой культурный водитель!', 'Oh, what a polite driver!'],
+  'hn.ok.pf3': ['pf3', 'Rahmat, bolam, to‘ylaringda xizmat qilay!', 'Спасибо, сынок, на свадьбе твоей погуляю!', 'Thank you, dear, I’ll dance at your wedding!'],
 };

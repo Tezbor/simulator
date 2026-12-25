@@ -1,6 +1,7 @@
-// A wedding in the morning. The karnay is heard two streets away, men in do‘ppi stand by the arch with the hand on the
-// heart and call everybody in, and a long line of cars has two wheels on the pavement. Whoever has a quarter of an hour
-// goes in with the next group: osh, good wishes, a little money for the couple if he likes, and back to work.
+// A wedding in one of the wedding houses. The karnay is heard two streets away, men in do‘ppi stand by the arch with the
+// hand on the heart and call everybody in, and the places in front of the house are full of cars. In the morning one
+// goes in with the next group: osh, good wishes, a little money for the couple if one likes, and back to work. Later in
+// the day there is the party in the great hall (bazm.ts).
 import * as THREE from 'three';
 import { mulberry32, pick } from '../shared/dom';
 import { Band } from '../shared/band';
@@ -11,22 +12,24 @@ import { toast } from '../shared/ui';
 import { MODEL_DIMS, TRAFFIC_COLORS, buildCar, type CarMesh } from '../engine/cars';
 import { Builder, mat } from '../engine/geo';
 import { handAt, holdIn, randomLook, type Person, type PersonLook, type Pose } from '../engine/people';
-import { insideSolid, polyOf, type Solid } from '../engine/solid';
+import { polyOf, type Solid } from '../engine/solid';
 import { Actor, SEAT } from '../life/actors';
 import { LOOKS } from '../life/cast';
 import { HALL, weddingGate } from '../life/hall';
 import { held } from '../life/held';
 import { Kit } from '../life/kit';
 import { heard, lineOf, voice } from '../talk/talk';
-import type { Pose as Along } from './city';
-import { TOY } from './config';
+import type { Plot, Poi } from './city';
+import { bazm } from './bazm';
+import { PARTY, TOY } from './config';
 import type { Game } from './game';
-import type { Kerb, Street } from './street';
+import { PLOT } from './saroy';
+import type { Street } from './street';
 import type { AiCar } from './traffic';
 
 const PI = Math.PI;
-/** metres from the kerb to the drapes, and the gap in the line of cars */
-const DEEP = 3.05, GAP = 8.6;
+/** metres from where the guests gather to the arch, and the places for cars: the first on the left is for the player */
+const DEEP = 3.05, BAYS = [-12.35, 12.35, -15.05, 15.05, 17.75, -17.75, 20.45, -20.45], BAY_Z = 7.8;
 const CARS: (keyof typeof MODEL_DIMS)[] = ['cobalt', 'gentra', 'nexia', 'malibu', 'cobalt', 'tracker', 'lacetti', 'onix', 'monjaro', 'spark', 'nexia', 'chazor'];
 /** in a do‘ppi, whatever else he wears */
 export const inDoppi = (l: PersonLook): PersonLook => ({ ...l, hat: 'doppi', hatColor: undefined, real: { ...l.real, gear: [...(l.real?.gear ?? []).filter((q) => q !== 'cap' && q !== 'doppi'), 'doppi'] } });
@@ -58,9 +61,9 @@ function doira(): THREE.Mesh {
 }
 
 export class Wedding {
-  /** eaten already, or driven past */
-  past = false;
   readonly gate: { x: number; z: number };
+  /** the frame of the place: a point six metres before the doors, the way along the street, and the way in */
+  private at: { x: number; z: number; tx: number; tz: number; nx: number; nz: number };
   private kit: Kit;
   private cars: Parked[] = [];
   private folk: Folk[] = [];
@@ -68,7 +71,7 @@ export class Wedding {
   private horns: { m: THREE.Mesh; p: Person }[] = [];
   private toys: THREE.Mesh[] = [];
   private band = new Band();
-  private wall: Solid;
+  private walls: Solid[];
   private jobs: (() => void)[] = [];
   private jobT = 0.2;
   private inside = false;
@@ -77,19 +80,20 @@ export class Wedding {
   private parked = false;
   private gone = false;
   private hinted = false;
+  private told = false;
   private near = 1e9;
 
-  constructor(private g: Game, private s: Street, readonly at: Kerb, room: number) {
-    const city = g.city, few = g.quality === 'low';
+  constructor(private g: Game, private s: Street, readonly poi: Poi) {
+    const city = g.city, few = g.quality === 'low', plot = poi.plot as Plot, l = 1.4 + DEEP;
+    const at = (this.at = { x: poi.doorX - plot.vx * l, z: poi.doorZ - plot.vz * l, tx: plot.ux, tz: plot.uz, nx: plot.vx, nz: plot.vz });
     this.gate = this.spot(0, DEEP);
     const c = (u: number, v: number): number[] => { const q = this.spot(u, v); return [q.x, q.z]; };
-    this.wall = polyOf([...c(-3.2, DEEP - 0.1), ...c(3.2, DEEP - 0.1), ...c(3.2, DEEP + 0.5), ...c(-3.2, DEEP + 0.5)]);
-    city.loose.push(this.wall);
-    g.peds.shut = { seg: at.seg, side: at.dir, s: at.s, r: 9.5 };
+    this.walls = [[-3.2, -1.25], [1.25, 3.2]].map(([a, b]) => polyOf([...c(a, DEEP - 0.1), ...c(b, DEEP - 0.1), ...c(b, DEEP + 0.5), ...c(a, DEEP + 0.5)]));
+    city.loose.push(...this.walls);
     this.kit = new Kit(few);
     const jobs = this.jobs;
     jobs.push(() => {
-      weddingGate(this.kit, DEEP);
+      weddingGate(this.kit, DEEP, PLOT.arch - PLOT.door - 0.12);
       this.kit.done();
       const r = this.kit.root;
       r.position.set(this.gate.x, city.heightAt(this.gate.x, this.gate.z, 0.14), this.gate.z);
@@ -110,29 +114,27 @@ export class Wedding {
       const a = (i / n) * PI * 2 + 0.4, l = randomLook(rnd, { female: false, age: i === 0 ? 'elder' : 'adult' });
       this.man(rnd() < 0.85 ? inDoppi(l) : l, u + Math.cos(a) * 0.66, v + Math.sin(a) * 0.62, null, pick<Pose>(['idle', 'ask', 'fold', 'idle', 'phone']), { u, v });
     });
-    jobs.push(() => { this.cast.xizmatchi = this.man(LOOKS.xizmatchi, -GAP + 1.4, -0.35, null, 'halt', { u: -30, v: -2 }); });
-    // half on the pavement, bumper to bumper, wherever no tree stands in the way
-    const post: Solid[] = [], along: Along = { x: 0, z: 0, tx: 0, tz: 1 }, max = few ? 5 : 11;
-    let made = 0;
-    for (const side of [1, -1]) for (let u = GAP; u < room && made < max; ) {
-      const model = CARS[(made * 5 + 3) % CARS.length], d = MODEL_DIMS[model], mid = side * (u + d.len / 2);
-      const p = city.pose(at.seg, at.s + at.dir * mid, along), off = at.seg.road.half + 0.42, tx = p.tx * at.dir, tz = p.tz * at.dir, x = p.x - tz * off, z = p.z + tx * off;
-      const taken = Array.from({ length: 15 }, (_, i) => ({ f: (Math.floor(i / 3) / 4 - 0.5) * d.len, r: ((i % 3) - 1) * d.wid * 0.5 })).some(({ f, r }) => { const qx = x + tx * f - tz * r, qz = z + tz * f + tx * r; return g.mesh.posts(qx, qz, city.collidersNear(qx, qz, post)).some((b) => insideSolid(b, qx, qz, 0.12)); });
-      if (taken) { u += 0.5; continue; }
-      u += d.len + 0.75 + rnd() * 0.5;
-      made++;
-      const color = pick(TRAFFIC_COLORS);
+    jobs.push(() => { this.cast.xizmatchi = this.man(LOOKS.xizmatchi, -9.6, -4.6, null, 'halt', { u: -9.6, v: -30 }); });
+    // cars side by side, some with the nose to the house and some to the street
+    BAYS.slice(1, few ? 5 : 8).forEach((u, i) => {
+      const model = CARS[(i * 5 + 3 + poi.id) % CARS.length], d = MODEL_DIMS[model], p = this.bay(u), out = rnd() < 0.45, color = pick(TRAFFIC_COLORS);
       jobs.push(() => {
-        const mesh = buildCar(d, { color }), h = Math.atan2(tx, tz) + (Math.random() - 0.5) * 0.05;
-        mesh.group.position.set(x, 0.065, z);
-        mesh.group.rotation.set(0, h, -0.085, 'YXZ');
+        const mesh = buildCar(d, { color }), h = p.h + (out ? 0 : PI) + (Math.random() - 0.5) * 0.06;
+        mesh.group.position.set(p.x, 0.012, p.z);
+        mesh.group.rotation.y = h;
         g.world.scene.add(mesh.group);
-        this.cars.push({ mesh, x, z, heading: h, len: d.len, wid: d.wid });
+        this.cars.push({ mesh, x: p.x, z: p.z, heading: h, len: d.len, wid: d.wid });
       });
-    }
+    });
   }
 
-  /** A place by the kerb: metres along the traffic, and from the kerb onto the pavement. */
+  /** A place for a car `u` metres along the street from the doors; `h` looks at the street. */
+  private bay(u: number): { x: number; z: number; h: number } { const k = this.at, back = PLOT.arch + DEEP + 1.4 - BAY_Z; return { x: k.x + k.tx * u + k.nx * back, z: k.z + k.tz * u + k.nz * back, h: Math.atan2(-k.nx, -k.nz) }; }
+  /** Osh is eaten in the morning, and once a day. */
+  private get early(): boolean { return this.g.clock < TOY.till && !this.s.osh; }
+  get label(): string { return t(this.early ? 'c.act.toy' : 'c.act.bazm'); }
+
+  /** A place in front of the doors: metres along the street, and towards the house. */
   spot(u: number, v: number): { x: number; z: number } { const k = this.at; return { x: k.x + k.tx * u + k.nx * (1.4 + v), z: k.z + k.tz * u + k.nz * (1.4 + v) }; }
   /** `turn`: from looking at the road, to the left; or towards a point of the pavement. */
   private man(look: PersonLook, u: number, v: number, turn: number | null, pose: Pose, to?: { u: number; v: number }): Actor {
@@ -163,12 +165,10 @@ export class Wedding {
     this.band.set(g.blocking > 0 || g.mode === 'menu' || g.mode === 'stage' ? 0 : (0.5 / (1 + (l / 21) ** 2)) * (this.s.talks ? 0.4 : 1), Math.max(-0.8, Math.min(0.8, ((dx * e[0] + dz * e[2]) / l) * 0.8)), Math.min(0.75, l / 130));
     this.step(dt);
     if (g.mode !== 'drive' && !foot) return;
-    const k = this.at, ahead = (this.gate.x - px) * k.tx + (this.gate.z - pz) * k.tz;
-    if (!this.past && d < 105) g.mouth.once('ty.0', foot ? g.foot : g.car, 'b-me', 900);
-    if (!this.hinted && !this.past && d < 72 && ahead > 8) { this.hinted = true; g.hud.setHint(t('c.ty.hint')); }
-    if (this.hinted && (ahead < -6 || d > 90)) { this.hinted = false; g.hud.setHint(null); }
-    if (!this.past && ahead < -60) this.past = true;
-    if (!this.parked && d < 40 && ahead > 0 && g.car.kmh < 45 && this.cast.xizmatchi) { this.parked = true; this.call('xizmatchi', 'ty.p1'); }
+    if (this.early && d < 90) g.mouth.once('ty.0', foot ? g.foot : g.car, 'b-me', 900);
+    if (!this.hinted && !this.told && d < 62) { this.hinted = this.told = true; g.hud.setHint(t(this.early ? 'c.ty.hint' : 'c.ty.hint2')); }
+    if (this.hinted && (d > 85 || d < 22)) { this.hinted = false; g.hud.setHint(null); }
+    if (!this.parked && !foot && d < 24 && g.car.kmh < 30 && this.cast.xizmatchi) { this.parked = true; this.call('xizmatchi', 'ty.p1'); }
     this.callT -= dt;
     if (d < 34 && this.callT <= 0 && !this.jobs.length && !g.street.talks) {
       const [who, id] = ([['ota', 'ty.k1'], ['mezbon', 'ty.k2'], ['pm1', 'ty.k3'], ['mehmon', 'ty.k4']] as const)[this.calls++ % 4];
@@ -202,21 +202,50 @@ export class Wedding {
   }
 
   /** Close enough to go in, and slow enough. */
-  get open(): boolean { const g = this.g; return !this.past && !this.inside && !this.jobs.length && this.near < 25 && !!this.cast.mezbon && (g.mode === 'foot' ? !g.foot.loaded && Math.hypot(g.car.x - this.gate.x, g.car.z - this.gate.z) < 80 : g.car.kmh < 7); }
+  get open(): boolean { const g = this.g; return !this.inside && !this.jobs.length && !!this.cast.mezbon && (g.mode === 'foot' ? this.near < 9 && !g.foot.loaded && !g.party.on : this.near < 29 && g.car.kmh < 7); }
+
+  /** The car finds its place in front of the house. */
+  private park(): void {
+    const c = this.g.car, p = this.bay(BAYS[0]);
+    if (Math.hypot(c.x - this.gate.x, c.z - this.gate.z) > 90) return;
+    if (Math.hypot(c.x - p.x, c.z - p.z) > 1.2) { c.place(p.x, p.z, p.h); this.g.refreshCar(); }
+  }
+  enter(): Promise<void> { return this.early ? this.osh() : this.party(); }
+
+  /** The great hall in the evening; outside again where he went in. */
+  private async party(): Promise<void> {
+    const g = this.g, t0 = g.time, foot = g.mode === 'foot';
+    this.inside = true;
+    g.hud.setHint(null); this.hinted = false;
+    sfx.ok();
+    g.curtain(1.4);
+    await g.wait(0.6);
+    if (this.gone) return;
+    if (!foot) this.park();
+    this.band.set(0);
+    if (!g.party.seen.has('in')) { g.party.seen.add('in'); save().courier.weddings++; }
+    const good = await bazm(g, g.city.poisOf('hall').indexOf(this.poi), foot ? 'foot' : 'drive');
+    if (this.gone || !good) return;
+    if (foot) { const p = this.spot(0, 1.6); g.foot.put(p.x, p.z, Math.atan2(-this.at.nx, -this.at.nz)); }
+    this.inside = false;
+    this.callT = 3;
+    g.addTime(PARTY.min);
+    g.jobs.give(g.time - t0);
+    g.refreshHud();
+  }
 
   /** In with the next group, and out again a quarter of an hour later. */
-  async enter(): Promise<void> {
+  private async osh(): Promise<void> {
     const g = this.g, t0 = g.time, c = g.car, k = this.at, S = (u: number, v: number) => this.spot(u, v);
-    this.inside = true; this.past = true;
-    g.hud.setHint(null);
+    this.inside = true; this.s.osh = true;
+    g.hud.setHint(null); this.hinted = false;
     sfx.ok();
     g.curtain(1.4);
     await g.wait(0.6);
     if (this.gone) return;
     if (g.mode === 'foot') g.foot.leave();
     // the boy finds room for the car, too
-    const slot = S(-GAP + 3.1, -1.25);
-    if (Math.hypot(c.x - slot.x, c.z - slot.z) > 1.5) { c.place(slot.x, slot.z, Math.atan2(k.tx, k.tz)); g.refreshCar(); }
+    this.park();
     const doppi = inDoppi(g.me), others = [inDoppi(LOOKS.pm2), inDoppi(LOOKS.aka), inDoppi(randomLook(mulberry32(5), { female: false, age: 'adult' }))];
     const { mezbon, ota, mehmon, pm1 } = this.cast;
     await this.s.among({ mezbon, ota, mehmon, pm1 }, 'mezbon', async (s, on) => {
@@ -275,13 +304,15 @@ export class Wedding {
       const eye = S(3.1, -4.2), to = S(-2.6, 0.8);
       on.shots.from(eye.x, 1.9, eye.z, to.x, 1.2, to.z, 1);
       void mezbon.walk({ x: was.x, z: was.z }, 1.2).then(() => { mezbon.pose = 'heart'; mezbon.eye = null; mezbon.face(was.x + Math.sin(was.h), was.z + Math.cos(was.h)); });
-      await s.walk(me, [S(-1.3, 0.2), on.at(c.spec.wid / 2 + 0.7, 0.4)], 2.3);
+      await s.walk(me, [S(-1.3, 0.2), S(-4.6, -0.6)], 2.3);
+      g.curtain(1.2);
+      await s.wait(0.45);
       sfx.door();
     });
     if (this.gone) return;
     this.inside = false;
     this.callT = 3;
-    save().courier.weddings++;
+    g.party.seen.add('in'); save().courier.weddings++;
     g.rest(TOY.rest);
     g.addTime(TOY.min);
     g.jobs.give(g.time - t0);
@@ -348,8 +379,7 @@ export class Wedding {
     for (const m of this.toys) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
     g.world.scene.remove(this.kit.root);
     this.kit.dispose();
-    g.city.loose.splice(g.city.loose.indexOf(this.wall), 1);
-    g.peds.shut = null;
+    for (const w of this.walls) g.city.loose.splice(g.city.loose.indexOf(w), 1);
   }
   get away(): number { return this.near; }
 }

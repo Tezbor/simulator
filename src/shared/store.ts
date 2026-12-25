@@ -45,6 +45,8 @@ export interface CourierSave {
   walks: number;
   /** how many mornings he ate osh at somebody's wedding */
   weddings: number;
+  /** those who are famous in this game only and have been met */
+  met: string[];
   /** thrown parcels that were caught */
   caught: number;
   /** stars from customers: all together, how many gave some, and how he is known at the doors (below 0: rude) */
@@ -176,7 +178,7 @@ function freshCourier(money = 150_000): CourierSave {
     kind: 0,
     daily: { date: '', paid: [], bonus: false, delivered: 0, onTime: 0, earned: 0, signals: 0, kind: 0, family: 0, km: 0, clean: 0, sight: 0 },
     life: { km: 0, onTime: 0, signals: 0, clean: 0, calmed: 0, goalDays: 0, earned: 0, sticker: 0, rescued: 0 },
-    walks: 0, weddings: 0, caught: 0, stars: 0, rated: 0, manner: 0, biz: [],
+    walks: 0, weddings: 0, met: [], caught: 0, stars: 0, rated: 0, manner: 0, biz: [],
     plate: '01 K 482 HB',
     plates: ['01 K 482 HB'],
     bestDrift: 0,

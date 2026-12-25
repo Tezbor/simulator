@@ -1,6 +1,7 @@
 // What keeps a courier coming back: three goals for today, medals for the long run, and the
 // sights of Tashkent to find. All of it is counted on the player's own device.
-import { km, num, som, t } from '../shared/i18n';
+import { km, num, som, t, tr } from '../shared/i18n';
+import { EMOTES, open } from '../shared/emotes';
 import { persist, save, type CourierSave, type DayCount } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { toast } from '../shared/ui';
@@ -121,6 +122,7 @@ export const MEDALS: MedalDef[] = [
   { id: 'biz1', tier: 2, icon: 'coin', need: 1, have: (s) => s.biz.length },
   { id: 'biz5', tier: 3, icon: 'coin', need: 5, have: (s) => s.biz.length },
   { id: 'catch', tier: 1, icon: 'box', need: 5, have: (s) => s.caught },
+  { id: 'stars', tier: 3, icon: 'star', need: 6, have: (s) => s.met.length },
   { id: 'streak3', tier: 1, icon: 'flame', need: 3, have: (s) => s.streak },
   { id: 'streak7', tier: 3, icon: 'flame', need: 7, have: (s) => s.streak },
   { id: 'goals', tier: 1, icon: 'target', need: 1, have: (s) => s.life.goalDays },
@@ -140,6 +142,8 @@ export class Progress {
   /** medals won since the shift began, for the summary */
   won: string[] = [];
   private kmAcc = 0;
+  /** the dances that are open already */
+  private moves = new Set(EMOTES.filter(open).map((e) => e.id));
   private sightsAll: Sight[];
 
   constructor(private g: Game) {
@@ -268,6 +272,9 @@ export class Progress {
       sfx.fanfare();
       toast(t('c.md.won', t('c.md.' + m.id), som(reward)), 'good', 5200);
     }
+    // a dance that has just been earned; a code opens them all, and that is said once
+    const fresh = EMOTES.filter((e) => !this.moves.has(e.id) && open(e));
+    for (const e of fresh) { this.moves.add(e.id); if (fresh.length < 3) toast(`${e.sign} ${t('emo.new', tr(e.name))}`, 'good', 4200); }
     persist();
   }
 }

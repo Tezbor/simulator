@@ -82,6 +82,9 @@ function compose(rate: number): Promise<AudioBuffer> {
   });
 }
 
+/** The loop itself: 32 beats of three quavers. */
+export const tune = (rate: number): Promise<AudioBuffer> => { const p = (loop ??= compose(rate)); p.catch(() => { loop = null; }); return p; };
+
 export class Band {
   private s: AudioBufferSourceNode | null = null;
   private g: GainNode | null = null;

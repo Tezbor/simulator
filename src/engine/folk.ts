@@ -92,17 +92,19 @@ function specOf(l: PersonLook): Spec {
   let gear = x.gear ? [...x.gear] : l.hat === 'doppi' ? ['doppi'] : l.hat === 'cap' ? ['cap'] : l.hat === 'police' ? ['ypxcap'] : l.hat === 'helmet' ? ['kepi'] : [];
   if (!x.gear && !f && age === 'elder' && h(12, 3) === 0) gear.push('glasses');
   let hair = x.cut ?? '';
-  const covered = f && (l.hat === 'scarf' || l.hat === 'hijab');
-  if (covered) { hair = 'scarf'; gear.push('scarf'); gearHex = l.hatColor; }
+  const covered = f && (l.hat === 'scarf' || l.hat === 'hijab' || x.cut === 'scarf') && !!part('gear-f-scarf');
+  if (f && hair === 'scarf' && !covered) hair = '';
+  if (covered) { hair = 'scarf'; if (!gear.includes('scarf')) gear.push('scarf'); gearHex = l.hatColor; }
   gear = gear.filter((g) => part(`gear-${sex}-${g}`));
   const hat = gear.some((g) => g !== 'glasses' && g !== 'scarf');
   if (!hair) {
-    if (f) hair = l.hairStyle === 'braids' ? 'braids' : l.hairStyle === 'bun' ? ['bun', 'lowbun', 'ponytail'][h(13, 3)] : ['long', 'wavy', 'ponytail', 'bob', 'layered', 'fringe'][h(13, 6)];
+    // hair that is tied back cannot be seen from the front, and then a woman looks like a man in a skirt
+    if (f) hair = l.hairStyle === 'braids' ? 'braids' : l.hairStyle === 'bun' ? ['bob', 'long', 'layered'][h(13, 3)] : ['long', 'wavy', 'long', 'bob', 'layered', 'fringe'][h(13, 6)];
     else hair = hat ? 'crop' : l.hairStyle === 'bald' ? 'bald' : l.hairStyle === 'balding' ? 'receding' : ['short', 'side', 'wavy', 'crop', 'short'][h(13, 5)];
   }
-  if (hat && f && hair !== 'braids' && !covered) hair = 'ponytail';
+  if (hat && f && !covered) hair = 'braids';
   const who = (n: string): string => (part(`hair-${sex}-${n}`) || part(`hair-f-${n}`) ? n : '');
-  hair = who(hair) || who(f ? 'ponytail' : 'short') || who(f ? 'bob' : 'crop');
+  hair = who(hair) || who(f ? 'long' : 'short') || who(f ? 'bob' : 'crop');
   const beard = f || l.beard === undefined || l.beard === 'none' || !part('beard-' + l.beard) ? '' : l.beard;
   const gearCloth = gear.map((g): ClothLook => {
     const d = ZONES.map((z) => col(dye[z])), set = (z: Zone, c: number): void => { d[ZONES.indexOf(z)] = col(c); };
@@ -509,7 +511,7 @@ let ready = false;
 export const hasFolk = (): boolean => ready;
 
 const M_WEAR = ['shirt', 'polo', 'jacket', 'suit', 'hoodie', 'chapan', 'ypxs', 'med'], F_WEAR = ['blouse', 'atlas', 'dress', 'jacket', 'suit'];
-const M_HAIR = ['short', 'side', 'wavy', 'crop', 'receding'], F_HAIR = ['long', 'ponytail', 'bun', 'bob', 'scarf', 'wavy', 'braids'];
+const M_HAIR = ['short', 'side', 'wavy', 'crop', 'receding'], F_HAIR = ['long', 'bun', 'bob', 'scarf', 'wavy', 'braids', 'layered', 'fringe'];
 
 /** One named set of clothes, hair or hat for somebody special. */
 export async function wantFolk(sex: 'm' | 'f', o: { wear?: string[]; hair?: string[]; gear?: string[]; beard?: string[] }, small = false): Promise<void> {
@@ -532,7 +534,7 @@ export async function loadFolk(few: boolean, onStep?: (k: number) => void): Prom
     for (const a of ['young', 'middle', 'old']) all.push(wantPic(`face-${s}-${a}-n`, false, `face-${s}-${a}-n${h}`));
   }
   all.push(wantFolk('m', { wear: few ? M_WEAR.filter((w) => w !== 'hoodie' && w !== 'suit') : M_WEAR, hair: few ? ['short', 'crop', 'side'] : M_HAIR, gear: ['doppi', 'cap', 'ypxcap', 'kepi', 'glasses'], beard: ['moustache', 'short', 'full'] }, few));
-  all.push(wantFolk('f', { wear: few ? ['blouse', 'atlas', 'dress'] : F_WEAR, hair: few ? ['ponytail', 'bob', 'scarf'] : F_HAIR, gear: ['scarf', 'glasses', 'doppi'] }, few));
+  all.push(wantFolk('f', { wear: few ? ['blouse', 'atlas', 'dress'] : F_WEAR, hair: few ? ['long', 'bob', 'scarf', 'braids'] : F_HAIR, gear: ['scarf', 'glasses', 'doppi'] }, few));
   let n = 0;
   for (const p of all) void p.then(() => onStep?.(++n / all.length));
   await Promise.all(all);

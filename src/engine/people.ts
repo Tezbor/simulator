@@ -104,7 +104,7 @@ export interface Person {
 
 // ---- looks ----------------------------------------------------------------------------------------
 
-const SKINS = [0xe6bd98, 0xdcae86, 0xd2a078, 0xc8946a, 0xbb875f, 0xe9c6a2];
+const SKINS = [0xe6bd98, 0xdcae86, 0xd2a078, 0xc8946a, 0xbb875f, 0xe9c6a2], FAIR = [0xe6bd98, 0xdcae86, 0xe0b48c, 0xe9c6a2];
 const HAIRS = [0x17120f, 0x1c1512, 0x241a14, 0x2b1d12];
 const GREYS = [0x9a9a98, 0xc9c9c5, 0x77777a, 0xe2e2de];
 const SHIRTS = [0xf2f2ee, 0xbcd3ea, 0xd9dcdf, 0x2d4a7a, 0xd8c9a8, 0xe6c6c9, 0x8fa9c4, 0xf2f2ee];
@@ -131,7 +131,7 @@ export function randomLook(rnd: () => number, want: { female?: boolean; age?: Ag
   const age: Age = want.age ?? (ar < 0.1 ? 'child' : ar < 0.26 ? 'elder' : 'adult');
   const br = rnd();
   const build: Build = age === 'child' ? 'medium' : br < 0.3 ? 'slim' : br < (age === 'elder' ? 0.65 : 0.8) ? 'medium' : 'heavy';
-  const skin = pick(SKINS);
+  const skin = pick(female ? FAIR : SKINS);
   const hair = age === 'elder' ? pick(GREYS) : pick(HAIRS);
   const base = age === 'child' ? 1.18 + rnd() * 0.2 : (female ? 1.56 : 1.67) + rnd() * 0.14 - (age === 'elder' ? 0.04 : 0);
   const l: PersonLook = { shirt: 0xf2f2ee, pants: pick(PANTS), skin, hair, hat: 'none', female, age, build, height: base, shoes: pick(SHOES) };

@@ -354,8 +354,25 @@ export class Foot {
     _look.set(this.x + fx * 1.5, this.camY + 1.25 - 0.4 * k, this.z + fz * 1.5);
     this.atDoor(dt);
     this.atThrow(dt);
+    this.atShow(dt);
     g.world.camera.lookAt(_look);
   }
+
+  /** He dances: the eye comes round to the front and goes slowly on round him. */
+  private atShow(dt: number): void {
+    const g = this.g, k0 = g.party.k;
+    if (k0 <= 0) { this.showA = 0; return; }
+    this.showA += dt * 0.2;
+    const k = k0 * k0 * (3 - 2 * k0), a = this.heading + 0.42 + Math.sin(this.showA) * 0.5;
+    let r = g.world.camera.aspect < 1 ? 4.3 : 3.7;
+    for (let i = 0; i < 4; i++) { const cx = this.x + Math.sin(a) * r, cz = this.z + Math.cos(a) * r; if (!g.city.collidersNear(cx, cz, this.camBoxes).some((b) => insideSolid(b, cx, cz, 0.35))) break; r *= 0.75; }
+    // goes round, not through him
+    const y = this.camY + 1.65, x = this.x + Math.sin(a) * r, z = this.z + Math.cos(a) * r, side = Math.sin(Math.PI * k) * 2.4;
+    g.world.camera.position.lerp(_eye.set(x, y, z), k);
+    g.world.camera.position.x += Math.cos(a) * side; g.world.camera.position.z -= Math.sin(a) * side;
+    _look.lerp(_eye.set(this.x, this.camY + 1.0, this.z), k);
+  }
+  private showA = 0;
 
   /** He takes aim: the eye goes round to his side, so that he, the way through the air and the one who waits are all in view. */
   private atThrow(dt: number): void {

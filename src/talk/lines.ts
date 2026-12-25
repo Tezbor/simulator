@@ -47,6 +47,7 @@ export const CAST: Record<string, Voice> = {
   bloger: { voice: 'en-US-PhoebeMultilingualNeural', rate: 12 },
   // recorded with ElevenLabs only (tools/voice/eleven.py)
   dy: {}, da: {}, dq: {}, dx: {}, db: {}, pm3: {}, pf3: {}, ps: {}, pl: {}, pt: {}, pn: {}, bm: {},
+  kelin: {}, kuyov: {}, polvon: {}, xonanda: {}, sabohat: {},
 };
 
 /** What is written over their words. */
@@ -61,7 +62,9 @@ export const NAMES: Record<string, [string, string, string]> = {
   qodir: ['Qodir aka', 'Кадыр ака', 'Qodir'], boshliq: ['Boshliq', 'Начальник', 'The boss'], kuryer: ['Kuryer', 'Курьер', 'The courier'], ijara: ['Uy egasi', 'Хозяйка', 'Landlady'],
   kapitan: ['Kapitan', 'Капитан', 'The captain'], mirshab: ['Serjant', 'Сержант', 'Sergeant'], qaynona: ['Qaynona', 'Тёща', 'Mother-in-law'], usta: ['Usta', 'Мастер', 'The mechanic'],
   mezbon: ['To‘y egasi', 'Хозяин свадьбы', 'The host'], mehmon: ['Mehmon', 'Гость', 'A guest'], xizmatchi: ['Xizmatchi yigit', 'Официант', 'Waiter'],
-  shaxmat: ['Shaxmatchi', 'Шахматист', 'Chess player'], futbol: ['Futbolchi', 'Футболист', 'Footballer'], bloger: ['Bloger', 'Блогерша', 'Blogger'],
+  shaxmat: ['Jahongir Siyarov', 'Джахонгир Сияров', 'Jahongir Siyarov'], futbol: ['Botir To‘siqov', 'Ботир Тусиков', 'Botir To‘siqov'], bloger: ['Zilola Obunayeva', 'Зилола Обунаева', 'Zilola Obunayeva'],
+  polvon: ['Polvon Gulmatov', 'Полвон Гулматов', 'Polvon Gulmatov'], xonanda: ['Oydin Sozandayeva', 'Ойдин Созандаева', 'Oydin Sozandayeva'], sabohat: ['Sabohat Temirova', 'Сабохат Темирова', 'Sabohat Temirova'],
+  kelin: ['Kelin', 'Невеста', 'The bride'], kuyov: ['Kuyov', 'Жених', 'The groom'], hofiz: ['Hofiz', 'Певец', 'Singer'],
   ps: ['Kapitan Normatov', 'Капитан Норматов', 'Captain Normatov'], pl: ['Serjant Azimov', 'Сержант Азимов', 'Sergeant Azimov'],
   pt: ['Katta serjant Yo‘ldoshev', 'Старший сержант Юлдашев', 'Senior Sergeant Yoldoshev'], pn: ['Serjant Salimov', 'Сержант Салимов', 'Sergeant Salimov'],
   bm: ['Depo+ punktim', 'Мой пункт Depo+', 'My Depo+ point'],
@@ -79,6 +82,10 @@ export const LINES: Record<string, Line> = {
   'jay.m5': ['me', 'Joniz ortiqchami? Tormozim eski mani!', 'Жить надоело? У меня тормоза старые!', 'Tired of living? My brakes are old!'],
   'jay.m6': ['me', 'Ko‘zi telefonda, oyog‘i yo‘lda!', 'Глаза в телефоне, ноги на дороге!', 'Eyes on the phone, feet on the road!'],
   'jay.m7': ['me', 'Olimpiadaga tayyorlanvossizmi, okam?', 'К олимпиаде готовитесь, братан?', 'Training for the Olympics, bro?'],
+  'jay.o1': ['me', 'Otaxon, ehtiyot bo‘ling, mashina ko‘p bu yerda!', 'Отец, осторожнее, тут много машин!', 'Careful, grandad, there’s a lot of traffic here!'],
+  'jay.o2': ['me', 'Otaxon, qo‘lingizdan ushlab o‘tkazib qo‘yaymi?', 'Отец, давайте за руку переведу?', 'Grandad, shall I take your hand and walk you across?'],
+  'jay.b1': ['me', 'Buvijon, zebra ikki qadam joyda-ku!', 'Бабушка, зебра же в двух шагах!', 'Granny, the crossing is two steps away!'],
+  'jay.b2': ['me', 'Xolajon, yuragimni yorib qo‘ydingiz-ku!', 'Тётушка, у меня чуть сердце не выскочило!', 'Auntie, you nearly gave me a heart attack!'],
   'jay.f1': ['me', 'Kennoyi, chekkaroqda yuring!', 'Келиночка, по краешку ходите!', 'Sister, keep to the side, please!'],
   'jay.f2': ['me', 'Opa, zebra anovi yoqda-ku, ko‘rmavossizmi?', 'Сестра, зебра вон там, не видите?', 'Sister, the crossing is right there, don’t you see it?'],
   'jay.f3': ['me', 'Voy, kennoyi! Yuragim tovonimga tushib ketdi-ku!', 'Ой, келиночка! У меня сердце в пятки ушло!', 'Oh, sister! My heart just dropped to my heels!'],
@@ -90,6 +97,10 @@ export const LINES: Record<string, Line> = {
   'jr.pf1.2': ['pf1', 'Ikki qadam joy-da, uka, nima bo‘pti!', 'Тут два шага, братишка, подумаешь!', 'It’s only two steps, brother, so what!'],
   'jr.pf2.1': ['pf2', 'Bozor yopilib qovotti, o‘tkazvoring!', 'Базар закрывается, пропустите!', 'The bazaar is closing, let me through!'],
   'jr.pf2.2': ['pf2', 'Ayollarga yo‘l berish kerak, uka!', 'Женщинам надо уступать, братишка!', 'You should let women pass, brother!'],
+  'jr.pm3.1': ['pm3', 'Zebragacha yetgunimcha kech kiradi, bolam.', 'Пока дойду до зебры, стемнеет, сынок.', 'It’ll be dark by the time I reach the crossing, son.'],
+  'jr.pm3.2': ['pm3', 'Otangga ham shunaqa baqirasanmi, bolam?', 'Ты и на отца так кричишь, сынок?', 'Do you shout at your father like that too, son?'],
+  'jr.pf3.1': ['pf3', 'Ko‘zim o‘tmayapti, bolam, zebra qayoqda o‘zi?', 'Глаза плохо видят, сынок, где эта зебра?', 'My eyes are bad, dear. Where is this crossing?'],
+  'jr.pf3.2': ['pf3', 'Baqirma, bolam, sakkizta nevaram bor!', 'Не кричи, сынок, у меня восемь внуков!', 'Don’t shout, dear, I’ve got eight grandchildren!'],
 
   // ---- the police want to see the papers, and the camera is off ----
   'pol.stop': ['police', 'Haydovchi! O‘ngga oling, to‘xtang!', 'Эй, водитель! Примите вправо, остановитесь!', 'Hey, driver! Pull over to the right and stop!'],
@@ -446,7 +457,7 @@ export const LINES: Record<string, Line> = {
   'x.v5': ['pm2', 'Sani ***! Qara, nima qilding!', 'Да ты ***! Смотри, что наделал!', 'You ***! Look what you’ve done!', 'Sani [beep]! Qara, nima qilding!'],
   'x.w1': ['pf1', 'Uyalmaysanmi? Mana senga, sumka bilan!', 'Не стыдно? Вот тебе, сумкой!', 'Shame on you! Here, have some handbag!'],
   'x.w2': ['pf2', 'Hozir onangga telefon qilaman!', 'Сейчас твоей маме позвоню!', 'I’m calling your mother right now!'],
-  'x.o1': ['ota', 'Hassam bilan tanishib qo‘y, bolam!', 'Познакомься с моей тростью, сынок!', 'Meet my walking stick, my son!'],
+  'x.o1': ['pm3', 'Hassam bilan tanishib qo‘y, bolam!', 'Познакомься с моей тростью, сынок!', 'Meet my walking stick, my son!'],
   'x.t1': ['pm1', 'Ko‘ylagim yangi edi-ku!', 'Рубашка же новая была!', 'That shirt was new!'],
   'x.t2': ['pf1', 'Voy, shuncha tarvuz uvol bo‘ldi!', 'Ой, такой арбуз пропал!', 'Oh, what a waste of a watermelon!'],
   'x.t3': ['pm2', 'Menga uzat, menga!', 'Мне пас, мне!', 'Pass it to me, to me!'],
@@ -524,6 +535,21 @@ export const LINES: Record<string, Line> = {
   'y2.2': ['me', 'Tirikman. Boshimni rentgen qilishdi, hech narsa topishmadi.', 'Жив. Голову просветили, ничего не нашли.', 'I’m alive. They X-rayed my head and found nothing.'],
   'y2.3': ['ramil', 'Buni biz oldin ham bilardik. Yo‘lga chiqing, iltimos!', 'Это мы и раньше знали. Выезжайте, пожалуйста!', 'We knew that already. Please get on the road!'],
   'x.r1': ['pm2', 'Tush mashinamdan! Kecha bo‘yattirganman!', 'Слезь с моей машины! Вчера покрасил!', 'Get off my car! I had it painted yesterday!'],
+  'x.r2': ['pm1', 'Tom senga polmi? Tush pastga!', 'Крыша тебе пол, что ли? Слезай!', 'Is my roof a floor to you? Get down!'],
+  'x.r3': ['pm1', 'Ko‘chada yurishni bilmaysanmi? Ko‘zingga qara!', 'По улице ходить не умеешь? Смотри, куда идёшь!', 'Don’t you know how to walk in a street? Watch out!'],
+  // the same reproaches from people of another age or sex: whoever is hit answers in his own voice
+  'x.v6': ['pm1', 'Qani, yana bir marta ur-chi!', 'А ну, ударь ещё раз!', 'Go on, hit me again!'],
+  'x.v7': ['pm2', 'Allo, bir yuz ikkimi? Bu yerda kuryer boks tushyapti!', 'Алло, сто два? Тут курьер боксирует!', 'Hello, 102? There’s a courier boxing here!'],
+  'x.v8': ['pm1', 'Shoshma, shoshma, kamerani yoqib olay!', 'Погоди, погоди, камеру включу!', 'Wait, wait, let me switch the camera on!'],
+  'x.t4': ['pm2', 'Men salat buyurtma qilmaganman!', 'Я салат не заказывал!', 'I didn’t order a salad!'],
+  'x.t5': ['pf2', 'Attang, shunday shirin tarvuz edi!', 'Жалко, такой сладкий был арбуз!', 'What a pity, such a sweet watermelon!'],
+  'x.t6': ['pf3', 'Uvol qilma, bolam, gunoh bo‘ladi!', 'Не переводи еду, сынок, грех это!', 'Don’t waste food, dear, it’s a sin!'],
+  'x.t7': ['pm1', 'Zo‘r pas! Ushla, qaytardim!', 'Отличный пас! Лови обратно!', 'Great pass! Here, have it back!'],
+  'x.w3': ['pf3', 'Uyalmaysanmi, bolam? Buvingdek odamman-ku!', 'Не стыдно, сынок? Я же тебе в бабушки гожусь!', 'Aren’t you ashamed, dear? I could be your grandmother!'],
+  'x.w4': ['pf1', 'Jonli efirdaman, hamma ko‘ryapti!', 'Я в прямом эфире, все смотрят!', 'I’m live, everybody is watching!'],
+  'x.w5': ['pf2', 'Videoga oldim! Kelinlar guruhiga tashlayman!', 'Я сняла! В группу невесток выложу!', 'Got it on video! It’s going to the daughters-in-law chat!'],
+  'x.w6': ['pf3', 'Voy, tiling buncha uzun, bolam!', 'Ой, какой у тебя длинный язык, сынок!', 'My, what a long tongue you have, dear!'],
+  'x.o2': ['pm3', 'Kattaga shunaqa gapiradimi, bolam?', 'Разве так со старшими говорят, сынок?', 'Is that how you talk to your elders, son?'],
   // ---- everybody rings at once ----
   'fl.1': ['opa', 'Posilkam qani? Ertalabdan beri derazadan qarab o‘tiribman!', 'Где моя посылка? Я с утра в окно смотрю!', 'Where’s my parcel? I’ve been at the window since morning!'],
   'fl.2': ['aka', 'Kutvomman, kutvomman… Choyim ham sovib qoldi!', 'Жду, жду… Уже и чай остыл!', 'I’m waiting and waiting… Even my tea’s gone cold!'],

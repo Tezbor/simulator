@@ -147,7 +147,7 @@ export class Brawl {
     p.heading = Math.atan2(f.x - p.x, f.z - p.z);
     await g.wait(0.35);
     if (!f.active) { g.peds.release(p); return; }
-    const line = lady ? (p.p.look.age === 'elder' ? 'x.w1' : this.g.mouth.next('x.w1', 'x.w2')) : 'x.o1';
+    const line = g.mouth.fit(p, ['x.w1', 'x.w2', 'x.w3', 'x.o1']) ?? 'x.w1';
     g.mouth.say(line, p, 'b-angry', true);
     if (line === 'x.w2') {
       p.p.pose = 'phone';
@@ -178,13 +178,13 @@ export class Brawl {
     if (!f.active || Math.hypot(p.x - f.x, p.z - f.z) > 26) return;
     if (p.hp <= 0) { g.mouth.text(pick(['c.fr.enough1', 'c.fr.enough2']), p); g.peds.rush(p, f.x, f.z, 8); return; }
     const r = Math.random();
-    if (r < 0.46 && !g.peds.after) { g.mouth.say('x.v2', p, 'b-angry', true); g.peds.chase(p, 13); }
-    else if (r < 0.72) { g.mouth.say(this.g.mouth.next('x.v1', 'x.v5'), p, 'b-angry'); g.peds.watch(p, 'angry', 3.2); }
+    if (r < 0.46 && !g.peds.after) { g.mouth.by(p, ['x.v2', 'x.v6'], 'b-angry', true); g.peds.chase(p, 13); }
+    else if (r < 0.72) { g.mouth.by(p, ['x.v1', 'x.v5']); g.peds.watch(p, 'angry', 3.2); }
     else this.call(p);
   }
   private call(p: Ped): void {
     const g = this.g;
-    g.mouth.say('x.v3', p, 'b-angry');
+    g.mouth.by(p, ['x.v3', 'x.v7']);
     g.peds.watch(p, 'phone', 5);
     holdIn(p.p, 'R', held('call'));
     this.later(4.8, () => holdIn(p.p, 'R', null));
@@ -219,7 +219,7 @@ export class Brawl {
         g.peds.watch(p, 'film', 7);
         holdIn(p.p, 'R', held('phone'));
         this.later(7, () => holdIn(p.p, 'R', null));
-        if (!p.p.look.female) this.later(1.4, () => { if (g.mouth.say('x.v4', p, 'b-angry')) this.later(9, () => { sfx.nav(); toast(t('c.fr.telegram', 3 + Math.floor(Math.random() * 90)), 'info', 4600); }); });
+        this.later(1.4, () => { if (g.mouth.by(p, ['x.v4', 'x.v8', 'x.w4', 'x.w5'])) this.later(9, () => { sfx.nav(); toast(t('c.fr.telegram', 3 + Math.floor(Math.random() * 90)), 'info', 4600); }); });
       } else g.peds.rush(p, f.x, f.z, 3 + Math.random() * 3);
     }
     // the more of it, the sooner somebody rings 102
@@ -238,19 +238,19 @@ export class Brawl {
       g.mouth.say('x.m4', g.foot.at, 'b-me');
       return;
     }
-    if (b.car) { g.traffic.dent(b.car, x, z, k); this.annoy(b.car, 'x.v5'); } else if (b.unit) g.services.report('c.v.car', 'police', true);
+    if (b.car) { g.traffic.dent(b.car, x, z, k); this.annoy(b.car, 'x.v5', 'x.v1'); } else if (b.unit) g.services.report('c.v.car', 'police', true);
   }
 
   /** The driver of a car has had enough: he shouts, and some get out. */
-  private annoy(c: AiCar, line: string): void {
+  private annoy(c: AiCar, ...lines: string[]): void {
     const g = this.g;
     c.hold = Math.max(c.hold, 3.5);
     this.temper += 0.5;
     if (!c.bus && !g.peds.after && Math.random() < BRAWL.getsOut) {
       const p = g.peds.stepOut(c);
-      if (p) { sfx.door(); g.mouth.say(line, p, 'b-angry', true); this.later(0.8, () => { if (p.state !== 'down') g.peds.chase(p, 11); }); return; }
+      if (p) { sfx.door(); g.mouth.by(p, lines, 'b-angry', true); this.later(0.8, () => { if (p.state !== 'down') g.peds.chase(p, 11); }); return; }
     }
-    g.mouth.say(line, { x: c.x, z: c.z }, 'b-angry');
+    g.mouth.say(g.mouth.next(...lines), { x: c.x, z: c.z }, 'b-angry');
   }
 
   /** Feet on a roof. */
@@ -264,7 +264,7 @@ export class Brawl {
     const c = b.car!, g = this.g, since = this.rode.get(c);
     if (since !== undefined && g.time - since < 40) return;
     this.rode.set(c, g.time);
-    this.annoy(c, 'x.r1');
+    this.annoy(c, 'x.r1', 'x.r2');
   }
 
   /** He stepped out in front of a car. */
@@ -275,7 +275,7 @@ export class Brawl {
     g.flash('hit');
     f.fall(1.4 + v * 0.05, fx * v * 0.75, fz * v * 0.75, 2 + v * 0.16);
     g.hurt(v * 2.3);
-    if (b.car) { b.car.hold = 3.5; this.later(0.5, () => { if (!g.mouth.say(this.g.mouth.next('x.v5', 'x.d1'), { x: b.car!.x, z: b.car!.z }, 'b-angry')) return; }); }
+    if (b.car) { b.car.hold = 3.5; this.later(0.5, () => { g.mouth.say(g.mouth.next('x.v5', 'x.r3'), { x: b.car!.x, z: b.car!.z }, 'b-angry'); }); }
   }
 
   // ---- things -----------------------------------------------------------------------------------------
@@ -371,7 +371,7 @@ export class Brawl {
   private waste(near: { x: number; z: number }): void {
     const g = this.g;
     const lady = g.peds.list.find((q) => q.p.look.female && adult(q) && q.state === 'walk' && Math.hypot(q.x - near.x, q.z - near.z) < 16);
-    if (lady && g.time > this.wasteT) { this.wasteT = g.time + 30; this.later(0.6, () => { if (g.mouth.say('x.t2', lady, 'b-angry')) g.peds.watch(lady, 'ask', 2.6); }); }
+    if (lady && g.time > this.wasteT) { this.wasteT = g.time + 30; this.later(0.6, () => { if (g.mouth.by(lady, ['x.t2', 'x.t5', 'x.t6'])) g.peds.watch(lady, 'ask', 2.6); }); }
   }
   private wasteT = 0;
 
@@ -387,7 +387,7 @@ export class Brawl {
       sfx.splat(0.6);
       this.things.burst(o);
       if (!adult(p)) { g.peds.rush(p, f.x, f.z, 3); return; }
-      if (!p.p.look.female) g.mouth.say('x.t1', p, 'b-angry'); else g.mouth.say('x.w1', p, 'b-angry');
+      g.mouth.by(p, ['x.t1', 'x.t4', 'x.o1', 'x.w1', 'x.w2', 'x.w3']);
       this.offence(p, 0.4);
       if (fair(p) && Math.random() < 0.4 && !g.peds.after) g.peds.chase(p, 9); else g.peds.watch(p, 'angry', 3);
       return;
@@ -400,7 +400,7 @@ export class Brawl {
       g.peds.knock(p, 1.2 + hard, (o.vx / d) * (2 + hard * 3), (o.vz / d) * (2 + hard * 3));
       this.offence(p, 1);
     } else {
-      g.mouth.say(p.p.look.female ? 'x.w2' : p.p.look.age === 'elder' ? 'x.o1' : this.g.mouth.next('x.v1', 'x.v5'), p, 'b-angry');
+      g.mouth.by(p, ['x.v1', 'x.v5', 'x.o1', 'x.w1', 'x.w2', 'x.w3']);
       g.peds.watch(p, 'angry', 3.4);
       this.offence(p, 0.5);
     }
@@ -410,7 +410,7 @@ export class Brawl {
   private passBack(o: Thing, p: Ped): void {
     const g = this.g, f = g.foot;
     o.vx = o.vz = 0; o.vy = 1.5;
-    if (!g.mouth.busy && !p.p.look.female && adult(p)) g.mouth.say('x.t3', p); else g.mouth.text('c.fr.pass', p);
+    if (!g.mouth.by(p, ['x.t3', 'x.t7'], '')) g.mouth.text('c.fr.pass', p);
     g.peds.watch(p, 'idle', 2.4);
     this.later(0.75, () => {
       if (!this.things.list.includes(o) || o.state === 'hand' || Math.hypot(o.x - p.x, o.z - p.z) > 3) return;
@@ -498,14 +498,14 @@ export class Brawl {
     this.temper += 0.15;
     const p = who?.ped, c = who?.car;
     if (p && p.role === 'none' && p.state !== 'chase' && p.state !== 'busy') this.later(1.7, () => {
-      const r = Math.random(), lady = !!p.p.look.female;
+      const r = Math.random();
       if (!f.active || p.state === 'down') return;
-      if (r < 0.22 && fair(p) && !g.peds.after) { g.mouth.say('x.v2', p, 'b-angry', true); g.peds.chase(p, 9); return; }
+      if (r < 0.22 && fair(p) && !g.peds.after) { g.mouth.by(p, ['x.v2', 'x.v6'], 'b-angry', true); g.peds.chase(p, 9); return; }
       if (r < 0.34) { g.mouth.text(pick(['c.fr.what1', 'c.fr.what2']), p); g.peds.rush(p, f.x, f.z, 4); return; }
       g.peds.watch(p, 'angry', 3);
-      this.wait(() => g.mouth.say(this.g.mouth.next(...(lady ? ['jr.pf1.1', 'jr.pf2.1', 'jr.pf2.2'] : ['jr.pm1.2', 'x.v5'])), p, 'b-angry'));
+      this.wait(() => g.mouth.by(p, ['jr.pf1.1', 'jr.pf2.1', 'jr.pf2.2', 'jr.pm1.2', 'x.v5', 'x.o2', 'x.w6']));
     });
-    else if (c) this.later(1.8, () => { g.traffic.answer(c); if (Math.random() < 0.25) this.annoy(c, 'x.v2'); });
+    else if (c) this.later(1.8, () => { g.traffic.answer(c); if (Math.random() < 0.25) this.annoy(c, 'x.v2', 'x.v6'); });
   }
   /** As soon as nobody else is talking. */
   private wait(f: () => boolean, left = 6): void { if (!f() && left > 0) this.later(0.5, () => this.wait(f, left - 1)); }

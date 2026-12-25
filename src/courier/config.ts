@@ -256,6 +256,10 @@ export const STREET = {
 /** A wedding in the morning: strength from the osh (and from the osh taken home), minutes at the table, what one may give the host. */
 export const TOY = { rest: 45, home: 40, min: 20, gift: [50_000, 100_000], from: 552, till: 700 };
 
+/** Dancing in the street and at a wedding: what each of the crowd leaves, seconds until they give again, what is tucked
+ *  into the do‘ppi once a day, and the minutes an evening takes. */
+export const PARTY = { tip: 3_000, rest: 240, tuck: 30_000, min: 20 };
+
 /** At noon in the teahouse: a bowl for one, a dish for four. */
 export const LUNCH = { lagmon: 38_000, plov: 140_000 };
 

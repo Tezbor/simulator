@@ -229,7 +229,7 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
   const board = (x: number, y: number, z: number, nx: number, nz: number, w: number, h: number, st: SignStyle, both = false) => kitAt(x, z).sign(x, y, z, nx, nz, w, h, paint.sign(st), both);
   let shopNo = 0;
   for (const p of city.pois) {
-    if (p.station) continue;
+    if (p.station || p.plot) continue;
     const st = SIGNS[p.type] ?? shopSign(p.name[0], shopNo++);
     board(p.doorX + p.front.ix * 0.25, 3.3, p.doorZ + p.front.iz * 0.25, -p.front.ix, -p.front.iz, p.type === 'hub' ? 9 : 5.4, p.type === 'hub' ? 1.6 : 0.95, st);
   }
@@ -372,7 +372,7 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
     }
     if (seg.road.cls <= 1) for (let s = side > 0 ? 14 : 30; s < seg.len - 10; s += low ? 50 : 34) {
       besideLine(city, seg, s, side * (seg.road.half + 0.6), p0);
-      if (city.stations.some((q) => { const dx = p0.x - q.x, dz = p0.z - q.z; return Math.abs(dx * q.ux + dz * q.uz) < q.w / 2 + 2 && Math.abs(dx * q.vx + dz * q.vz) < 12; })) continue;
+      if (city.plots.some((q) => { const dx = p0.x - q.x, dz = p0.z - q.z; return Math.abs(dx * q.ux + dz * q.uz) < q.w / 2 + 2 && Math.abs(dx * q.vx + dz * q.vz) < 12; })) continue;
       poles.push({ x: p0.x, z: p0.z, ry: p0.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2) });
     }
   }

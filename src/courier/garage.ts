@@ -16,6 +16,7 @@ import { carPicture } from '../life/thumbs';
 import { betterCar, byParcels, carFeel, openLife, short, showMonth, type LifeCtx, type Tab } from '../life/ui';
 import type { Game } from './game';
 import { FLAME, GOAL_ICON, MEDALS, TARGET, medalIcon, type Goal } from './progress';
+import { starAlbum } from './stars';
 
 const FUEL_KEY = { petrol: 'c.car.petrol', methane: 'c.car.methane', electric: 'c.car.electric' } as const;
 
@@ -260,6 +261,7 @@ export class Garage {
         h('h3', { class: 'prog-h' }, t('c.sight.title') + ' · ' + g.sights.filter((x) => found.has(x.id)).length + ' / ' + g.sights.length),
         h('div', { class: 'sights' }, ...g.sights.map((x) => h('span', { class: 'sight' + (found.has(x.id) ? ' have' : '') }, found.has(x.id) ? x.name : t('c.sight.hidden')))));
     }
+    body.push(...starAlbum(g));
     g.modal(body, { title: t('c.md.title') + ' · ' + c.achievements.length + ' / ' + MEDALS.length, dismissable: true, cls: 'prog-sheet' });
   }
 

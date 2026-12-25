@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Builder, mat } from '../engine/geo';
 
-export type Held = 'baton' | 'phone' | 'call' | 'ladle' | 'bowl' | 'spoon' | 'skewer' | 'hose' | 'keys' | 'paper' | 'pen' | 'bag' | 'tablet' | 'cash' | 'note' | 'ball' | 'board';
+export type Held = 'baton' | 'phone' | 'call' | 'ladle' | 'bowl' | 'spoon' | 'skewer' | 'hose' | 'keys' | 'paper' | 'pen' | 'bag' | 'tablet' | 'cash' | 'note' | 'ball' | 'board' | 'mic';
 
 let paint: THREE.MeshStandardMaterial | null = null;
 const shapes = new Map<Held, THREE.BufferGeometry>();
@@ -49,6 +49,7 @@ const DRAW: Record<Held, (b: Builder) => void> = {
   // two banknotes, held out between the fingers
   note: (b) => { for (const [x, y, c] of [[-0.036, 0.004, 0x7ba889], [-0.028, 0.012, 0x7f9fb8]]) { b.box(x, y, 0.02 + (x + 0.036) * 0.2, x + 0.064, y + 0.135, 0.0215 + (x + 0.036) * 0.2, c, { bottom: true }); b.box(x + 0.014, y + 0.08, 0.0216 + (x + 0.036) * 0.2, x + 0.05, y + 0.118, 0.022 + (x + 0.036) * 0.2, 0xe9e4d2); } },
   pen: (b) => rod(b, 0.004, 0.14, 0, 0, 0.03, Math.PI / 2, 0x1f4f9c),
+  mic: (b) => { rod(b, 0.012, 0.17, 0, 0, 0.0, Math.PI / 2, 0x1b1d22, 0.017); const s = new THREE.SphereGeometry(0.027, 14, 10); b.add(s, mat(0, 0, 0.1), 0x8b9096); s.dispose(); },
   bag: (b) => { b.box(-0.17, -0.52, -0.08, 0.17, -0.14, 0.08, 0x3f7a4a, { bottom: true }); for (const x of [-0.1, 0.1]) b.box(x - 0.012, -0.15, -0.012, x + 0.012, 0.01, 0.012, 0x2f5a37); },
   // a football in its net
   ball: (b) => {

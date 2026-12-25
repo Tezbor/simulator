@@ -29,6 +29,10 @@ export interface Layout {
   hemi?: number;
   /** walkable floor */
   floor: [number, number, number, number];
+  /** a hall too big for one picture: the camera goes with the player, so far behind, above and ahead of him, and never past `end` */
+  follow?: { back: number; up: number; ahead: number; end: number };
+  /** the way from one point to another, round what stands there */
+  way?: (a: { x: number; z: number }, b: { x: number; z: number }) => { x: number; z: number }[];
   ground?: (x: number, z: number) => number;
 }
 export type SetOf = (k: Kit) => Layout;
@@ -168,12 +172,12 @@ export class Stage implements Place {
     sfx.tap();
     try {
       const m = this.me;
-      if (m) { const p = o.at ?? o; if (Math.hypot(p.x - m.x, p.z - m.z) > 0.25) await m.walk(p, 2.1); m.face(o.x, o.z); }
+      if (m) { const p = o.at ?? o; if (Math.hypot(p.x - m.x, p.z - m.z) > 0.25) await m.walk(this.layout.way?.(m, p) ?? p, this.layout.way ? 2.8 : 2.1); m.face(o.x, o.z); }
       if (!this.gone) await o.run();
     } finally { this.busy = false; }
   }
   /** Resolves when one of the things on offer has been chosen that ends the walk. */
-  roam(list: Hot[], view = true): void { this.free = true; this.o.input?.setMode('foot'); if (view) this.whole(); this.offer(list); }
+  roam(list: Hot[], view = true): void { this.free = this.steers = true; this.o.input?.setMode('foot'); if (view) this.whole(); this.offer(list); }
 
   private stroll(dt: number): void {
     const m = this.me, i = this.o.input?.move;
@@ -207,8 +211,8 @@ export class Stage implements Place {
   /** The whole room; on a tall screen it is wider than the picture, which then goes with the player. */
   private overview(dt: number): void {
     const [x, y, z, tx, ty, tz] = this.layout.cam, tall = this.camera.aspect < 0.95, m = this.me;
-    const dx = tall && m ? Math.max(-3, Math.min(3, m.x - tx)) * 0.8 : 0, back = tall ? 1.06 : 1;
-    _a.set(tx + (x - tx) * back + dx, y * (tall ? 1.12 : 1), tz + (z - tz) * back); _b.set(tx + dx, ty - (tall ? 0.22 : 0), tz);
+    const dx = tall && m ? Math.max(-3, Math.min(3, m.x - tx)) * 0.8 : 0, back = tall ? 1.06 : 1, f = this.layout.follow;
+    if (f && m) { _a.set(m.x * 0.86, f.up * (tall ? 1.16 : 1), Math.min(f.end, m.z + f.back * (tall ? 1.14 : 1))); _b.set(m.x * 0.92, 1.15, m.z - f.ahead); } else { _a.set(tx + (x - tx) * back + dx, y * (tall ? 1.12 : 1), tz + (z - tz) * back); _b.set(tx + dx, ty - (tall ? 0.22 : 0), tz); }
     if (!this.set) { this.eye.copy(_a); this.look.copy(_b); this.set = true; }
     const k = 1 - Math.exp(-dt * 3);
     this.eye.lerp(_a, k); this.look.lerp(_b, k);
@@ -217,15 +221,29 @@ export class Stage implements Place {
     this.camera.lookAt(this.look);
   }
 
+  /** the walking buttons are on the screen */
+  steers = false;
   private labels(): void {
     const on = this.free && !this.talk.on && !this.busy && this.wide, el = this.o.el, w = el.clientWidth, hh = el.clientHeight;
     this.ui.hidden = !on;
+    // nothing to steer with while somebody talks or something is being done
+    if (on !== this.steers) { this.steers = on; this.o.input?.setMode(on ? 'foot' : 'none'); }
     if (!on) return;
     this.camera.updateMatrixWorld();
     // from the top down, and none on top of another
     const put: { x: number; y: number; w: number }[] = [];
-    const at = this.hots.map((q) => { _a.set(q.o.x, q.o.y ?? 1.5, q.o.z).project(this.camera); return { q, x: (_a.x * 0.5 + 0.5) * w, y: (-_a.y * 0.5 + 0.5) * hh, w: (q.wide ||= q.el.offsetWidth) / 2 + 6 }; }).sort((a, b) => a.y - b.y);
+    const m = this.layout.follow ? this.me : null;
+    const at = this.hots.map((q) => {
+      // in a big hall only what is near has a name, the rest is a dot
+      const far = !!m && !q.o.main && Math.hypot(q.o.x - m.x, q.o.z - m.z) > 5.6;
+      q.el.classList.toggle('far', far);
+      _a.set(q.o.x, q.o.y ?? 1.5, q.o.z).project(this.camera);
+      if (_a.z > 1) _a.set(0, -0.9, far ? 2 : 0);
+      q.el.hidden = far && (_a.z > 1 || Math.abs(_a.x) > 0.98 || Math.abs(_a.y) > 0.8);
+      return { q, x: (_a.x * 0.5 + 0.5) * w, y: (-_a.y * 0.5 + 0.5) * hh, w: far ? 17 : (q.wide ||= q.el.offsetWidth) / 2 + 6 };
+    }).sort((a, b) => a.y - b.y);
     for (const a of at) {
+      if (a.q.el.hidden) continue;
       a.x = Math.max(a.w, Math.min(w - a.w, a.x)); a.y = Math.max(118, Math.min(hh - 60, a.y));
       for (let again = true; again;) { again = false; for (const p of put) if (Math.abs(p.x - a.x) < p.w + a.w && Math.abs(p.y - a.y) < 52) { a.y = p.y + 52.5; again = true; } }
       put.push(a);

@@ -5,7 +5,7 @@ import type { DriveInput } from './vehicle';
 
 export type InputMode = 'drive' | 'foot' | 'none';
 /** what a walker does at the press of a button */
-export type Tap = 'jump' | 'hit' | 'grab' | 'shout';
+export type Tap = 'jump' | 'hit' | 'grab' | 'shout' | 'dance';
 
 const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
 
@@ -19,6 +19,7 @@ const ICONS: Record<Tap | 'throw' | 'run', string> = {
   grab: line('<path d="M8 12V5.6a1.5 1.5 0 0 1 3 0V11M11 10.5V4.2a1.5 1.5 0 0 1 3 0v6.3M14 11V5.6a1.5 1.5 0 0 1 3 0V14a6.5 6.5 0 0 1-6.5 6.5 6 6 0 0 1-5-2.7L3 13.5a1.6 1.6 0 0 1 2.6-1.8L8 14.5"/>'),
   throw: line('<circle cx="17" cy="7" r="3.2"/><path d="M3 20c1.5-6 5-9.6 9.6-11M3.5 12.5 7 10M8 20l2.4-3"/>'),
   shout: line('<path d="M4 10v4h3l6 4V6l-6 4zM16.5 9.2a4 4 0 0 1 0 5.6M19 6.6a7.6 7.6 0 0 1 0 10.8"/>'),
+  dance: line('<circle cx="12.600" cy="4" r="1.900"/><path d="M4.500 5.500 8 9.400l4.400-.8 3.600-3.800M12.200 8.800 11 14l3.600 2.600.4 4M11 14l-3.400 2.400L8.800 20.500"/>'),
   run: line('<circle cx="14.6" cy="4.4" r="1.9"/><path d="M6 10.6 10 8l3.4 1.6-2 5 3.4 2.6-1 4.4M11.4 14.6 9.6 18 5 18.4M13.4 9.6 15.6 12l3.4-.6"/>'),
 };
 
@@ -43,7 +44,7 @@ export interface InputOpts {
   taps?: Record<Tap | 'throw', string>;
 }
 /** the same on a keyboard */
-const TAP_KEYS: Record<string, Tap> = { ' ': 'jump', f: 'hit', g: 'grab', q: 'shout' };
+const TAP_KEYS: Record<string, Tap> = { ' ': 'jump', f: 'hit', g: 'grab', q: 'shout', b: 'dance' };
 /** how far the thumb has to leave the rim of the stick to run, and how near it has to come back to walk again */
 const RUN_ON = 1.42, RUN_OFF = 1.12;
 
@@ -161,7 +162,7 @@ export class Input {
         return b;
       };
       this.grabEl = tap('grab');
-      this.el.append(h('div', { class: 'tap-pads' }, tap('shout'), this.grabEl, tap('hit'), tap('jump')));
+      this.el.append(h('div', { class: 'tap-pads' }, tap('shout'), tap('dance'), this.grabEl, tap('hit'), tap('jump')));
       this.setGrab('');
     }
     host.appendChild(this.el);

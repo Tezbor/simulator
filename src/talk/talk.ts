@@ -93,6 +93,7 @@ export class Talk {
   show(who: string, text: string, only = false): void {
     this.quiet(only && !this.o.written);
     this.el.hidden = false;
+    this.el.classList.remove('bare');
     this.el.dataset.who = who === 'me' ? 'me' : 'them';
     this.name.textContent = this.o.label?.(who) ?? t('who.' + who);
     this.text.textContent = text;
@@ -134,6 +135,7 @@ export class Talk {
     // whoever has to answer sees what he was asked
     this.quiet(false);
     this.words.hidden = true;
+    this.el.classList.toggle('bare', !this.text.textContent);
     this.el.hidden = false;
     return new Promise((r) => {
       this.cancel = () => r(0);
@@ -143,7 +145,7 @@ export class Talk {
   }
   private cancel: (() => void) | null = null;
 
-  hide(): void { this.el.hidden = true; clear(this.opts); }
+  hide(): void { this.el.hidden = true; clear(this.opts); this.name.textContent = this.text.textContent = ''; }
   /** Cuts off what is being said; whoever waited for it goes on at once. */
   stop(): void { this.turn++; this.skip?.(); this.cancel?.(); hush(); this.hide(); }
   close(): void {

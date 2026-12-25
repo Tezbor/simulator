@@ -62,7 +62,7 @@ export class Horn {
         // now he does it on purpose
         p.halt = 2.8;
         g.reliability(RELIABILITY.kind * -0.5);
-        if (v) g.mouth.say(v === 'pm3' || v === 'pf3' ? 'hn.s.' + v : p.p.look.female ? 'hn.s.pf1' : 'hn.s.pm1', p, 'b-angry');
+        if (v) g.mouth.say('hn.s.' + v, p, 'b-angry');
       } else { p.halt = 1.1; say('z', 'b-angry'); this.hurt = p; this.left = SORRY; }
     } else if (p.state === 'walk' && p.role === 'none' && !p.link) {
       // on the pavement: a start, a look, a word
@@ -78,7 +78,7 @@ export class Horn {
     if (!p || !g.mouth.say('hn.me', g.car, 'b-me', true)) return;
     this.hurt = null; this.left = 0;
     g.kind();
-    void g.wait(2.1).then(() => { if (g.peds.list.includes(p) && streetVoice(p.p.look)) g.mouth.say(p.p.look.female ? 'hn.ok.pf1' : 'hn.ok.pm1', p); });
+    void g.wait(2.1).then(() => { const v = streetVoice(p.p.look); if (v && g.peds.list.includes(p)) g.mouth.say('hn.ok.' + v, p); });
     toast(t('c.horn.kind'), 'good', 2600);
   }
 
