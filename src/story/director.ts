@@ -8,6 +8,7 @@ import { persist, restartStory, save, type StorySave } from '../shared/store';
 import { ICON, ask, toast } from '../shared/ui';
 import { FIRST_CARS, MORE_CARS } from '../engine/cars';
 import { holdIn, type PersonLook } from '../engine/people';
+import { hasKeys } from '../engine/input';
 import { preload } from '../engine/preload';
 import { Game, type Cause, type Lead } from '../courier/game';
 import type { Action } from '../courier/hud';
@@ -321,7 +322,7 @@ export class Story implements Lead {
     const g = this.g, w = this.onWay;
     if (!g || !w) return;
     const d = Math.hypot(g.car.x - w.x, g.car.z - w.z);
-    if (w.hint === 0) { w.hint = 1; toast(t('st.drive.1'), 'info', 6500); } else if (w.hint === 1 && g.time > 12) { w.hint = 2; toast(t('st.drive.2'), 'info', 5000); } else if (w.hint === 2 && d < 60) { w.hint = 3; toast(t('st.drive.3'), 'good', 5000); }
+    if (w.hint === 0) { w.hint = 1; toast(t(hasKeys() ? 'st.drive.k' : 'st.drive.1'), 'info', 6500); } else if (w.hint === 1 && g.time > 12) { w.hint = 2; toast(t('st.drive.2'), 'info', 5000); } else if (w.hint === 2 && d < 60) { w.hint = 3; toast(t('st.drive.3'), 'good', 5000); }
   }
   actions(out: Action[]): void {
     const g = this.g, w = this.onWay;

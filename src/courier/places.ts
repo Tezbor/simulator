@@ -333,6 +333,7 @@ export class Places {
       g.addTime(15 + g.damage * 0.5);
       g.damage = 0;
       save().courier.damage = 0;
+      g.wear();
       sfx.ok();
       toast(t('c.usta.done'), 'good');
       g.refreshHud();

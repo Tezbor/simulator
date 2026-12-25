@@ -10,6 +10,7 @@ import { customer, type CustomerLine } from './voice';
 import { links, openLink } from '../shared/links';
 import { buildPerson, animatePerson, randomLook, type Person } from '../engine/people';
 import type { Address, Poi } from './city';
+import { hasKeys } from '../engine/input';
 import { CURB_H } from './citymesh';
 import { PAY, RANKS, RELIABILITY, SHIFT, SIZE_RANK, rankFor, type SizeClass } from './config';
 import { goalRow } from './garage';
@@ -736,7 +737,7 @@ export class Jobs {
     if (!save().courier.tutorialDone && g.mode === 'drive') {
       this.moved += Math.abs(g.car.v) * dt;
       const j = this.job;
-      const hint = this.tut === 0 ? (this.moved < 12 ? t('c.tut.drive') : t('c.tut.wait'))
+      const hint = this.tut === 0 ? (this.moved < 12 ? t(hasKeys() ? 'c.tut.keys' : 'c.tut.drive') : t('c.tut.wait'))
         : this.tut === 1 ? t('c.tut.accept')
           : j && (j.phase === 'toPickup' || j.phase === 'toDrop') ? (g.atTarget() ? t('c.tut.park') : t('c.tut.follow')) : null;
       if (!g.services.busy()) g.hud.setHint(hint);

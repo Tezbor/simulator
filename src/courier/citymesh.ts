@@ -29,6 +29,8 @@ export interface CityMesh {
   update(x: number, z: number, time: number): void;
   /** where the billboards stand */
   boards: BoardSpot[];
+  /** adds the trunks, lamp posts and board legs around a point to the list */
+  posts(x: number, z: number, out: Solid[]): Solid[];
   dispose(): void;
 }
 
@@ -366,6 +368,7 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
     }
     if (seg.road.cls <= 1) for (let s = side > 0 ? 14 : 30; s < seg.len - 10; s += low ? 50 : 34) {
       besideLine(city, seg, s, side * (seg.road.half + 0.6), p0);
+      if (city.stations.some((q) => { const dx = p0.x - q.x, dz = p0.z - q.z; return Math.abs(dx * q.ux + dz * q.uz) < q.w / 2 + 2 && Math.abs(dx * q.vx + dz * q.vz) < 12; })) continue;
       poles.push({ x: p0.x, z: p0.z, ry: p0.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2) });
     }
   }
@@ -384,6 +387,15 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
       if (x > B.x0 && x < B.x1 && z > B.z0 && z < B.z1 && insideSolid(a.poly, x, z) && !onModel(x, z) && clear(x, z, 1)) trees.push({ x, z, s: 0.7 + rnd() * 0.6, type: BUSH });
     }
   }
+  // what a car can run into: found by squares of 8 m
+  const grid = new Map<number, Solid[]>(), square = (x: number, z: number) => (Math.floor(x / 8) + 4096) * 8192 + Math.floor(z / 8) + 4096;
+  const post = (x: number, z: number, r: number) => {
+    const s: Solid = { x0: x - r, x1: x + r, z0: z - r, z1: z + r };
+    for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) { const q = square(x + i * 8, z + k * 8), l = grid.get(q); if (l) l.push(s); else grid.set(q, [s]); }
+  };
+  for (const t of trees) if (t.type !== BUSH) post(t.x, t.z, 0.13 + t.s * 0.06);
+  for (const q of poles) post(q.x, q.z, 0.09);
+  for (const b of boards) for (const k of b.led ? [-1.9, 1.9] : [0]) post(b.x + Math.cos(b.ry) * k * (b.size ?? 1), b.z - Math.sin(b.ry) * k * (b.size ?? 1), b.led ? 0.4 : 0.55);
   if (!low) for (const t of trees) kitAt(t.x, t.z).shade.blob(t.x, t.z, CROWN[t.type][0] * t.s, CROWN[t.type][1] * t.s);
 
   const patches: { mesh: THREE.Object3D; x: number; z: number }[] = [];
@@ -488,6 +500,7 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
   return {
     group,
     boards,
+    posts(x: number, z: number, out: Solid[]): Solid[] { const l = grid.get(square(x, z)); if (l) for (const s of l) out.push(s); return out; },
     updateSignals,
     setNight(k: number): void {
       night = k;

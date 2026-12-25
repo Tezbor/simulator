@@ -101,7 +101,7 @@ export class Foot {
       this.heading = Math.atan2(dx, dz);
       this.speed = sp;
       // walls
-      const bs = g.city.collidersNear(this.x, this.z, this.boxes);
+      const bs = g.mesh.posts(this.x, this.z, g.city.collidersNear(this.x, this.z, this.boxes));
       for (const b of bs) {
         if (pushOut(b, this.x, this.z, 0.38, this.wall)) { this.x += this.wall.nx * this.wall.pen; this.z += this.wall.nz * this.wall.pen; }
       }

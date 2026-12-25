@@ -17,6 +17,7 @@ export interface Action {
 }
 
 const IC = {
+  cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.3" r="3.3"/></svg>',
   phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>',
   fuel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M6.5 7h5v4h-5zM14 9h2.5a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 0 3 0V8l-2.5-2.5"/></svg>',
   car: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L3 18l3 3 6.5-6.5a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>',
@@ -79,7 +80,7 @@ export class Hud {
   /** time left on the job, shown at the end of the turn prompt */
   timer = '';
 
-  constructor(host: HTMLElement, private city: City, on: { menu: () => void; phone: () => void; map: () => void; signal: (side: -1 | 1) => void }) {
+  constructor(host: HTMLElement, private city: City, on: { menu: () => void; phone: () => void; map: () => void; view: () => void; signal: (side: -1 | 1) => void }) {
     const ind = (side: -1 | 1) => {
       const b = h('button', { type: 'button', class: 'ind ' + (side < 0 ? 'ind-l' : 'ind-r'), 'aria-label': t(side < 0 ? 'c.ind.left' : 'c.ind.right') }, svg(IC.blink, side > 0 ? 'ico flip' : 'ico'));
       // on the press itself, not on release: the thumb is busy steering
@@ -118,6 +119,7 @@ export class Hud {
       this.mini,
       h('small', { class: 'map-credit' }, CREDIT),
       this.place,
+      h('button', { type: 'button', class: 'icon-btn hud-btn hud-view', title: t('c.view'), 'aria-label': t('c.view'), onclick: on.view }, svg(IC.cam)),
       this.bubbleHost,
       h('div', { class: 'hud-bottom' }, this.hint, this.actionsEl, h('div', { class: 'hud-speed' }, this.indL, h('div', { class: 'hud-mid' }, this.sig, this.speedBox), this.indR)),
     );

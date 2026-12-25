@@ -242,8 +242,8 @@ export class Game {
     this.ring.renderOrder = 4;
     this.world.scene.add(this.beacon, this.ring);
 
-    this.hud = new Hud(this.el, this.city, { menu: () => this.askLeave(), phone: () => this.jobs.openPhone(), map: () => this.jobs.openPhone('places'), signal: (side) => this.signal(side) });
-    this.input = new Input(this.el, { onKey: (k) => this.key(k), labels: { gas: t('c.gas'), brake: t('c.brake') } });
+    this.hud = new Hud(this.el, this.city, { menu: () => this.askLeave(), phone: () => this.jobs.openPhone(), map: () => this.jobs.openPhone('places'), view: () => this.nextView(), signal: (side) => this.signal(side) });
+    this.input = new Input(this.el, { onKey: (k) => this.key(k), labels: { gas: t('c.gas'), brake: t('c.brake') }, hand: t('c.hand') });
 
     const home = this.city.home;
     this.setCar(save().courier.car);
@@ -987,7 +987,7 @@ export class Game {
     const v0 = Math.abs(c.v);
     c.step(dt, d);
 
-    const boxes = this.city.collidersNear(c.x, c.z, this.boxes);
+    const boxes = this.mesh.posts(c.x, c.z, this.city.collidersNear(c.x, c.z, this.boxes));
     const hb = c.hitBoxes(boxes);
     this.yards.bodies(this.yardCars);
     const hc = this.traffic.collide(c, this.yardCars);

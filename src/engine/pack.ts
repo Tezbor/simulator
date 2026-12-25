@@ -2,14 +2,14 @@
 // repository (another studio made it and lets Tezbor use it), so everything here may be missing:
 // then the game falls back to the shapes and pictures it draws itself.
 import * as THREE from 'three';
-import { PACK as ROOT, asset } from '../shared/asset';
+import { asset } from '../shared/asset';
 
 let there: Promise<boolean> | null = null;
 let has = false;
 
 async function get(path: string): Promise<Response | null> {
   try {
-    const r = await fetch(ROOT + path);
+    const r = await fetch(asset(path));
     // a static host may answer a missing file with the start page
     if (!r.ok || (r.headers.get('content-type') ?? '').includes('text/html')) return null;
     return r;

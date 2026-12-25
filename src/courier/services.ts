@@ -37,6 +37,7 @@ interface Unit {
   z: number;
   heading: number;
   v: number;
+  roll: number;
   /** a fixed path, or null to follow the player's trail */
   path: { x: number; z: number }[] | null;
   pi: number;
@@ -86,7 +87,7 @@ export class Services {
     const s = SERVICE[kind];
     const mesh = buildCar(s.dims, s.look);
     this.g.world.scene.add(mesh.group);
-    const u: Unit = { kind, mesh, x, z, heading, v: 0, path, pi: 0, stopAt, arrived: false, crew: [], leaving: 0, boarding: 0, replan: 0 };
+    const u: Unit = { kind, mesh, x, z, heading, v: 0, roll: 0, path, pi: 0, stopAt, arrived: false, crew: [], leaving: 0, boarding: 0, replan: 0 };
     mesh.group.position.set(x, 0, z);
     mesh.group.rotation.y = heading;
     this.units.push(u);
@@ -253,7 +254,8 @@ export class Services {
     if (!u.path && u.pi >= path.length) want = Math.min(want, Math.abs(c.v));
     u.v += Math.max(-12 * dt, Math.min(5 * dt, want - u.v));
     if (u.v < 0.05) { u.v = 0; if (dCar <= u.stopAt + 2) u.arrived = true; }
-    let step = u.v * dt;
+    let step = u.v * dt, turn = 0;
+    u.roll += step / (u.mesh.dims.wheelR || 0.3);
     while (step > 0 && u.pi < path.length) {
       const p = path[u.pi];
       const dx = p.x - u.x, dz = p.z - u.z;
@@ -262,11 +264,13 @@ export class Services {
       let hd = Math.atan2(dx, dz) - u.heading;
       while (hd > Math.PI) hd -= Math.PI * 2;
       while (hd < -Math.PI) hd += Math.PI * 2;
+      turn = hd;
       u.heading += hd * Math.min(1, dt * 7);
       if (d <= step) { u.x = p.x; u.z = p.z; step -= d; u.pi++; } else { u.x += (dx / d) * step; u.z += (dz / d) * step; step = 0; }
     }
     u.mesh.group.position.set(u.x, 0, u.z);
     u.mesh.group.rotation.y = u.heading;
+    u.mesh.pose?.(Math.max(-0.5, Math.min(0.5, turn * 1.4)), u.roll, u.roll);
     const on = Math.floor(g.time * 5) % 2 === 0;
     if (u.mesh.barA) u.mesh.barA.visible = on;
     if (u.mesh.barB) u.mesh.barB.visible = !on;

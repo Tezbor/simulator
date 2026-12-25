@@ -45,6 +45,13 @@
 .ctl-gas { width: 80px; height: 122px; border-color: rgba(110, 230, 140, 0.9); }
 .ctl-gas.on { background: rgba(60, 200, 100, 0.5); }
 .ctl-brake.on { background: rgba(230, 70, 60, 0.5); }
+/* the handbrake sits on the brake, both together as high as the gas */
+.ctl-stack { display: flex; flex-direction: column; gap: 6px; }
+.ctl-hand { width: 74px; height: 44px; border-radius: 16px; border-color: rgba(255, 200, 90, 0.85); }
+.ctl-hand .ctl-ico { width: 30px; height: 30px; }
+.ctl-hand.on { background: rgba(240, 160, 30, 0.55); }
+.with-hand .ctl-brake { height: 80px; }
+.with-hand .ctl-gas { height: 130px; }
 .controls.tilt .ctl-steer { opacity: 0.35; }
 
 .stick-zone {
@@ -96,6 +103,8 @@
 }
 @media (max-height: 430px) {
   .ctl-left, .ctl-right { width: 70px; height: 70px; }
-  .ctl-gas { height: 96px; }
+  .ctl-gas, .with-hand .ctl-gas { height: 96px; }
   .ctl-brake { height: 72px; }
+  .with-hand .ctl-brake { height: 48px; }
+  .ctl-hand { height: 42px; }
 }

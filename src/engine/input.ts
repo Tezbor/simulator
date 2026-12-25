@@ -7,6 +7,9 @@ export type InputMode = 'drive' | 'foot' | 'none';
 
 const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
 
+/** the sign of a handbrake: a P in a ring with an arc on either side */
+const HAND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6.4"/><path d="M10.6 15.2V8.9h1.9a1.95 1.95 0 0 1 0 3.9h-1.9M4.4 6.2a9.6 9.6 0 0 0 0 11.6M19.6 6.2a9.6 9.6 0 0 1 0 11.6"/></svg>';
+
 /** The key by where it sits on the keyboard, so W A S D and the letter keys work in a Russian layout too. */
 function keyOf(e: KeyboardEvent): string {
   const c = e.code || '';
@@ -20,7 +23,12 @@ export interface InputOpts {
   /** a key that is not a driving key was pressed (lower case: 'e', 'enter', 'p', 'h', 'escape' …) */
   onKey?: (key: string) => void;
   labels?: { gas: string; brake: string };
+  /** the name of the handbrake: shows a small pad for it above the brake */
+  hand?: string;
 }
+
+/** Is this a computer with a mouse and keys rather than a touch screen? */
+export const hasKeys = (): boolean => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 export class Input {
   drive: DriveInput = { steer: 0, throttle: 0, brake: 0, handbrake: false };
@@ -32,7 +40,7 @@ export class Input {
   tilt = false;
   el: HTMLElement;
   private keys = new Set<string>();
-  private held = { left: false, right: false, gas: false, brake: false };
+  private held = { left: false, right: false, gas: false, brake: false, hand: false };
   private steerSmooth = 0;
   private tiltSteer = 0;
   private stick: HTMLElement;
@@ -46,7 +54,7 @@ export class Input {
   private brakeEl: HTMLElement;
 
   constructor(host: HTMLElement, private opts: InputOpts = {}) {
-    const pedal = (cls: string, key: 'left' | 'right' | 'gas' | 'brake', content: Node | string) => {
+    const pedal = (cls: string, key: 'left' | 'right' | 'gas' | 'brake' | 'hand', content: Node | string) => {
       const b = h('div', { class: 'ctl ' + cls, role: 'button', 'aria-label': key }, content);
       const down = (e: PointerEvent) => {
         e.preventDefault();
@@ -69,7 +77,8 @@ export class Input {
     const right = pedal('ctl-right', 'right', h('span', { class: 'ctl-ico flip', html: ARROW }));
     this.gasEl = pedal('ctl-gas', 'gas', h('span', null, opts.labels?.gas ?? 'GAZ'));
     this.brakeEl = pedal('ctl-brake', 'brake', h('span', null, opts.labels?.brake ?? 'TORMOZ'));
-    this.pads = h('div', { class: 'ctl-pads' }, h('div', { class: 'ctl-group ctl-steer' }, left, right), h('div', { class: 'ctl-group ctl-pedals' }, this.brakeEl, this.gasEl));
+    this.pads = h('div', { class: 'ctl-pads' }, h('div', { class: 'ctl-group ctl-steer' }, left, right), h('div', { class: 'ctl-group ctl-pedals' }, opts.hand ? h('div', { class: 'ctl-stack' }, pedal('ctl-hand', 'hand', h('span', { class: 'ctl-ico', title: opts.hand, html: HAND })), this.brakeEl) : this.brakeEl, this.gasEl));
+    if (opts.hand) this.pads.classList.add('with-hand');
 
     this.knob = h('div', { class: 'stick-knob' });
     this.stick = h('div', { class: 'stick' }, h('div', { class: 'stick-base' }, this.knob));
@@ -126,7 +135,7 @@ export class Input {
     const ku = (e: KeyboardEvent) => { this.keys.delete(keyOf(e)); this.keys.delete(e.key.toLowerCase()); };
     const blur = () => {
       this.keys.clear();
-      this.held.left = this.held.right = this.held.gas = this.held.brake = false;
+      this.held.left = this.held.right = this.held.gas = this.held.brake = this.held.hand = false;
     };
     window.addEventListener('keydown', kd);
     window.addEventListener('keyup', ku);
@@ -169,7 +178,7 @@ export class Input {
     this.mode = mode;
     this.el.dataset.mode = mode;
     if (mode !== 'drive') {
-      this.held.left = this.held.right = this.held.gas = this.held.brake = false;
+      this.held.left = this.held.right = this.held.gas = this.held.brake = this.held.hand = false;
       this.el.querySelectorAll('.ctl.on').forEach((e) => e.classList.remove('on'));
       this.drive.steer = this.drive.throttle = this.drive.brake = 0;
       this.drive.handbrake = false;
@@ -188,7 +197,7 @@ export class Input {
 
   update(dt: number): void {
     const k = this.keys;
-    this.active = k.size > 0 || this.held.left || this.held.right || this.held.gas || this.held.brake || this.stickId >= 0;
+    this.active = k.size > 0 || this.held.left || this.held.right || this.held.gas || this.held.brake || this.held.hand || this.stickId >= 0;
     if (this.mode === 'drive') {
       const l = this.held.left || this.key('arrowleft', 'a');
       const r = this.held.right || this.key('arrowright', 'd');
@@ -200,7 +209,7 @@ export class Input {
       this.drive.steer = this.tilt && want === 0 ? this.tiltSteer : this.steerSmooth;
       this.drive.throttle = this.held.gas || this.key('arrowup', 'w') ? 1 : 0;
       this.drive.brake = this.held.brake || this.key('arrowdown', 's') ? 1 : 0;
-      this.drive.handbrake = this.key(' ');
+      this.drive.handbrake = this.held.hand || this.key(' ');
     } else if (this.mode === 'foot') {
       let x = this.stickV.x;
       let y = this.stickV.y;

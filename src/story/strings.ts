@@ -49,6 +49,7 @@ addTable({
   'st.memory.4': ['Butun O‘zbekiston', 'Весь Узбекистан', 'All of Uzbekistan'],
 
   'st.drive': ['Fargo ofisi', 'Офис Fargo', 'Fargo office'],
+  'st.drive.k': ['«W» yoki «↑»ni bosing va xaritadagi yo‘ldan yuring', 'Нажмите «W» или «↑» и езжайте по линии на карте', 'Press W or ↑ and follow the line on the map'],
   'st.drive.1': ['«GAZ»ni bosing va xaritadagi yo‘ldan yuring', 'Нажмите «ГАЗ» и езжайте по линии на карте', 'Press GAS and follow the line on the map'],
   'st.drive.2': ['Qizil chiroqda «TORMOZ»', 'На красный — «ТОРМОЗ»', 'BRAKE at the red light'],
   'st.drive.3': ['Ofis shu yerda. To‘xtang!', 'Офис здесь. Остановитесь!', 'Here is the office. Stop!'],

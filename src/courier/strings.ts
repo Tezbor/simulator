@@ -4,6 +4,8 @@ import { addTable } from '../shared/i18n';
 
 addTable({
   'c.gas': ['GAZ', 'ГАЗ', 'GAS'],
+  'c.hand': ['Qo‘l tormozi', 'Ручник', 'Handbrake'],
+  'c.view': ['Kamera (C)', 'Камера (C)', 'Camera (C)'],
   'c.brake': ['TORMOZ', 'ТОРМОЗ', 'BRAKE'],
   'c.phone': ['Telefon', 'Телефон', 'Phone'],
   'c.som': ['so‘m', 'сум', 'UZS'],
@@ -41,6 +43,7 @@ addTable({
   'c.shift.over': ['Soat 21:00. Smena tugadi', '21:00. Смена окончена', '21:00. The shift is over'],
 
   // first shift
+  'c.tut.keys': ['W yoki ↑ — gaz, A va D yoki ← → — rul, probel — qo‘l tormozi', 'W или ↑ — газ, A и D или ← → — руль, пробел — ручник', 'W or ↑ for gas, A and D or ← → to steer, Space for the handbrake'],
   'c.tut.drive': ['GAZni bosing. Chap va o‘ng tugmalar — rul', 'Жмите ГАЗ. Кнопки влево и вправо — руль', 'Press GAS. Left and right buttons steer'],
   'c.tut.wait': ['Hozir taklif keladi…', 'Сейчас придёт предложение…', 'An offer is on its way…'],
   'c.tut.accept': ['Taklif keldi! «Qabul qilish»ni bosing', 'Пришло предложение! Нажмите «Принять»', 'An offer! Press “Accept”'],
