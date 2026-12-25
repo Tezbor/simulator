@@ -541,7 +541,7 @@ export class Game {
     if (this.blocking) return;
     if (k === 'e' || k === 'enter') this.hud.runFirst();
     else if (k === 'p' || k === 'tab') this.jobs.openPhone();
-    else if (k === 'h' && this.mode === 'drive' && this.time - this.hornT > 0.4) { this.hornT = this.time; hornSound(1, 0.34, 0.15); this.traffic.hoot(this.car.x, this.car.z, this.car.heading); }
+    else if (k === 'h' && this.mode === 'drive' && this.time - this.hornT > 0.4) { this.hornT = this.time; hornSound(1, 0.34, 0.27); this.traffic.hoot(this.car.x, this.car.z, this.car.heading); }
     else if (k === 'c' || k === 'v') this.nextView();
     else if (k === 'z' || k === ',') this.signal(-1);
     else if (k === 'x' || k === '.') this.signal(1);
@@ -967,7 +967,7 @@ export class Game {
     this.yards.obstacles(ob);
     this.peds.update(dt, this.time, px, pz, withPlayer && this.mode === 'drive' ? this.car : null, ob);
     this.traffic.update(dt, this.time, px, pz, ob);
-    if (this.traffic.honked && (this.mode === 'drive' || this.mode === 'foot')) hornSound(this.traffic.honkPitch, 0.25 + Math.random() * 0.5, 0.075, this.pan(this.traffic.honkAt.x, this.traffic.honkAt.z), Math.random() < 0.45 ? 2 : 1);
+    if (this.traffic.honked && (this.mode === 'drive' || this.mode === 'foot')) hornSound(this.traffic.honkPitch, 0.25 + Math.random() * 0.5, 0.12, this.pan(this.traffic.honkAt.x, this.traffic.honkAt.z), Math.random() < 0.45 ? 2 : 1);
   }
 
   private drive(dt: number): void {

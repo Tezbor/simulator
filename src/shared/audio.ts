@@ -18,7 +18,7 @@ function ac(): AudioContext | null {
       return null;
     }
     master = ctx.createGain();
-    master.gain.value = 0.55;
+    master.gain.value = 0.82;
     // loud moments are held down together instead of crackling
     const limit = ctx.createDynamicsCompressor();
     limit.threshold.value = -10; limit.ratio.value = 7; limit.knee.value = 9; limit.attack.value = 0.004; limit.release.value = 0.16;
@@ -130,14 +130,20 @@ export const sfx = {
     noise(0.04, 0.3, 4000, 1, 0, 'highpass');
     noise(0.06, 0.25, 2500, 1, 0.07, 'highpass');
   },
-  horn: () => hornSound(1, 0.38, 0.13),
+  horn: () => hornSound(1, 0.38, 0.24),
   crash: (hard = 1) => crashSound(hard),
   bump: () => noise(0.12, 0.25, 500, 0.8),
   flash: () => {
     noise(0.03, 0.2, 6000, 1, 0, 'highpass');
     tone(2400, 0.05, 'sine', 0.08);
   },
-  door: () => noise(0.09, 0.3, 320, 1.2),
+  /** a car door: the latch, the thud, the panel after it */
+  door: () => {
+    noise(0.03, 0.3, 2600, 1.2, 0, 'bandpass');
+    noise(0.14, 1.1, 380, 0.8, 0.012);
+    tone(96, 0.16, 'triangle', 0.55, 0.012, 46);
+    noise(0.1, 0.12, 900, 1.5, 0.05, 'bandpass');
+  },
   step: () => noise(0.04, 0.06, 700, 1),
   punch: () => {
     noise(0.1, 0.4, 420, 1);
@@ -219,7 +225,7 @@ export function startSiren(kind: 'police' | 'ambulance' | 'fire'): void {
 
 /** `v` as loud as before (up to 0.09); where it is and how fast it nears are optional. */
 export function setSirenVolume(v: number, pan = 0, closing = 0, d = 30): void {
-  siren?.place(v * 1.5, pan, closing, d);
+  siren?.place(v * 2.2, pan, closing, d);
 }
 
 export function stopSiren(): void {
@@ -282,7 +288,7 @@ export function playClip(urls: string[], o: ClipOpts = {}): Promise<number> {
     // too late to make sense, or somebody else is talking by now
     if (mine !== clipTurn || !master || performance.now() - asked > 2500) return 0;
     const g = c.createGain();
-    g.gain.value = (o.volume ?? 1) * 1.5;
+    g.gain.value = (o.volume ?? 1) * 1.15;
     let head: AudioNode = g;
     if (o.speaker || o.muffled || o.phone) {
       const lo = c.createBiquadFilter();

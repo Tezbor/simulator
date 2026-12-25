@@ -73,6 +73,8 @@ interface Band { f: BiquadFilterNode; g: GainNode }
 export class CarSound {
   private ctx: AudioContext;
   private out: GainNode;
+  /** a loud engine is held back a little: a crash, a horn and a voice must come through */
+  private mix: GainNode;
   private o1: OscillatorNode; private o2: OscillatorNode; private g1: GainNode; private g2: GainNode;
   private lp: BiquadFilterNode; private drive: GainNode;
   private hum: OscillatorNode; private humG: GainNode; private hum2: OscillatorNode; private hum2G: GainNode;
@@ -88,7 +90,9 @@ export class CarSound {
     const c = (this.ctx = a.ctx);
     this.out = c.createGain();
     this.out.gain.value = 0;
-    this.out.connect(a.out);
+    this.mix = c.createGain();
+    this.mix.gain.value = 0.66;
+    this.out.connect(this.mix).connect(a.out);
     this.out.gain.setTargetAtTime(1, c.currentTime, 0.12);
     const osc = (type: OscillatorType | PeriodicWave, to: AudioNode, hz = 60): [OscillatorNode, GainNode] => {
       const o = c.createOscillator(), g = c.createGain();
@@ -131,6 +135,7 @@ export class CarSound {
     const v = this.v, T = this.ctx.currentTime, kmh = Math.abs(s.speed) * 3.6, r = Math.min(1.05, s.rpm / s.redline), load = s.load;
     this.wobble += dt;
     const out = 1 - s.inside * 0.4;
+    this.to(this.mix.gain, 0.66 - 0.2 * load * r, 0.1);
     if (v.cyl) {
       const hunt = (6 + 42 * v.rough) * Math.sin(this.wobble * 12.7) + 9 * Math.sin(this.wobble * 5.1);
       let f = (Math.max(620, s.rpm) + hunt * (1 - r)) / 120;
@@ -271,7 +276,7 @@ export function crashSound(hard: number, pan = 0): void {
   const kind = hard > 0.72 ? 2 : hard > 0.28 ? 1 : 0, s = a.ctx.createBufferSource(), g = a.ctx.createGain(), p = a.ctx.createStereoPanner();
   s.buffer = crashBuffer(a.ctx, kind, Math.floor(Math.random() * 3));
   s.playbackRate.value = 0.92 + Math.random() * 0.18;
-  g.gain.value = 0.3 + 0.75 * Math.min(1, hard);
+  g.gain.value = 0.45 + 0.95 * Math.min(1, hard);
   p.pan.value = Math.max(-0.8, Math.min(0.8, pan));
   s.connect(g).connect(p).connect(a.out); s.start();
 }
