@@ -34,52 +34,52 @@ export interface CarSpec {
 export const CARS: CarSpec[] = [
   {
     id: 'spark', make: 'Chevrolet', name: 'Spark', body: 'hatch', model: 'spark', len: 3.64, wid: 1.6, hgt: 1.52, wheelR: 0.285,
-    color: 0xf2f2ee, size: 'S', fuel: 'petrol', range: 15, top: 135, accel: 3.3, grip: 8.6, price: carPrice('spark'),
+    color: 0xf2f2ee, size: 'S', fuel: 'petrol', range: 15, top: 185, accel: 3.3, grip: 8.6, price: carPrice('spark'),
     blurb: ['Kichkina, chaqqon, tejamkor. Birinchi mashina.', 'Маленький, юркий, экономичный. Первая машина.', 'Small, nimble, cheap to run. The first car.'],
   },
   {
     id: 'nexia', make: 'Chevrolet', name: 'Nexia', body: 'sedan', model: 'nexia', len: 4.33, wid: 1.69, hgt: 1.505, wheelR: 0.3,
-    color: 0xdedbd2, size: 'M', fuel: 'methane', range: 11, top: 150, accel: 3.5, grip: 8.4, price: carPrice('nexia'),
+    color: 0xdedbd2, size: 'M', fuel: 'methane', range: 11, top: 195, accel: 3.5, grip: 8.4, price: carPrice('nexia'),
     blurb: ['Toshkent klassikasi. Metanda arzon yuradi.', 'Классика Ташкента. На метане ездит дёшево.', 'The Tashkent classic. Cheap to run on methane.'],
   },
   {
     id: 'damas', make: 'Chevrolet', name: 'Damas', body: 'van', model: 'damas', len: 3.485, wid: 1.4, hgt: 1.92, wheelR: 0.265,
-    color: 0xf5f5f5, size: 'L', fuel: 'methane', range: 10, top: 105, accel: 2.6, grip: 6.8, price: carPrice('damas'),
+    color: 0xf5f5f5, size: 'L', fuel: 'methane', range: 10, top: 135, accel: 2.6, grip: 6.8, price: carPrice('damas'),
     blurb: ['Sekin, burilishda og‘adi, lekin eng ko‘p yuk oladi.', 'Медленный, кренится в поворотах, но берёт больше всех.', 'Slow, leans in corners, but carries the most.'],
   },
   {
     id: 'cobalt', make: 'Chevrolet', name: 'Cobalt', body: 'sedan', model: 'cobalt', len: 4.48, wid: 1.735, hgt: 1.51, wheelR: 0.315,
-    color: 0xfafafa, size: 'M', fuel: 'methane', range: 13, top: 160, accel: 3.8, grip: 8.8, price: carPrice('cobalt'),
+    color: 0xfafafa, size: 'M', fuel: 'methane', range: 13, top: 195, accel: 3.8, grip: 8.8, price: carPrice('cobalt'),
     blurb: ['Ishonchli, yukxonasi katta.', 'Надёжный, с большим багажником.', 'Steady, with a big boot.'],
   },
   {
     id: 'lacetti', make: 'Chevrolet', name: 'Lacetti', body: 'sedan', model: 'lacetti', len: 4.515, wid: 1.725, hgt: 1.445, wheelR: 0.31,
-    color: 0x2b2f36, size: 'M', fuel: 'petrol', range: 17, top: 175, accel: 4.3, grip: 9.2, price: carPrice('lacetti'),
+    color: 0x2b2f36, size: 'M', fuel: 'petrol', range: 17, top: 215, accel: 4.3, grip: 9.2, price: carPrice('lacetti'),
     blurb: ['Tezroq va chiroyliroq, lekin benzin qimmat.', 'Быстрее и красивее, но бензин дорогой.', 'Quicker and smarter, but petrol costs.'],
   },
   {
     id: 'song', make: 'BYD', name: 'Song Plus', body: 'suv', model: 'song', len: 4.705, wid: 1.89, hgt: 1.68, wheelR: 0.36,
-    color: 0x9aa6ad, size: 'L', fuel: 'electric', range: 24, top: 170, accel: 5.2, grip: 9.0, price: carPrice('song'),
+    color: 0x9aa6ad, size: 'L', fuel: 'electric', range: 24, top: 220, accel: 5.2, grip: 9.0, price: carPrice('song'),
     blurb: ['Elektr krossover: jim, tez va keng.', 'Электрокроссовер: тихий, быстрый и вместительный.', 'Electric crossover: quiet, quick and roomy.'],
   },
   {
     id: 'han', make: 'BYD', name: 'Han', body: 'sedan', model: 'han', len: 4.995, wid: 1.91, hgt: 1.495, wheelR: 0.355,
-    color: 0x7a1420, size: 'M', fuel: 'electric', range: 28, top: 200, accel: 6.4, grip: 9.8, price: carPrice('han'),
+    color: 0x7a1420, size: 'M', fuel: 'electric', range: 28, top: 240, accel: 6.4, grip: 9.8, price: carPrice('han'),
     blurb: ['Hashamat, tezlik va zaryad.', 'Роскошь, скорость и зарядка.', 'Luxury and speed on a charge.'],
   },
   {
     id: 'li', make: 'Li', name: 'L9', body: 'suv', model: 'li', len: 5.218, wid: 1.998, hgt: 1.8, wheelR: 0.39,
-    color: 0x2a2f36, size: 'L', fuel: 'electric', range: 34, top: 180, accel: 6.6, grip: 9.1, price: carPrice('li'),
+    color: 0x2a2f36, size: 'L', fuel: 'electric', range: 34, top: 260, accel: 6.6, grip: 9.1, price: carPrice('li'),
     blurb: ['Hamma qaraydi: «Bu kuryermi yoki direktor?»', 'Все оборачиваются: «Это курьер или директор?»', 'Heads turn: “Is that a courier or the boss?”'],
   },
   {
     id: 'm5', make: 'BMW', name: 'M5', body: 'sedan', model: 'm5', len: 4.983, wid: 1.903, hgt: 1.469, wheelR: 0.35,
-    color: 0x1d2f57, size: 'M', fuel: 'petrol', range: 14, top: 250, accel: 8.4, grip: 10.6, price: carPrice('m5'),
+    color: 0x1d2f57, size: 'M', fuel: 'petrol', range: 14, top: 350, accel: 8.4, grip: 10.6, price: carPrice('m5'),
     blurb: ['Posilkadan oldin o‘zi yetib boradi.', 'Приезжает раньше самой посылки.', 'It gets there before the parcel does.'],
   },
   {
     id: 'g63', make: 'Mercedes', name: 'G63', body: 'suv', model: 'g63', len: 4.873, wid: 1.984, hgt: 1.969, wheelR: 0.4,
-    color: 0x111214, size: 'L', fuel: 'petrol', range: 11, top: 220, accel: 7.2, grip: 8.8, price: carPrice('g63'),
+    color: 0x111214, size: 'L', fuel: 'petrol', range: 11, top: 325, accel: 7.2, grip: 8.8, price: carPrice('g63'),
     blurb: ['Toshkent City’ga yarashadi. Benzinni esa ichadi.', 'К лицу Tashkent City. И пьёт бензин как воду.', 'Made for Tashkent City. Drinks petrol like water.'],
   },
 ];

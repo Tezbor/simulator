@@ -8,7 +8,7 @@ import { ICON, countUp, fargoLogo, langButton, share, soundButton, toast } from 
 import { links, openLink } from '../shared/links';
 import { CARS, FAMILY_GOAL, PAY, RANKS, REWARDS, SHIFT, rankFor } from './config';
 import { closeMonth } from '../life/life';
-import { openLife, short, showMonth } from '../life/ui';
+import { carFeel, openLife, short, showMonth } from '../life/ui';
 import type { Cause, Game } from './game';
 import { FLAME, GOAL_ICON, MEDALS, TARGET, medalIcon, type Goal } from './progress';
 
@@ -108,8 +108,8 @@ export class Garage {
         h('div', { class: 'g-chips' },
           h('span', { class: 'chip' }, t('c.offer.size', car.size)),
           h('span', { class: 'chip' }, t(FUEL_KEY[car.fuel])),
-          h('span', { class: 'chip' }, t('c.car.parcels', Math.round(PAY.routeStops[car.size] * 6.5))),
-          h('span', { class: 'chip' }, car.top + ' ' + t('c.kmh'))),
+          h('span', { class: 'chip' }, t('c.car.parcels', Math.round(PAY.routeStops[car.size] * 6.5)))),
+        carFeel(car.id),
         h('p', { class: 'g-blurb' }, tr(car.blurb)),
         sticker,
         main,

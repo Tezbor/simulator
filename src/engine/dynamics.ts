@@ -32,6 +32,10 @@ export interface Drive {
   modern: boolean;
   /** electric: m/s² off the line */
   shove?: number;
+  /** 0–1: how far, and for how long, it can be thrown sideways and held there with the throttle; small cars simply slide */
+  drift?: number;
+  /** four driven wheels: the front ones' share of the push */
+  split?: number;
 }
 
 const R5 = [44, 77, 118, 163, 208], R6 = [40, 62, 95, 125, 180, 243];
@@ -46,8 +50,9 @@ export const DRIVES: Record<string, Drive> = {
   tico: D(740, 62, 82, 5500, 2500, 5650, 3, [38, 66, 101, 140, 179], 'F', 'manual', 0.54, { modern: false, mu: 0.92 }),
   damas: D(960, 70, 104, 5000, 3000, 5650, 3, [31, 53, 79, 116, 136], 'R', 'manual', 1.08, { modern: false, mu: 0.88, front: 0.5, high: 0.74 }),
   nexia: D(1090, 109, 150, 5800, 4000, 6250, 4, R5, 'F', 'manual', 0.65, { modern: false, mu: 0.96 }),
-  cobalt: D(1290, 116, 152, 5900, 3800, 6500, 4, [47, 72, 110, 144, 208, 281], 'F', 'auto', 0.68),
-  gentra: D(1300, 118, 158, 5800, 3800, 6500, 4, [40, 61, 94, 123, 178, 239], 'F', 'auto', 0.69),
+  // from here up the ladder every car is clearly more of a car than the one before: that is what the money is for
+  cobalt: D(1290, 134, 174, 5900, 3600, 6500, 4, [47, 72, 110, 146, 212, 285], 'F', 'auto', 0.64, { mu: 1.04, drift: 0.15 }),
+  gentra: D(1300, 162, 214, 5900, 3600, 6600, 4, [46, 74, 110, 150, 218, 290], 'F', 'auto', 0.64, { mu: 1.07, drift: 0.3 }),
   onix: D(1170, 132, 190, 5500, 2000, 6000, 3, [50, 77, 118, 155, 224, 301], 'F', 'auto', 0.65, { turbo: true }),
   tracker: D(1320, 132, 190, 5500, 2000, 6000, 3, [54, 83, 127, 166, 241, 324], 'F', 'auto', 0.78, { turbo: true, high: 0.6 }),
   malibu: D(1550, 253, 353, 5300, 2000, 6000, 4, [52, 91, 139, 192, 245, 307], 'F', 'auto', 0.64, { turbo: true, mu: 1.05 }),
@@ -57,15 +62,15 @@ export const DRIVES: Record<string, Drive> = {
   univ: D(1470, 188, 300, 5500, 2000, 6250, 4, [42, 70, 108, 148, 182, 221, 270], 'F', 'dct', 0.61, { turbo: true }),
   monjaro: D(1910, 238, 350, 5500, 1800, 6250, 4, R8, 'A', 'auto', 0.82, { turbo: true, high: 0.62, front: 0.57 }),
   gv80: D(2270, 380, 530, 5800, 2000, 6250, 6, [57, 93, 131, 167, 209, 250, 309, 378], 'A', 'auto', 0.94, { turbo: true, high: 0.66, front: 0.53, mu: 1.06 }),
-  m5: D(1930, 600, 750, 5600, 1900, 7200, 8, S8, 'R', 'auto', 0.78, { turbo: true, front: 0.52, high: 0.5, mu: 1.18 }),
-  g63: D(2560, 585, 850, 6000, 2600, 6500, 8, G9, 'A', 'auto', 1.4, { turbo: true, front: 0.52, high: 0.76, mu: 1.0 }),
+  m5: D(1930, 640, 780, 5700, 1900, 7200, 8, S8, 'A', 'auto', 0.76, { turbo: true, front: 0.5, high: 0.46, mu: 1.24, drift: 1, split: 0.24 }),
+  g63: D(2560, 760, 1080, 6000, 2400, 6500, 8, G9, 'A', 'auto', 1.05, { turbo: true, front: 0.5, high: 0.6, mu: 1.2, drift: 0.9, split: 0.34 }),
   p911: D(1590, 450, 530, 6500, 2400, 7500, 6, [72, 115, 160, 204, 253, 319, 408, 496], 'R', 'dct', 0.62, { turbo: true, front: 0.39, high: 0.46, mu: 1.24 }),
   seagull: D(1310, 75, 135, 1, 1, 12000, 0, [150], 'F', 'single', 0.67, { shove: 3.7 }),
   yuanup: D(1610, 177, 290, 1, 1, 12000, 0, [175], 'F', 'single', 0.76, { shove: 4.6, high: 0.56 }),
   chazor: D(1690, 197, 325, 1, 1, 12000, 0, [195], 'F', 'single', 0.62, { shove: 4.7, high: 0.48 }),
-  song: D(1900, 197, 325, 1, 1, 12000, 0, [185], 'F', 'single', 0.82, { shove: 4.4, high: 0.58 }),
-  zeekr001: D(2410, 544, 686, 1, 1, 14000, 0, [215], 'A', 'single', 0.63, { shove: 8.6, high: 0.46, mu: 1.14, front: 0.49 }),
-  li: D(2600, 449, 620, 1, 1, 14000, 0, [190], 'A', 'single', 0.9, { shove: 6.2, high: 0.62, mu: 1.06, front: 0.5 }),
+  song: D(1900, 262, 400, 1, 1, 13000, 0, [225], 'A', 'single', 0.74, { shove: 5.4, high: 0.55, mu: 1.09, drift: 0.42, split: 0.45 }),
+  zeekr001: D(2410, 544, 686, 1, 1, 14000, 0, [245], 'A', 'single', 0.63, { shove: 7.9, high: 0.46, mu: 1.14, front: 0.49, drift: 0.6, split: 0.38 }),
+  li: D(2600, 640, 860, 1, 1, 15000, 0, [262], 'A', 'single', 0.72, { shove: 8.8, high: 0.52, mu: 1.17, front: 0.5, drift: 0.72, split: 0.34 }),
   coach: D(9000, 280, 1100, 2300, 1300, 2600, 6, [16, 30, 48, 72, 100], 'R', 'auto', 4.6, { mu: 0.78, front: 0.38, high: 1.1 }),
 };
 const ALIAS: Record<string, string> = { lacetti: 'gentra', han: 'zeekr001', labo: 'damas' };
@@ -133,6 +138,8 @@ export class Car extends Vehicle {
   private spinR = 0;
   private dwell = 0;
   private handT = 9;
+  /** 0–1: being held in a slide on purpose */
+  flow = 0;
   private fx1 = 0;
   private fy1 = 0;
 
@@ -256,7 +263,9 @@ export class Car extends Vehicle {
     // ---- the road, in small steps ----
     const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n, m = d.mass + this.cargo;
     const a = L * (1 - d.front), b = L * d.front, I = m * a * b * 1.08;
-    const sharef = front ? 1 : d.wheels === 'R' ? 0 : 0.42;
+    // the stronger the car, the more of its push goes to the back when the wheel is turned
+    const dr = d.drift ?? 0, into = clamp(-inp.steer, -1, 1);
+    const sharef = front ? 1 : d.wheels === 'R' ? 0 : (d.split ?? 0.42) * (1 - 0.7 * dr * Math.abs(into) * thr);
     const inertia = 17 + (single ? 30 : 0.09 * ratio * ratio * (this.shiftT > 0 ? 0.2 : 0.6));
     const Jf = 17 + inertia * sharef, Jr = 17 + inertia * (1 - sharef);
     const cs = Math.cos(this.steerAngle), sn = Math.sin(this.steerAngle);
@@ -265,14 +274,15 @@ export class Car extends Vehicle {
     for (let i = 0; i < n; i++) {
       const move = clamp((m * this.ax * d.high) / L, -m * G * 0.33, m * G * 0.33);
       const Nf = (m * G * b) / L - move, Nr = (m * G * a) / L + move;
-      const gf = mu * Nf, gr = mu * 1.05 * Nr;
+      const gf = mu * Nf;
+      const gr = mu * 1.05 * Nr;
       const vf = this.vy + a * this.yawRate, vr = this.vy - b * this.yawRate;
       const uf = this.v * cs + vf * sn, lf = -this.v * sn + vf * cs;
       let pf = push * sharef, pr = push * (1 - sharef);
       if (d.modern) {
         // traction control lets a strong car step out a little, a weak one not at all
-        const tame = d.hp / d.mass > 0.25 ? 1.12 : 0.93;
-        pf = clamp(pf, -gf * tame, gf * tame); pr = clamp(pr, -gr * tame, gr * tame);
+        const tame = d.hp / d.mass > 0.25 ? 1.12 : 0.93, wild = tame + 0.42 * dr * Math.max(Math.abs(into), this.flow);
+        pf = clamp(pf, -gf * tame, gf * tame); pr = clamp(pr, -gr * wild, gr * wild);
       }
       // brakes: two thirds in front; ABS keeps the wheels just this side of locking
       let bf = brk * m * G * 0.78, br = brk * m * G * 0.36;
@@ -292,8 +302,16 @@ export class Car extends Vehicle {
       this.v += (ax + this.vy * r) * h;
       this.vy += (ay - this.v * r) * h;
       this.yawRate += ((a * (Yf * cs + Xf * sn) - b * Yr) / I) * h;
+      // held sideways: foot down and the wheel turned into the slide keep the car at an angle; let go of the wheel and it straightens
+      const b0 = this.v > 2.5 ? Math.atan2(this.vy, this.v) : 0, off = Math.abs(b0), turn = b0 > 0 ? -1 : 1, pull = into * turn;
+      const asks = dr > 0 && thr > 0.25 && sp > 5.5 && off > 0.12 && (pull > 0.3 || this.handT < 0.7);
+      this.flow += ((asks ? 1 : 0) - this.flow) * Math.min(1, h * (asks ? 7 : 2.6));
+      if (this.flow > 0.05 && off > 0.05) {
+        const ang = 0.04 + (0.46 + 0.4 * dr) * Math.max(0, pull) * clamp(1.3 - sp / 42, 0.3, 1), bend = (ay * Math.cos(b0) - ax * Math.sin(b0)) / Math.max(4, sp);
+        this.yawRate += (bend + turn * 3.4 * (ang - off) - this.yawRate) * Math.min(1, h * 9 * this.flow * Math.min(1, 0.4 + dr));
+      }
       // stability control: takes the edge off a spin the driver did not ask for
-      if (this.handT > 0.9) {
+      else if (this.handT > 0.9) {
         const lim = Math.min(Math.abs((this.v / L) * Math.tan(this.steerAngle)) * 1.15, (mu * G) / Math.max(1.5, sp)) + 0.22;
         const over = Math.abs(this.yawRate) - lim;
         if (over > 0) this.yawRate -= Math.sign(this.yawRate) * over * Math.min(1, h * (d.modern ? 7 : 2.4));

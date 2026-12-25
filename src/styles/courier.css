@@ -99,6 +99,10 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
 .hud-stars.unseen .on { animation: blink 0.7s steps(2) infinite; }
 .hud-stars:not(.hidden) ~ .hud-place { display: none; }
 @keyframes star-in { from { transform: scale(2.2); opacity: 0; } }
+.hud-slide { position: absolute; left: 50%; top: 27%; transform: translateX(-50%) skewX(-8deg); font-family: var(--display); font-weight: 900; font-size: 25px; white-space: nowrap; color: #fff; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7), 0 0 2px #000; }
+.hud-slide.done { animation: slide-out 1.3s ease forwards; }
+.hud-slide.best { color: #ffd23f; }
+@keyframes slide-out { 15% { transform: translateX(-50%) skewX(-8deg) scale(1.22); } 70% { opacity: 1; } to { opacity: 0; transform: translateX(-50%) skewX(-8deg) translateY(-22px); } }
 .hud-tip { max-width: min(92vw, 420px); padding: 6px 12px; border-radius: 11px; background: rgba(23, 19, 15, 0.66); color: rgba(255, 255, 255, 0.94); font-weight: 600; font-size: 12.5px; line-height: 1.35; text-align: center; }
 .hud-hint { max-width: min(92vw, 420px); padding: 9px 14px; border-radius: 14px; background: rgba(23, 19, 15, 0.88); color: #fff; font-weight: 650; font-size: 14px; text-align: center; }
 

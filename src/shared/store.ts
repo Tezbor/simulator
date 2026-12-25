@@ -39,6 +39,14 @@ export interface CourierSave {
   /** the number on the car, and all he owns */
   plate: string;
   plates: string[];
+  /** the longest slide, metres */
+  bestDrift: number;
+  /** has picked his first car */
+  chosen: boolean;
+  /** the tyres went over a spike strip and nobody has mended them */
+  flat: boolean;
+  /** visits to the police station */
+  station: number;
   /** the sights of Tashkent the courier has found */
   sights: string[];
   /** home, months and debts */
@@ -148,6 +156,10 @@ function freshCourier(money = 150_000): CourierSave {
     walks: 0,
     plate: '01 K 482 HB',
     plates: ['01 K 482 HB'],
+    bestDrift: 0,
+    chosen: false,
+    flat: false,
+    station: 0,
     sights: [],
     home: freshLife(),
   };
@@ -170,7 +182,7 @@ function freshDepo(money = 300_000): DepoSave {
 
 function fresh(): Save {
   return {
-    v: 2,
+    v: 3,
     lang: null,
     nick: '',
     settings: { sound: true, quality: 'auto', slow: 0, steer: 'buttons', vibrate: true, voice: true },
@@ -223,10 +235,16 @@ function lift(d: Save, from: number): void {
     c.delivered *= 5; c.life.onTime *= 5; c.life.sticker *= 5;
     c.daily.date = '';
   }
+  if (from < 3) {
+    // a game that waited in a background tab used to be taken for a slow phone
+    d.settings.slow = 0;
+    // who has driven before has his car
+    for (const c of [d.courier, d.story.courier]) c.chosen = c.shifts > 0 || c.cars.length > 1;
+  }
   // a garage is never empty
   if (!d.courier.cars.length) d.courier.cars = ['spark'];
   for (const l of [d.courier.home, d.depo.home, d.story.home]) if (!l.cars.length) { l.cars = ['spark']; l.car = 'spark'; }
-  d.v = 2;
+  d.v = 3;
 }
 
 let data: Save = link(fresh());

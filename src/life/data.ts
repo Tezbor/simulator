@@ -50,18 +50,26 @@ export const REGIONS: readonly Region[] = [
 export const BORDER: readonly [number, number][] = [[55.97, 45], [55.93, 41.32], [57.1, 41.32], [56.93, 41.83], [57.79, 42.17], [58.63, 42.75], [59.98, 42.22], [60.08, 41.43], [60.47, 41.22], [61.55, 41.27], [61.88, 41.08], [62.37, 40.05], [63.52, 39.36], [64.17, 38.89], [65.22, 38.4], [66.55, 37.97], [66.52, 37.36], [67.08, 37.36], [67.83, 37.14], [68.39, 38.16], [68.18, 38.9], [67.44, 39.14], [67.7, 39.58], [68.54, 39.53], [69.01, 40.09], [69.33, 40.73], [70.67, 40.96], [70.46, 40.5], [70.6, 40.22], [71.01, 40.24], [71.77, 40.15], [73.06, 40.87], [71.87, 41.39], [71.16, 41.14], [70.42, 41.52], [71.26, 42.17], [70.96, 42.27], [70.39, 42.08], [69.07, 41.38], [68.63, 40.67], [68.26, 40.66], [67.99, 41.14], [66.71, 41.17], [66.51, 41.99], [66.02, 41.99], [66.1, 43], [64.9, 43.73], [62.01, 43.5], [61.06, 44.41], [58.69, 45.5]];
 
 /** The cars a person climbs through, with what they cost at a Tashkent dealer. `spark` is the old one from an uncle. */
-export interface CarPrice { id: string; name: string; price: number; /** what the old one fetches */ worth?: number }
+export interface CarPrice {
+  id: string;
+  name: string;
+  price: number;
+  /** what the old one fetches */
+  worth?: number;
+  /** how it drives, measured on the game's own road: top speed in km/h, seconds from 0 to 100, and 0–1 how well it drifts */
+  feel: readonly [number, number, number];
+}
 export const CAR_LADDER: readonly CarPrice[] = [
-  { id: 'spark', name: 'Chevrolet Spark', price: 0, worth: 45_000_000 },
-  { id: 'nexia', name: 'Chevrolet Nexia', price: 78_000_000 },
-  { id: 'damas', name: 'Chevrolet Damas', price: 95_000_000 },
-  { id: 'cobalt', name: 'Chevrolet Cobalt', price: 152_000_000 },
-  { id: 'lacetti', name: 'Chevrolet Lacetti', price: 190_000_000 },
-  { id: 'song', name: 'BYD Song Plus', price: 420_000_000 },
-  { id: 'han', name: 'BYD Han', price: 560_000_000 },
-  { id: 'li', name: 'Li L9', price: 850_000_000 },
-  { id: 'm5', name: 'BMW M5', price: 1_900_000_000 },
-  { id: 'g63', name: 'Mercedes G63', price: 3_200_000_000 },
+  { id: 'spark', name: 'Chevrolet Spark', price: 0, worth: 45_000_000, feel: [185, 11.4, 0] },
+  { id: 'nexia', name: 'Chevrolet Nexia', price: 78_000_000, feel: [195, 10.2, 0] },
+  { id: 'damas', name: 'Chevrolet Damas', price: 95_000_000, feel: [135, 14.2, 0] },
+  { id: 'cobalt', name: 'Chevrolet Cobalt', price: 152_000_000, feel: [195, 9.4, 0.15] },
+  { id: 'lacetti', name: 'Chevrolet Lacetti', price: 190_000_000, feel: [215, 8.2, 0.3] },
+  { id: 'song', name: 'BYD Song Plus', price: 420_000_000, feel: [220, 6.3, 0.42] },
+  { id: 'han', name: 'BYD Han', price: 560_000_000, feel: [240, 4.0, 0.6] },
+  { id: 'li', name: 'Li L9', price: 850_000_000, feel: [260, 3.6, 0.72] },
+  { id: 'm5', name: 'BMW M5', price: 1_900_000_000, feel: [350, 3.0, 1] },
+  { id: 'g63', name: 'Mercedes G63', price: 3_200_000_000, feel: [325, 3.3, 0.9] },
 ];
 export const carPrice = (id: string): number => CAR_LADDER.find((c) => c.id === id)?.price ?? 0;
 export function carWorth(id: string): number {

@@ -81,6 +81,7 @@ export class Hud {
   private miniT = 0;
   private hint = h('div', { class: 'hud-hint hidden' });
   private tip = h('div', { class: 'hud-tip hidden' });
+  private slideEl = h('div', { class: 'hud-slide hidden' });
   private stars = h('div', { class: 'hud-stars hidden' });
   private starKey = '';
   private actions: Action[] = [];
@@ -125,6 +126,7 @@ export class Hud {
       this.alertEl,
       this.mini,
       this.stars,
+      this.slideEl,
       h('small', { class: 'map-credit' }, CREDIT),
       this.place,
       h('button', { type: 'button', class: 'icon-btn hud-btn hud-view', title: t('c.view'), 'aria-label': t('c.view'), onclick: on.view }, svg(IC.cam)),
@@ -356,6 +358,13 @@ export class Hud {
     this.stars.className = 'hud-stars' + (n ? '' : ' hidden') + (unseen ? ' unseen' : '');
     clear(this.stars);
     for (let i = 0; i < 5; i++) this.stars.appendChild(h('span', { class: i < n ? 'on' : '' }, svg(IC.star)));
+  }
+
+  /** Metres sideways; `done` 1: that was it, 2: the longest ever. */
+  setSlide(m: number, done: 0 | 1 | 2 = 0): void {
+    const el = this.slideEl;
+    el.className = 'hud-slide' + (m <= 0 ? ' hidden' : done ? ' done' : '') + (done === 2 ? ' best' : '');
+    if (m > 0) el.textContent = t(done === 2 ? 'c.drift.best' : 'c.drift', Math.round(m));
   }
 
   /** A line about keys and buttons. */

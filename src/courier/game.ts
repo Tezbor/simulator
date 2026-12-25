@@ -1106,6 +1106,7 @@ export class Game {
     c.surf = kind === 'land' ? 0.84 : kind === 'walk' ? 0.93 : 1;
     this.wasSoft = soft && kind === 'land';
     const wx = c.wx, wz = c.wz;
+    this.sideways(dt, v);
     for (let i = 0; i < 4; i++) {
       const slip = i < 2 ? c.slipF : c.slipR, f = i < 2 ? a : -b, l = i % 2 ? -w : w;
       const x = c.x + c.fx * f + c.fz * l, z = c.z + c.fz * f - c.fx * l, y = i < 2 ? c.yf : c.yr;
@@ -1117,6 +1118,24 @@ export class Game {
       const o = c.spec.len * 0.34;
       this.fume.engine(c.x + c.fx * o, c.y + 0.95, c.z + c.fz * o, wx, wz, Math.max(0, (this.damage - 62) / 38));
     }
+  }
+
+  private slideM = 0;
+  private slideT = 0;
+  /** How far he gets sideways. */
+  private sideways(dt: number, v: number): void {
+    const c = this.car, on = c.v > 3 && v > 5.5 && Math.abs(Math.atan2(c.vy, c.v)) > 0.2;
+    if (on) { this.slideM += v * dt; this.slideT = 0.35; if (this.slideM > 8) this.hud.setSlide(this.slideM); return; }
+    if (this.slideM <= 0) return;
+    this.slideT -= dt;
+    if (this.slideT > 0 && v > 2) return;
+    const s = save().courier, m = this.slideM;
+    this.slideM = 0;
+    if (m <= 8 || this.time < this.bangT + 0.3) { this.hud.setSlide(0); return; }
+    const best = m > 20 && m > s.bestDrift;
+    if (m > s.bestDrift) { s.bestDrift = Math.round(m); this.persistT = 2; }
+    this.hud.setSlide(m, best ? 2 : 1);
+    if (best) sfx.coin();
   }
 
   /** Feed the ear: the car, the traffic around it, the sirens. */

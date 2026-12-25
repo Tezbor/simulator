@@ -25,6 +25,12 @@ export interface LifeCtx {
   go?: string;
 }
 
+/** What a car can do, as three bars: how fast, how quick, how sideways. */
+export function carFeel(id: string): HTMLElement {
+  const [top, quick, drift] = CAR_LADDER.find((x) => x.id === id)?.feel ?? [150, 12, 0], bar = (label: string, text: string, k: number): HTMLElement => h('div', null, h('small', null, label), h('span', { class: 'cf-bar' }, h('i', { style: { width: Math.round(Math.max(0.04, Math.min(1, k)) * 100) + '%' } })), h('b', null, text));
+  return h('div', { class: 'car-feel' }, bar(t('life.f.top'), t('life.f.kmh', num(top)), (top - 90) / 260), bar(t('life.f.quick'), t('life.f.sec', quick.toFixed(1).replace('.', ',')), 2.7 / quick), bar(t('life.f.drift'), t(drift > 0.85 ? 'life.f.d4' : drift > 0.5 ? 'life.f.d3' : drift > 0.2 ? 'life.f.d2' : drift > 0 ? 'life.f.d1' : 'life.f.d0'), 0.1 + drift * 0.9));
+}
+
 /** 143 mln, 1,9 mlrd: the way people say large sums. */
 export function short(n: number): string {
   const a = Math.abs(n), f = (x: number): string => (x >= 100 || Math.abs(x - Math.round(x)) < 0.05 ? String(Math.round(x)) : x.toFixed(1).replace('.', ','));
@@ -104,7 +110,7 @@ export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'sh
         void carPicture(x.id).then((u) => { pic.src = u; });
         const down = carDeposit(cost);
         return h('article', { class: 'life-item' + (on ? ' on' : '') }, h('div', { class: 'life-pic car' }, pic),
-          h('div', { class: 'life-info' }, h('h3', null, x.name), h('div', { class: 'life-price' }, x.price ? som(x.price) : t('life.uncle')),
+          h('div', { class: 'life-info' }, h('h3', null, x.name), h('div', { class: 'life-price' }, x.price ? som(x.price) : t('life.uncle')), carFeel(x.id),
             ...(on ? [h('span', { class: 'life-here' }, t('life.driving'))] : have ? [btn(t('life.drive'), () => { c.cars.car = x.id; pay(true, x.name); }, 'btn btn-go')]
               : x.price ? [
                 worth ? h('p', { class: 'life-note' }, t('life.tradeIn', short(worth))) : '',

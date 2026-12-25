@@ -47,6 +47,12 @@
 .life-car { width: 112%; max-width: none; min-height: 60px; }
 .life-info { padding: 12px 14px; display: flex; flex-direction: column; gap: 7px; justify-content: center; min-width: 0; }
 .life-info p { font-size: 14px; color: #5d544b; }
+.car-feel { display: grid; gap: 3px; font-size: 12px; }
+.car-feel > div { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 8px; }
+.car-feel small { font-size: 12px; opacity: 0.72; }
+.car-feel b { font-weight: 700; min-width: 76px; text-align: right; font-variant-numeric: tabular-nums; }
+.cf-bar { height: 6px; border-radius: 3px; background: rgba(127, 116, 104, 0.28); overflow: hidden; }
+.cf-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #f0a21a, #ed1f2b); }
 .life-price { font-family: var(--display); font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; }
 .life-here { color: #17803a; font-weight: 700; font-size: 14px; }
 .life-buy { display: flex; flex-direction: column; gap: 5px; }

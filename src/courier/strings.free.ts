@@ -2,6 +2,9 @@
 import { addTable } from '../shared/i18n';
 
 addTable({
+  'c.drift': ['Drift {0} m', 'Дрифт {0} м', 'Drift {0} m'],
+  'c.drift.best': ['Drift {0} m — rekord!', 'Дрифт {0} м — рекорд!', 'Drift {0} m: a record!'],
+
   // ---- on foot ----
   'c.tap.jump': ['Sakrash', 'Прыжок', 'Jump'],
   'c.tap.hit': ['Urish', 'Удар', 'Hit'],
