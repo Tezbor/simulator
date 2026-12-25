@@ -5,6 +5,8 @@ addTable({
   'ui.close': ['Yopish', 'Закрыть', 'Close'],
   'ui.back': ['Orqaga', 'Назад', 'Back'],
   'ui.sound': ['Ovoz', 'Звук', 'Sound'],
+  'ui.words.on': ['Matni bilan', 'С текстом', 'Show the words'],
+  'ui.words.off': ['Matnsiz', 'Без текста', 'Hide the words'],
   'ui.copied': ['Havola nusxalandi', 'Ссылка скопирована', 'Link copied'],
   'ui.play': ['O‘ynash', 'Играть', 'Play'],
   'ui.continue': ['Davom etish', 'Продолжить', 'Continue'],

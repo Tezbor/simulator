@@ -489,7 +489,8 @@ export class Game {
     if ((kind === 'jobs' || kind === 'tips') && amount > 0) this.prog.bump('earned', amount);
     else if (kind === 'family' && amount < 0) this.prog.bump('family', -amount);
     if (!quiet) {
-      if (amount > 0) { sfx.cash(); toast('+' + som(amount), 'money'); } else if (amount < 0) toast('−' + som(-amount), 'bad');
+      if (amount > 0) sfx.cash();
+      if (amount && !this.hud.flash(amount)) { if (amount > 0) toast('+' + som(amount), 'money'); else toast('−' + som(-amount), 'bad'); }
     }
     this.persistT = 2;
   }

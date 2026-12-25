@@ -12,7 +12,7 @@ import { insideSolid, type Solid } from '../engine/solid';
 import { Actor, Shots } from '../life/actors';
 import { LOOKS } from '../life/cast';
 import { held } from '../life/held';
-import { Talk, voice } from '../talk/talk';
+import { heard, Talk, voice } from '../talk/talk';
 import type { Poi, PoiType, Pose as Along, Segment } from './city';
 import { FINES, STREET, TOY } from './config';
 import type { Game } from './game';
@@ -429,7 +429,7 @@ export class Street {
     await this.small.say(line);
     if (mine === this.epoch && Math.random() < 0.7) {
       const who = f ? pick(['pf1', 'pf2'], Math.random) : pick(['pm1', 'pm2'], Math.random), back = `jr.${who}.${1 + Math.floor(Math.random() * 2)}`, d = Math.hypot(p.x - g.car.x, p.z - g.car.z);
-      if (d < 45) { g.hud.bubble(p.x, 2.4, p.z, t('v.' + back), 3000, 'b-angry'); void voice(back, { volume: Math.max(0.35, 1 - d / 60), p: p.p }); await g.wait(2.2); }
+      if (d < 45) { if (!heard(back)) g.hud.bubble(p.x, 2.4, p.z, t('v.' + back), 3000, 'b-angry'); void voice(back, { volume: Math.max(0.35, 1 - d / 60), p: p.p }); await g.wait(2.2); }
     }
     if (mine === this.epoch) this.small.hide();
   }

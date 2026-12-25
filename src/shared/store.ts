@@ -9,6 +9,8 @@ export interface Settings {
   steer: 'buttons' | 'tilt';
   vibrate: boolean;
   voice: boolean;
+  /** on a phone: write down what is said as well */
+  subs: boolean;
 }
 
 export interface CourierSave {
@@ -190,7 +192,7 @@ function fresh(): Save {
     v: 3,
     lang: null,
     nick: '',
-    settings: { sound: true, quality: 'auto', slow: 0, steer: 'buttons', vibrate: true, voice: true },
+    settings: { sound: true, quality: 'auto', slow: 0, steer: 'buttons', vibrate: true, voice: true, subs: false },
     courier: freshCourier(),
     depo: freshDepo(),
     tezride: {

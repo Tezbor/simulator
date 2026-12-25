@@ -17,7 +17,7 @@ import { LOOKS } from '../life/cast';
 import { HALL, weddingGate } from '../life/hall';
 import { held } from '../life/held';
 import { Kit } from '../life/kit';
-import { lineOf, voice } from '../talk/talk';
+import { heard, lineOf, voice } from '../talk/talk';
 import type { Pose as Along } from './city';
 import { TOY } from './config';
 import type { Game } from './game';
@@ -182,7 +182,7 @@ export class Wedding {
     if (!a) return;
     const cam = g.world.camera.position, d = Math.hypot(a.x - cam.x, a.z - cam.z);
     void voice(id, { volume: Math.max(0.2, 1 - d / 46), p: a.p });
-    g.hud.bubble(a.x, 2.25, a.z, lineOf(id), 2100, '', a);
+    if (!heard(id)) g.hud.bubble(a.x, 2.25, a.z, lineOf(id), 2100, '', a);
   }
 
   /** A car that comes at them: everybody out of the way, and back again when it has gone. */

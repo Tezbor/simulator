@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { btn, clear, h, svg } from '../shared/dom';
 import { clock, dist, num, t } from '../shared/i18n';
+import { onTidy, tidy } from '../shared/tidy';
 import { ICON } from '../shared/ui';
 import type { City } from './city';
 import { CREDIT } from './city';
@@ -64,6 +65,18 @@ export class Hud {
   private navDist = h('b', null, '');
   private navStreet = h('span', null, '');
   private navLabel = h('small', null, '');
+  private navTime = h('em', null, '');
+  private delta = h('span', { class: 'hud-delta' });
+  private deltaT = 0;
+  private row: HTMLElement;
+  private foot: HTMLElement;
+  /** a phone: fewer things, in other places */
+  private small = false;
+  private off: () => void;
+  private hintTill = 0;
+  private hintText: string | null = null;
+  private relWas = -1;
+  private relTill = 0;
   private place = h('div', { class: 'hud-place' });
   private actionsEl = h('div', { class: 'hud-actions' });
   private alertEl = h('div', { class: 'hud-alert hidden' });
@@ -103,7 +116,7 @@ export class Hud {
       return h('div', { class: 'gauge g-' + key, title: label, 'aria-label': label }, svg(icon), h('span', { class: 'gauge-bar' }, fill));
     };
     this.speedBox = h('div', { class: 'speedo' }, this.speed, h('small', null, t('c.kmh')), h('span', { class: 'limit' }, String(RULES.limitKmh)));
-    this.navBox = h('div', { class: 'hud-nav hidden' }, this.navIco, h('div', { class: 'nav-txt' }, h('div', null, this.navDist, this.navStreet), this.navLabel));
+    this.navBox = h('div', { class: 'hud-nav hidden' }, this.navIco, h('div', { class: 'nav-txt' }, h('div', null, this.navDist, this.navStreet), this.navLabel), this.navTime);
     this.navBox.addEventListener('click', on.phone);
     this.mini = h('canvas', { class: 'minimap', width: 232, height: 232 });
     this.mini.addEventListener('click', on.map);
@@ -117,6 +130,7 @@ export class Hud {
         btn(svg(ICON.back), on.menu, 'icon-btn hud-btn', { 'aria-label': t('ui.menu') }),
         h('div', { class: 'pill hud-money' }, this.money, h('small', null, t('c.som'))),
         h('div', { class: 'pill hud-clock' }, this.clk),
+        this.delta,
         h('span', { class: 'grow' }),
         h('button', { type: 'button', class: 'icon-btn hud-btn hud-phone', 'aria-label': t('c.phone'), onclick: on.phone }, svg(IC.phone), this.badge),
       ),
@@ -127,15 +141,38 @@ export class Hud {
       this.mini,
       this.stars,
       this.slideEl,
-      h('small', { class: 'map-credit' }, CREDIT),
+      h('small', { class: 'map-credit' }, CREDIT.replace(/ contributors$/, ''), h('span', null, ' contributors')),
       this.place,
       h('button', { type: 'button', class: 'icon-btn hud-btn hud-view', title: t('c.view'), 'aria-label': t('c.view'), onclick: on.view }, svg(IC.cam)),
       this.bubbleHost,
-      h('div', { class: 'hud-bottom' }, this.hint, this.tip, this.actionsEl, h('div', { class: 'hud-speed' }, this.indL, h('div', { class: 'hud-mid' }, this.sig, this.speedBox), this.indR)),
+      (this.foot = h('div', { class: 'hud-bottom' }, this.hint, this.tip, this.actionsEl, (this.row = h('div', { class: 'hud-speed' }, this.indL, h('div', { class: 'hud-mid' }, this.sig, this.speedBox), this.indR)))),
     );
+    this.arrange();
+    this.off = onTidy(() => this.arrange());
     this.sig.appendChild(this.sigT);
     host.appendChild(this.el);
   }
+
+  /** On a phone the speed lies over the steering and a hint under the turn arrow: the middle of the picture is for the road. */
+  private arrange(): void {
+    this.small = tidy();
+    if (this.small) this.el.append(this.hint, this.tip, this.row); else { this.foot.prepend(this.hint, this.tip); this.foot.append(this.row); }
+  }
+
+  /** Money that came or went, next to the purse. False on a wide screen, where a message says it. */
+  flash(n: number): boolean {
+    if (!this.small) return false;
+    const d = this.delta;
+    // two in a row are added up
+    this.sum = performance.now() < this.deltaT ? this.sum + n : n;
+    d.textContent = (this.sum > 0 ? '+' : '−') + num(Math.abs(this.sum));
+    d.className = 'hud-delta ' + (this.sum > 0 ? 'up' : 'down');
+    void d.offsetWidth;
+    d.classList.add('in');
+    this.deltaT = performance.now() + 1900;
+    return true;
+  }
+  private sum = 0;
 
   // ---- the map behind the minimap --------------------------------------------------------------
 
@@ -272,19 +309,24 @@ export class Hud {
   setMoney(n: number): void { this.money.textContent = num(n); this.money.parentElement!.classList.toggle('neg', n < 0); }
   setClock(min: number, late: boolean): void { this.clk.textContent = clock(min); this.clk.parentElement!.classList.toggle('late', late); }
 
-  setHealth(v: number): void { const el = this.bars.health; el.style.width = Math.round(Math.max(0, v)) + '%'; el.parentElement!.parentElement!.classList.toggle('low', v < 35); }
+  setHealth(v: number): void { const el = this.bars.health; el.style.width = Math.round(Math.max(0, v)) + '%'; const g = el.parentElement!.parentElement!.classList; g.toggle('low', v < 35); g.toggle('soon', v < 70); }
 
   setGauges(fuel: number, damage: number, energy: number, reliability: number, strikes: number): void {
     const set = (k: string, v: number) => {
       const el = this.bars[k];
       el.style.width = Math.round(Math.max(0, Math.min(1, v)) * 100) + '%';
       el.parentElement!.parentElement!.classList.toggle('low', v < 0.2);
+      el.parentElement!.parentElement!.classList.toggle('soon', v < 0.3);
     };
     set('fuel', fuel);
     set('car', 1 - damage / 100);
     set('energy', energy / 100);
     this.rel.textContent = Math.round(reliability) + '%';
     this.rel.parentElement!.classList.toggle('low', reliability < 80);
+    // on a phone it is only seen when it has changed
+    if (Math.round(reliability) !== this.relWas) { if (this.relWas >= 0) this.relTill = performance.now() + 4500; this.relWas = Math.round(reliability); }
+    this.rel.parentElement!.classList.toggle('new', performance.now() < this.relTill);
+    this.strikes.classList.toggle('none', strikes < 1);
     if (this.strikes.childElementCount !== RULES.strikesToLose) {
       clear(this.strikes);
       for (let i = 0; i < RULES.strikesToLose; i++) this.strikes.appendChild(h('i'));
@@ -294,6 +336,7 @@ export class Hud {
 
   setSpeed(kmh: number): void {
     this.speed.textContent = String(Math.round(kmh));
+    this.el.classList.toggle('still', kmh < 4);
     this.speedBox.classList.toggle('over', kmh > RULES.limitKmh + RULES.speedTolerance);
     this.speedBox.classList.toggle('near', kmh > RULES.limitKmh && kmh <= RULES.limitKmh + RULES.speedTolerance);
   }
@@ -334,7 +377,8 @@ export class Hud {
     this.navStreet.textContent =
       route.turn === 'arrive' ? t(route.side === 'left' ? 'c.nav.onLeft' : 'c.nav.onRight')
         : route.turn === 'left' ? t('c.nav.left') : route.turn === 'right' ? t('c.nav.right') : route.turn === 'keepLeft' ? t('c.nav.keepLeft') : route.turn === 'keepRight' ? t('c.nav.keepRight') : route.turn === 'uturn' ? t('c.nav.uturn') : t('c.nav.straight');
-    this.navLabel.textContent = (route.turn === 'arrive' ? '' : route.street + ' · ') + label + ' · ' + dist(route.total) + (this.timer ? ' · ' + this.timer : '');
+    this.navTime.textContent = this.small ? this.timer : '';
+    this.navLabel.textContent = this.small ? (route.turn === 'arrive' ? label : route.street || label) : (route.turn === 'arrive' ? '' : route.street + ' · ') + label + ' · ' + dist(route.total) + (this.timer ? ' · ' + this.timer : '');
     return changed;
   }
 
@@ -347,7 +391,11 @@ export class Hud {
 
   setAlert(text: string | null, kind: 'police' | 'warn' | 'info' = 'warn'): void {
     this.alertEl.classList.toggle('hidden', !text);
-    if (text) { this.alertEl.textContent = text; this.alertEl.className = 'hud-alert a-' + kind; }
+    if (text) {
+      this.alertEl.textContent = text; this.alertEl.className = 'hud-alert a-' + kind;
+      // said once is enough where there is room for one message
+      if (this.small) for (const m of document.querySelectorAll('.toast')) if (m.textContent === text) m.remove();
+    }
   }
 
   /** How much the police want him: 0 to 5 stars; they blink while nobody has him in sight. */
@@ -374,7 +422,9 @@ export class Hud {
   }
 
   setHint(text: string | null): void {
-    this.hint.classList.toggle('hidden', !text);
+    if (text !== this.hintText) { this.hintText = text; this.hintTill = performance.now() + 7000; }
+    // on a phone a hint is read once and then makes room
+    this.hint.classList.toggle('hidden', !text || (this.small && performance.now() > this.hintTill));
     if (text && this.hint.textContent !== text) this.hint.textContent = text;
   }
 
@@ -402,6 +452,8 @@ export class Hud {
 
   update(dt: number, cam: THREE.Camera): boolean {
     const now = performance.now();
+    if (this.small && this.hintText && now > this.hintTill) this.hint.classList.add('hidden');
+    if (this.deltaT && now > this.deltaT) { this.deltaT = 0; this.delta.className = 'hud-delta'; }
     const w = this.el.clientWidth, hgt = this.el.clientHeight;
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
       const b = this.bubbles[i];
@@ -432,6 +484,7 @@ export class Hud {
   }
 
   dispose(): void {
+    this.off();
     this.el.remove();
   }
 }

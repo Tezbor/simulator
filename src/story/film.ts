@@ -96,7 +96,7 @@ export class Film {
     this.el.append(h('div', { class: 'film-vig' }), this.cards, this.purse);
     this.purse.append(h('small', null, t('film.pay')), this.sum);
     g.el.append(this.el, this.dark, this.words);
-    this.talk = new Talk(g.el, { cls: 'cine', wait: (s) => this.wait(s), phone: (who) => this.onPhone && who !== 'me', muffled: (who) => this.outside && who === 'ijara', with: (who, id) => { this.cue[id]?.(); return this.face[who]; } });
+    this.talk = new Talk(g.el, { cls: 'cine', written: true, wait: (s) => this.wait(s), phone: (who) => this.onPhone && who !== 'me', muffled: (who) => this.outside && who === 'ijara', with: (who, id) => { this.cue[id]?.(); return this.face[who]; } });
     // no sticker on the door yet: that comes with the job
     g.setCar(save().courier.car, false);
     g.setMode('scene');

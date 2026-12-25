@@ -20,7 +20,7 @@ import { openLife, showMonth } from '../life/ui';
 import { SET_OF, visit } from '../life/visit';
 import { DEPTH, FEES3D, GOODS, ON_RACK, RACK_WEIGHT, SERVICE, TRADE, goodName, starsOf } from './marketData';
 import { SHELVES, STANDS, blocked, buildShop, slotPos, wayBetween, type Pt, type ShopScene } from './marketScene';
-import { customerSays, ownerSays, type OwnerLine, type ShopLine, type Voice } from './marketVoice';
+import { customerHeard, ownerHeard, customerSays, ownerSays, type OwnerLine, type ShopLine, type Voice } from './marketVoice';
 import type { Nav } from './ui';
 
 type Kind = 'pickup' | 'send' | 'buy' | 'courier' | 'auto';
@@ -233,14 +233,15 @@ export class Market {
   }
 
   private say(v: Visitor, line: ShopLine, extra = '', sec = 3.4): void {
-    this.bubble(v.p, t('mk.v.' + line) + extra, sec, line === 'wrong' || line === 'slow' ? 'bad' : '');
+    // a code has to be read; the rest is only heard on a phone
+    if (extra || line === 'wrong' || !customerHeard(line, v.voice)) this.bubble(v.p, t('mk.v.' + line) + extra, sec, line === 'wrong' || line === 'slow' ? 'bad' : '');
     speak(v.p, 1.8);
     lookTo(v.p, this.pos.x, 1.6, this.pos.z, 4);
     customerSays(line, v.voice);
   }
 
   private owner(line: OwnerLine): void {
-    this.bubble(this.me, t('mk.v.' + line), 2, 'me');
+    if (!ownerHeard(line)) this.bubble(this.me, t('mk.v.' + line), 2, 'me');
     speak(this.me, 1.2);
     ownerSays(line);
   }

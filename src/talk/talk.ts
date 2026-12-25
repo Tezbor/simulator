@@ -3,6 +3,8 @@ import '../styles/talk.css';
 import { btn, clear, h } from '../shared/dom';
 import { addTable, t } from '../shared/i18n';
 import { playClip, sfx, stopClips } from '../shared/audio';
+import { persist, save } from '../shared/store';
+import { canHear, heardOnly } from '../shared/tidy';
 import type { Person } from '../engine/people';
 import { speak } from '../engine/people';
 import { CAST, LINES, NAMES } from './lines';
@@ -19,14 +21,17 @@ export const whoOf = (id: string): string => LINES[id]?.[0] ?? 'me';
 const guess = (id: string): number => 0.7 + (LINES[id]?.[1].length ?? 20) * 0.062;
 
 export interface SayOpts { volume?: number; speaker?: boolean; muffled?: boolean; phone?: boolean; p?: Person | null }
-/** Says a line aloud. Resolves at once with the seconds it is going to take. */
-export async function voice(id: string, o: SayOpts = {}): Promise<number> {
+/** Says a line aloud. Resolves at once with the seconds it is going to take. `mute` is told when nothing can be heard after all. */
+export async function voice(id: string, o: SayOpts = {}, mute?: () => void): Promise<number> {
   const u = FILES[`./voice/${id}.mp3`], g = guess(id);
   if (o.p) speak(o.p, g);
   const sec = u ? await playClip([u], { volume: o.volume ?? 1, speaker: o.speaker, muffled: o.muffled, phone: o.phone }) : 0;
   if (sec && o.p) speak(o.p, sec);
+  if (!sec) mute?.();
   return sec || g;
 }
+/** On a phone a recorded line is only heard: its words would hide the street. */
+export const heard = (id: string): boolean => heardOnly() && !!FILES[`./voice/${id}.mp3`];
 export const hush = stopClips;
 
 export interface TalkOpts {
@@ -39,6 +44,8 @@ export interface TalkOpts {
   phone?: (who: string) => boolean;
   /** behind a door */
   muffled?: (who: string) => boolean;
+  /** the words are always written: there is room for them */
+  written?: boolean;
   cls?: string;
 }
 
@@ -48,6 +55,8 @@ export class Talk {
   private name = h('b', { class: 'talk-who' });
   private text = h('p', { class: 'talk-text' });
   private opts = h('div', { class: 'talk-opts' });
+  /** on a phone: the words as well, please */
+  private words = btn('', (e?: Event) => { e?.stopPropagation(); sfx.tap(); const s = save().settings; s.subs = !s.subs; persist(); this.quiet(!s.subs); }, 'talk-words');
   private skip: (() => void) | null = null;
   private turn = 0;
   /** left before its end: whoever waits for a line gets out at once */
@@ -55,7 +64,7 @@ export class Talk {
 
   constructor(host: HTMLElement, private o: TalkOpts) {
     if (o.cls) this.el.classList.add(o.cls);
-    this.el.append(h('div', { class: 'talk-box' }, this.name, this.text), this.opts);
+    this.el.append(h('div', { class: 'talk-box' }, this.name, this.text), this.opts, this.words);
     this.el.addEventListener('click', () => this.skip?.());
     this.el.hidden = true;
     host.appendChild(this.el);
@@ -64,7 +73,15 @@ export class Talk {
   /** Somebody is talking, or an answer is expected. */
   get on(): boolean { return !this.gone && !this.el.hidden; }
 
-  show(who: string, text: string): void {
+  /** Only heard: the strip is there, for a tap, but nobody sees it. */
+  private quiet(on: boolean): void {
+    this.el.classList.toggle('unsaid', on);
+    this.words.hidden = !!this.o.written || !canHear();
+    this.words.textContent = t(on ? 'ui.words.on' : 'ui.words.off');
+  }
+
+  show(who: string, text: string, only = false): void {
+    this.quiet(only && !this.o.written);
     this.el.hidden = false;
     this.el.dataset.who = who === 'me' ? 'me' : 'them';
     this.name.textContent = t('who.' + who);
@@ -81,12 +98,12 @@ export class Talk {
       if (this.gone || mine !== this.turn) return;
       const who = whoOf(id);
       clear(this.opts);
-      this.show(who, lineOf(id));
+      this.show(who, lineOf(id), heard(id));
       const p = this.o.with?.(who, id) ?? null;
       let next = (): void => undefined;
       const tapped = new Promise<void>((r) => { next = r; });
       this.skip = () => { sfx.tap(); next(); };
-      const sec = await Promise.race([voice(id, { p, speaker: this.o.speaker?.(who), phone: this.o.phone?.(who), muffled: this.o.muffled?.(who) }), tapped.then(() => 0)]);
+      const sec = await Promise.race([voice(id, { p, speaker: this.o.speaker?.(who), phone: this.o.phone?.(who), muffled: this.o.muffled?.(who) }, () => this.quiet(false)), tapped.then(() => 0)]);
       if (sec) await Promise.race([this.o.wait(sec + 0.28), tapped]);
       this.skip = null;
       hush();
@@ -104,6 +121,9 @@ export class Talk {
   /** Buttons only: resolves with the one pressed. */
   choose(labels: string[]): Promise<number> {
     if (this.gone) return Promise.resolve(0);
+    // whoever has to answer sees what he was asked
+    this.quiet(false);
+    this.words.hidden = true;
     this.el.hidden = false;
     return new Promise((r) => {
       this.cancel = () => r(0);

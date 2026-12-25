@@ -1,5 +1,6 @@
 // Voices of the walk-in shop. Files: tools/voice/lines.json, parts shop (Uzbek customers), shopru (customers who speak Russian) and owner (with the courier). A line without a file is only text.
 import { playClip } from '../shared/audio';
+import { heardOnly } from '../shared/tidy';
 
 const FILES = import.meta.glob<string>('./voice/*.mp3', { eager: true, query: '?url', import: 'default' });
 
@@ -7,8 +8,13 @@ export type ShopLine = 'pickup' | 'send' | 'buy' | 'thanks' | 'wrong' | 'slow' |
 export type OwnerLine = 'welcome' | 'here' | 'change' | 'bring' | 'take';
 export interface Voice { female: boolean; ru: boolean; pitch: number }
 
+const shopFile = (line: ShopLine, v: Voice): string | undefined => FILES[`./voice/${v.ru ? 'shopru' : 'shop'}-${line}-${v.female ? 'f' : 'm'}.mp3`];
+/** On a phone what is heard is not written as well. */
+export const customerHeard = (line: ShopLine, v: Voice): boolean => heardOnly() && !!shopFile(line, v);
+export const ownerHeard = (line: OwnerLine): boolean => heardOnly() && !!FILES[`./voice/owner-${line}-m.mp3`];
+
 export function customerSays(line: ShopLine, v: Voice): void {
-  const f = FILES[`./voice/${v.ru ? 'shopru' : 'shop'}-${line}-${v.female ? 'f' : 'm'}.mp3`];
+  const f = shopFile(line, v);
   if (f) playClip([f], { rate: v.pitch, volume: 0.95 });
 }
 

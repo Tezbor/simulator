@@ -4,6 +4,7 @@ import { LANGS, LANG_SHORT, getLang, setLang, t, type Lang } from './i18n';
 import { persist, save } from './store';
 import { setSound, sfx, unlockAudio } from './audio';
 import { links } from './links';
+import { tidy } from './tidy';
 
 export const ICON = {
   sound:
@@ -54,6 +55,7 @@ export function toast(text: string, kind: 'info' | 'good' | 'bad' | 'money' = 'i
     toastHost = h('div', { class: 'toasts', 'aria-live': 'polite' });
     document.body.appendChild(toastHost);
   }
+  if (tidy() && document.querySelector('.hud-alert:not(.hidden)')?.textContent === text) return;
   const el = h('div', { class: 'toast toast-' + kind }, text);
   toastHost.appendChild(el);
   while (toastHost.children.length > 3) toastHost.removeChild(toastHost.firstChild!);

@@ -6,7 +6,7 @@ import { clock, km, num, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { toast } from '../shared/ui';
-import { customer, type CustomerLine } from './voice';
+import { customer, type CustomerLine, heardFrom } from './voice';
 import { links, openLink } from '../shared/links';
 import { buildPerson, animatePerson, randomLook, type Person } from '../engine/people';
 import type { Address, Poi } from './city';
@@ -333,7 +333,7 @@ export class Jobs {
 
   /** A recorded line: the words over the head, and the voice. */
   private aloud(line: CustomerLine, cls = '', ms = 3000, behindDoor = false): void {
-    this.g.hud.bubble(this.npcPos.x, 2.25, this.npcPos.z, t('c.vo.' + line), ms, cls);
+    if (!heardFrom(line, this.npcFemale)) this.g.hud.bubble(this.npcPos.x, 2.25, this.npcPos.z, t('c.vo.' + line), ms, cls);
     customer(line, this.npcFemale, this.npcPitch, behindDoor);
   }
 

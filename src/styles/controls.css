@@ -139,3 +139,10 @@
   .tap-grab { bottom: 90px; width: 60px; height: 60px; }
   .tap-shout { right: 90px; bottom: 80px; width: 52px; height: 52px; }
 }
+
+/* in the hand the street shows through */
+.tidy .ctl { background: rgba(16, 18, 22, 0.3); border-width: 1.5px; }
+.tidy .ctl:not(.ctl-gas):not(.ctl-brake):not(.ctl-hand):not(.tap) { border-color: rgba(255, 255, 255, 0.36); }
+.tidy .ctl.on { background: rgba(255, 255, 255, 0.34); }
+.tidy .ctl-gas.on, .tidy .tap-jump.on { background: rgba(60, 200, 100, 0.5); }
+.tidy .ctl-brake.on, .tidy .tap-hit.on { background: rgba(230, 70, 60, 0.5); }

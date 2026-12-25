@@ -57,3 +57,20 @@ export function choose(n: number): string {
   b?.click();
   return b?.textContent ?? '';
 }
+
+/** The sound switched on for the game, but not for the room: nothing reaches the loudspeakers, and what is saved still says
+ *  "off". For trying out what happens when lines are really played. */
+export async function still(): Promise<void> {
+  const { save } = await import('../shared/store'), P = AudioNode.prototype as unknown as { connect: (...a: unknown[]) => unknown; was?: (...a: unknown[]) => unknown };
+  if (!P.was) {
+    const was = (P.was = P.connect), sinks = new WeakMap<object, GainNode>(), S = Storage.prototype, put = S.setItem;
+    P.connect = function (this: AudioNode, d: unknown, ...a: unknown[]) {
+      if (!(d instanceof AudioDestinationNode) || d.context instanceof OfflineAudioContext) return was.call(this, d, ...a);
+      let g = sinks.get(d);
+      if (!g) { g = d.context.createGain(); g.gain.value = 0; was.call(g, d); sinks.set(d, g); }
+      return was.call(this, g, ...a);
+    };
+    S.setItem = function (k: string, v: string) { put.call(this, k, v.replace(/"(sound|voice)":true/g, '"$1":false')); };
+  }
+  save().settings.sound = save().settings.voice = true;
+}
