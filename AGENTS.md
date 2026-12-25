@@ -56,10 +56,27 @@ Read `README.md` first for what it is and how it runs.
 - `chase.ts` is the police: one star at first, then more cars, blocks and nails; `station.ts` what follows an
   arrest, `wreck.ts` going on without a car, `repair.ts` getting it back. Nothing ends the game: there is always
   a way to go on, down to `DEBT` in the red and a neighbour with sticky tape.
-- `wedding.ts` is the morning plov, `src/life/plates.ts` the number plates, `src/shared/donate.ts` the donation card.
+- `src/life/plates.ts` are the number plates, `src/shared/donate.ts` the donation card.
 - Dents (`dentBody` in `src/engine/packcar.ts`) follow the damage: depth and scratches have a limit.
 - **Never switch `castShadow` or change the number of lights while somebody plays**: Three.js then builds every
   shader again and the picture stands still for seconds. `dropShadows` in `src/engine/pace.ts` is the way.
+
+### At the door, on the phone, in the evening
+
+- `doorstep.ts` is who opens and what goes wrong: every story (`TALES`) is a few lines of script with answers to choose
+  from, and ends in stars (counted in `jobs.ts`) that move the pay, the tips and `manner`, how the courier is known at the next doors.
+  `throwing.ts` flies a parcel to whoever waits. Every box is made by `src/engine/box.ts`, with the mark of its company.
+- `law.ts` is the talk with an inspector (four characters, one of whom has his camera switched off).
+- `bigmap.ts` is the map on the full screen; a place chosen there is a `Target` like any other, and `nav.ts` finds the way
+  by car (`planRoute`) or on foot (`walkRoute`).
+- `biz.ts` are the player's own Depo+ points, bought and run from the phone; numbers in `BIZ` in `config.ts`.
+- `saroy.ts` has the four wedding houses (`HALLS`), `wedding.ts` the plov in the morning, `bazm.ts` the party in the evening,
+  `stars.ts` the famous guests. **They are all invented**: no name, face or life of a real person.
+- `src/shared/emotes.ts` lists dances, songs and gestures, `src/engine/moves.ts` moves the bodies, `wheel.ts` is the wheel to
+  choose from and `party.ts` what happens when somebody dances in the street. Music and songs are written as notes in
+  `src/shared/song.ts` and `songs.json`: our own melodies only.
+- For all games: `name.ts` (what the player is called; twenty names can be said aloud), `setup.ts` (the sheet behind the gear:
+  name, switches, secret words, starting from zero), `cheats.ts` (the secret words).
 
 ## The map of Tashkent
 
@@ -75,7 +92,8 @@ after any change to the map, traffic or navigation, from the console of the cour
 all posters, `lab-cutouts.html` makes the people on them; none of these are in the production build.
 `src/lab/streetbot.ts` plays the scenes in the street (police, passenger, toilet, car wash, lunch) and
 `src/lab/storybot.ts` the story. `quick.ts` starts a shift and steps it by hand (`go`, `run`, `press`, `see`);
-on top of it `door.ts` (a delivery at the door), `ride.ts` (passengers), `toy.ts` (the wedding), `chasebot.ts`,
+on top of it `door.ts` (a delivery at the door), `ride.ts` (passengers), `doors.ts` (all the stories at the door and the throws), `law.ts` (talks with an inspector), `party.ts` (halls and dances),
+`songs.ts` (measures the music), `rest.ts` (map, horn, codes, points, end of the day), `chasebot.ts`,
 `arrest.ts`, `crashbot.ts`, `dents.ts` and `filmtest.ts` (the film) each play one thing.
 
 - `scenes('police'|'ambulance'|'queue'|'charge'|'petrol', n, seed)` in the same file plays those scenes at many places and lists what goes wrong where. Run it after changing the map or `services.ts`.
