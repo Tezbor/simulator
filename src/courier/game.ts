@@ -1003,6 +1003,8 @@ export class Game {
       if (this.camScene) this.camScene(dt);
       else if (this.mode === 'drive' || this.mode === 'scene') this.camDrive(dt);
       else if (this.mode === 'foot') this.foot.camera(dt);
+      const eye = this.world.camera.position, behind = !this.camScene && this.camView < 2 && (this.mode === 'drive' || this.mode === 'scene');
+      this.traffic.under(eye.x, behind ? eye.y : 99, eye.z);
       if (this.mode === 'drive' || this.mode === 'foot') this.live(dt);
     }
 

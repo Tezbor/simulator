@@ -54,6 +54,8 @@ export interface AiCar {
   waited: number;
   honk: number;
   bus: boolean;
+  /** the camera hangs over it: not drawn */
+  under?: boolean;
   /** metres left of the lane centre, while driving round something that stands in the lane */
   side: number;
   /** where along the segment the way round ends, or null */
@@ -739,9 +741,19 @@ export class Traffic {
     }
   }
 
+  /** Whoever stops right behind him would fill half the picture with a roof: while the camera hangs over a car, that
+   *  car is not drawn. It comes up from behind the camera, so nobody sees it go. */
+  under(x: number, y: number, z: number): void {
+    for (const c of this.cars) {
+      const dx = x - c.x, dz = z - c.z, fx = Math.sin(c.heading), fz = Math.cos(c.heading);
+      const over = y < 6 && Math.abs(dx * fx + dz * fz) < c.len / 2 + 0.3 && Math.abs(dz * fx - dx * fz) < c.wid / 2 + 0.45;
+      if (over !== !!c.under) { c.under = over; c.mesh.group.visible = !over; }
+    }
+  }
+
   /** In the garage the camera stands in the road: cars passing through it are not drawn. `r` 0 shows all. */
   hideNear(x: number, z: number, r: number): void {
-    for (const c of this.cars) c.mesh.group.visible = r <= 0 || Math.hypot(c.x - x, c.z - z) > r;
+    for (const c of this.cars) { c.under = false; c.mesh.group.visible = r <= 0 || Math.hypot(c.x - x, c.z - z) > r; }
   }
 
   /** Keep cars away from a spot (a filling station queue, a scene). */
