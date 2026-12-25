@@ -117,6 +117,7 @@
 .tap-hit.on { background: rgba(230, 70, 60, 0.5); }
 .tap-grab.on { background: rgba(60, 140, 240, 0.5); }
 .tap-grab.off { opacity: 0.38; }
+.aiming .controls[data-mode='foot'] .tap-pads { display: none; }
 .tap-grab.armed { background: rgba(40, 120, 230, 0.62); animation: tap-hot 1s ease-in-out infinite; }
 @keyframes tap-hot { 50% { transform: scale(1.08); } }
 

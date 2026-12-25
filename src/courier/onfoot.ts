@@ -99,6 +99,7 @@ export class Foot {
     this.active = false;
     this.carrying = false;
     this.forced = null;
+    this.aimAt = null;
     if (this.person) { this.person.air = 0; g.world.scene.remove(this.person.group); }
     if (silent) return;
     sfx.door();
@@ -131,6 +132,15 @@ export class Foot {
   jump(): void { this.wantJump = 0.16; }
   /** Somebody has a word with him. */
   hold(on: boolean): void { this.talking = on; if (on) { this.vx = this.vz = 0; this.wantJump = 0; } }
+
+  /** Whom he aims at with a parcel: he stands and looks there, and the stick only turns the throw. */
+  aimAt: { x: number; z: number } | null = null;
+
+  /** Put down somewhere else, while nobody is looking. */
+  put(x: number, z: number, heading: number): void {
+    this.x = x; this.z = z; this.heading = this.yaw = heading; this.vx = this.vz = 0;
+    this.y = this.camY = this.g.city.heightAt(x, z, CURB_H);
+  }
 
   /** Turn to a point, and a step towards it. */
   turnTo(x: number, z: number, step = 0): void {
@@ -226,8 +236,9 @@ export class Foot {
     this.sore -= dt;
     this.wantJump -= dt;
     this.down -= dt;
-    const host = g.jobs.guest, free = !this.talking && this.down <= 0 && !host;
-    if (host) this.heading += angle(Math.atan2(host.x - this.x, host.z - this.z) - this.heading) * Math.min(1, dt * 9);
+    const host = g.jobs.guest, aim = this.aimAt, free = !this.talking && this.down <= 0 && !host && !aim && !g.party.on;
+    if (host || aim) { const q = (host ?? aim)!; this.heading += angle(Math.atan2(q.x - this.x, q.z - this.z) - this.heading) * Math.min(1, dt * 9); }
+    if (aim) this.yaw += angle(this.heading - this.yaw) * Math.min(1, dt * 3.4);
     // two people talk at a door: the thumbs have nothing to do
     if (g.mode === 'foot' && g.blocking === 0 && (g.input.mode === 'none') !== !!host) g.input.setMode(host ? 'none' : 'foot');
 
@@ -342,8 +353,29 @@ export class Foot {
     g.world.camera.position.set(this.x - fx * back + sx + q.x, this.camY + 3.5 + 2.6 * k + q.y, this.z - fz * back + sz);
     _look.set(this.x + fx * 1.5, this.camY + 1.25 - 0.4 * k, this.z + fz * 1.5);
     this.atDoor(dt);
+    this.atThrow(dt);
     g.world.camera.lookAt(_look);
   }
+
+  /** He takes aim: the eye goes round to his side, so that he, the way through the air and the one who waits are all in view. */
+  private atThrow(dt: number): void {
+    const g = this.g, to = g.throwing.view, d = this.goal;
+    if (to) { d.x = to.x; d.z = to.z; }
+    this.goalK += ((to ? 1 : 0) - this.goalK) * Math.min(1, dt * 3);
+    if (this.goalK < 0.01) return;
+    const l = Math.max(1, Math.hypot(d.x - this.x, d.z - this.z)), fx = (d.x - this.x) / l, fz = (d.z - this.z) / l, tall = g.world.camera.aspect < 1;
+    let back = 2.5 + l * 0.16, side = tall ? 1.35 : 2.1;
+    for (let i = 0; i < 3; i++) {
+      const cx = this.x - fx * back - fz * side, cz = this.z - fz * back + fx * side;
+      if (!g.city.collidersNear(cx, cz, this.camBoxes).some((b) => insideSolid(b, cx, cz, 0.3))) break;
+      back *= 0.7; side *= 0.7;
+    }
+    const k = this.goalK * this.goalK * (3 - 2 * this.goalK), m = l * 0.62;
+    g.world.camera.position.lerp(_eye.set(this.x - fx * back - fz * side, this.camY + 2.05, this.z - fz * back + fx * side), k);
+    _look.lerp(_eye.set(this.x + fx * m - fz * side * 0.12, this.camY + 1.5, this.z + fz * m + fx * side * 0.12), k);
+  }
+  private goalK = 0;
+  private goal = { x: 0, z: 0 };
 
   /** He knocks: the eye comes closer and looks over his shoulder at the door and at whoever opens it. */
   private atDoor(dt: number): void {
@@ -375,7 +407,7 @@ export class Foot {
       if (g.car.kmh < 1.5 && !g.jobs.busy()) out.push({ id: 'out', label: t('c.act.out'), cls: 'btn-dark', run: () => this.enter() });
       return;
     }
-    if (g.mode !== 'foot' || !this.free) return;
+    if (g.mode !== 'foot' || !this.free || g.party.on) return;
     const ped = g.peds.nearest(this.x, this.z, 2.7);
     if (ped && !ped.done && !out.length && this.speed < 4.4) {
       if (ped.role === 'fight') out.push({ id: 'calm', label: t('c.act.calm'), run: () => void this.fight(ped) });

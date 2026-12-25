@@ -3,7 +3,7 @@
 // A line: who says it, then Uzbek, Russian, English; the fifth text is for the voice when it must be
 // spelled differently from what is on the screen. [beep] in it stands for a word nobody should hear.
 
-export interface Voice { voice: string; rate?: number; pitch?: number }
+export interface Voice { voice?: string; rate?: number; pitch?: number }
 /** Who speaks with which recorded voice. */
 export const CAST: Record<string, Voice> = {
   me: { voice: 'en-US-BrianMultilingualNeural', rate: 6 },
@@ -45,6 +45,8 @@ export const CAST: Record<string, Voice> = {
   shaxmat: { voice: 'ja-JP-MasaruMultilingualNeural', rate: 10, pitch: 4 },
   futbol: { voice: 'zh-CN-YunyiMultilingualNeural', rate: 2, pitch: -8 },
   bloger: { voice: 'en-US-PhoebeMultilingualNeural', rate: 12 },
+  // recorded with ElevenLabs only (tools/voice/eleven.py)
+  dy: {}, da: {}, dq: {}, dx: {}, db: {}, pm3: {}, pf3: {},
 };
 
 /** What is written over their words. */
@@ -60,6 +62,8 @@ export const NAMES: Record<string, [string, string, string]> = {
   kapitan: ['Kapitan', 'Капитан', 'The captain'], mirshab: ['Serjant', 'Сержант', 'Sergeant'], qaynona: ['Qaynona', 'Тёща', 'Mother-in-law'], usta: ['Usta', 'Мастер', 'The mechanic'],
   mezbon: ['To‘y egasi', 'Хозяин свадьбы', 'The host'], mehmon: ['Mehmon', 'Гость', 'A guest'], xizmatchi: ['Xizmatchi yigit', 'Официант', 'Waiter'],
   shaxmat: ['Shaxmatchi', 'Шахматист', 'Chess player'], futbol: ['Futbolchi', 'Футболист', 'Footballer'], bloger: ['Bloger', 'Блогерша', 'Blogger'],
+  dy: ['Mijoz', 'Клиент', 'Customer'], da: ['Mijoz', 'Клиент', 'Customer'], dq: ['Mijoz', 'Клиентка', 'Customer'], dx: ['Mijoz', 'Клиентка', 'Customer'], db: ['Bola', 'Ребёнок', 'A child'],
+  pm3: ['Otaxon', 'Дедушка', 'Old man'], pf3: ['Buvijon', 'Бабушка', 'Old lady'],
 };
 
 export type Line = [who: string, uz: string, ru: string, en: string, say?: string];

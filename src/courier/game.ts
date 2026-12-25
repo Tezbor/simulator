@@ -22,13 +22,17 @@ import { City, type Located, type Node as Crossing, type Poi, type Pose, type Se
 import { CURB_H, buildCityMesh, type CityMesh } from './citymesh';
 import { DEBT, FINES, RELIABILITY, RULES, SHIFT, SIGNALS, STREET, carById, type CarSpec } from './config';
 import { Hud, type Action } from './hud';
-import { planRoute, type NavTarget, type Route } from './nav';
+import { planRoute, walkRoute, type NavTarget, type Route } from './nav';
+import { BigMap } from './bigmap';
 import { Traffic, type AiCar, type Obstacle } from './traffic';
 import { Peds, type Ped } from './peds';
 import { Services } from './services';
 import { Brawl } from './brawl';
 import { pauseText } from '../shared/donate';
 import { Temper } from './temper';
+import { Throwing } from './throwing';
+import { Party } from './party';
+import { carryFor } from '../engine/box';
 import { Horn } from './horn';
 import { KEYS } from './strings.play';
 import { Mouth } from './mouth';
@@ -51,6 +55,7 @@ import { Station } from './station';
 import { Wreck } from './wreck';
 import './strings';
 import './strings.free';
+import './strings.door';
 
 export type Mode = 'menu' | 'drive' | 'foot' | 'scene' | 'stage' | 'call';
 
@@ -96,6 +101,8 @@ export interface Target extends NavTarget {
   r: number;
   /** a private errand: the working day waits for it */
   aside?: boolean;
+  /** a place he has marked on the map himself */
+  pin?: boolean;
 }
 
 /** The lamps a car model may carry besides its headlights. */
@@ -127,6 +134,10 @@ export class Game {
   brawl: Brawl;
   temper: Temper;
   horn: Horn;
+  /** a parcel on its way through the air */
+  throwing: Throwing;
+  /** songs, dances and what else the wheel offers */
+  party: Party;
   /** who has the word in the street */
   mouth: Mouth;
   street: Street;
@@ -144,6 +155,7 @@ export class Game {
   foot: Foot;
   garage: Garage;
   prog: Progress;
+  map: BigMap;
   /** the sights of the city, named in the player's language */
   sights: Sight[] = [];
   quality: Quality;
@@ -271,7 +283,7 @@ export class Game {
     this.ring.renderOrder = 4;
     this.world.scene.add(this.beacon, this.ring);
 
-    this.hud = new Hud(this.el, this.city, { menu: () => this.askLeave(), phone: () => this.jobs.openPhone(), map: () => this.jobs.openPhone('places'), view: () => this.nextView(), signal: (side) => this.signal(side), horn: () => this.horn.toot(), hazard: () => this.hazard() });
+    this.hud = new Hud(this.el, this.city, { menu: () => this.askLeave(), phone: () => this.jobs.openPhone(), map: () => this.map.open(), view: () => this.nextView(), signal: (side) => this.signal(side), horn: () => this.horn.toot(), hazard: () => this.hazard() });
     this.input = new Input(this.el, {
       onKey: (k) => this.key(k), labels: { gas: t('c.gas'), brake: t('c.brake') }, hand: t('c.hand'),
       onTap: (k) => this.brawl.tap(k), taps: { jump: t('c.tap.jump'), hit: t('c.tap.hit'), grab: t('c.tap.grab'), throw: t('c.tap.throw'), shout: t('c.tap.shout') },
@@ -299,6 +311,8 @@ export class Game {
     this.brawl = new Brawl(this);
     this.temper = new Temper(this);
     this.horn = new Horn(this);
+    this.throwing = new Throwing(this);
+    this.party = new Party(this);
     this.wreck = new Wreck(this);
     this.repair = new Repair(this);
     this.station = new Station(this);
@@ -307,6 +321,7 @@ export class Game {
     }
     this.prog = new Progress(this);
     this.garage = new Garage(this);
+    this.map = new BigMap(this);
 
     this.offVis = () => { if (document.hidden) { stopEngine(); this.sound = null; stopSiren(); this.town?.stop(); this.town = null; } else { this.last = performance.now(); if (this.mode !== 'menu') this.setMode(this.mode); } };
     document.addEventListener('visibilitychange', this.offVis);
@@ -396,6 +411,7 @@ export class Game {
 
   startShift(): void {
     const s = save().courier;
+    carryFor(s.sticker ? s.logo : 'fargo');
     if (s.money < 0) toast(t('c.start.red', som(s.money)), 'info', 4600);
     if (s.fuel < 0.35) s.fuel = 0.35;
     this.st = freshStats();
@@ -454,6 +470,7 @@ export class Game {
     this.ind = 0;
     this.prog.check();
     this.waits.length = 0;
+    this.throwing.clear(); this.party.clear();
     this.foot.leave(true);
     this.brawl.clear();
     this.mouth.clear();
@@ -534,6 +551,9 @@ export class Game {
     return new Promise((r) => this.waits.push({ t: sec, r }));
   }
 
+  /** The same, for something small. */
+  later(sec: number, f: () => void): void { void this.wait(sec).then(f); }
+
   /** The tank has something in it again. */
   emptyReset(): void {
     this.emptyAsked = false;
@@ -547,6 +567,12 @@ export class Game {
     this.input.setMode('none');
     const s = sheet(content, { ...opts, host: this.el, onClose: () => { this.blocking--; if (this.blocking === 0) this.resume(); opts.onClose?.(); } });
     return s;
+  }
+
+  /** Something of its own lies over the game, and the game waits. */
+  hold(on: boolean): void {
+    this.blocking += on ? 1 : -1;
+    if (on) this.input.setMode('none'); else if (this.blocking === 0) this.resume();
   }
 
   async choose(title: string, text: string | Node, options: { label: string; cls?: string }[]): Promise<number> {
@@ -602,6 +628,7 @@ export class Game {
     if (this.blocking) return;
     if (k === 'e' || k === 'enter') this.hud.runFirst();
     else if (k === 'p' || k === 'tab') this.jobs.openPhone();
+    else if (k === 'm') this.map.open();
     else if (k === 'h') this.horn.toot();
     else if (k === 'j') this.hazard();
     else if (k === 'q' && this.mode === 'drive') this.temper.shout();
@@ -1033,6 +1060,8 @@ export class Game {
       this.street.update(dt);
       this.calls.update(dt);
       this.brawl.update(dt);
+      this.throwing.update(dt);
+      this.party.update(dt);
       this.temper.update(dt);
       this.horn.update(dt);
       this.wreck.update(dt);
@@ -1080,14 +1109,20 @@ export class Game {
       this.ring.scale.set(k, 1, k);
     }
     if (this.hud.update(dt, this.world.camera) && this.mode !== 'menu') {
-      this.blips.length = 0;
-      this.services.blips(this.blips);
-      this.street.blips(this.blips);
-      this.wreck.blips(this.blips);
+      this.marks();
       if (this.foot.active) this.blips.push({ x: this.car.x, z: this.car.z, col: '#ffffff' });
       this.hud.drawMini(px, pz, this.foot.active ? this.foot.heading : this.car.heading, this.route, this.blips);
     }
     if (this.persistT > 0) { this.persistT -= dt; if (this.persistT <= 0) persist(); }
+  }
+
+  /** Who and what is worth a dot on a map right now. */
+  marks(): { x: number; z: number; col: string }[] {
+    this.blips.length = 0;
+    this.services.blips(this.blips);
+    this.street.blips(this.blips);
+    this.wreck.blips(this.blips);
+    return this.blips;
   }
 
   private ambient(dt: number, px: number, pz: number, withPlayer: boolean): void {
@@ -1294,7 +1329,7 @@ export class Game {
     if (this.navT <= 0) {
       this.navT = 0.35;
       if (this.target) {
-        this.route = planRoute(this.city, px, pz, heading, this.target);
+        this.route = foot ? walkRoute(this.city, px, pz, heading, this.target) : planRoute(this.city, px, pz, heading, this.target);
         this.hud.timer = this.jobs.detour ? '' : this.jobs.timeLeft();
         const changed = this.hud.setNav(this.route, this.target.label);
         const r = this.route;
@@ -1354,8 +1389,11 @@ export class Game {
         if (!a.length) this.lead?.actions?.(a);
       }
       // while an offer is ringing, the offer card is the only thing to press
-      if (!a.length && !(this.jobs.offer && this.mode === 'drive')) {
+      if (this.throwing.on) this.throwing.actions(a);
+      else if (this.party.on) this.party.actions(a);
+      else if (!a.length && !(this.jobs.offer && this.mode === 'drive')) {
         this.jobs.actions(a);
+        this.throwing.actions(a);
         this.places.actions(a);
         this.foot.actions(a);
         this.repair.actions(a);
@@ -1390,6 +1428,7 @@ export class Game {
 
   dispose(): void {
     this.gone = true;
+    this.map.close();
     cancelAnimationFrame(this.raf);
     document.removeEventListener('visibilitychange', this.offVis);
     persist();
@@ -1397,6 +1436,8 @@ export class Game {
     stopSiren();
     this.garage.dispose();
     this.wreck.clear();
+    this.throwing.dispose();
+    this.party.dispose();
     this.brawl.dispose();
     this.street.dispose();
     this.calls.dispose();

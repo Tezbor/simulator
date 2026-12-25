@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mulberry32 } from '../shared/dom';
 import { FARGO } from '../shared/ui';
+import { parcelGeometry, parcelMaterial } from '../engine/box';
 import { Builder, canvasTexture, mat } from '../engine/geo';
 import type { Solid } from '../engine/solid';
 
@@ -233,6 +234,14 @@ export class Kit {
     this.root.add(mesh);
     return mesh;
   }
+  /** The same thing in many places, in one go. */
+  many(g: THREE.BufferGeometry, m: THREE.Material, list: THREE.Matrix4[]): void {
+    if (!list.length) return;
+    const q = this.keep(new THREE.InstancedMesh(g, m, list.length));
+    list.forEach((o, i) => q.setMatrixAt(i, this.m.clone().multiply(o)));
+    q.castShadow = q.receiveShadow = true;
+    this.root.add(q);
+  }
   /** A soft dark patch under furniture: the light that does not get there. */
   dark(x: number, z: number, w: number, d: number, k = 0.5, y = 0.006): void {
     this.blur ??= this.paint(64, 64, (g) => { const im = g.createImageData(64, 64); for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const f = (v: number) => { const q = Math.min(1, Math.min(v, 63 - v) / 15); return q * q * (3 - 2 * q); }; im.data.set([0, 0, 0, 255 * f(i) * f(j)], (j * 64 + i) * 4); } g.putImageData(im, 0, 0); }, false);
@@ -289,6 +298,8 @@ export class Kit {
 // ---- furniture: each stands on the floor at the origin of the kit, its back to −z ----------------------------
 
 const LINEN = 0xf0ede6;
+/** parcels on a shelf come in three sizes: width, height, depth */
+const CRATES: readonly (readonly [number, number, number])[] = [[0.32, 0.24, 0.3], [0.24, 0.18, 0.26], [0.42, 0.3, 0.34]];
 
 export const FURN = {
   /** Four walls, a floor and a ceiling, each seen from inside only. */
@@ -444,13 +455,21 @@ export const FURN = {
   /** Shelves full of parcels. */
   parcels(k: Kit, w: number, h: number, rows = 4): void {
     k.dark(0, 0, w, 0.5, 0.6); k.solid(-w / 2, -0.25, w / 2, 0.25);
+    const lots: THREE.Matrix4[][] = CRATES.map(() => []);
     for (const x of [-w / 2, 0, w / 2]) for (const z of [-0.23, 0.23]) k.box('metal', x - 0.02, 0, z - 0.02, x + 0.02, h, z + 0.02, 0x3a4654);
     for (let r = 0; r < rows; r++) {
       const y = 0.12 + (r * (h - 0.2)) / rows;
       k.box('satin', -w / 2, y - 0.025, -0.24, w / 2, y, 0.24, 0xd8dade);
-      for (let x = -w / 2 + 0.05; x < w / 2 - 0.2; ) { const bw = 0.18 + k.rnd() * 0.26, bh = 0.13 + k.rnd() * 0.22, bd = 0.24 + k.rnd() * 0.14, c = shade([0xc59a63, 0xb98a55, 0xd0a874][Math.floor(k.rnd() * 3)], 0.95 + k.rnd() * 0.1); if (x + bw > w / 2 - 0.03) break; k.box('matt', x, y, -bd / 2, x + bw, y + bh, bd / 2, c); k.box('satin', x + bw * 0.42, y - 0.001, -bd / 2 - 0.001, x + bw * 0.58, y + bh + 0.002, bd / 2 + 0.002, 0xe52a2f); if (k.rnd() < 0.7) k.box('satin', x + 0.02, y + bh * 0.3, bd / 2, x + bw * 0.36, y + bh * 0.75, bd / 2 + 0.003, 0xfbfbf8); x += bw + 0.02 + k.rnd() * 0.05; }
+      for (let x = -w / 2 + 0.05; ; ) {
+        const n = Math.floor(k.rnd() * CRATES.length), [bw, bh] = CRATES[n];
+        if (x + bw > w / 2 - 0.03) break;
+        lots[n].push(mat(x + bw / 2, y + bh / 2, (k.rnd() - 0.5) * 0.05, 0, (k.rnd() - 0.5) * 0.14, 0));
+        x += bw + 0.03 + k.rnd() * 0.06;
+      }
     }
   },
+  /** One parcel by the middle of its bottom. */
+  parcel(k: Kit, x: number, y: number, z: number, n = 0, ry = 0): void { k.many(parcelGeometry(...CRATES[n]), parcelMaterial('fargo'), [mat(x, y + CRATES[n][1] / 2, z, 0, ry, 0)]); },
   desk(k: Kit, w: number, color = 0xb98f5e, screen = true): void {
     k.dark(0, 0, w, 0.75, 0.5); k.solid(-w / 2, -0.38, w / 2, 0.38);
     k.soft('wood', 0, 0.74, 0, w, 0.04, 0.76, 0.012, color); k.box('wood', -w / 2 + 0.03, 0.3, 0.34, w / 2 - 0.03, 0.72, 0.36, shade(color, 0.92));

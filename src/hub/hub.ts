@@ -4,7 +4,7 @@ import { btn, h, svg } from '../shared/dom';
 import { som, t, num } from '../shared/i18n';
 import { save } from '../shared/store';
 import { askReset, setupButton } from '../shared/setup';
-import { ICON, depoLogo, fargoLogo, langButton, soundButton } from '../shared/ui';
+import { FARGO, ICON, depoLogo, fargoLogo, langButton, soundButton } from '../shared/ui';
 import { links, openLink } from '../shared/links';
 import { sfx, unlockAudio } from '../shared/audio';
 import { packPicture } from '../shared/asset';
@@ -49,6 +49,10 @@ const ART_COURIER = `
   </g>
 </svg>`;
 
+/** The marks on drawn parcels, on their light field. */
+const fargoMark = (x: number, y: number, w: number): string => `<rect x="${x - 1}" y="${y - 1.2}" width="${w + 2}" height="${(w * 15.4) / 95 + 2.4}" rx="1" fill="#fffdf7"/><g transform="translate(${x} ${y}) scale(${w / 95})"><path fill="#282a2d" fill-rule="evenodd" d="${FARGO.ink}${FARGO.word}"/><path fill="#e52a2f" d="${FARGO.red}"/></g>`;
+const depoMark = (x: number, y: number, w: number): string => `<rect x="${x - 1}" y="${y - 1}" width="${w + 2}" height="${(w * 128) / 426 + 2}" rx="1" fill="#fffdf7"/><image href="./brand/depo-plus-logo.svg" x="${x}" y="${y}" width="${w}" height="${(w * 128) / 426}"/>`;
+
 // A Depo+ counter: shelves with parcels, the till, a parcel coming over the counter.
 const ART_DEPO = `
 <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
@@ -66,6 +70,7 @@ const ART_DEPO = `
     <rect x="28" y="92" width="44" height="26" rx="3" fill="#d9ad72"/><rect x="78" y="86" width="24" height="32" rx="3" fill="#c99a5b"/><rect x="106" y="98" width="22" height="20" rx="3" fill="#ff6501"/>
     <rect x="146" y="94" width="30" height="24" rx="3" fill="#c99a5b"/><rect x="182" y="84" width="34" height="34" rx="3" fill="#d9ad72"/><path d="M182 100h34M199 84v34" stroke="#a87b3f" stroke-width="2"/>
     <rect x="222" y="100" width="24" height="18" rx="3" fill="#c99a5b"/>
+    ${[[34, 54, 26], [73, 54, 20], [103, 58, 20], [152, 50, 34], [200, 57, 18], [226, 54, 18], [34, 101, 32], [80, 99, 20], [108, 105, 18], [150, 103, 22], [185, 98, 28], [224, 106, 20]].map(([x, y, w]) => depoMark(x, y, w)).join('')}
   </g>
   <g fill="#fff" font-family="Montserrat, sans-serif" font-weight="800" font-size="9"><text x="34" y="20">A1</text><text x="148" y="20">A2</text><text x="34" y="68" opacity="0">.</text></g>
   <rect x="0" y="150" width="400" height="12" fill="#ff6501"/>
@@ -75,7 +80,7 @@ const ART_DEPO = `
     <text x="62" y="30" font-family="Montserrat, sans-serif" font-weight="800" font-size="13" fill="#ff6501">48</text>
     <text x="62" y="46" font-family="Montserrat, sans-serif" font-weight="800" font-size="13" fill="#ff6501">21</text>
   </g>
-  <g transform="translate(300 132)"><rect width="64" height="44" rx="4" fill="#d9ad72"/><path d="M0 16h64M32 0v44" stroke="#a87b3f" stroke-width="3"/><rect x="38" y="24" width="20" height="13" rx="2" fill="#fff"/></g>
+  <g transform="translate(300 132)"><rect width="64" height="44" rx="4" fill="#d9ad72"/><path d="M32 0v44" stroke="#ff6501" stroke-width="5"/>${depoMark(9, 11, 46)}<rect x="40" y="31" width="18" height="9" rx="1.5" fill="#fff"/></g>
 </svg>`;
 
 // The road over the pass: mountains, a winding road, one car with good company inside.
@@ -106,7 +111,7 @@ const ART_TEZRIDE = `
 
 // The story: from the mattress on the floor up to a house, with a parcel on every step.
 const step = (x: number, y: number): string => `<path d="M${x} 220V${y}h78v${220 - y}z" fill="#2b2530"/><path d="M${x} ${y}h78v7h-78z" fill="#e52a2f"/>`;
-const parcel = (x: number, y: number): string => `<g transform="translate(${x} ${y})"><rect width="30" height="24" rx="3" fill="#d9ad72"/><path d="M0 9h30M15 0v24" stroke="#a87b3f" stroke-width="2.4"/></g>`;
+const parcel = (x: number, y: number): string => `<g transform="translate(${x} ${y})"><rect width="30" height="24" rx="3" fill="#d9ad72"/><path d="M15 0v24" stroke="#e52a2f" stroke-width="3"/>${fargoMark(2.5, 9.6, 25)}</g>`;
 const ART_STORY = `
 <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
   <defs><linearGradient id="stsky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#241b33"/><stop offset=".6" stop-color="#7a2f3c"/><stop offset="1" stop-color="#f0873f"/></linearGradient></defs>

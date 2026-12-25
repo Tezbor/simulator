@@ -5,6 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { mulberry32 } from '../shared/dom';
 import { t } from '../shared/i18n';
 import { MODEL_DIMS, buildCar } from '../engine/cars';
+import { parcelBox } from '../engine/box';
 import { Builder } from '../engine/geo';
 import { Pace } from '../engine/pace';
 import { KIND, groundMaterial, kinds, loadSurfaces } from '../engine/surface';
@@ -309,16 +310,7 @@ export function buildShop(host: HTMLElement): ShopScene {
   });
 
   // ---- parcels and the marker on the floor
-  const pGeo = new THREE.BoxGeometry(0.38, 0.26, 0.32);
-  const label = (out: boolean) => new THREE.MeshStandardMaterial({ roughness: 0.75, map: canvasTex(192, 128, (c) => {
-    c.fillStyle = out ? '#b88b55' : '#c69a63'; c.fillRect(0, 0, 192, 128);
-    for (let i = 0; i < 40; i++) { c.fillStyle = 'rgba(90,55,20,.06)'; c.fillRect(0, (i * 29) % 128, 192, 1 + (i % 2)); }
-    c.fillStyle = out ? 'rgba(47,111,255,.9)' : 'rgba(237,31,43,.9)'; c.fillRect(0, 54, 192, 20);
-    c.fillStyle = 'rgba(255,255,255,.8)'; c.font = '800 13px Montserrat Variable, sans-serif'; for (let x = 6; x < 190; x += 62) c.fillText(out ? 'Depo+' : 'FARGO', x, 69);
-    c.fillStyle = '#fbfaf6'; c.fillRect(104, 8, 80, 42); c.fillStyle = '#1c1c1c'; c.font = '700 11px sans-serif'; c.fillText('A-' + (out ? 27 : 14), 109, 20);
-    for (let i = 0; i < 24; i++) if ((i * 7) % 5 < 3) c.fillRect(110 + i * 3, 26, 1 + (i % 2), 18);
-  }) });
-  const pMat = [label(false), label(true)];
+
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff6501, transparent: true, opacity: 0.9, depthWrite: false }));
   ring.position.y = 0.03;
   scene.add(ring);
@@ -330,7 +322,8 @@ export function buildShop(host: HTMLElement): ShopScene {
     renderer,
     pace: new Pace(renderer, () => { const s = renderer.getSize(new THREE.Vector2()); renderer.setSize(s.x, s.y, false); }, sun),
     scene, camera,
-    parcelMesh: (out) => { const m = new THREE.Mesh(pGeo, pMat[out ? 1 : 0]); m.castShadow = true; m.visible = false; return m; },
+    // what a courier brings is Fargo's, what somebody sends from here is Depo+'s
+    parcelMesh: (out) => { const m = parcelBox(0.38, 0.28, 0.32, out ? 'depo' : 'fargo'); m.visible = false; return m; },
     addParcels: (l) => l.forEach((m) => scene.add(m)),
     setStock: (g, n) => { const u = units[g]; u.at.forEach((m, i) => u.mesh.setMatrixAt(u.first + i, i < n ? m : hidden)); u.mesh.instanceMatrix.needsUpdate = true; },
     mark: (at) => { ring.visible = !!at; if (at) { ring.position.x = at.x; ring.position.z = at.z; } },

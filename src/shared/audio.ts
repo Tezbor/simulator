@@ -110,6 +110,8 @@ export const sfx = {
     tone(1568, 0.08, 'square', 0.09, 0.03);
     tone(2093, 0.25, 'square', 0.09, 0.1);
   },
+  /** a dog behind the gate */
+  bark: () => { for (const at of [0, 0.24, 0.62]) { tone(310, 0.13, 'sawtooth', 0.2, at, 150); noise(0.11, 0.32, 760, 1.6, at + 0.008, 'bandpass'); } },
   /** the second till, a few steps away */
   till: () => {
     tone(1568, 0.06, 'square', 0.022, 0);
@@ -282,7 +284,7 @@ export function speak(text: string, lang: string): void {
 
 // ---- Recorded voices --------------------------------------------------------------------------
 
-interface ClipOpts { rate?: number; volume?: number; /** through a car's loudspeaker */ speaker?: boolean; /** from behind a door */ muffled?: boolean; /** out of a telephone */ phone?: boolean }
+interface ClipOpts { rate?: number; volume?: number; /** seconds between two files */ gap?: number; /** through a car's loudspeaker */ speaker?: boolean; /** from behind a door */ muffled?: boolean; /** out of a telephone */ phone?: boolean }
 
 const clips = new Map<string, Promise<AudioBuffer>>();
 let playing: AudioBufferSourceNode[] = [];
@@ -339,6 +341,7 @@ export function playClip(urls: string[], o: ClipOpts = {}): Promise<number> {
       }
     }
     g.connect(master);
+    const gap = o.gap ?? 0.28;
     let at = c.currentTime + 0.02;
     for (const b of bufs) {
       const s = c.createBufferSource();
@@ -346,9 +349,9 @@ export function playClip(urls: string[], o: ClipOpts = {}): Promise<number> {
       s.playbackRate.value = o.rate ?? 1;
       s.connect(head);
       s.start(at);
-      at += b.duration / (o.rate ?? 1) + 0.28;
+      at += b.duration / (o.rate ?? 1) + gap;
       playing.push(s);
     }
-    return at - c.currentTime - 0.28;
+    return at - c.currentTime - gap;
   }).catch(() => 0 /* the words are on the screen */);
 }

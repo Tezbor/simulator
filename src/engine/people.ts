@@ -2,8 +2,9 @@
 // is dressed. The shapes are in peopleGeo.ts and the faces and fabrics in peopleAtlas.ts; this
 // file is what the games use: looks, building a person, and moving one.
 import * as THREE from 'three';
-import { Builder } from './geo';
+import { parcelBox } from './box';
 import { Folk, hasFolk, type FolkExtras } from './folk';
+import { MOVES, MOVE_HANDS } from './moves';
 import { blobTexture } from './textures';
 import { CHOPON_COUNT, FLORAL_COUNT, IKAT_COUNT, makePeopleAtlas } from './peopleAtlas';
 import { BONE_PARENT, buildPersonGeometry, type Age, type Beard, type Build, type HairStyle, type Hat, type Outfit, type RigDef, type Spec } from './peopleGeo';
@@ -53,7 +54,9 @@ export type Pose = 'idle' | 'walk' | 'wave' | 'shake' | 'give' | 'punch' | 'angr
   /** the other fist, a foot, an arm drawn back and let go, down to the ground, fists up, a telephone held out to film with */
   | 'jab' | 'kick' | 'aim' | 'throw' | 'pick' | 'guard' | 'film'
   /** a wedding: the hand on the heart, open palms for good wishes, a meal at a table, a long horn, a frame drum */
-  | 'heart' | 'bless' | 'omin' | 'dine' | 'horn' | 'drum';
+  | 'heart' | 'bless' | 'omin' | 'dine' | 'horn' | 'drum'
+  /** a parcel swung up to be thrown; both hands out for it; one of the moves of moves.ts */
+  | 'heave' | 'catch' | 'dance';
 
 interface Anim {
   cur: Float32Array;
@@ -93,6 +96,10 @@ export interface Person {
   empty?: boolean;
   /** 0–1: off the ground, in the middle of a jump */
   air?: number;
+  /** what he dances (pose 'dance'), where in the music he is, in beats, and how fast it goes when nobody else counts */
+  move?: string;
+  beat?: number;
+  bpm?: number;
 }
 
 // ---- looks ----------------------------------------------------------------------------------------
@@ -253,10 +260,10 @@ function resolve(l: PersonLook): Spec {
 interface Entry { geo: THREE.BufferGeometry; rig: RigDef; tris: number; inv: THREE.Matrix4[]; long: boolean }
 
 let mat: THREE.MeshStandardMaterial | null = null;
-let parcelMat: THREE.MeshStandardMaterial | null = null;
+
 let shadowMat: THREE.MeshBasicMaterial | null = null;
 let shadowGeo: THREE.BufferGeometry | null = null;
-let parcelGeo: THREE.BufferGeometry | null = null;
+
 const cache = new Map<string, Entry>();
 const skeletons = new Set<THREE.Skeleton>();
 const BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.5);
@@ -267,16 +274,16 @@ const BRX = 0, BY = 1, HRY = 2, HRZ = 3, CRX = 4, CRY = 5, CRZ = 6, NRX = 7, NRY
 const ALX = 9, ALY = 10, ALZ = 11, FLX = 12, FLZ = 13, ARX = 14, ARY = 15, ARZ = 16, FRX = 17, FRZ = 18;
 const LLX = 19, LLZ = 20, SLX = 21, LRX = 22, LRZ = 23, SRX = 24, PY = 25, PZ = 26;
 
+/** What fits into two arms: width, height, depth. */
+const PARCEL = [0.4, 0.28, 0.3] as const;
+
 export function buildPerson(look: PersonLook): Person {
   if (!mat) {
     mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: makePeopleAtlas(), roughness: 0.85 });
-    parcelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+
     shadowMat = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.7 });
     shadowGeo = new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2);
-    const pb = new Builder();
-    pb.box(-0.2, -0.14, -0.15, 0.2, 0.14, 0.15, 0xc99a5b, { bottom: true });
-    pb.box(-0.205, -0.03, -0.155, 0.205, 0.03, 0.155, 0xed1f2b);
-    parcelGeo = pb.build();
+
   }
   if (hasFolk()) return realPerson(look);
   const sp = resolve(look);
@@ -307,7 +314,7 @@ export function buildPerson(look: PersonLook): Person {
   const want = look.height ?? (child ? 1.3 : (sp.female ? 1.63 : 1.74) - (sp.age === 'elder' ? 0.05 : 0));
   body.scale.setScalar(want / e.rig.height);
 
-  const parcel = new THREE.Mesh(parcelGeo!, parcelMat!);
+  const parcel = parcelBox(...PARCEL);
   parcel.position.set(0, -0.01, 0.36);
   parcel.visible = false;
   bones[1].add(parcel);
@@ -345,8 +352,8 @@ function realPerson(look: PersonLook): Person {
   group.add(body); body.add(bones[0], folk.group);
   if (child) folk.big = 1.2;
   body.scale.setScalar((look.height ?? (child ? 1.3 : (look.female ? 1.63 : 1.75) - (look.age === 'elder' ? 0.04 : 0))) / (folk.tall + (child ? 0.05 : 0)));
-  const parcel = new THREE.Mesh(parcelGeo!, parcelMat!);
-  parcel.position.set(0, -0.01, 0.36); parcel.visible = false; parcel.castShadow = true;
+  const parcel = parcelBox(...PARCEL);
+  parcel.position.set(0, -0.01, 0.36); parcel.visible = false;
   bones[1].add(parcel);
   const sh = new THREE.Mesh(shadowGeo!, shadowMat!);
   sh.position.y = 0.02; sh.renderOrder = 1;
@@ -365,7 +372,7 @@ const FIST: Partial<Record<Pose, [number, number]>> = { punch: [0.95, 1], jab: [
 const SITS = new Set<Pose>(['drive', 'floor', 'eat', 'play']);
 
 /** Blows are quick; everything else flows. */
-const QUICK = new Set<Pose>(['punch', 'jab', 'kick', 'aim', 'throw']);
+const QUICK = new Set<Pose>(['punch', 'jab', 'kick', 'aim', 'throw', 'dance']);
 
 const sm = (a: number, b: number, x: number): number => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -384,6 +391,7 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
   a.t += dt;
   const ph = p.phase;
   const s = Math.sin(ph), c = Math.cos(ph);
+  let spin = 0;
   // at rest: arms a little off the body, elbows not locked
   // (the pack's bodies are made with the arms further out)
   const off = p.folk ? 0.19 : 0.07;
@@ -445,6 +453,22 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
       break;
     case 'throw':
       T[ARX] = -1.05; T[ARZ] = 0.16; T[FRX] = -0.05; T[ALX] = 0.35; T[FLX] = -0.7; T[ALZ] = 0.2; T[CRX] = 0.26; T[CRY] = 0.3; T[BRX] = 0.12; T[LLX] = -0.42; T[SLX] = 0.4; T[LRX] = 0.34; T[SRX] = 0.24;
+      break;
+    case 'heave': {
+      // with both arms, up from the knees
+      const k = Math.sin(a.t * 3.1);
+      T[ALX] = T[ARX] = -0.62 - 0.1 * k; T[FLX] = T[FRX] = -1.02 + 0.1 * k; T[ALZ] = 0.02; T[ARZ] = -0.02; T[CRX] = -0.08 + 0.04 * k; T[LLX] = -0.42; T[SLX] = 0.5; T[LRX] = 0.12; T[SRX] = 0.3; T[PY] = 0.1 + 0.03 * k; T[PZ] = 0.44;
+      break;
+    }
+    case 'catch': {
+      const k = Math.sin(a.t * 4.2 + a.seed) * 0.07;
+      T[ALX] = -1.34 + k; T[ARX] = -1.34 - k; T[ALZ] = 0.2; T[ARZ] = -0.2; T[FLX] = T[FRX] = -0.62; T[FLZ] = -0.12; T[FRZ] = 0.12; T[CRX] = 0.08; T[NRX] = -0.16; T[LLX] = -0.36; T[SLX] = 0.62; T[LRX] = -0.2; T[SRX] = 0.62; T[LLZ] = 0.12; T[LRZ] = -0.12;
+      T[HRZ] = k * 0.4;
+      break;
+    }
+    case 'dance':
+      p.beat = (p.beat ?? 0) + (dt * (p.bpm ?? 104)) / 60;
+      spin = MOVES[p.move ?? 'davra']?.(T, p.beat) ?? 0;
       break;
     case 'pick':
       T[CRX] = 0.72; T[BRX] = 0.42; T[LLX] = -1.25; T[SLX] = 1.5; T[LRX] = -0.75; T[SRX] = 1.55; T[ARX] = -1.15; T[FRX] = -0.1; T[ALX] = -0.7; T[FLX] = -1.1; T[NRX] = -0.2;
@@ -613,11 +637,13 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
   const drop = (a.thigh + a.shin - Math.max(dl, dr)) * up;
   B[0].position.y = a.hipY - drop + (moving ? 0.03 * run * Math.abs(c) : 0);
   p.body.rotation.x = cur[BRX];
+  if (pose === 'dance') p.body.rotation.y = spin % (Math.PI * 2);
+  else if (p.body.rotation.y) { const r = Math.atan2(Math.sin(p.body.rotation.y), Math.cos(p.body.rotation.y)); p.body.rotation.y = Math.abs(r) < 0.01 ? 0 : r * Math.exp(-dt * 9); }
   p.body.position.y = cur[BY];
   p.parcel.position.set(0, cur[PY], cur[PZ]);
-  p.parcel.visible = pose === 'carry' || (pose === 'kick' && p.parcel.visible) || (pose === 'give' && !p.full && !p.empty);
+  p.parcel.visible = pose === 'carry' || pose === 'heave' || (pose === 'kick' && p.parcel.visible) || (pose === 'give' && !p.full && !p.empty);
   if (p.folk) {
-    const f = FIST[pose] ?? [0.24, 0.24], k = 1 - Math.exp(-dt * 10);
+    const f = (pose === 'dance' ? MOVE_HANDS[p.move ?? ''] : FIST[pose]) ?? [0.24, 0.24], k = 1 - Math.exp(-dt * 10);
     p.folk.fist[0] += (f[0] - p.folk.fist[0]) * k; p.folk.fist[1] += (f[1] - p.folk.fist[1]) * k;
     p.folk.follow(B, dt, pose !== 'fallen');
   }
@@ -665,14 +691,14 @@ export function disposePeopleCaches(): void {
   skeletons.clear();
   mat?.map?.dispose();
   mat?.dispose();
-  parcelMat?.dispose();
+
   shadowMat?.map?.dispose();
   shadowMat?.dispose();
   shadowGeo?.dispose();
-  parcelGeo?.dispose();
+
   mat = null;
-  parcelMat = null;
+
   shadowMat = null;
   shadowGeo = null;
-  parcelGeo = null;
+
 }

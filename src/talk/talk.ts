@@ -7,7 +7,8 @@ import { persist, save } from '../shared/store';
 import { canHear, heardOnly } from '../shared/tidy';
 import type { Person } from '../engine/people';
 import { speak } from '../engine/people';
-import { CAST, LINES, NAMES } from './lines';
+import { named, nameIndex } from '../shared/name';
+import { CAST, LINES, NAMES } from './all';
 
 addTable(Object.fromEntries(Object.entries(LINES).map(([k, l]) => ['v.' + k, [l[1], l[2], l[3]] as [string, string, string]])));
 addTable(Object.fromEntries(Object.entries(NAMES).map(([k, n]) => ['who.' + k, n])));
@@ -15,17 +16,24 @@ addTable(Object.fromEntries(Object.entries(NAMES).map(([k, n]) => ['who.' + k, n
 const FILES = import.meta.glob<string>('./voice/*.mp3', { eager: true, query: '?url', import: 'default' });
 export type Who = keyof typeof CAST;
 
-export const lineOf = (id: string): string => t('v.' + id);
+export const lineOf = (id: string): string => named(t('v.' + id));
 export const whoOf = (id: string): string => LINES[id]?.[0] ?? 'me';
+/** What is played for a line: its recording, and before or after it the player's name in the same voice. */
+function clipsOf(id: string): string[] {
+  const u = FILES[`./voice/${id}.mp3`], uz = LINES[id]?.[1] ?? '';
+  if (!u || !uz.includes('{n}')) return u ? [u] : [];
+  const i = nameIndex(), n = i < 0 ? undefined : FILES[`./voice/nm.${whoOf(id)}.${i}.mp3`];
+  return !n ? [u] : uz.startsWith('{n}') ? [n, u] : [u, n];
+}
 /** How long the words take to say when there is no recording, seconds. */
 const guess = (id: string): number => 0.7 + (LINES[id]?.[1].length ?? 20) * 0.062;
 
 export interface SayOpts { volume?: number; speaker?: boolean; muffled?: boolean; phone?: boolean; p?: Person | null }
 /** Says a line aloud. Resolves at once with the seconds it is going to take. `mute` is told when nothing can be heard after all. */
 export async function voice(id: string, o: SayOpts = {}, mute?: () => void): Promise<number> {
-  const u = FILES[`./voice/${id}.mp3`], g = guess(id);
+  const u = clipsOf(id), g = guess(id);
   if (o.p) speak(o.p, g);
-  const sec = u ? await playClip([u], { volume: o.volume ?? 1, speaker: o.speaker, muffled: o.muffled, phone: o.phone }) : 0;
+  const sec = u.length ? await playClip(u, { volume: o.volume ?? 1, speaker: o.speaker, muffled: o.muffled, phone: o.phone, gap: 0.03 }) : 0;
   if (sec && o.p) speak(o.p, sec);
   if (!sec) mute?.();
   return sec || g;
@@ -46,6 +54,8 @@ export interface TalkOpts {
   muffled?: (who: string) => boolean;
   /** the words are always written: there is room for them */
   written?: boolean;
+  /** what somebody is called just here */
+  label?: (who: string) => string | undefined;
   cls?: string;
 }
 
@@ -84,7 +94,7 @@ export class Talk {
     this.quiet(only && !this.o.written);
     this.el.hidden = false;
     this.el.dataset.who = who === 'me' ? 'me' : 'them';
-    this.name.textContent = t('who.' + who);
+    this.name.textContent = this.o.label?.(who) ?? t('who.' + who);
     this.text.textContent = text;
     this.text.classList.remove('in');
     void this.text.offsetWidth;

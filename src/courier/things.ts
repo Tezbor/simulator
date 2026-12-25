@@ -1,6 +1,7 @@
 // What lies about in a street of Tashkent: a football, a watermelon, an empty bottle, somebody's slipper.
 // The courier can pick it up, throw it and kick it. Never bread: that is not thrown.
 import * as THREE from 'three';
+import { parcelBox } from '../engine/box';
 import { Builder, mat } from '../engine/geo';
 import { insideSolid, pushOut, type Push, type Solid } from '../engine/solid';
 import { bodiesNear, topAt, type Body } from './bodies';
@@ -31,7 +32,7 @@ const MAKE: Record<ThingKind, Make> = {
   broom: { r: 0.05, bounce: 0.12, drag: 6, speed: 12, hard: 0.7 },
   stone: { r: 0.055, bounce: 0.3, drag: 4, speed: 17, hard: 1 },
   tomato: { r: 0.045, bounce: 0.05, drag: 2, speed: 16, hard: 0.1, bursts: 3 },
-  parcel: { r: 0.17, bounce: 0.12, drag: 6, speed: 9.5, hard: 0.6 },
+  parcel: { r: 0.145, bounce: 0.12, drag: 6, speed: 9.5, hard: 0.6 },
 };
 const LYING: ThingKind[] = ['ball', 'melon', 'tomato', 'stone', 'bottle', 'slipper', 'broom', 'melon', 'tomato', 'ball', 'stone', 'bottle'];
 const G = 15;
@@ -102,15 +103,11 @@ function shape(kind: ThingKind): THREE.BufferGeometry {
       b.box(-0.048, -0.02, -0.13, 0.048, 0.004, 0.13, 0x2a57a0, { bottom: true });
       b.box(-0.044, 0.004, -0.125, 0.044, 0.008, 0.125, 0xdfe5ea);
       add(new THREE.TorusGeometry(0.05, 0.012, 6, 14, Math.PI), mat(0, 0.0, 0.05, 0, 0, 0, 1, 0.9, 3.2), 0x2a57a0);
-    } else if (kind === 'broom') {
+    } else {
       // what the pavements are swept with
       add(new THREE.CylinderGeometry(0.012, 0.013, 0.86, 8), mat(0, 0, 0.26, Math.PI / 2), 0xa9834f);
       add(new THREE.CylinderGeometry(0.02, 0.085, 0.44, 12), mat(0, 0, -0.36, Math.PI / 2, 0, 0, 1, 1, 0.45), 0xc9a552);
       for (const z of [-0.2, -0.27]) add(new THREE.CylinderGeometry(0.04 - (z + 0.2) * 0.2, 0.04 - (z + 0.2) * 0.2, 0.016, 12), mat(0, 0, z, Math.PI / 2, 0, 0, 1, 1, 0.5), 0x9c2f24);
-    } else {
-      b.box(-0.2, -0.16, -0.15, 0.2, 0.16, 0.15, 0xc49a63, { bottom: true });
-      b.box(-0.035, -0.162, -0.152, 0.035, 0.162, 0.152, 0xe5d5b0, { bottom: true });
-      b.box(-0.17, 0.02, 0.1505, -0.06, 0.12, 0.1525, 0xf7f7f2);
     }
     g = b.build();
   }
@@ -119,6 +116,7 @@ function shape(kind: ThingKind): THREE.BufferGeometry {
 }
 
 export function thingMesh(kind: ThingKind): THREE.Mesh {
+  if (kind === 'parcel') return parcelBox(0.4, 0.28, 0.3);
   paint ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 });
   const m = new THREE.Mesh(shape(kind), paint);
   m.castShadow = true;

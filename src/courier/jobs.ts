@@ -2,36 +2,42 @@
 // gets the job; express parcels shop → door, and a same-day route loaded at the sorting centre.
 import * as THREE from 'three';
 import { btn, clear, h, pick, randInt } from '../shared/dom';
-import { clock, km, num, som, t, tr } from '../shared/i18n';
+import { clock, dec, km, num, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { toast } from '../shared/ui';
-import { customer, type CustomerLine, heardFrom } from './voice';
 import { links, openLink } from '../shared/links';
+import { whoOf } from '../talk/talk';
 import { carPlus } from '../life/data';
-import { buildPerson, animatePerson, randomLook, type Person } from '../engine/people';
+import { buildPerson, animatePerson, randomLook, type Person, type PersonLook } from '../engine/people';
 import type { Address, Poi } from './city';
 import { hasKeys } from '../engine/input';
+import { parcelBox } from '../engine/box';
 import { CURB_H } from './citymesh';
 import { PAY, RANKS, RELIABILITY, SHIFT, SIZE_RANK, rankFor, type SizeClass } from './config';
 import { goalRow } from './garage';
 import type { Game, Target } from './game';
 import type { Action } from './hud';
 import { driveDistance, planRoute } from './nav';
-import { changeOptions, codeOptions, loading, pickOne, timing } from './minigames';
+import { Doorstep, deal, lookOf, type Kind, type Role, type Tale } from './doorstep';
+import { loading, timing } from './minigames';
 
-type PKind = 'plain' | 'cod' | 'code';
-
-interface Parcel {
+export interface Parcel {
   to: Address | null;
   depo: Poi | null;
   name: string;
   female: boolean;
+  /** who opens the door, and what comes of it (doorstep.ts) */
+  role: Role;
+  tale: Tale | null;
+  /** it has been dropped, or thrown about */
+  hurt: boolean;
+  /** he has been here already and was asked to come later */
+  again: boolean;
   note: number;
-  kind: PKind;
+  kind: Kind;
   cod: number;
   code: string;
-  mood: 'nice' | 'plain' | 'rude';
   home: boolean;
   /** how many parcels go to this address, and what they pay together */
   n: number;
@@ -55,7 +61,7 @@ interface Offer {
   code: string;
 }
 
-interface Job {
+export interface Job {
   offer: Offer;
   phase: 'toPickup' | 'walkPickup' | 'carry' | 'toDrop' | 'walkDrop' | 'walkBack';
   idx: number;
@@ -63,11 +69,6 @@ interface Job {
   greeted: boolean;
 }
 
-const NAMES: [string, boolean][] = [
-  ['Aziz', false], ['Dilnoza', true], ['Jasur', false], ['Malika', true], ['Sardor', false], ['Nigora', true], ['Bobur', false], ['Shahlo', true],
-  ['Otabek', false], ['Gulnora', true], ['Rustam', false], ['Zilola', true], ['Farrux', false], ['Madina', true], ['Sherzod', false], ['Nodira', true],
-  ['Ulug‘bek', false], ['Feruza', true], ['Akmal', false], ['Sevara', true],
-];
 const NOTES = 6;
 const round500 = (n: number) => Math.round(n / 500) * 500;
 const delay = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
@@ -90,16 +91,20 @@ export class Jobs {
   private door: { x: number; z: number } | null = null;
   private doorRing: THREE.Mesh;
   private doorBeam: THREE.Mesh;
-  private npc: Person | null = null;
-  private npcPos = { x: 0, z: 0 };
+  npc: Person | null = null;
+  /** somebody else who stands at the door */
+  private more: Person | null = null;
+
   flow = false;
-  /** the parcel has gone ahead through the air: only the signature is missing */
-  private tossed = false;
+  private step: Doorstep;
+  /** what comes of it later: he pays after all, or somebody took it from the doorstep */
+  private after: { t: number; f: () => void }[] = [];
   private tut = 0;
   private moved = 0;
   private phoneClose: (() => void) | null = null;
 
   constructor(private g: Game) {
+    this.step = new Doorstep(g, this);
     const m = new THREE.MeshBasicMaterial({ color: 0x1fae4b, transparent: true, opacity: 0.9, depthWrite: false, fog: false });
     this.doorRing = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.0, 24).rotateX(-Math.PI / 2), m);
     this.doorBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 16, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x1fae4b, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, fog: false }));
@@ -111,13 +116,10 @@ export class Jobs {
   // ---- offers ----------------------------------------------------------------------------------
 
   private parcel(to: Address | null, depo: Poi | null, payEach: number, n: number): Parcel {
-    const [name, female] = pick(NAMES);
-    const r = Math.random();
-    const kind: PKind = depo ? 'plain' : r < 0.5 ? 'plain' : r < 0.75 ? 'cod' : 'code';
-    const m = Math.random();
+    const who = deal(!!depo || !save().courier.tutorialDone);
     return {
-      to, depo, name, female, note: randInt(0, NOTES - 1), kind, cod: randInt(4, 38) * 5_000 + pick([0, 1_000, 2_000, 3_000]),
-      code: String(randInt(1000, 9999)), mood: m < 0.17 ? 'rude' : m < 0.6 ? 'nice' : 'plain', home: depo ? true : Math.random() < 0.86, n, pay: payEach * n, state: 'todo',
+      to, depo, name: who.name, female: who.female, role: who.role, tale: who.tale, hurt: false, again: false, note: randInt(0, NOTES - 1), kind: depo ? 'plain' : who.kind, cod: randInt(4, 38) * 5_000 + pick([0, 1_000, 2_000, 3_000]),
+      code: String(randInt(1000, 9999)), home: !!depo || !!who.tale || Math.random() < 0.88, n, pay: payEach * n, state: 'todo',
     };
   }
 
@@ -130,10 +132,13 @@ export class Jobs {
 
   private fits = false;
 
-  /** What the orders pay besides the tariff: less for whom nobody trusts, more for whoever comes in a better car. */
+  /** The stars of the customers, on average; five while nobody has given any. */
+  get rating(): number { const c = save().courier; return c.rated ? c.stars / c.rated : 5; }
+
+  /** What the orders pay besides the tariff: less for whom nobody trusts, more for whoever comes in a better car or is liked at the doors. */
   private relK(): number {
-    const s = save().courier;
-    return (s.reliability < RELIABILITY.threshold ? 0.7 : 1) * (1 + carPlus(s.car));
+    const s = save().courier, q = this.rating;
+    return (s.reliability < RELIABILITY.threshold ? 0.7 : 1) * (1 + carPlus(s.car)) * (s.rated < 5 ? 1 : q >= 4.8 ? 1.1 : q >= 4.5 ? 1.05 : q < 3.5 ? 0.95 : 1);
   }
 
   private makeExpress(): Offer | null {
@@ -298,8 +303,10 @@ export class Jobs {
     this.sync();
   }
 
-  private npcFemale = false;
-  private npcPitch = 1;
+  private reached(tg: Target): void {
+    this.setDetour(null);
+    if (tg.pin) { sfx.ok(); toast(t('c.map.there', tg.label), 'good', 3200); }
+  }
 
   private setDoor(x: number, z: number): void {
     this.door = { x, z };
@@ -314,36 +321,47 @@ export class Jobs {
     this.doorRing.visible = this.doorBeam.visible = false;
   }
 
-  private spawnNpc(x: number, z: number, female: boolean, faceX: number, faceZ: number): void {
-    this.removeNpc();
-    const look = randomLook(Math.random);
-    look.female = female;
-    if (!female && look.hat === 'scarf') look.hat = 'none';
-    if (female && (look.hat === 'doppi' || look.hat === 'cap')) look.hat = 'scarf';
+  /** Somebody stands there. */
+  stand(look: PersonLook, x: number, z: number, heading: number): Person {
     const p = buildPerson(look);
     p.group.position.set(x, this.g.city.heightAt(x, z, CURB_H), z);
-    p.group.rotation.y = Math.atan2(faceX - x, faceZ - z);
+    p.group.rotation.y = heading;
     this.g.world.scene.add(p.group);
-    this.npc = p;
-    this.npcFemale = female;
-    this.npcPitch = 0.94 + Math.random() * 0.13;
-    this.npcPos.x = x; this.npcPos.z = z;
+    return (this.more = p);
   }
+
+  /** That one has gone in again. */
+  unstand(): void { if (this.more) this.g.world.scene.remove(this.more.group); this.more = null; }
+
+  /** Left lying in front of the door, for a while. */
+  leaveBox(): void {
+    const g = this.g, m = parcelBox(0.4, 0.28, 0.3), a = (this.npc?.group.rotation.y ?? 0) + Math.PI / 2, x = this.home.x + Math.sin(a) * 0.62, z = this.home.z + Math.cos(a) * 0.62;
+    m.position.set(x, g.city.heightAt(x, z, CURB_H) + 0.14, z); m.rotation.y = a + 0.3;
+    g.world.scene.add(m);
+    this.left.push(m);
+  }
+  private left: THREE.Mesh[] = [];
+
+  private spawnNpc(x: number, z: number, look: PersonLook, faceX: number, faceZ: number): void {
+    this.removeNpc();
+    this.npc = this.stand(look, x, z, Math.atan2(faceX - x, faceZ - z));
+    this.more = null;
+    this.home = { x, z };
+  }
+  /** where the one who gets the parcel stands, before he runs after it */
+  home = { x: 0, z: 0 };
 
   private removeNpc(): void {
     if (this.npc) this.g.world.scene.remove(this.npc.group);
     this.npc = null;
+    this.unstand();
+    for (const m of this.left.splice(0)) this.g.world.scene.remove(m);
   }
 
-  private say(text: string, cls = ''): void {
-    this.g.hud.bubble(this.npcPos.x, 2.25, this.npcPos.z, text, 3000, cls);
-  }
+  private get npcPos(): { x: number; z: number; p: Person | null } { const q = this.npc?.group.position; return { x: q?.x ?? this.home.x, z: q?.z ?? this.home.z, p: this.npc }; }
 
-  /** A recorded line: the words over the head, and the voice. */
-  private aloud(line: CustomerLine, cls = '', ms = 3000, behindDoor = false): void {
-    if (!heardFrom(line, this.npcFemale)) this.g.hud.bubble(this.npcPos.x, 2.25, this.npcPos.z, t('c.vo.' + line), ms, cls);
-    customer(line, this.npcFemale, this.npcPitch, behindDoor);
-  }
+  /** Only written, over the head of whoever stands at the door. */
+  words(text: string, cls = ''): void { const at = this.npcPos; this.g.hud.bubble(at.x, 2.25, at.z, text, 3400, cls); }
 
   /** What the courier says: one of a few lines, in his own voice. */
   private me(...ids: string[]): void {
@@ -364,7 +382,8 @@ export class Jobs {
       g.setTarget(null);
       const p = j.offer.from;
       this.setDoor(p.doorX + p.front.ix * -1.4, p.doorZ + p.front.iz * -1.4);
-      this.spawnNpc(p.doorX, p.doorZ, Math.random() < 0.4, p.front.cx, p.front.cz);
+      this.host = pick(['sh.1', 'sh.2', 'sh.3']);
+      this.spawnNpc(p.doorX, p.doorZ, lookOf(whoOf(this.host) as Role), p.front.cx, p.front.cz);
       g.foot.enter();
       g.hud.setHint(t('c.hint.door'));
       return;
@@ -377,7 +396,8 @@ export class Jobs {
       j.phase = 'walkDrop';
       g.setTarget(null);
       this.setDoor(p.depo.doorX - p.depo.front.ix * 1.4, p.depo.doorZ - p.depo.front.iz * 1.4);
-      this.spawnNpc(p.depo.doorX, p.depo.doorZ, Math.random() < 0.5, p.depo.front.cx, p.depo.front.cz);
+      this.host = pick(['sh.4', 'sh.5']);
+      this.spawnNpc(p.depo.doorX, p.depo.doorZ, lookOf(whoOf(this.host) as Role), p.depo.front.cx, p.depo.front.cz);
       g.foot.enter();
       g.foot.carry(true);
       g.hud.setHint(t('c.hint.door'));
@@ -402,7 +422,7 @@ export class Jobs {
     g.setTarget(null);
     this.setDoor(b.doorX - b.front.ix * 1.4, b.doorZ - b.front.iz * 1.4);
     // at home, but inside until the courier knocks
-    if (p.home) { this.spawnNpc(b.doorX, b.doorZ, p.female, b.front.cx, b.front.cz); if (this.npc) this.npc.group.visible = false; }
+    if (p.home) { this.spawnNpc(b.doorX, b.doorZ, lookOf(p.role), b.front.cx, b.front.cz); this.npc!.group.visible = false; }
     g.foot.enter();
     g.foot.carry(true);
     g.hud.setHint(t('c.hint.door'));
@@ -446,7 +466,7 @@ export class Jobs {
     g.hud.setHint(null);
     try {
       if (j.phase === 'walkPickup') {
-        this.aloud('shop');
+        g.mouth.say(this.host, this.npcPos, '', true);
         if (this.npc) this.npc.pose = 'give';
         const q = await timing(g, t('c.scan.title'), t('c.scan.hint'), t('c.scan.btn'), 'scan');
         if (q < 0.5) toast(t('c.scan.again'), 'info');
@@ -463,174 +483,139 @@ export class Jobs {
     }
   }
 
+  /** the line of whoever serves in a shop, at a counter, or next door */
+  private host = 'sh.1';
+
   private async handover(j: Job, p: Parcel): Promise<void> {
     const g = this.g;
-    const late = g.time > j.deadline;
-    this.tossed = false;
-
     await g.street.sniff();
     if (p.depo) {
-      this.aloud('depo');
+      g.mouth.say(this.host, this.npcPos, '', true);
       await timing(g, t('c.scan.title'), t('c.depo.hint'), t('c.scan.btn'), 'scan');
       g.foot.carry(false);
-      this.finishParcel(j, p, 'depo', false, late);
+      this.finishParcel(j, p, 'depo', false, g.time > j.deadline);
       return;
     }
-
     if (!p.home) {
+      sfx.knock();
+      await g.wait(0.9);
       const r = await g.choose(t('c.nohome.title'), t('c.nohome.text'), [
         { label: t('c.stop.call'), cls: 'btn btn-go' },
         { label: t('c.nohome.fail'), cls: 'btn' },
       ]);
       const out = r === 0 ? await this.callRecipient(p, true) : 'none';
-      if (out === 'depo') {
-        p.depo = g.city.nearestPoi('depo', p.to!.front.cx, p.to!.front.cz);
-        p.pay = Math.round(p.pay * PAY.depoFallbackShare);
-        // a route takes it to the point after the other stops
-        if (j.offer.type === 'route') { j.offer.parcels.splice(j.idx, 1); j.offer.parcels.push(p); j.idx--; }
-        this.afterStop(j, false);
-        return;
-      }
-      if (out === 'none') {
-        g.pay(PAY.failedAttempt, 'jobs');
-        g.st.failed++;
-        p.state = 'failed';
-        toast(t('c.nohome.logged'), 'info', 3000);
-        g.foot.carry(false);
-        this.afterStop(j, true);
-        return;
-      }
+      if (out === 'depo') { this.toPoint(j, p); return; }
+      if (out === 'none') { this.refused(j, p); return; }
       const b = p.to!;
-      this.spawnNpc(b.doorX + b.front.dx * 2.2, b.doorZ + b.front.dz * 2.2, Math.random() < 0.5, g.foot.x, g.foot.z);
-      this.aloud('neighbour');
-      p.mood = 'plain';
-      p.kind = 'plain';
-    }
-
-    const npc = this.npc;
-    if (npc && !npc.group.visible) {
-      sfx.knock();
-      await g.wait(0.7);
-      this.aloud('who', '', 1200, true);
-      await g.wait(1.2);
-      this.aloud('coming', '', 1700, true);
-      await g.wait(1.8);
+      this.host = pick(['sh.6', 'sh.7']);
+      p.role = whoOf(this.host) as Role; p.female = p.role === 'dx'; p.tale = null; p.kind = 'plain'; p.home = true;
+      this.spawnNpc(b.doorX + b.front.dx * 2.2, b.doorZ + b.front.dz * 2.2, lookOf(p.role), g.foot.x, g.foot.z);
       sfx.door();
-      npc.group.visible = true;
+      g.mouth.say(this.host, this.npcPos, '', true);
+      await g.wait(3);
     }
-    let greeted = false;
-    if (p.mood === 'rude') {
-      if (npc) npc.pose = 'angry';
-      const k = randInt(0, 2);
-      if (late) this.aloud('late', 'b-angry'); else if (k === 0) this.aloud('waiting', 'b-angry'); else this.aloud(k === 1 ? 'rude1' : 'rude2', 'b-angry');
-      const r = await g.choose(p.name, t('c.rude.text'), [
-        { label: t('c.say.sorry'), cls: 'btn btn-go' },
-        { label: t('c.say.argue'), cls: 'btn' },
-        { label: t('c.say.hit'), cls: 'btn btn-danger' },
-      ]);
-      if (r === 0) {
-        this.me('dl.l1', 'dl.l2');
-        await g.wait(0.9);
-        this.aloud('ok');
-        if (npc) npc.pose = 'idle';
-        g.kind();
-        greeted = true;
-      } else if (r === 1) {
-        this.me('dl.a1', 'dl.a2');
-        await g.wait(0.9);
-        this.aloud('complain', 'b-angry');
-        g.reliability(RELIABILITY.rude);
-        toast(t('c.rude.cost'), 'bad', 3000);
-      } else {
-        g.foot.pose('punch');
-        sfx.punch();
-        g.flash('hit');
-        if (npc) npc.pose = 'fallen';
-        this.aloud('hey', 'b-angry');
-        await g.wait(1.1);
-        g.foot.pose('idle');
-        g.services.report('c.v.assault', 'assault');
-        g.reliability(RELIABILITY.failed);
-        g.st.failed++;
-        p.state = 'failed';
-        g.foot.carry(false);
-        this.afterStop(j, true);
-        return;
-      }
-    } else {
-      if (npc) npc.pose = 'wave';
-      this.aloud('hello');
-      const r = await g.choose(p.name, t('c.greet.text'), [
-        { label: t('c.say.salom'), cls: 'btn btn-go' },
-        { label: t('c.say.silent'), cls: 'btn' },
-      ]);
-      if (npc) npc.pose = 'idle';
-      if (r === 0) {
-        greeted = true;
-        this.me('dl.s1', 'dl.s2', 'dl.s3');
-        g.kind();
-        if (!p.female) {
-          const r2 = await g.choose(p.name, t('c.shake.text'), [
-            { label: t('c.say.shake'), cls: 'btn btn-go' },
-            { label: t('c.say.skip'), cls: 'btn' },
-          ]);
-          if (r2 === 0) {
-            g.foot.pose('shake');
-            if (npc) npc.pose = 'shake';
-            sfx.ok();
-            await g.wait(1.2);
-            g.foot.pose('carry');
-            if (npc) npc.pose = 'idle';
-            g.rest(3);
-          }
-        } else await g.wait(0.5);
-      }
-    }
-
-    // the parcel changes hands
-    let clean = true;
-    if (p.kind === 'cod') {
-      this.aloud('cash');
-      await g.wait(1.4);
-      const given = Math.ceil((p.cod + 1) / 50_000) * 50_000;
-      const c = changeOptions(given - p.cod);
-      clean = await pickOne(g, t('c.cod.title'), t('c.cod.text', som(p.cod), som(given)), c.opts, c.right);
-      if (!clean) { g.reliability(-1); toast(t('c.cod.wrong'), 'bad', 2800); } else sfx.coin();
-    } else if (p.kind === 'code') {
-      this.aloud('code', '', 1900);
-      await g.wait(2);
-      this.say(t('c.npc.code', p.code.split('').join(' ')));
-      await g.wait(2.3);
-      const c = codeOptions(p.code);
-      clean = await pickOne(g, t('c.code.title'), t('c.code.text'), c.opts, c.right);
-      if (!clean) toast(t('c.code.wrong'), 'info', 2600);
-    }
-    g.foot.pose('give');
-    if (npc) { npc.empty = true; npc.pose = 'give'; }
-    await g.wait(0.8);
-    g.foot.carry(false);
-    g.foot.pose('idle');
-    if (npc) npc.pose = 'carry';
-    await g.wait(0.5);
-
-    const q = await timing(g, t('c.photo.title'), t('c.photo.hint'), t('c.photo.btn'), 'photo');
-    if (q < 0.3) toast(t('c.photo.blur'), 'info', 2600);
-
-    // a happy customer sometimes says thank you with money, or with tea
-    let tip = 0;
-    if (p.mood !== 'rude' && q >= 0.3 && Math.random() < (greeted ? 0.6 : 0.2) + (late ? -0.2 : 0.1)) tip = round500(randInt(PAY.tip[0], PAY.tip[1]));
-    this.finishParcel(j, p, 'ok', greeted, late, tip);
-    if (p.mood === 'nice' && greeted && Math.random() < 0.4) {
-      this.aloud('tea');
-      const r = await g.choose(p.name, t('c.tea.text'), [
-        { label: t('c.tea.yes'), cls: 'btn btn-go' },
-        { label: t('c.tea.no'), cls: 'btn' },
-      ]);
-      if (r === 0) { g.rest(14); g.addTime(6); g.kind(); toast(t('c.tea.done'), 'good'); }
-    } else if (greeted) this.aloud('thanks');
+    await this.step.serve(j, p);
   }
 
-  private finishParcel(j: Job, p: Parcel, state: 'ok' | 'depo', greeted: boolean, late: boolean, tip = 0): void {
+  // ---- what can come of a visit ------------------------------------------------------------------------------
+
+  /** To the nearest Depo+; on a route after all the other stops. */
+  toPoint(j: Job, p: Parcel): void {
+    p.depo = this.g.city.nearestPoi('depo', p.to!.front.cx, p.to!.front.cz);
+    p.pay = Math.round(p.pay * PAY.depoFallbackShare);
+    j.offer.parcels.splice(j.idx, 1); j.offer.parcels.push(p); j.idx--;
+    this.afterStop(j, false);
+  }
+
+  /** Back to the warehouse with it. */
+  refused(j: Job, p: Parcel, paid = true): void {
+    const g = this.g;
+    if (paid) g.pay(PAY.failedAttempt, 'jobs');
+    g.st.failed++;
+    p.state = 'failed';
+    if (paid) toast(t('c.nohome.logged'), 'info', 3000);
+    this.afterStop(j, true);
+  }
+
+  /** The address was wrong: the right one is not far, and the way there is paid for. */
+  move(j: Job, p: Parcel): void {
+    const g = this.g, was = p.to!, near = g.city.addressable().filter((b) => { const d = Math.hypot(b.front.cx - was.front.cx, b.front.cz - was.front.cz); return d > 80 && d < 270; });
+    p.to = near.length ? pick(near) : was;
+    p.tale = null; p.role = 'dq'; p.female = true;
+    p.pay = round500(p.pay * 1.15);
+    j.deadline += 170;
+    j.phase = 'carry';
+    this.clearDoor();
+    toast(t('c.d.ada.new', g.city.address(p.to)), 'info', 5200);
+    g.hud.setHint(t('c.hint.back'));
+  }
+
+  /** Something that shows only later. */
+  soonAfter(sec: number, f: () => void): void { this.after.push({ t: sec, f }); }
+
+  /** He has the parcel and not the money: most people pay, some never do. */
+  owe(p: Parcel, pays: boolean): void {
+    const g = this.g, lost = Math.min(50_000, p.cod);
+    this.soonAfter(35 + Math.random() * 50, () => {
+      if (pays) { sfx.cash(); g.pay(20_000, 'tips', true); toast(t('c.d.pul.paid', p.name, som(20_000)), 'money', 4400); } else { g.pay(-lost, 'other', true); toast(t('c.d.pul.lost', p.name, som(lost)), 'bad', 4400); }
+    });
+  }
+
+  /** The stars a customer gives, seen a moment later. Old ones count for less and less. */
+  star(p: Parcel, k: number): void {
+    const c = save().courier, n = Math.max(1, Math.min(5, Math.round(k)));
+    c.stars += n; c.rated++;
+    if (c.rated > 80) { c.stars *= 60 / c.rated; c.rated = 60; }
+    this.soonAfter(2.4, () => toast('★'.repeat(n) + '☆'.repeat(5 - n) + '  ' + p.name + ': ' + t(n === 5 ? pick(['c.d.r5a', 'c.d.r5b', 'c.d.r5c']) : 'c.d.r' + n), n > 3 ? 'good' : n < 3 ? 'bad' : 'info', 3400));
+  }
+
+  // ---- a parcel through the air (throwing.ts) ------------------------------------------------------------------
+
+  get role(): Role { return this.job?.offer.parcels[this.job.idx]?.role ?? 'dy'; }
+
+  /** Where the one stands who could catch it, or his door; null when nobody is there to catch anything. */
+  catcher(): { x: number; z: number } | null {
+    const j = this.job, p = j?.offer.parcels[j.idx];
+    if (!j || !p || j.phase !== 'walkDrop' || this.flow || !this.door || p.depo || !p.home) return null;
+    return this.npc?.group.visible ? this.npcPos : this.door;
+  }
+
+  /** Out he comes, and holds up his hands. */
+  comeOut(): { x: number; z: number } | null {
+    const n = this.npc, d = this.door, f = this.g.foot;
+    if (!n || !d || !this.catcher()) return null;
+    if (!n.group.visible) { sfx.door(); n.group.visible = true; }
+    n.group.position.set(d.x, this.g.city.heightAt(d.x, d.z, CURB_H), d.z);
+    n.group.rotation.y = Math.atan2(f.x - d.x, f.z - d.z);
+    this.home = { x: d.x, z: d.z };
+    return this.home;
+  }
+
+  /** The one at the door says his version of a line. */
+  answer(line: string, sec: number, cls = ''): void { this.g.later(sec, () => { if (this.npc) this.g.mouth.say(`${line}.${this.role}`, this.npcPos, cls, true); }); }
+
+  /** It has arrived by air, in one piece or not. */
+  thrown(stars: number, tip: number): void {
+    const g = this.g, j = this.job, p = j?.offer.parcels[j.idx];
+    if (!j || !p || j.phase !== 'walkDrop') return;
+    this.star(p, stars);
+    this.finishParcel(j, p, 'ok', false, g.time > j.deadline, tip);
+    g.prog.check();
+  }
+  /** What is in his hands has had a blow. */
+  shaken(): void { const j = this.job, p = j?.offer.parcels[j.idx]; if (p) p.hurt = true; }
+
+  /** "Throw it over the fence!": a few steps back, and he can. */
+  throwIt(): void {
+    const g = this.g, f = g.foot, n = this.npc, d = this.door;
+    if (!n || !d) return;
+    const a = n.group.rotation.y, x = d.x + Math.sin(a) * 4.6, z = d.z + Math.cos(a) * 4.6;
+    g.curtain(0.9);
+    g.later(0.42, () => { f.put(x, z, a + Math.PI); });
+    g.later(0.95, () => g.throwing.begin());
+  }
+
+  finishParcel(j: Job, p: Parcel, state: 'ok' | 'depo', greeted: boolean, late: boolean, tip = 0): void {
     const g = this.g;
     const s = save().courier;
     p.state = state;
@@ -653,39 +638,13 @@ export class Jobs {
   get guest(): { x: number; z: number; h: number } | null {
     const p = this.npc;
     if (!this.flow || !p || this.g.mode !== 'foot') return null;
-    this.host.x = this.npcPos.x; this.host.z = this.npcPos.z; this.host.h = p.group.rotation.y;
-    return this.host;
+    this.seen.x = this.home.x; this.seen.z = this.home.z; this.seen.h = p.group.rotation.y;
+    return this.seen;
   }
-  private host = { x: 0, z: 0, h: 0 };
+  private seen = { x: 0, z: 0, h: 0 };
 
-  /** Whoever waits for the parcel, for a courier who does not care for the last few metres. */
-  catcher(): { x: number; z: number } | null {
-    if (this.job?.phase !== 'walkDrop' || !this.door || this.tossed) return null;
-    return this.npc?.group.visible ? this.npcPos : this.door;
-  }
-
-  /** It has arrived by air. */
-  flown(): void {
-    const g = this.g, npc = this.npc;
-    this.tossed = true;
-    sfx.door();
-    if (npc) npc.group.visible = true;
-    if (Math.random() < 0.6) {
-      if (npc) npc.pose = 'cheer';
-      this.say(t('c.fr.air1'));
-      g.pay(5_000, 'tips', true);
-      window.setTimeout(() => { sfx.coin(); toast(t('c.tip', som(5_000)), 'money'); }, 700);
-    } else {
-      if (npc) npc.pose = 'angry';
-      this.say(t('c.fr.air2'), 'b-angry');
-      g.reliability(-2);
-    }
-    g.hud.setHint(t('c.fr.airSign'));
-  }
-
-  private afterStop(j: Job, leaveNpc: boolean): void {
+  afterStop(j: Job, leaveNpc: boolean): void {
     const g = this.g;
-    this.tossed = false;
     this.clearDoor();
     if (!leaveNpc) this.removeNpc();
     j.phase = 'walkBack';
@@ -702,7 +661,6 @@ export class Jobs {
     if (j.phase === 'walkPickup' || j.phase === 'walkDrop') {
       // came back without finishing: the stop is still there
       j.phase = j.phase === 'walkPickup' ? 'toPickup' : 'toDrop';
-      this.tossed = false;
       this.clearDoor();
       this.removeNpc();
       this.g.foot.carry(false);
@@ -733,7 +691,6 @@ export class Jobs {
     const g = this.g;
     const j = this.job;
     this.job = null;
-    this.tossed = false;
     this.clearDoor();
     this.removeNpc();
     g.foot.carry(false);
@@ -761,13 +718,17 @@ export class Jobs {
   update(dt: number): void {
     const g = this.g;
     if (this.npc) animatePerson(this.npc, dt, 0);
+    if (this.more) animatePerson(this.more, dt, 0);
     if (g.mode !== 'drive' && g.mode !== 'foot') return;
+    if (!this.flow) for (let i = this.after.length - 1; i >= 0; i--) { const q = this.after[i]; q.t -= dt; if (q.t <= 0) { this.after.splice(i, 1); q.f(); } }
     // the green light shows the way to the door, not two people talking
-    if (this.door) this.doorRing.visible = this.doorBeam.visible = !this.guest;
+    if (this.door) this.doorRing.visible = this.doorBeam.visible = !this.guest && !g.throwing.busy;
     if (this.doorRing.visible) { const k = 0.9 + Math.sin(g.time * 5) * 0.1; this.doorRing.scale.set(k, 1, k); }
 
     // a detour is over once the car stands there
-    if (this.detour && g.mode === 'drive' && g.car.kmh < 2 && Math.hypot(g.car.x - this.detour.x, g.car.z - this.detour.z) < this.detour.r) this.setDetour(null);
+    const away = this.detour;
+    if (away && g.mode === 'drive' && g.car.kmh < (away.pin && !away.front ? 24 : 2) && Math.hypot(g.car.x - away.x, g.car.z - away.z) < away.r) this.reached(away);
+    else if (away?.pin && g.mode === 'foot' && Math.hypot(g.foot.x - away.x, g.foot.z - away.z) < Math.min(away.r, 9)) this.reached(away);
 
     // far from the car with the parcel in his arms: he means to go there on foot
     if (g.mode === 'foot' && this.job?.phase === 'carry' && !this.flow && Math.hypot(g.foot.x - g.car.x, g.foot.z - g.car.z) > 24) { this.job.phase = 'toDrop'; this.removeNpc(); this.sync(); toast(t('c.hint.walkTo'), 'info', 3000); }
@@ -831,7 +792,7 @@ export class Jobs {
       out.push({ id: 'park' + j.phase + j.idx, label: t(j.phase === 'toPickup' && j.offer.type === 'route' ? 'c.act.load' : 'c.act.parked'), run: () => void this.parked() });
     } else if (g.mode === 'foot' && this.door && Math.hypot(g.foot.x - this.door.x, g.foot.z - this.door.z) < 2.3) {
       // with empty hands there is nothing to hand over
-      if (j.phase === 'walkDrop' && !g.foot.loaded && !this.tossed) return;
+      if (j.phase === 'walkDrop' && !g.foot.loaded) return;
       out.push({ id: 'door' + j.phase, label: t(j.phase === 'walkPickup' ? 'c.act.take' : j.offer.parcels[j.idx]?.depo ? 'c.act.handDepo' : 'c.act.knock'), run: () => void this.atDoor() });
     } else if (g.mode === 'foot' && on && !this.detour) {
       // who likes to run may do the whole way on foot
@@ -865,7 +826,7 @@ export class Jobs {
 
   onCrash(impact: number): void {
     const j = this.job;
-    if (j && impact > 9 && (j.phase === 'toDrop')) { this.g.reliability(-2); toast(t('c.job.shaken'), 'bad', 3000); }
+    if (j && impact > 9 && j.phase === 'toDrop') { this.shaken(); this.g.reliability(-2); toast(t('c.job.shaken'), 'bad', 3000); }
   }
 
   onShiftStart(): void {
@@ -876,6 +837,7 @@ export class Jobs {
     this.nextT = save().courier.tutorialDone ? 5 : 9;
     this.tut = save().courier.tutorialDone ? 9 : 0;
     this.moved = 0;
+    this.after.length = 0;
     this.flow = false;
     this.clearDoor();
     this.removeNpc();
@@ -913,7 +875,7 @@ export class Jobs {
       else if (cur === 'money') this.tabMoney(body);
       else this.tabPlaces(body, () => s.close());
     };
-    const s = g.modal([h('div', { class: 'ph-head' }, h('b', null, 'Fargo'), h('span', null, t('c.ph.app')), h('span', { class: 'grow' }), h('span', { class: 'ph-rel' }, t('c.ph.rel', Math.round(save().courier.reliability)))), tabs, body],
+    const s = g.modal([h('div', { class: 'ph-head' }, h('b', null, 'Fargo'), h('span', null, t('c.ph.app')), h('span', { class: 'grow' }), save().courier.rated ? h('span', { class: 'ph-star' }, '★ ' + dec(this.rating)) : null, h('span', { class: 'ph-rel' }, t('c.ph.rel', Math.round(save().courier.reliability)))), tabs, body],
       { cls: 'phone', dismissable: true, title: clock(g.clock), onClose: () => { this.phoneClose = null; } });
     this.phoneClose = () => s.close();
     draw();
@@ -993,6 +955,7 @@ export class Jobs {
       [g.city.hub, t('c.pl.hub')],
       [g.city.nearestPoi('depo', px, pz), t('c.pl.depo')],
     ];
+    body.appendChild(btn(t('c.map.open'), () => { close(); this.g.map.open(); }, 'btn btn-go btn-block'));
     if (this.detour) body.appendChild(btn(t('c.pl.cancel'), () => { this.setDetour(null); close(); }, 'btn btn-block'));
     for (const [p, why] of items) {
       if (!p) continue;

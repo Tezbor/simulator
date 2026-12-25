@@ -291,7 +291,7 @@ export class Brawl {
     f.pose('pick');
     this.strikeT = 0.42;
     this.later(0.2, () => {
-      if (!this.things.list.includes(o) || !f.person) return;
+      if (!this.things.list.includes(o) || !f.person || !f.active) return;
       sfx.tap();
       if (o === this.box) { this.things.remove(o); this.box = null; f.carry(true); return; }
       const m = this.things.take(o);
@@ -459,26 +459,28 @@ export class Brawl {
   }
 
   private toss(): void {
-    const g = this.g, f = g.foot, to = g.jobs.catcher();
-    if (to && Math.hypot(to.x - f.x, to.z - f.z) < 13) f.turnTo(to.x, to.z);
-    f.pose('give');
+    const g = this.g, f = g.foot;
+    if (g.throwing.on) { g.throwing.release(); return; }
+    if (g.throwing.can) { g.throwing.begin(); return; }
+    f.pose('heave');
     this.strikeT = 0.45;
     this.later(0.12, () => {
       if (!f.loaded) return;
-      const d = to ? Math.hypot(to.x - f.x, to.z - f.z) : 99, v = this.things.speedOf('parcel');
-      if (d < 13) this.letGo(d < 3 ? 5 : v, this.things.liftFor(d - 0.45, d < 3 ? 5 : v, 0)); else this.letGo(v, 3.2);
+      f.pose('throw');
+      this.letGo(g.jobs.catcher() ? 1.2 : this.things.speedOf('parcel'), g.jobs.catcher() ? 1 : 3.2);
       sfx.swing();
-      g.mouth.say('x.m3', f.at, 'b-me', true);
+      if (!g.jobs.catcher()) g.mouth.say('x.m3', f.at, 'b-me', true);
     });
     this.later(0.5, () => f.pose('idle'));
   }
 
-  private boxDown(o: Thing): void {
-    const g = this.g, to = g.jobs.catcher();
-    if (to && Math.hypot(o.x - to.x, o.z - to.z) < 2.7 && Math.hypot(o.x - g.foot.x, o.z - g.foot.z) > 1.5) { this.things.remove(o); this.box = null; g.jobs.flown(); return; }
-    g.reliability(-1);
+  private boxDown(_: Thing): void {
+    this.g.jobs.shaken();
+    this.g.reliability(-1);
     toast(t('c.fr.box'), 'bad', 3400);
   }
+  /** It lies where it fell, until he picks it up. */
+  keep(o: Thing): void { this.box = o; }
 
   // ---- words ------------------------------------------------------------------------------------------
 
