@@ -2,7 +2,7 @@
 export function pilot(g: any, quick = 1): void {
   const c = g.city;
   const inp = g.input.drive;
-  let wait = 0, back = 0;
+  let wait = 0, back = 0, pass = 0;
   g.input.update = () => {
     const car = g.car, r = g.route;
     inp.steer = inp.throttle = inp.brake = 0; inp.handbrake = false;
@@ -22,9 +22,11 @@ export function pilot(g: any, quick = 1): void {
     if (near.seg && r.total > 16) {
       const q = c.pose(near.seg, near.s, { x: 0, z: 0, tx: 0, tz: 0 });
       const dir = q.tx * p.tx + q.tz * p.tz >= 0 ? 1 : -1;
-      const off = c.laneOffset(near.seg, dir, Math.max(0, c.lanes(near.seg, dir) - 1));
+      // out of a stand-off he goes by the next lane, like anybody would
+      const off = c.laneOffset(near.seg, dir, Math.max(0, c.lanes(near.seg, dir) - (pass > 0 ? 2 : 1)));
       p.x = q.x - q.tz * off; p.z = q.z + q.tx * off;
     }
+    pass -= 1 / 30;
     let dh = Math.atan2(p.x - car.x, p.z - car.z) - car.heading;
     while (dh > Math.PI) dh -= Math.PI * 2;
     while (dh < -Math.PI) dh += Math.PI * 2;
@@ -42,7 +44,7 @@ export function pilot(g: any, quick = 1): void {
     }
     for (const o of g.traffic.cars) {
       const rx = o.x - car.x, rz = o.z - car.z, al = rx * car.fx + rz * car.fz;
-      if (al > 0 && al < 26 && Math.abs(-rx * car.fz + rz * car.fx) < 2.2) want = Math.min(want, Math.max(0, al - 7) * 0.8);
+      if (al > (pass > 0 ? 3 : 0) && al < 26 && Math.abs(-rx * car.fz + rz * car.fx) < (pass > 0 ? 1.7 : 2.2)) want = Math.min(want, Math.max(0, al - 7) * 0.8);
     }
     // cars that wait to turn into a filling station, and whatever else stands about; the first in the list is the player
     for (const o of g.obstacles.slice(1)) {
@@ -57,7 +59,7 @@ export function pilot(g: any, quick = 1): void {
     }
     // after a stand-off, creep on, then back away
     wait = Math.abs(car.v) < 0.3 ? wait + 1 / 30 : Math.max(0, wait - 1 / 60);
-    if (wait > 6 && !red) want = Math.max(want, 2.5);
+    if (wait > 6 && !red) { want = Math.max(want, 2.5); if (pass <= 0) pass = 9; }
     if (wait > 11) back = 1.6;
     if (back > 0) { back -= 1 / 30; wait = 0; inp.brake = 0.7; inp.steer = -inp.steer; return; }
     if (car.v > want + 0.4) inp.brake = Math.min(1, (car.v - want) * 0.5); else inp.throttle = want > 0.2 ? 0.8 : 0;
