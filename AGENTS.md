@@ -19,10 +19,13 @@ Read `README.md` first for what it is and how it runs.
   `src/shared/i18n.ts`.
 - **Phone first.** Design for 375 × 812 in portrait, respect the safe-area insets
   (`--safe-t` and friends), keep tap targets at 44 px or more. Then check a wide screen and the
-  keyboard.
+  keyboard. On a phone the screen stays empty: `src/shared/tidy.ts` puts `tidy` on `<html>`, the rules are
+  in "in the hand" of `courier.css`. One message at a time, and what is recorded is heard, not written
+  (`heardOnly()`; the button "Matni bilan" brings the words). A wide screen shows everything.
 - **One game, one folder, one stylesheet.** A game touches only its own folder and stylesheet,
   plus an additive section in `store.ts`. Shared code changes need a reason that holds for
-  every game. The story loads the courier's and the shop's stylesheets together: class names must
+  every game. Nobody real is in the games unless they agreed: no names, faces or voices of well-known
+  people. The story loads the courier's and the shop's stylesheets together: class names must
   not mean two things.
 - **Games load lazily** from `src/main.ts`. Keep the start page free of Three.js.
 - **Only our own art in this repository.** Draw in code (Three.js shapes, canvas, inline SVG).
@@ -46,6 +49,18 @@ Read `README.md` first for what it is and how it runs.
 - In the dev server, `window.__sim` helps testing: `run(sec)`, `poi(type)`, `toTarget()`,
   `set({ fuel, damage, energy, clock, health })`, and `g` for the game itself.
 
+### On foot and in trouble
+
+- `onfoot.ts` walks, runs, jumps and holds the camera; `brawl.ts` hits, grabs and throws (`things.ts`: what lies
+  about); `temper.ts` decides when he tells somebody off and `mouth.ts` says it. Children are never touched.
+- `chase.ts` is the police: one star at first, then more cars, blocks and nails; `station.ts` what follows an
+  arrest, `wreck.ts` going on without a car, `repair.ts` getting it back. Nothing ends the game: there is always
+  a way to go on, down to `DEBT` in the red and a neighbour with sticky tape.
+- `wedding.ts` is the morning plov, `src/life/plates.ts` the number plates, `src/shared/donate.ts` the donation card.
+- Dents (`dentBody` in `src/engine/packcar.ts`) follow the damage: depth and scratches have a limit.
+- **Never switch `castShadow` or change the number of lights while somebody plays**: Three.js then builds every
+  shader again and the picture stands still for seconds. `dropShadows` in `src/engine/pace.ts` is the way.
+
 ## The map of Tashkent
 
 `src/courier/data/tashkent.json` is made from OpenStreetMap (streets, junctions, lights, buildings,
@@ -59,7 +74,9 @@ after any change to the map, traffic or navigation, from the console of the cour
 `lab-people.html` show the car and people models, `lab-rooms.html` the homes and offices, `lab-ads.html`
 all posters, `lab-cutouts.html` makes the people on them; none of these are in the production build.
 `src/lab/streetbot.ts` plays the scenes in the street (police, passenger, toilet, car wash, lunch) and
-`src/lab/storybot.ts` the story.
+`src/lab/storybot.ts` the story. `quick.ts` starts a shift and steps it by hand (`go`, `run`, `press`, `see`);
+on top of it `door.ts` (a delivery at the door), `ride.ts` (passengers), `toy.ts` (the wedding), `chasebot.ts`,
+`arrest.ts`, `crashbot.ts`, `dents.ts` and `filmtest.ts` (the film) each play one thing.
 
 - `scenes('police'|'ambulance'|'queue'|'charge'|'petrol', n, seed)` in the same file plays those scenes at many places and lists what goes wrong where. Run it after changing the map or `services.ts`.
 
@@ -71,8 +88,9 @@ all posters, `lab-cutouts.html` makes the people on them; none of these are in t
 - Uzbek speech is everyday Tashkent speech with humour, never rude about a group of people.
 - `src/life/` holds the money ladder: homes, rent, cars, the month report. One played day stands for a
   month of work. Prices are real ones of Tashkent; change them in `data.ts` only.
-- `src/story/director.ts` runs the story step by step (`StorySave.step`) and lends the courier's and the
-  shop's games. A step must be able to start again after the page was closed.
+- `src/story/director.ts` runs the story step by step and lends the courier's and the
+  shop's games. A step (`StorySave.at`) must be able to start again after the page was closed.
+- The film before the story is `film.ts` with its own music in `score.ts`; it can be skipped and seen again.
 
 ## Voices
 
@@ -81,7 +99,7 @@ files in `src/courier/voice/` with Azure Speech (key and region in `~/.azure-spe
 repository). The same Uzbek words are in `strings.ts` as `c.vo.*` and `c.vp.*`: change both together.
 The scenes and calls have their own recorder: `python3 -I tools/voice/talk.py` reads `src/talk/lines.ts`
 (no words: the missing lines, a key: that line, `--all`, `--hear`: writes down what a listener would
-hear and lists the unclear ones).
+hear and lists the unclear ones). `[beep]` in the spoken text is the tone over a word nobody should hear.
 
 The recordings are not in this repository. A line without a file is shown as text.
 
