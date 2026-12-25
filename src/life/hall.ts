@@ -31,17 +31,40 @@ function garlands(k: Kit, lines: { pts: [number, number, number][]; r: number; p
 }
 const bow = (r: number, y: number, from = 0, to = PI, n = 14): [number, number, number][] => Array.from({ length: n + 1 }, (_, i) => { const a = from + ((to - from) * i) / n; return [Math.cos(a) * r, y + Math.sin(a) * r, 0]; });
 
+/** A look through the open door: long white tables down the hall, everybody in a doppi. Few pixels on purpose: it is
+ *  out of focus from the street. */
+function glimpse(g: CanvasRenderingContext2D, w: number, h: number): void {
+  const f = w * 0.86, X = (x: number, z: number): number => w / 2 + (x / z) * f, Y = (y: number, z: number): number => h * 0.44 - ((y - 1.6) / z) * f;
+  const poly = (c: string, ...q: [number, number, number][]): void => { g.fillStyle = c; g.beginPath(); for (const [x, y, z] of q) g.lineTo(X(x, z), Y(y, z)); g.fill(); };
+  const near = 1.6, far = 17, W = 5.2, H = 4.2;
+  poly('#e9d6b4', [-W, H, near], [W, H, near], [W, H, far], [-W, H, far]);
+  for (const s of [-1, 1]) poly('#cfae7c', [s * W, H, near], [s * W, 0, near], [s * W, 0, far], [s * W, H, far]);
+  poly('#a87c4c', [-W, 0, near], [W, 0, near], [W, 0, far], [-W, 0, far]);
+  poly('#f0cdcf', [-W, 0, far], [W, 0, far], [W, H, far], [-W, H, far]);
+  poly('#fff4e4', [-1.6, 0, far], [1.6, 0, far], [1.6, 2.6, far], [-1.6, 2.6, far]);
+  const wear = ['#3b4660', '#f1ece0', '#7a3b35', '#2f5a72', '#d9d2bf', '#4b4a45'], skin = ['#c58f69', '#b57e58', '#d3a07a'];
+  const sit = (x: number, z: number, i: number): void => {
+    const r = (0.135 / z) * f;
+    g.fillStyle = wear[i % 6]; g.beginPath(); g.ellipse(X(x, z), Y(0.9, z), r * 1.9, r * 2.6, 0, 0, 7); g.fill();
+    g.fillStyle = skin[i % 3]; g.beginPath(); g.arc(X(x, z), Y(1.36, z), r, 0, 7); g.fill();
+    g.fillStyle = '#17181c'; g.fillRect(X(x, z) - r * 0.95, Y(1.36, z) - r * 1.25, r * 1.9, r * 0.8);
+  };
+  for (const s of [-1, 1]) {
+    for (let i = 13; i >= 0; i--) sit(s * 2.95, 3 + i, i * 5 + (s > 0 ? 2 : 0));
+    poly('#d8ccb6', [s * 1.45, 0.76, 2.4], [s * 1.45, 0, 2.4], [s * 1.45, 0, 16], [s * 1.45, 0.76, 16]);
+    poly('#fffaf0', [s * 1.45, 0.76, 2.4], [s * 2.5, 0.76, 2.4], [s * 2.5, 0.76, 16], [s * 1.45, 0.76, 16]);
+    for (let z = 15; z > 2.6; z -= 0.8) { const r = (0.17 / z) * f; g.fillStyle = z % 1.6 < 0.8 ? '#2c62b8' : '#d9a441'; g.beginPath(); g.ellipse(X(s * 1.95, z), Y(0.8, z), r, r * 0.42, 0, 0, 7); g.fill(); }
+  }
+  for (const z of [14, 9.5, 6]) { const x = X(0, z), y = Y(3.7, z), r = (1.7 / z) * f, q = g.createRadialGradient(x, y, 1, x, y, r); q.addColorStop(0, 'rgba(255,250,228,1)'); q.addColorStop(0.35, 'rgba(255,226,160,0.6)'); q.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+}
+
 /** The way in, by the pavement: the front looks along +z, and the carpet runs `deep` metres to the kerb. */
 export function weddingGate(k: Kit, deep: number): void {
   const W = 3.1, H = 3.28;
   k.stuff('drape', new THREE.MeshStandardMaterial({ map: k.paint(256, 64, (g, w, h) => { for (let x = 0; x < w; x++) { const v = 214 + Math.round(38 * Math.abs(Math.sin((x / w) * PI * 8))); g.fillStyle = `rgb(${v},${v - 3},${v - 9})`; g.fillRect(x, 0, 1, h); } }), roughness: 0.9, vertexColors: true }), 1.6);
   k.box('drape', -W, 0, -0.32, W, H, -0.06, 0xffffff);
   // inside it is warm and everybody is already eating
-  k.pic(k.paint(384, 512, (g, w, h) => {
-    const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#6a3f1f'); s.addColorStop(0.42, '#d9a25a'); s.addColorStop(0.62, '#8a5a30'); s.addColorStop(1, '#4a2c1a'); g.fillStyle = s; g.fillRect(0, 0, w, h);
-    for (const [x, y, r] of [[0.5, 0.17, 70], [0.24, 0.27, 38], [0.76, 0.27, 38]]) { const q = g.createRadialGradient(w * x, h * y, 2, w * x, h * y, r); q.addColorStop(0, 'rgba(255,246,214,1)'); q.addColorStop(0.3, 'rgba(255,220,150,0.75)'); q.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); }
-    for (let row = 0; row < 4; row++) { const y = h * (0.5 + row * row * 0.035 + row * 0.03), z = 1 + row * 0.8; for (const side of [-1, 1]) { const x = w / 2 + side * (34 + row * 34); g.fillStyle = '#fdf6e8'; g.fillRect(x - 26 * z, y, 52 * z, 7 * z); for (let i = 0; i < 4; i++) { const px = x - 20 * z + i * 13 * z; g.fillStyle = ['#2b2f3a', '#e9e6dc', '#5a2f2a', '#2f4a63'][(i + row) % 4]; g.fillRect(px - 4 * z, y - 9 * z, 8 * z, 10 * z); g.fillStyle = '#c98f66'; g.beginPath(); g.arc(px, y - 12 * z, 3.6 * z, 0, 7); g.fill(); g.fillStyle = '#15161a'; g.fillRect(px - 3.4 * z, y - 16.4 * z, 6.8 * z, 3.6 * z); } } }
-  }, false), 0, 1.24, -0.05, 2.1, 2.48, { glow: true, dim: 0.72 });
+  k.pic(k.paint(150, 177, glimpse, false), 0, 1.24, -0.05, 2.1, 2.48, { glow: true, dim: 0.72 });
   for (const s of [-1, 1]) {
     k.rod('satin', s * 1.16, 0, 0.04, s * 1.16, 2.5, 0.04, 0.055, WHITE); k.rod('satin', s * W, 0, 0, s * W, H + 0.7, 0, 0.07, WHITE);
     for (const y of [0.05, 2.5]) k.turned('satin', s * 1.16, y, 0.04, [[0.1, 0], [0.1, 0.05], [0.07, 0.09]], GOLD, 16);
