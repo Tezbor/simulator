@@ -206,7 +206,7 @@ export class Jobs {
     this.barEl = h('i');
     const accept = btn(t('c.offer.accept'), () => this.accept(o), 'btn btn-go btn-lg grow');
     if (o.locked) accept.disabled = true;
-    this.card = h('div', { class: 'offer-card' + (o.type === 'route' ? ' route' : '') },
+    this.card = h('div', { class: 'offer-card' + (o.type === 'route' ? ' by-round' : '') },
       h('div', { class: 'offer-bar' }, this.barEl),
       h('div', { class: 'offer-head' },
         h('span', { class: 'chip ' + (o.type === 'route' ? 'chip-blue' : 'chip-go') }, t(o.type === 'route' ? 'c.offer.route' : 'c.offer.express')),
@@ -337,8 +337,10 @@ export class Jobs {
     customer(line, this.npcFemale, this.npcPitch, behindDoor);
   }
 
-  private me(text: string): void {
-    this.g.hud.bubble(this.g.foot.x, 2.25, this.g.foot.z, text, 2600, 'b-me');
+  /** What the courier says: one of a few lines, in his own voice. */
+  private me(...ids: string[]): void {
+    const m = this.g.mouth;
+    m.say(m.next(...ids), this.g.foot.at, 'b-me', true);
   }
 
   // ---- at the kerb and at the door ---------------------------------------------------------------
@@ -519,14 +521,14 @@ export class Jobs {
         { label: t('c.say.hit'), cls: 'btn btn-danger' },
       ]);
       if (r === 0) {
-        this.me(t('c.say.sorryLine'));
+        this.me('dl.l1', 'dl.l2');
         await g.wait(0.9);
         this.aloud('ok');
         if (npc) npc.pose = 'idle';
         g.kind();
         greeted = true;
       } else if (r === 1) {
-        this.me(t('c.say.argueLine'));
+        this.me('dl.a1', 'dl.a2');
         await g.wait(0.9);
         this.aloud('complain', 'b-angry');
         g.reliability(RELIABILITY.rude);
@@ -557,7 +559,7 @@ export class Jobs {
       if (npc) npc.pose = 'idle';
       if (r === 0) {
         greeted = true;
-        this.me(t('c.say.salomLine'));
+        this.me('dl.s1', 'dl.s2', 'dl.s3');
         g.kind();
         if (!p.female) {
           const r2 = await g.choose(p.name, t('c.shake.text'), [
@@ -596,11 +598,12 @@ export class Jobs {
       if (!clean) toast(t('c.code.wrong'), 'info', 2600);
     }
     g.foot.pose('give');
-    if (npc) npc.pose = 'give';
+    if (npc) { npc.empty = true; npc.pose = 'give'; }
     await g.wait(0.8);
     g.foot.carry(false);
     g.foot.pose('idle');
     if (npc) npc.pose = 'carry';
+    await g.wait(0.5);
 
     const q = await timing(g, t('c.photo.title'), t('c.photo.hint'), t('c.photo.btn'), 'photo');
     if (q < 0.3) toast(t('c.photo.blur'), 'info', 2600);
@@ -637,6 +640,15 @@ export class Jobs {
     j.greeted = j.greeted || greeted;
     this.afterStop(j, true);
   }
+
+  /** The one he is talking to at a door, or who is about to open it, and which way that one looks. */
+  get guest(): { x: number; z: number; h: number } | null {
+    const p = this.npc;
+    if (!this.flow || !p || this.g.mode !== 'foot') return null;
+    this.host.x = this.npcPos.x; this.host.z = this.npcPos.z; this.host.h = p.group.rotation.y;
+    return this.host;
+  }
+  private host = { x: 0, z: 0, h: 0 };
 
   /** Whoever waits for the parcel, for a courier who does not care for the last few metres. */
   catcher(): { x: number; z: number } | null {
@@ -742,6 +754,8 @@ export class Jobs {
     const g = this.g;
     if (this.npc) animatePerson(this.npc, dt, 0);
     if (g.mode !== 'drive' && g.mode !== 'foot') return;
+    // the green light shows the way to the door, not two people talking
+    if (this.door) this.doorRing.visible = this.doorBeam.visible = !this.guest;
     if (this.doorRing.visible) { const k = 0.9 + Math.sin(g.time * 5) * 0.1; this.doorRing.scale.set(k, 1, k); }
 
     // a detour is over once the car stands there

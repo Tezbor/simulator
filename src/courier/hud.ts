@@ -44,6 +44,8 @@ interface Bubble {
   /** whoever says it: the words go where he goes */
   on: { x: number; z: number; y?: number } | null;
   h: number;
+  /** half its width in pixels, measured once */
+  half?: number;
 }
 
 export class Hud {
@@ -445,6 +447,7 @@ export class Hud {
     // he takes back what he said last
     if (on) for (const b of this.bubbles) if (b.on === on) b.until = 0;
     const el = h('div', { class: 'bubble ' + cls }, text);
+    el.style.display = 'none';
     this.bubbleHost.appendChild(el);
     this.bubbles.push({ el, pos: new THREE.Vector3(x, y, z), until: performance.now() + ms, on, h: y });
     if (this.bubbles.length > 5) this.bubbles.shift()!.el.remove();
@@ -462,7 +465,10 @@ export class Hud {
       this.v.copy(b.pos).project(cam);
       const vis = this.v.z < 1 && Math.abs(this.v.x) < 1.1 && Math.abs(this.v.y) < 1.1;
       b.el.style.display = vis ? '' : 'none';
-      if (vis) b.el.style.transform = `translate(-50%, -100%) translate(${((this.v.x + 1) / 2) * w}px, ${((1 - this.v.y) / 2) * hgt}px)`;
+      if (!vis) continue;
+      const half = (b.half ??= b.el.offsetWidth / 2) + 8;
+      const x = Math.max(half, Math.min(w - half, ((this.v.x + 1) / 2) * w));
+      b.el.style.transform = `translate(-50%, -100%) translate(${x}px, ${((1 - this.v.y) / 2) * hgt}px)`;
     }
     this.miniT -= dt;
     if (this.miniT <= 0) { this.miniT = 0.1; return true; }

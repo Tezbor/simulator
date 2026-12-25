@@ -144,7 +144,7 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
 @keyframes offer-in { from { transform: translateY(-30px) scale(0.94); opacity: 0; } }
 .offer-bar { position: absolute; left: 0; top: 0; right: 0; height: 5px; background: #e2f6e8; }
 .offer-bar i { display: block; height: 100%; background: var(--go); transition: width 0.2s linear; }
-.offer-card.route .offer-bar i { background: var(--blue); }
+.offer-card.by-round .offer-bar i { background: var(--blue); }
 .offer-head { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .chip { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 12px; background: #eef1ef; color: #2a352f; font-size: 12px; font-weight: 750; white-space: nowrap; }
 .chip-go { background: var(--go); color: #fff; }

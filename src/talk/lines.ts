@@ -451,6 +451,15 @@ export const LINES: Record<string, Line> = {
   'i.31': ['me', 'O‘zimning kalitim. O‘zimning uyim.', 'Свой ключ. Свой дом.', 'A key of my own. A home of my own.'],
   'i.32': ['me', 'Hayotni bitta posilka ham o‘zgartirar ekan.', 'Оказывается, жизнь может изменить и одна посылка.', 'It turns out a single parcel can change a life.'],
 
+  // ---- the courier at the door ----
+  'dl.s1': ['me', 'Assalomu alaykum! Fargo’dan posilkangiz keldi.', 'Здравствуйте! Вам посылка от Fargo.', 'Hello! Your parcel from Fargo.', 'Assalomu alaykum! Fargodan posilkangiz keldi.'],
+  'dl.s2': ['me', 'Assalomu alaykum, yaxshimisiz! Fargo, posilka keldi.', 'Здравствуйте, как вы? Fargo, посылка приехала.', 'Hello, how are you? Fargo, your parcel is here.'],
+  'dl.s3': ['me', 'Assalomu alaykum! Marhamat, posilkangiz. Probkani yorib o‘tib olib keldim!', 'Здравствуйте! Прошу, ваша посылка. Сквозь все пробки пробился!', 'Hello! Your parcel, please. I fought my way through every traffic jam!'],
+  'dl.l1': ['me', 'Uzr, okam, yo‘lda probka ekan.', 'Простите, там пробка была.', 'Sorry, there was a traffic jam.'],
+  'dl.l2': ['me', 'Kechirasiz endi, to‘y mashinalari ko‘chani to‘sib qo‘yibdi.', 'Вы уж простите, свадебный кортеж улицу перекрыл.', 'Do forgive me, a wedding motorcade blocked the street.'],
+  'dl.a1': ['me', 'Men vaqtida keldim-ku! Soatingiz oldinda ketvotgandir!', 'Я-то вовремя! Это ваши часы спешат!', 'I am on time! It is your clock that runs ahead!'],
+  'dl.a2': ['me', 'Nima, vertolyotda kelaymi endi?', 'Мне что, на вертолёте прилетать?', 'What, should I come by helicopter?'],
+
   // ---- what one says behind the wheel when the others drive ----
   'x.d1': ['me', 'Ko‘zingni och, galvars!', 'Глаза разуй, балбес!', 'Open your eyes, you dolt!'],
   'x.d2': ['me', 'Pravani bozordan oganmisan?', 'Права на базаре купил?', 'Did you buy your licence at the bazaar?'],

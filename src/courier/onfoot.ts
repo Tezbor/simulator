@@ -19,6 +19,8 @@ import type { Ped } from './peds';
 
 function angle(a: number): number { return Math.atan2(Math.sin(a), Math.cos(a)); }
 
+const _eye = new THREE.Vector3(), _look = new THREE.Vector3();
+
 export class Foot {
   active = false;
   x = 0;
@@ -224,7 +226,10 @@ export class Foot {
     this.sore -= dt;
     this.wantJump -= dt;
     this.down -= dt;
-    const free = !this.talking && this.down <= 0;
+    const host = g.jobs.guest, free = !this.talking && this.down <= 0 && !host;
+    if (host) this.heading += angle(Math.atan2(host.x - this.x, host.z - this.z) - this.heading) * Math.min(1, dt * 9);
+    // two people talk at a door: the thumbs have nothing to do
+    if (g.mode === 'foot' && g.blocking === 0 && (g.input.mode === 'none') !== !!host) g.input.setMode(host ? 'none' : 'foot');
 
     // a car that drives on with him on its roof takes him along
     const on = this.on;
@@ -335,8 +340,32 @@ export class Foot {
     this.camSide += (side - this.camSide) * Math.min(1, dt * (side ? 9 : 1.6));
     const q = g.jolt(dt), sx = -fz * this.camSide, sz = fx * this.camSide;
     g.world.camera.position.set(this.x - fx * back + sx + q.x, this.camY + 3.5 + 2.6 * k + q.y, this.z - fz * back + sz);
-    g.world.camera.lookAt(this.x + fx * 1.5, this.camY + 1.25 - 0.4 * k, this.z + fz * 1.5);
+    _look.set(this.x + fx * 1.5, this.camY + 1.25 - 0.4 * k, this.z + fz * 1.5);
+    this.atDoor(dt);
+    g.world.camera.lookAt(_look);
   }
+
+  /** He knocks: the eye comes closer and looks over his shoulder at the door and at whoever opens it. */
+  private atDoor(dt: number): void {
+    const g = this.g, who = g.jobs.guest, d = this.hostAt;
+    if (who) { d.x = who.x; d.z = who.z; d.h = who.h; }
+    this.hostK += ((who ? 1 : 0) - this.hostK) * Math.min(1, dt * 3.2);
+    if (this.hostK < 0.01) return;
+    let fx = d.x - this.x, fz = d.z - this.z;
+    const l = Math.hypot(fx, fz);
+    if (l < 0.9) { fx = -Math.sin(d.h); fz = -Math.cos(d.h); } else { fx /= l; fz /= l; }
+    let back = 1.75;
+    for (let i = 0; i < 3; i++) {
+      const cx = this.x - fx * back, cz = this.z - fz * back;
+      if (!g.city.collidersNear(cx, cz, this.camBoxes).some((b) => insideSolid(b, cx, cz, 0.3))) break;
+      back *= 0.7;
+    }
+    const k = this.hostK * this.hostK * (3 - 2 * this.hostK);
+    g.world.camera.position.lerp(_eye.set(this.x - fx * back - fz * 0.82, this.camY + 1.92, this.z - fz * back + fx * 0.82), k);
+    _look.lerp(_eye.set(d.x + fz * 0.12, this.camY + 1.34, d.z - fx * 0.12), k);
+  }
+  private hostK = 0;
+  private hostAt = { x: 0, z: 0, h: 0 };
 
   // ---- buttons -----------------------------------------------------------------------------------
 

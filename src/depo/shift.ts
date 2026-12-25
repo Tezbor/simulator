@@ -229,7 +229,7 @@ export function playShift(
     { class: 'shop-hud' },
     tap(h('button', { type: 'button', class: 'dp-round', 'aria-label': t('dp.pause'), html: I.pause }), () => pause()),
     h('div', { class: 'desk-clock' }, elClock, elPoint),
-    h('div', { class: 'hud-stars' }, h('span', { class: 'ico', html: I.star }), elStars),
+    h('div', { class: 'desk-stars' }, h('span', { class: 'ico', html: I.star }), elStars),
     h('div', { class: 'desk-money' }, elMoney),
   );
   const root = h(
@@ -1389,7 +1389,7 @@ export function playShift(
         { class: 'book-info' },
         h('div', null, h('span', null, t('dp.b.booked')), h('b', null, t('dp.b.upTo', kg(v.bookedKg)))),
         h('div', null, h('span', null, t('dp.b.dest')), h('b', null, v.opts[0].id)),
-        h('div', { class: v.weighed ? 'hot' : '' }, h('span', null, t('dp.scale')), h('b', null, v.weighed ? kg(v.weight) : '—')),
+        h('div', { class: v.weighed ? 'scaled' : '' }, h('span', null, t('dp.scale')), h('b', null, v.weighed ? kg(v.weight) : '—')),
       );
       if (v.step === 'weigh') {
         panel.appendChild(taskOf(t('dp.s.weigh')));

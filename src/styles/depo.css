@@ -786,7 +786,7 @@ body[data-route='depo'] {
   letter-spacing: 0.05em;
 }
 
-.hud-stars {
+.desk-stars {
   margin-left: auto;
   display: flex;
   align-items: center;
@@ -800,7 +800,7 @@ body[data-route='depo'] {
   font-variant-numeric: tabular-nums;
 }
 
-.hud-stars .ico {
+.desk-stars .ico {
   color: var(--o);
   width: 16px;
   height: 16px;
@@ -2153,7 +2153,7 @@ body[data-route='depo'] {
   white-space: nowrap;
 }
 
-.book-info .hot {
+.book-info .scaled {
   background: var(--tint);
 }
 

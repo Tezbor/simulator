@@ -2,7 +2,7 @@
 // Development only: many short trips with the robot at the wheel, and a note of every hard contact with
 // another car: how fast both were, how they stood to each other, and on which street or crossing.
 //   const c = await import('/src/lab/crashbot.ts'); await c.crashes(30)
-import { pilot } from './bot';
+import { pilot, tame } from './bot';
 import { ready } from './streetbot';
 
 /** Plays for `sec` seconds of real time. `from` picks other destinations. */
@@ -11,7 +11,7 @@ export async function crashes(sec = 30, from = 0): Promise<unknown> {
   const g = (window as any).__sim.g, city = g.city, hits: any[] = [], before: [number, number][] = [];
   g.frame = () => {};
   g.services.pullOver = () => {};
-  g.gameOver = () => {};
+  tame(g);
   const where = (x: number, z: number, h: number): string => {
     const l = city.locate(x, z);
     if (l.node) return 'crossing ' + l.node.id + (l.node.signal ? ' with lights' : '');

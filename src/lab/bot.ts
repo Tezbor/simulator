@@ -68,6 +68,11 @@ export function pilot(g: any, quick = 1): void {
 // blocked doors and places where the car gets stuck. From the console on a dev server:
 //   (await import('/src/lab/bot.ts')).drive(10)
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/** For robots that only drive: whatever would end or interrupt the ride is noted and does not happen. */
+export function tame(g: any, note: (s: string) => void = () => {}): void {
+  for (const k of ['die', 'hospital', 'asleep', 'knocked']) g.wreck[k] = () => note(k);
+  g.station.take = async () => note('station');
+}
 export function drive(trips: number, maxSec = 700, seed = 1, to: any[] = []): unknown {
   const g = (window as any).__sim.g;
   const c = g.city;
@@ -87,7 +92,7 @@ export function drive(trips: number, maxSec = 700, seed = 1, to: any[] = []): un
   g.hitPed = () => { note('ped' + where()); };
   g.turned = () => {};
   g.places.update = () => {};
-  g.gameOver = (w: string) => note('gameover ' + w);
+  tame(g, note);
   const inp = g.input.drive;
   pilot(g);
   const all = c.addressable();
@@ -133,7 +138,7 @@ export async function scenes(kind: 'police' | 'ambulance' | 'queue' | 'charge' |
   g.jobs.update = () => {};
   g.jobs.closeCard();
   g.input.update = () => {};
-  g.gameOver = () => {};
+  tame(g);
   g.traffic.collide = () => null;
   g.peds.hitBy = () => null;
   let rs = seed;
@@ -290,7 +295,7 @@ export async function shift(options: { street?: boolean; car?: string; until?: n
   const go = g.input.update, end = options.until ?? 21 * 60 - 2, log: string[] = [], jobs: any[] = [];
   let t = 0, at = 0, had: any = null, idle = 0, fuel = 0, stuck = 0, last = { x: 0, z: 0 }, was = '';
   (window as any).__log = log;
-  while (g.clock < end && t < 1500 && g.mode !== 'over' && g.mode !== 'menu') {
+  while (g.clock < end && t < 1500 && g.mode !== 'menu') {
     for (let i = 0; i < 6; i++) g.step(1 / 30);
     t += 0.2;
     if (Math.round(t * 5) % 3 === 0) await nap();

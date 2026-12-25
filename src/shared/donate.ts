@@ -25,8 +25,8 @@ export function openDonate(): void {
   const text = CARD.replace(/(\d{4})(?=\d)/g, '$1 '), number = h('b', null, text);
   const copy = (): void => {
     const done = (): void => { sfx.ok(); toast(t('don.copied'), 'good', 3200); };
-    // without the right to the clipboard the number is at least marked, ready to be copied by hand
-    const mark = (): void => { getSelection()?.selectAllChildren(number); };
+    // without the right to the clipboard (the browser inside some chat apps) the old way, and at least the number is marked
+    const mark = (): void => { getSelection()?.selectAllChildren(number); try { if (document.execCommand('copy')) done(); } catch { /* it stays marked, to be copied by hand */ } };
     if (navigator.clipboard) navigator.clipboard.writeText(CARD).then(done, mark); else mark();
   };
   sheet([

@@ -89,6 +89,8 @@ export interface Person {
   folk: Folk | null;
   /** something in the hand: then that is what is handed over, and not a parcel */
   full?: boolean;
+  /** reaches out for a parcel that is still in somebody else's hands */
+  empty?: boolean;
   /** 0–1: off the ground, in the middle of a jump */
   air?: number;
 }
@@ -613,7 +615,7 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
   p.body.rotation.x = cur[BRX];
   p.body.position.y = cur[BY];
   p.parcel.position.set(0, cur[PY], cur[PZ]);
-  p.parcel.visible = pose === 'carry' || (pose === 'kick' && p.parcel.visible) || (pose === 'give' && !p.full);
+  p.parcel.visible = pose === 'carry' || (pose === 'kick' && p.parcel.visible) || (pose === 'give' && !p.full && !p.empty);
   if (p.folk) {
     const f = FIST[pose] ?? [0.24, 0.24], k = 1 - Math.exp(-dt * 10);
     p.folk.fist[0] += (f[0] - p.folk.fist[0]) * k; p.folk.fist[1] += (f[1] - p.folk.fist[1]) * k;

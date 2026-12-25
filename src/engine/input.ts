@@ -242,7 +242,7 @@ export class Input {
     this.grabNow = what;
     b.dataset.ready = '1';
     b.classList.toggle('off', !what);
-    b.classList.toggle('hot', what === 'throw');
+    b.classList.toggle('armed', what === 'throw');
     const k = what || 'grab', name = this.opts.taps![k];
     b.setAttribute('aria-label', name);
     b.firstElementChild!.innerHTML = ICONS[k];
