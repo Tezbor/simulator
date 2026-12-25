@@ -49,6 +49,7 @@ export function depoLogo(onDark = false, cls = ''): HTMLImageElement {
 // ---- Toasts ------------------------------------------------------------------------------------
 
 let toastHost: HTMLElement | null = null;
+const lasts = new WeakMap<HTMLElement, number>();
 
 export function toast(text: string, kind: 'info' | 'good' | 'bad' | 'money' = 'info', ms = 2600): void {
   if (!toastHost || !toastHost.isConnected) {
@@ -56,13 +57,19 @@ export function toast(text: string, kind: 'info' | 'good' | 'bad' | 'money' = 'i
     document.body.appendChild(toastHost);
   }
   if (tidy() && document.querySelector('.hud-alert:not(.hidden)')?.textContent === text) return;
-  const el = h('div', { class: 'toast toast-' + kind }, text);
-  toastHost.appendChild(el);
-  while (toastHost.children.length > 3) toastHost.removeChild(toastHost.firstChild!);
-  setTimeout(() => {
-    el.classList.add('out');
-    setTimeout(() => el.remove(), 300);
-  }, ms);
+  // what is still being read is not said twice, it only stays a little longer
+  let el = ([...toastHost.children] as HTMLElement[]).find((e) => e.textContent === text && !e.classList.contains('out'));
+  if (el) clearTimeout(lasts.get(el));
+  else {
+    el = h('div', { class: 'toast toast-' + kind }, text);
+    toastHost.appendChild(el);
+    while (toastHost.children.length > (tidy() ? 2 : 3)) toastHost.removeChild(toastHost.firstChild!);
+  }
+  const it = el;
+  lasts.set(it, window.setTimeout(() => {
+    it.classList.add('out');
+    setTimeout(() => it.remove(), 300);
+  }, ms));
 }
 
 // ---- Modal sheets ------------------------------------------------------------------------------

@@ -127,6 +127,8 @@ export class Jobs {
     return a.slice(0, n);
   }
 
+  private fits = false;
+
   private relK(): number {
     return save().courier.reliability < RELIABILITY.threshold ? 0.7 : 1;
   }
@@ -148,7 +150,10 @@ export class Jobs {
     const end = depo ? { x: depo.x, z: depo.z, front: depo.front } : { x: to.front.cx, z: to.front.cz, front: to.front };
     const metres = driveDistance(g.city, from.x, from.z, end);
     const r = Math.random();
-    const size: SizeClass = r < 0.7 ? 'S' : r < 0.92 ? 'M' : 'L';
+    let size: SizeClass = r < 0.7 ? 'S' : r < 0.92 ? 'M' : 'L';
+    // what does not fit into the car is a taste of a bigger one: seldom, never first and never twice running
+    if (SIZE_RANK[size] > SIZE_RANK[g.spec.size] && (!this.fits || Math.random() < 0.6)) size = g.spec.size;
+    this.fits = SIZE_RANK[size] <= SIZE_RANK[g.spec.size];
     const n = Math.round(randInt(...PAY.bundle[size]) * g.load), each = round500((PAY.expressBase + (PAY.expressPerKm * metres) / 1000) * this.relK());
     const toPickup = driveDistance(g.city, px, pz, { x: from.x, z: from.z, front: from.front });
     // driving at city speed plus the two stops, with some slack
