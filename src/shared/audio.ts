@@ -151,6 +151,8 @@ export const sfx = {
   land: (k = 1) => { noise(0.09, 0.12 + 0.3 * k, 420, 0.9); tone(84, 0.1, 'sine', 0.16 + 0.3 * k, 0, 46); },
   /** a shoe on a car roof */
   tin: (k = 1) => { noise(0.09, 0.5 * k, 900, 2.2, 0, 'bandpass'); tone(172, 0.16, 'triangle', 0.32 * k, 0, 118); tone(96, 0.12, 'sine', 0.3 * k, 0.01, 60); },
+  /** a tyre gives up */
+  burst: () => { noise(0.07, 0.9, 1500, 0.6); tone(150, 0.12, 'sine', 0.5, 0, 48); noise(0.5, 0.22, 3400, 0.8, 0.05, 'highpass'); },
   /** a fist that misses, and one that does not */
   swing: () => noise(0.13, 0.13, 1500, 0.9, 0, 'bandpass'),
   slap: () => { noise(0.05, 0.6, 1900, 0.9, 0, 'bandpass'); noise(0.09, 0.3, 700, 0.8, 0.01); },

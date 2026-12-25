@@ -814,13 +814,14 @@ export class Game {
     }
   }
 
-  private crash(b: Bang, other: AiCar | null): void {
+  /** `cop`: it was a patrol car. That is a matter for chase.ts, not for a protocol. */
+  private crash(b: Bang, other: AiCar | null, cop = false): void {
     const impact = b.impact;
     this.smash(b, other);
     if (this.time < this.crashMute) return;
     this.crashMute = this.time + 1.1;
     const hard = Math.min(1, impact / 13);
-    this.damage = Math.min(100, this.damage + impact * (other ? 0.72 : 0.62));
+    this.damage = Math.min(100, this.damage + impact * (cop ? 0.5 : other ? 0.72 : 0.62));
     this.flash(impact > 6 ? 'hit' : 'shake');
     if (save().settings.vibrate) vibrate(60 + hard * 160);
     if (impact > 13) this.health = Math.max(0, this.health - (impact - 13) * 5);
@@ -835,6 +836,20 @@ export class Game {
     }
     if (this.health < 50 && impact > 12) this.services.treat();
     this.refreshHud();
+  }
+
+  /** Over the nails: four soft tyres until somebody mends them. */
+  burst(): void {
+    const s = save().courier, c = this.car;
+    if (s.flat) return;
+    s.flat = true;
+    this.persistT = 2;
+    for (let i = 0; i < 4; i++) window.setTimeout(() => { if (!this.gone) sfx.burst(); }, i * 70);
+    for (let i = 0; i < 6; i++) this.fume.dust(c.x, 0.2, c.z, c.wx * 0.4, c.wz * 0.4, 0.8);
+    c.loosen();
+    this.jar(0.6);
+    if (save().settings.vibrate) vibrate([60, 40, 60, 40, 120]);
+    toast(t('c.burst'), 'bad', 4200);
   }
 
   private hitPed(ped: Ped): void {
@@ -1042,6 +1057,9 @@ export class Game {
     // a tired driver reacts late
     if (this.energy < 12) { this.tired += dt; d.steer += Math.sin(this.tired * 1.3) * 0.12; }
     c.powerK = (1 - (this.damage / 100) * 0.4) * (this.energy < 12 ? 0.8 : 1) * this.octane;
+    // on the rims: slow, loose and noisy
+    c.flat = save().courier.flat;
+    if (c.flat && c.kmh > 6) { d.steer += Math.sin(this.time * 8.3) * 0.07; if (Math.random() < dt * c.kmh * 0.4) { const k = Math.random() < 0.5 ? 1 : -1, r = Math.random() < 0.5 ? 1.2 : -1.2; this.fume.sparks(c.x + c.fx * r + c.fz * k * 0.7, 0.06, c.z + c.fz * r - c.fx * k * 0.7, 0, 0, c.wx, c.wz, 2); } }
     // a badly bent car pulls to one side
     if (this.damage > 45 && c.v > 3) d.steer += (this.damage - 45) * 0.0016;
     const x0 = c.x, z0 = c.z;
@@ -1052,7 +1070,7 @@ export class Game {
     const hb = c.hitBoxes(boxes);
     this.yards.bodies(this.yardCars);
     this.brawl.things.run(c.x, c.z, c.wx, c.wz, this.spec.wid * 0.62);
-    const hc = this.traffic.collide(c, this.yardCars);
+    const hc = this.traffic.collide(c, this.yardCars), hp = this.services.units.length ? this.services.meet(c) : null;
     const b = this.city.bounds;
     if (c.x < b.x0 || c.x > b.x1 || c.z < b.z0 || c.z > b.z1) {
       c.x = Math.max(b.x0, Math.min(b.x1, c.x));
@@ -1075,6 +1093,7 @@ export class Game {
       if (hc.hit.impact > 2.2 && v0 > 1.2) this.crash(hc.hit, hc.car);
       else if (hc.hit.impact > 0.6) this.smash(hc.hit, hc.car);
     }
+    if (hp && hp.hit.impact > 0.7) { if (hp.hit.impact > 2.2) this.crash(hp.hit, null, true); else this.smash(hp.hit, null); }
     const ped = this.peds.hitBy(c);
     if (ped) this.hitPed(ped);
     if (this.mode !== 'drive') return;
@@ -1144,7 +1163,7 @@ export class Game {
     this.scrapeT -= dt;
     this.sound?.update(this.playing ?? {
       rpm: driving ? c.rpm : c.d.idle, redline: c.d.redline, load: driving ? c.load : 0, speed: driving ? c.v : 0, gas: driving && d.throttle > 0.05, gear: c.gear, shifting: c.shiftT > 0,
-      slipF: driving ? c.slipF : 0, slipR: driving ? c.slipR : 0, hand: d.handbrake, soft: this.wasSoft && driving, scrape: this.scrapeT > 0 && c.kmh > 9 ? 0.5 : 0, inside: this.camView === 2 ? 0.6 : 0,
+      slipF: driving ? c.slipF : 0, slipR: driving ? c.slipR : 0, hand: d.handbrake, soft: this.wasSoft && driving, scrape: c.kmh > 9 && (this.scrapeT > 0 || c.flat) ? 0.5 : 0, inside: this.camView === 2 ? 0.6 : 0,
     }, dt);
     const cam = this.world.camera.position, foot = this.foot.active;
     this.traffic.heard(cam.x, cam.z, foot ? 0 : c.wx, foot ? 0 : c.wz, this.passing);

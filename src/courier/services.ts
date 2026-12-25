@@ -10,13 +10,15 @@ import { FIREMAN_LOOK, MEDIC_LOOK, POLICE_LOOK, animatePerson, buildPerson, type
 import { blobTexture } from '../engine/textures';
 import { CURB_H } from './citymesh';
 import { CHASE, PRICES, RELIABILITY } from './config';
-import { Chase } from './chase';
+import { Chase, nailStrip } from './chase';
 import { insideSolid, pushOut, type Push, type Solid } from '../engine/solid';
 import type { Cause, Game } from './game';
 import type { Action } from './hud';
 import { LANE_W, type Pose } from './city';
 import { planRoute } from './nav';
+import { freshRun, hurtCar, pursue, type Run } from './patrol';
 import type { AiCar, Obstacle } from './traffic';
+import type { Bang, Car } from '../engine/dynamics';
 
 type Kind = 'police' | 'ambulance' | 'fire';
 
@@ -65,6 +67,8 @@ export interface Unit {
   search: boolean;
   /** the same car as something to run into */
   body: AiCar;
+  /** what it is up to in a chase */
+  run: Run;
 }
 
 const LOOKS = { police: POLICE_LOOK, ambulance: MEDIC_LOOK, fire: FIREMAN_LOOK };
@@ -72,6 +76,7 @@ const LOOKS = { police: POLICE_LOOK, ambulance: MEDIC_LOOK, fire: FIREMAN_LOOK }
 export class Services {
   units: Unit[] = [];
   chase: Chase;
+  private spare: Record<Kind, CarMesh[]> = { police: [], ambulance: [], fire: [] };
   private treating = false;
   private boxes: Solid[] = [];
   private wall: Push = { nx: 0, nz: 0, pen: 0 };
@@ -99,9 +104,12 @@ export class Services {
 
   spawn(kind: Kind, x: number, z: number, heading: number, path: { x: number; z: number }[] | null, stopAt = 9): Unit {
     const s = SERVICE[kind];
-    const mesh = buildCar(s.dims, s.look);
+    // a car that has just left the stage may come back: building one takes a moment
+    const mesh = this.spare[kind].pop() ?? buildCar(s.dims, s.look);
+    mesh.mend?.();
+    mesh.chassis.rotation.z = 0;
     this.g.world.scene.add(mesh.group);
-    const u: Unit = { kind, mesh, x, z, heading, v: 0, roll: 0, path, pi: 0, stopAt, arrived: false, crew: [], leaving: 0, boarding: 0, off: false, replan: 0, bend: 0, stun: 0, search: false,
+    const u: Unit = { kind, mesh, x, z, heading, v: 0, roll: 0, path, pi: 0, stopAt, arrived: false, crew: [], leaving: 0, boarding: 0, off: false, replan: 0, bend: 0, stun: 0, search: false, run: freshRun(),
       body: { mesh, len: s.dims.len, wid: s.dims.wid, mass: 1900, x, z, heading, v: 0, vx: 0, vz: 0, w: 0, loose: false, bus: true, hold: 0 } as unknown as AiCar };
     mesh.group.position.set(x, 0, z);
     mesh.group.rotation.y = heading;
@@ -144,7 +152,7 @@ export class Services {
   }
 
   /** Moves a line along the middle of the street into the lane on the right. */
-  private keepRight(pts: Pt[]): Pt[] {
+  keepRight(pts: Pt[]): Pt[] {
     const out: Pt[] = [];
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z);
@@ -233,6 +241,7 @@ export class Services {
 
   remove(u: Unit): void {
     this.g.world.scene.remove(u.mesh.group);
+    if (this.spare[u.kind].length < 4) this.spare[u.kind].push(u.mesh);
     for (const w of u.crew) this.g.world.scene.remove(w.p.group);
     const i = this.units.indexOf(u);
     if (i >= 0) this.units.splice(i, 1);
@@ -256,8 +265,6 @@ export class Services {
     const c = this.me, hunt = u.kind === 'police' && this.chase.hunted && !u.off && !u.leaving;
     if (c.foot && !u.path) u.path = [];
     const dCar = Math.hypot(c.x - u.x, c.z - u.z);
-    // back on his trail as soon as it is near: that is closer than any road on the map
-    if (hunt && u.path && !c.foot && c.v > 4 && dCar < 45 && u.replan > 0) for (let i = g.trail.length - 1; i > Math.max(0, g.trail.length - 30); i--) if (Math.hypot(g.trail[i].x - u.x, g.trail[i].z - u.z) < 7) { u.path = null; u.pi = i + 1; break; }
     const path = u.path ?? g.trail;
     if (u.boarding > 0) {
       u.boarding -= dt;
@@ -267,6 +274,7 @@ export class Services {
         if (u.off) { for (const w of u.crew) w.p.group.visible = false; u.leaving = 11; } else { for (const w of u.crew) g.world.scene.remove(w.p.group); u.crew.length = 0; }
       }
     }
+    if (hunt || u.run.post || u.run.out) { pursue(g, this, u, dt); this.walk(u, dt); return; }
     u.stun -= dt;
     // the courier drove on: follow
     if (u.path && !u.arrived && !u.leaving && dCar > u.stopAt) {
@@ -281,9 +289,7 @@ export class Services {
     let want = 0;
     if (u.boarding > 0 || u.stun > 0 || (u.crew.length && !u.leaving)) want = 0;
     else if (u.leaving > 0) want = u.pi < path.length ? 14 : 0;
-    else if (dCar > u.stopAt + 0.5) want = Math.min(hunt ? CHASE.top[this.chase.stars] : u.kind === 'police' ? 31 : 20, u.path ? 20 : Math.max(c.v + 7, 15), Math.sqrt(2 * 6 * Math.max(0, dCar - u.stopAt)));
-    // round a corner nobody goes flat out; and whoever has lost him looks about
-    if (hunt) { want = Math.min(want, 24 - 15 * Math.min(1, Math.abs(u.bend) * 2.2)); if (u.search) want = Math.min(want, 9.5); }
+    else if (dCar > u.stopAt + 0.5) want = Math.min(u.kind === 'police' ? 31 : 20, u.path ? 20 : Math.max(c.v + 7, 15), Math.sqrt(2 * 6 * Math.max(0, dCar - u.stopAt)));
     if (!u.path && u.pi >= path.length) want = Math.min(want, c.v);
     u.v += Math.max(-12 * dt, Math.min(5 * dt, want - u.v));
     if (u.v < 0.05) { u.v = 0; if (dCar <= u.stopAt + 2) u.arrived = true; }
@@ -308,6 +314,13 @@ export class Services {
     const on = Math.floor(g.time * 5) % 2 === 0;
     if (u.mesh.barA) u.mesh.barA.visible = on;
     if (u.mesh.barB) u.mesh.barB.visible = !on;
+    u.body.vx = Math.sin(u.heading) * u.v; u.body.vz = Math.cos(u.heading) * u.v; u.body.w = 0;
+    this.walk(u, dt);
+  }
+
+  /** The people who came in it. */
+  private walk(u: Unit, dt: number): void {
+    const g = this.g, c = this.me;
     for (const w of u.crew) {
       let sp = 0;
       if (w.down > 0) {
@@ -332,22 +345,33 @@ export class Services {
 
   // ---- a patrol as something solid, and officers as people ----------------------------------------------
 
-  /** Everything with a blue light, as cars the player can run into. */
-  bodies(out: AiCar[]): void {
+  /** The player's car meets everything with a blue light: both give way as much as cars do. The hardest knock is returned. */
+  meet(c: Car): { hit: Bang; unit: Unit } | null {
+    let best: { hit: Bang; unit: Unit } | null = null;
     for (const u of this.units) {
-      if (u.leaving || u.off) continue;
-      const b = u.body;
-      b.x = u.x; b.z = u.z; b.heading = u.heading; b.v = u.v;
-      out.push(b);
+      if (u.leaving) continue;
+      const b = u.body, q = u.run;
+      if (Math.abs(u.x - c.x) + Math.abs(u.z - c.z) > 9) continue;
+      b.x = u.x; b.z = u.z; b.heading = u.heading;
+      const px = c.wx, pz = c.wz, ox = b.vx, oz = b.vz, hit = c.hitCar(b);
+      if (!hit) continue;
+      if (!this.g.city.collidersNear(b.x, b.z, this.boxes).some((k) => insideSolid(k, b.x, b.z, 0.7))) { u.x = b.x; u.z = b.z; }
+      if (u.kind !== 'police') { u.v *= 0.3; b.vx *= 0.3; b.vz *= 0.3; b.w = 0; if (hit.impact > 1.5) this.g.traffic.dent(b, hit.px, hit.pz, Math.min(1, hit.impact / 14)); }
+      else if (hit.impact > 0.8) {
+        // who ran into whom?
+        const mine = -(px * hit.nx + pz * hit.nz), his = ox * hit.nx + oz * hit.nz;
+        if (hit.impact > 1.5) this.g.traffic.dent(b, hit.px, hit.pz, Math.min(1, hit.impact / 14));
+        q.shock = Math.max(q.shock, Math.min(1.4, hit.impact * (mine > his ? 0.13 : 0.05)));
+        q.rest = Math.max(q.rest, 1.5 + Math.random());
+        // his own car is built for it, up to a point
+        if (hit.impact > 2) hurtCar(this.g, this, u, (hit.impact - 1.5) * (mine > his ? 5.5 : 2.2) * Math.min(1.7, (c.d.mass + 400) / 1900));
+        // caught at the rear wheel a car goes round: no electronics can hold it
+        if (his > mine && hit.lz < -0.25 * c.spec.len * 0.5 && Math.abs(hit.dx) > 0.6) c.loosen();
+        if (mine > 2.4 && mine > his) this.chase.rammed(u, mine);
+      }
+      if (!best || hit.impact > best.hit.impact) best = { hit: { ...hit }, unit: u };
     }
-  }
-  unitOf(c: AiCar): Unit | null { return this.units.find((u) => u.body === c) ?? null; }
-  /** The player's car ran into it: it gives way as much as a car does. */
-  shoved(u: Unit, impact: number): void {
-    const b = u.body, d = Math.hypot(b.x - u.x, b.z - u.z);
-    if (d > 0 && d < 1.2 && !this.g.city.collidersNear(b.x, b.z, this.boxes).some((q) => insideSolid(q, b.x, b.z, 0.9))) { u.x = b.x; u.z = b.z; }
-    u.v *= 0.3;
-    if (u.kind === 'police') this.chase.rammed(u, impact);
+    return best;
   }
 
   /** Officers standing about, for whoever wants to throw something. */
@@ -425,6 +449,7 @@ export class Services {
   rare(): THREE.Object3D {
     const o = new THREE.Group();
     for (const k of ['fire', 'ambulance', 'police'] as const) { const s = SERVICE[k], m = buildCar(s.dims, s.look); m.group.position.x = k === 'fire' ? 4 : k === 'police' ? -4 : 0; o.add(m.group); }
+    o.add(nailStrip(2));
     o.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: blobTexture(), color: 0x2a2a2a, transparent: true, opacity: 0.02, depthWrite: false })));
     return o;
   }
@@ -486,6 +511,7 @@ export class Services {
   }
 
   blips(out: { x: number; z: number; col: string }[]): void {
+    this.chase.marks(out);
     for (const u of this.units) out.push({ x: u.x, z: u.z, col: u.kind === 'police' ? '#3b82f6' : u.kind === 'ambulance' ? '#ffffff' : '#f97316' });
   }
 

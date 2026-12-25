@@ -673,6 +673,35 @@ export class Traffic {
     return best;
   }
 
+  /** A patrol car in a hurry pushes other cars aside, and pays for it with speed. */
+  brushed(b: AiCar): void {
+    const sf = Math.sin(b.heading), cf = Math.cos(b.heading);
+    for (const o of this.cars) {
+      const dx = o.x - b.x, dz = o.z - b.z;
+      if (Math.abs(dx) + Math.abs(dz) > 9) continue;
+      const of = Math.sin(o.heading), oc = Math.cos(o.heading), rb = b.wid / 2, ro = o.wid / 2;
+      let deep = 0, nx = 0, nz = 0, px = 0, pz = 0;
+      for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) {
+        const bx = b.x + sf * i * b.len * 0.31, bz = b.z + cf * i * b.len * 0.31, ex = o.x + of * k * (o.len / 2 - ro), ez = o.z + oc * k * (o.len / 2 - ro);
+        const qx = ex - bx, qz = ez - bz, d = Math.hypot(qx, qz) || 0.01, p = rb + ro - d;
+        if (p > deep) { deep = p; nx = qx / d; nz = qz / d; px = bx + nx * rb; pz = bz + nz * rb; }
+      }
+      if (deep <= 0) continue;
+      if (!o.loose) { o.vx = of * o.v; o.vz = oc * o.v; o.w = 0; }
+      const rel = (b.vx - o.vx) * nx + (b.vz - o.vz) * nz;
+      const share = o.mass / (o.mass + b.mass);
+      b.x -= nx * deep * share; b.z -= nz * deep * share;
+      if (rel < 0.8) continue;
+      const j = (1.2 * rel) / (1 / b.mass + 1 / o.mass);
+      b.vx -= (nx * j) / b.mass * 0.6; b.vz -= (nz * j) / b.mass * 0.6; o.vx += (nx * j) / o.mass; o.vz += (nz * j) / o.mass;
+      const ax = px - o.x, az = pz - o.z;
+      o.w += Math.max(-1.6, Math.min(1.6, (az * nx - ax * nz) * rel * 0.12));
+      this.knock(o); this.onSmash?.(px, pz, rel);
+      const k = Math.min(1, rel / 13);
+      this.dentAt(o, px, pz, nx, nz, k); this.dentAt(b, px, pz, -nx, -nz, k);
+    }
+  }
+
   /** The player sounds the horn: whoever dawdles in front gets a move on, and one in three hoots back. */
   hoot(x: number, z: number, heading: number): void {
     const fx = Math.sin(heading), fz = Math.cos(heading);

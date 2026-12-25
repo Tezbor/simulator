@@ -117,6 +117,8 @@ export class Car extends Vehicle {
   surf = 1;
   /** kg in the boot */
   cargo = 0;
+  /** no air in the tyres */
+  flat = false;
   /** ground height under the front and the rear axle */
   yf = 0;
   yr = 0;
@@ -208,7 +210,7 @@ export class Car extends Vehicle {
 
     // ---- steering: less lock at speed, and the wheel follows a slide by itself ----
     const v = Math.hypot(this.v, this.vy), L = this.spec.wheelbase;
-    const mu = d.mu * this.gripK * this.surf;
+    const mu = d.mu * this.gripK * this.surf * (this.flat ? 0.7 : 1);
     const lock = Math.min(0.6, Math.atan((L * mu * G * 0.92) / Math.max(4, v * v)) + 0.085);
     let want = -clamp(inp.steer, -1, 1) * lock;
     const beta = this.v > 3 ? Math.atan2(this.vy, this.v) : 0;
@@ -259,6 +261,8 @@ export class Car extends Vehicle {
       this.load += (thr * cut - this.load) * Math.min(1, dt * 18);
     }
     push *= dir * this.powerK;
+    // soft tyres eat up the power: about 50 km/h is all that is left
+    if (this.flat) push = dir > 0 ? Math.min(push, d.mass * clamp((14.5 - this.v) * 1.2, 0, 3.6)) : push;
 
     // ---- the road, in small steps ----
     const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n, m = d.mass + this.cargo;
@@ -440,6 +444,9 @@ export class Car extends Vehicle {
     while (g < d.reach.length && (kmh / d.reach[g - 1]) * d.redline > d.redline * 0.7) g++;
     this.gear = g; this.rpm = Math.max(d.idle, (kmh / d.reach[g - 1]) * d.redline * (1 - lock)); this.last = v;
   }
+
+  /** Knocked off its line: for a moment nothing keeps it straight. */
+  loosen(): void { this.handT = 0; this.flow = 0; }
 
   /** A kerb or a pothole. */
   jolt(k: number): void { this.heaveV += k; this.pitchV += k * 0.35; }

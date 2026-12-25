@@ -169,9 +169,15 @@ export const CHASE = {
   seesFoot: 55,
   seesCar: 105,
   /** seconds out of sight until they give up */
-  lose: [0, 7, 9, 12, 15, 18],
-  /** seconds in sight until one more car joins */
-  angrier: 24,
+  lose: [0, 9, 12, 15, 18, 22],
+  /** seconds in sight until there is one star more */
+  angrier: 22,
+  /** patrol cars after him, and seconds until the next one joins */
+  cars: [0, 1, 2, 3, 4, 5],
+  more: 6,
+  /** seconds between two road blocks; the gap they leave, metres */
+  blockSec: 24,
+  gap: [0, 0, 0, 4, 3.8, 3.5],
   /** how fast an officer runs: slower than a frightened courier, faster than one with a parcel */
   copRun: 5.6,
   /** how likely the fine comes by post after all */
@@ -179,7 +185,7 @@ export const CHASE = {
   /** metres after which the ambulance takes it as a no */
   noThanks: 45,
   /** top speed of a patrol car, m/s */
-  top: [18, 21, 25, 29, 33, 37],
+  top: [18, 22, 27, 32, 37, 42],
 };
 
 /** Life between two parcels: how often, how long, how much. */
