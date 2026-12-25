@@ -258,3 +258,19 @@
 /* Side by side, the Play buttons line up whatever the length of a title or pitch. */
 .hub-card-body { flex: 1; }
 .hub-card-body > .btn { margin-top: auto; }
+
+/* The story comes first and takes the whole width. */
+.hub-art { position: relative; }
+.hub-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.25s ease; }
+.hub-photo.here { opacity: 1; }
+.hub-card-story { --accent: var(--fargo); }
+.hub-card-story .hub-art { aspect-ratio: 16 / 10; }
+@media (max-width: 759px) { .hub-card-story .hub-tags { display: none; } .hub-card-story .row-between { flex-wrap: nowrap; } .hub-card-story .hub-both { gap: 9px; } .hub-card-story .logo-fargo { font-size: 14px; } .hub-card-story .logo-depo { height: 19px; } .hub-card-story .hub-best { font-size: 12px; padding: 0 9px; } }
+.hub-card-story .hub-card-body h2 { font-size: clamp(32px, 9vw, 46px); font-weight: 900; letter-spacing: -0.025em; line-height: 1.02; }
+.hub-both { display: flex; align-items: center; gap: 14px; }
+@media (min-width: 760px) {
+  .hub-card-story { grid-column: 1 / -1; flex-direction: row; }
+  .hub-card-story .hub-art { flex: 1.45; aspect-ratio: auto; min-height: 380px; }
+  .hub-card-story .hub-card-body { padding: 28px 28px 26px; gap: 14px; justify-content: center; }
+  .hub-card-story .hub-card-body > .btn { margin-top: 10px; }
+}

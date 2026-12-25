@@ -524,7 +524,7 @@ body[data-route='depo'] {
     margin-top: 8px;
     padding-top: 8px;
   }
-  .dp-intro .how div {
+  .dp-intro .how3 div {
     padding: 8px;
   }
   .dp-intro .btn-lg {
@@ -694,13 +694,13 @@ body[data-route='depo'] {
   color: var(--text-2);
 }
 
-.how {
+.how3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
 
-.how div {
+.how3 div {
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -712,17 +712,17 @@ body[data-route='depo'] {
   min-width: 0;
 }
 
-.how .ico {
+.how3 .ico {
   width: 22px;
   height: 22px;
   color: var(--o7);
 }
 
-.how b {
+.how3 b {
   font-size: 13.5px;
 }
 
-.how span {
+.how3 span {
   font-size: 11.5px;
   color: var(--text-2);
   line-height: 1.2;
@@ -768,18 +768,18 @@ body[data-route='depo'] {
   height: 44px;
 }
 
-.hud-clock {
+.desk-clock {
   display: flex;
   flex-direction: column;
   line-height: 1.05;
 }
 
-.hud-clock b {
+.desk-clock b {
   font: 800 19px var(--display);
   font-variant-numeric: tabular-nums;
 }
 
-.hud-clock span {
+.desk-clock span {
   font-size: 10.5px;
   color: var(--text-2);
   font-weight: 700;
@@ -806,7 +806,7 @@ body[data-route='depo'] {
   height: 16px;
 }
 
-.hud-money {
+.desk-money {
   height: 36px;
   padding: 0 12px;
   border-radius: 18px;

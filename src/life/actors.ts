@@ -9,6 +9,8 @@ export interface Place {
   ground(x: number, z: number): number;
   /** more than 1 is closer */
   zoom(k: number): void;
+  /** everybody who might stand in the way of the camera */
+  readonly actors?: Actor[];
 }
 
 const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -47,6 +49,8 @@ export class Actor {
     return new Promise((r) => { this.there = () => { this.there = null; r(); }; });
   }
   get walking(): boolean { return this.way.length > 0; }
+  /** There at once. */
+  arrive(): void { const q = this.way.pop(); if (!q) return; this.x = q.x; this.z = q.z; this.way.length = 0; this.there?.(); }
 
   face(x: number, z: number, now = false): void {
     this.want = Math.atan2(x - this.x, z - this.z);
@@ -96,8 +100,24 @@ export class Shots {
   private near = 1;
   private base = 0;
   private after: Spot | null = null;
+  /** these two belong in the picture, whatever happens */
+  private keep: Spot[] = [];
+  private hid: Actor[] = [];
 
   constructor(private g: Place) {}
+
+  /** Whoever stands between the camera and the one it looks at steps out of the picture. */
+  private clear(): void {
+    const cam = this.g.camera.position, dx = this.to.x - cam.x, dz = this.to.z - cam.z, len = Math.hypot(dx, dz) || 1;
+    this.show();
+    for (const a of this.g.actors ?? []) {
+      if (this.keep.includes(a)) continue;
+      const ax = a.x - cam.x, az = a.z - cam.z, along = (ax * dx + az * dz) / len, aside = Math.abs(ax * dz - az * dx) / len;
+      if (along > -0.1 && along < Math.min(1.5, len - 0.45) && aside < 0.2 + along * 0.14) { a.p.group.visible = false; this.hid.push(a); }
+    }
+  }
+  /** Everybody is back. */
+  show(): void { for (const a of this.hid) a.p.group.visible = true; this.hid.length = 0; }
 
   private ground(p: Spot): number { return this.g.ground(p.x, p.z); }
 
@@ -108,6 +128,7 @@ export class Shots {
     this.at.set(by.x - fx * back - fz * off, this.ground(by) + 1.74, by.z - fz * back + fx * off);
     this.to.set(who.x + fz * 0.12 * side, this.ground(who) + tall - (tallView ? 0.3 : 0.12), who.z - fx * 0.12 * side);
     this.start(tallView ? 1.15 : 1.35, 0.05);
+    this.keep = [who, by];
   }
 
   /** Both of them from the side. */
@@ -117,6 +138,7 @@ export class Shots {
     this.at.set(mx - (dz / d) * r * side + (dx / d) * 0.6, this.ground(a) + 1.75 + far * 0.12, mz + (dx / d) * r * side + (dz / d) * 0.6);
     this.to.set(mx, this.ground(a) + 1.18, mz);
     this.start(1.1, 0.1);
+    this.keep = [a, b];
   }
 
   /** From one free point to another. */
@@ -126,7 +148,7 @@ export class Shots {
   /** Keep the camera where it is and turn it after somebody. */
   follow(p: Spot | null): void { this.after = p; }
 
-  private start(zoom: number, push: number): void { this.after = null; this.near = zoom; this.push = push; this.base = this.t; }
+  private start(zoom: number, push: number): void { this.after = null; this.keep = []; this.near = zoom; this.push = push; this.base = this.t; }
 
   update(dt: number): void {
     this.t += dt;
@@ -136,5 +158,6 @@ export class Shots {
     cam.position.x += Math.sin(this.t * 0.9) * sway; cam.position.y += Math.sin(this.t * 1.3 + 1) * sway;
     cam.lookAt(this.to);
     this.g.zoom(this.near);
+    if (this.g.actors) { if (this.after) this.show(); else this.clear(); }
   }
 }

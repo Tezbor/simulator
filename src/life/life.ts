@@ -79,9 +79,10 @@ export const carPayment = (price: number): number => payment(price * (1 - BANK.c
 export interface Wheels { cars: string[]; car: string }
 /** Buys a car: the one in use goes to the dealer, and with a loan only a quarter is paid now. */
 export function buyCar(l: LifeSave, w: Wheels, p: Purse, id: string, loan: boolean): boolean {
-  const cost = Math.max(0, carPrice(id) - carWorth(w.car)), now = loan ? carDeposit(cost) : cost;
+  // a cheaper car leaves something over, and that is paid out
+  const diff = carPrice(id) - carWorth(w.car), cost = Math.max(0, diff), now = loan ? carDeposit(cost) : cost;
   if (w.cars.includes(id) || p.money < now || (loan && l.carLoan.left > 0)) return false;
-  p.money -= now;
+  p.money -= now + Math.min(0, diff);
   if (loan) l.carLoan = { left: cost - now, pay: carPayment(cost) };
   w.cars = w.cars.filter((c) => c !== w.car);
   w.cars.push(id);

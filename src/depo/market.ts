@@ -14,7 +14,7 @@ import { COURIER_FARGO_LOOK, animatePerson, buildPerson, lookTo, randomLook, spe
 import { preload } from '../engine/preload';
 import { closeMonth } from '../life/life';
 import type { HomeId } from '../life/data';
-import { ROOMS } from '../life/rooms';
+import { ROOMS, type SetId } from '../life/rooms';
 import { Stage } from '../life/stage';
 import { openLife, showMonth } from '../life/ui';
 import { SET_OF, visit } from '../life/visit';
@@ -31,6 +31,9 @@ interface Visitor {
 }
 interface Bubble { el: HTMLElement; who: Person; left: number }
 interface Action { id: string; label: string; run: () => void }
+
+/** The story takes over what comes after a day in the shop. */
+export interface ShopLead { look: PersonLook; dayOver: (profit: number) => void; leave: () => void }
 
 const DAY_SEC = 210;
 const COUNTER: Pt = { x: -2.2, z: -0.2 }, TILL: Pt = { x: -2.2, z: -1.95 }, DROP: Pt = { x: -3.9, z: -0.2 }, STACK: Pt = { x: -3.9, z: -1.95 };
@@ -119,16 +122,16 @@ export class Market {
   private hintEl = h('div', { class: 'mk-hint', 'aria-live': 'polite' });
   private actEl = h('div', { class: 'mk-actions' });
 
-  constructor(stage: HTMLElement, private nav: Nav) {
+  constructor(stage: HTMLElement, private nav: Nav, private lead: ShopLead | null = null) {
     const d = save().depo.market;
     this.shop = buildShop(this.host);
-    this.me = buildPerson(OWNER_LOOK);
+    this.me = buildPerson(this.wearing = lead?.look ?? OWNER_LOOK);
     this.helper = buildPerson(HELPER_LOOK);
     this.helper.group.position.set(HER.x, 0, HER.z);
     this.shop.scene.add(this.me.group, this.helper.group);
     this.el = h('div', { class: 'mk' }, this.host, this.bubbleHost,
       h('div', { class: 'mk-top' },
-        btn(svg(ICON.back), () => { sfx.tap(); this.nav.role(); }, 'dp-round', { 'aria-label': t('ui.back') }),
+        btn(svg(ICON.back), () => { sfx.tap(); if (this.lead) this.lead.leave(); else this.nav.role(); }, 'dp-round', { 'aria-label': t('ui.back') }),
         h('div', { class: 'mk-pill' }, this.moneyEl, this.profitEl),
         h('div', { class: 'mk-pill' }, this.clockEl, this.starEl),
         soundButton()),
@@ -692,7 +695,7 @@ export class Market {
       row(t('mk.end.goods'), som(s.goods)), row(t('mk.end.fees', num(s.parcels)), som(s.fees)), s.loss ? row(t('mk.end.loss'), '−' + som(s.loss)) : '',
       row(t('mk.end.wages', TRADE.team), '−' + som(wages)), row(t('mk.end.rent'), '−' + som(house)),
       h('div', { class: 'mk-sum big' }, h('span', null, t('mk.end.profit')), total), h('p', { class: 'mk-q' }, t('mk.end.served', s.served, s.left), ' ★ ' + starsOf(d.service).toFixed(1).replace('.', ',')),
-      h('div', { class: 'mk-opts' }, btn(t('life.toMonth'), () => { sh.close(); void this.month(profit); }, 'btn btn-primary')),
+      h('div', { class: 'mk-opts' }, btn(t('life.toMonth'), () => { sh.close(); if (this.lead) this.lead.dayOver(profit); else void this.month(profit); }, 'btn btn-primary')),
     ], { title: t('mk.end'), host: this.el });
     countUp(total, 0, profit, (n) => (n < 0 ? '−' : '') + som(Math.abs(n)), 1300);
   }
@@ -709,13 +712,21 @@ export class Market {
 
   /** The owner at home. */
   private async visit(id: HomeId): Promise<void> {
-    const s = (this.room = new Stage({ renderer: this.shop.renderer, few: this.few, el: this.el, input: this.input }, ROOMS[SET_OF[id]]));
+    await visit(this.openRoom(SET_OF[id]), id, this.wearing);
+    this.closeRoom();
+  }
+  private wearing: PersonLook;
+  /** Another room in place of the shop. */
+  openRoom(id: SetId): Stage {
+    this.room?.close();
     this.el.dataset.room = '1';
-    this.input.setMode('foot');
-    await visit(s, id, OWNER_LOOK);
+    this.input.setMode('none');
+    return (this.room = new Stage({ renderer: this.shop.renderer, few: this.few, el: this.el, input: this.input }, ROOMS[id]));
+  }
+  closeRoom(): void {
     this.input.setMode('none');
     delete this.el.dataset.room;
-    s.close();
+    this.room?.close();
     this.room = null;
   }
 

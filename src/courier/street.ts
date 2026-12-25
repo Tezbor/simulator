@@ -22,7 +22,7 @@ import type { Ped } from './peds';
 import type { Obstacle } from './traffic';
 import './strings.street';
 
-type Errand = 'check' | 'ride' | 'wc' | 'lunch';
+export type Errand = 'check' | 'ride' | 'wc' | 'lunch';
 
 /** The shift ended or the scene was cleared: whoever still waits for a line stops here. */
 class Cut extends Error {}
@@ -57,7 +57,7 @@ export class Street {
   private shots: Shots;
   private epoch = 0;
   private since = 0;
-  private plan: { at: number; what: Errand }[] = [];
+  plan: { at: number; what: Errand }[] = [];
   private gap = 10;
   private jayT = 16;
   private runner: { ped: Ped; near: number; t: number; hit: boolean; line: string } | null = null;
@@ -99,7 +99,7 @@ export class Street {
   /** Nothing else is going on that a scene would get in the way of. */
   private free(): boolean {
     const g = this.g;
-    return g.mode === 'drive' && g.blocking === 0 && !this.scene && !this.post && !this.fare && !this.rush && !this.small.on && !g.services.busy() && !g.jobs.offer && !g.jobs.detour && !g.jobs.busy();
+    return g.mode === 'drive' && g.blocking === 0 && !this.scene && !this.post && !this.fare && !this.rush && !this.small.on && !g.services.busy() && !g.jobs.offer && !g.jobs.detour && !g.jobs.busy() && !g.calls.on;
   }
 
   update(dt: number): void {

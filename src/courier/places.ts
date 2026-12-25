@@ -69,7 +69,7 @@ export class Places {
         case 'usta': out.push({ id: 'u' + p.id, label: t('c.act.repair'), run: () => void this.usta() }); break;
         case 'choyxona': out.push({ id: 'c' + p.id, label: t('c.act.eat'), run: () => void this.choyxona(p) }); break;
         // not at the very start of the shift, when the car is still parked at home
-        case 'home': if (g.st.km > 0.12 || g.clock > SHIFT.startMin + 30) out.push({ id: 'h' + p.id, label: t('c.act.home'), run: () => void this.home() }); break;
+        case 'home': if (!g.lead && (g.st.km > 0.12 || g.clock > SHIFT.startMin + 30)) out.push({ id: 'h' + p.id, label: t('c.act.home'), run: () => void this.home() }); break;
         default: break;
       }
     }

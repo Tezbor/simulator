@@ -270,11 +270,13 @@ export async function work(kind: 'makeExpress' | 'makeRoute', jobs = 1): Promise
 export async function shift(options: { street?: boolean; car?: string; until?: number; quick?: number } = {}): Promise<unknown> {
   const g = (window as any).__sim.g, J = g.jobs;
   cancelAnimationFrame(g.raf);
+  const frame = g.frame, input = g.input.update;
   g.frame = () => {};
   if (options.car) { const s = JSON.parse(localStorage.getItem('tezbor.simulator.v1') ?? '{}'); void s; g.setCar(options.car); }
-  if (g.mode === 'menu') [...document.querySelectorAll('button')].find((b) => /Smenani boshlash|Начать смену|Start the/.test(b.textContent ?? ''))?.click();
+  if (g.mode === 'menu') [...document.querySelectorAll('button')].find((b) => /Smenani boshlash|Ishga!|Начать смену|Start the/.test(b.textContent ?? ''))?.click();
   const nap = () => new Promise((r) => setTimeout(r, 0));
   await nap();
+  if (g.lead) await new Promise((r) => setTimeout(r, 1200)); // the story fades in first
   document.querySelectorAll<HTMLButtonElement>('.sheet .btn-primary').forEach((b) => b.click());
   if (options.street === false) { g.street.plan.length = 0; g.street.jayT = 1e9; }
   pilot(g, options.quick ?? 1.25);
@@ -291,6 +293,8 @@ export async function shift(options: { street?: boolean; car?: string; until?: n
     const ph = J.job ? J.job.phase + J.job.idx + '/' + g.mode + (J.flow ? '*' : '') : 'free/' + g.mode;
     if (ph !== was) { log.push(ph + '@' + Math.round(t)); was = ph; }
     if (g.mode === 'drive' && J.job && Math.floor(t / 15) !== Math.floor((t - 0.2) / 15)) log.push(`${g.car.x | 0},${g.car.z | 0}:${g.route ? Math.round(g.route.total) : '-'}/${Math.round(g.car.kmh)}`);
+    const ring = document.querySelector<HTMLElement>('.call-card.in .call-yes');
+    if (ring && !(ring as any).hit) { (ring as any).hit = true; log.push('call@' + Math.round(t) + ' ' + (document.querySelector('.call-card')?.textContent ?? '').slice(0, 24)); ring.click(); continue; }
     const talk = document.querySelectorAll<HTMLElement>('.talk-opt');
     if (talk.length) { talk[0].click(); continue; }
     if (g.blocking) { const b = [...document.querySelectorAll<HTMLButtonElement>('.sheet .btn, .sheet button')].filter((x) => !x.disabled && !x.classList.contains('done')), code = J.job?.offer.code; if (b.length) (b.find((x) => x.classList.contains('load-tile') && x.textContent!.startsWith(code)) ?? b[0]).click(); await new Promise((r) => setTimeout(r, 12)); continue; }
@@ -310,6 +314,8 @@ export async function shift(options: { street?: boolean; car?: string; until?: n
       if (Math.hypot(g.car.x - last.x, g.car.z - last.z) > 4) { last = { x: g.car.x, z: g.car.z }; stuck = 0; } else if ((stuck += 0.2) > 30) { (window as any).__sim.toTarget(); stuck = 0; log.push('lifted'); }
     }
   }
+  // the player takes over again
+  g.frame = frame; g.input.update = input; g.raf = requestAnimationFrame(g.frame);
   const s = g.st;
   return { mode: g.mode, t: Math.round(t), clock: Math.round(g.clock), idle: Math.round(idle), jobs, sum: { jobs: s.jobs, tips: s.tips, bonus: s.bonus, food: s.food, fines: s.fines, repair: s.repair, other: s.other, fuel: Math.round(fuel) }, net: Math.round(g.net() - fuel), delivered: s.delivered, log };
 }

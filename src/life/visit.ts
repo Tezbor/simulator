@@ -16,7 +16,7 @@ addTable({
   'visit.room.eat': ['Qozonga qarash', 'Заглянуть в казан', 'Look into the pot'],
   'visit.room.eat.s': ['Besh kishiga bitta qozon. Kim chaqqon bo‘lsa, o‘sha to‘q.', 'Один казан на пятерых. Сыт тот, кто успел.', 'One pot for five. Whoever is quick is full.'],
   'visit.room.cold': ['Xolodilnikni ochish', 'Открыть холодильник', 'Open the fridge'],
-  'visit.room.cold.s': ['Ichida bitta limon va xat bor: «Doston, tegma!»', 'Внутри один лимон и записка: «Дастон, не трогай!»', 'Inside: one lemon and a note that says “Doston, hands off!”'],
+  'visit.room.cold.s': ['Ichida bitta limon va xat bor: «Doston, tegma!»', 'Внутри один лимон и записка: «Достон, не трогай!»', 'Inside: one lemon and a note that says “Doston, hands off!”'],
   'visit.room.bed': ['Biroz yotish', 'Прилечь', 'Lie down'],
   'visit.room.bed.s': ['Qo‘shni xurrak otyapti. Aniqrog‘i, to‘rttasi ham.', 'Сосед храпит. Точнее, все четверо.', 'A roommate is snoring. All four of them, in fact.'],
   'visit.studio.bed': ['Karavotda dam olish', 'Полежать на кровати', 'Try the bed'],
@@ -30,7 +30,7 @@ addTable({
   'visit.one.room': ['Yotoqxona', 'Спальня', 'Bedroom'],
   'visit.one.room.s': ['Yotoqxonaning o‘z eshigi bor. Yopsa ham bo‘ladi!', 'У спальни есть своя дверь. Её даже можно закрыть!', 'The bedroom has its own door. It even closes!'],
   'visit.one.eat': ['Stol atrofida', 'За столом', 'At the table'],
-  'visit.one.eat.s': ['Uchta stul: mehmon chaqirsa ham bo‘ladi. Faqat Otash qozonini olib kelmasin.', 'Три стула: можно звать гостей. Только без казана Отажона.', 'Three chairs: time for guests. As long as Otash leaves his pot at home.'],
+  'visit.one.eat.s': ['Uchta stul: mehmon chaqirsa ham bo‘ladi. Faqat Otash qozonini olib kelmasin.', 'Три стула: можно звать гостей. Только пусть Оташ оставит казан дома.', 'Three chairs: time for guests. As long as Otash leaves his pot at home.'],
   'visit.flat.view': ['Shahar manzarasi', 'Вид на город', 'City view'],
   'visit.flat.view.s': ['Derazadan ijarachi emas, egasi qarayapti!', 'В окно смотрит не квартирант, а хозяин!', 'This is an owner looking out, not a tenant!'],
   'visit.flat.eat': ['Oshxona', 'Кухня', 'Kitchen'],
@@ -52,26 +52,26 @@ const DO: Record<HomeId, Do[]> = {
     { id: 'sock', x: 0.3, z: 0.32, y: 2.35, at: [0.3, 0.75], pose: 'angry' },
     { id: 'eat', x: 0.45, z: -1.55, y: 1.35, at: [0.4, -0.95], pose: 'stir' },
     { id: 'cold', x: 2.42, z: 0.62, y: 1.75, at: [1.75, 0.62], pose: 'ask' },
-    { id: 'bed', x: -1.75, z: 1.45, y: 0.75, at: [-1.1, 1.0], rest: [-1.75, 1.45, PI / 2, 0.14], pose: 'lie' },
+    { id: 'bed', x: -1.75, z: 1.45, y: 0.75, at: [-1.1, 1.0], rest: [-0.88, 1.45, PI / 2, 0.14], pose: 'lie' },
   ],
   studio: [
-    { id: 'bed', x: 1.82, z: 0.1, y: 1.0, at: [0.85, 0.3], rest: [1.6, 0.12, 0, 0.5], pose: 'lie' },
+    { id: 'bed', x: 1.82, z: 0.1, y: 1.0, at: [0.85, 0.3], rest: [1.6, 1.0, 0, 0.5], pose: 'lie' },
     { id: 'eat', x: -1.55, z: -1.9, y: 1.75, at: [-1.35, -1.25], pose: 'stir' },
     { id: 'view', x: 0.85, z: -2.1, y: 1.9, at: [0.75, -1.55], pose: 'hips' },
   ],
   one: [
-    { id: 'sofa', x: 1.95, z: -1.45, y: 1.35, at: [0.65, -0.9], rest: [1.75, -1.32, 0, -0.36], pose: 'sit' },
+    { id: 'sofa', x: 1.95, z: -1.45, y: 1.35, at: [0.65, -0.9], rest: [1.75, -1.06, 0, -0.29], pose: 'sit' },
     { id: 'room', x: 0.03, z: -2.4, y: 2.25, at: [0.03, -1.9], pose: 'hips' },
     { id: 'eat', x: -1.9, z: 0.35, y: 1.35, at: [-0.85, 0.75], pose: 'ask' },
   ],
   flat: [
     { id: 'view', x: 1.7, z: -2.9, y: 2.5, at: [0.35, -2.2], pose: 'hips' },
     { id: 'eat', x: -2.5, z: -0.75, y: 1.6, at: [-2.5, 0.45], pose: 'cheer' },
-    { id: 'sofa', x: 1.55, z: -1.45, y: 1.45, at: [-0.15, -0.8], rest: [1.0, -1.32, 0, -0.36], pose: 'sit' },
+    { id: 'sofa', x: 1.55, z: -1.45, y: 1.45, at: [-0.15, -0.8], rest: [1.0, -1.06, 0, -0.29], pose: 'sit' },
   ],
   house: [
     { id: 'view', x: 0.9, z: -3.6, y: 3.0, at: [-1.3, -2.8], pose: 'hips' },
-    { id: 'sofa', x: 0.9, z: -1.75, y: 1.5, at: [-1.1, -1.0], rest: [0.4, -1.62, 0, -0.36], pose: 'sit' },
+    { id: 'sofa', x: 0.9, z: -1.75, y: 1.5, at: [-1.1, -1.0], rest: [0.4, -1.36, 0, -0.29], pose: 'sit' },
     { id: 'eat', x: -3.9, z: -1.6, y: 1.75, at: [-3.5, -0.35], pose: 'cheer' },
   ],
 };
@@ -80,6 +80,12 @@ export const DOOR: Record<HomeId, { x: number; z: number; at: { x: number; z: nu
   room: { x: -0.92, z: -2.3, at: { x: -0.92, z: -1.9 } }, studio: { x: -2.55, z: 1.15, at: { x: -2.15, z: 1.15 } }, one: { x: -3.35, z: 1.45, at: { x: -2.95, z: 1.45 } },
   flat: { x: -4.15, z: 1.6, at: { x: -3.7, z: 1.6 } }, house: { x: -5.7, z: 2.45, at: { x: -5.2, z: 2.45 } },
 };
+
+/** Where one sinks down after work in each home: x, z, heading, height, pose. */
+export function restAt(id: HomeId): { at: [number, number, number, number]; pose: Pose } {
+  const d = DO[id].find((q) => q.rest)!;
+  return { at: d.rest!, pose: d.pose ?? 'idle' };
+}
 
 /** What there is to try in this home, as labels for the stage. */
 export function thingsAt(s: Stage, id: HomeId): Hot[] {

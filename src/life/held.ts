@@ -18,7 +18,10 @@ const DRAW: Record<Held, (b: Builder) => void> = {
   baton: (b) => { for (let i = 0; i < 6; i++) rod(b, 0.017, 0.075, 0, 0, 0.09 + i * 0.075, Math.PI / 2, i % 2 ? 0x15161a : 0xf4f4f0); rod(b, 0.015, 0.16, 0, 0, 0, Math.PI / 2, 0x15161a); },
   phone: (b) => { b.box(-0.038, -0.03, 0.008, 0.038, 0.13, 0.017, 0x14161a, { bottom: true }); b.box(-0.034, -0.024, 0.017, 0.034, 0.124, 0.0175, 0x8fc4ee); },
   // the same at the ear: turned the way the palm lies there in the pose 'phone'
-  call: (b) => { const g = new THREE.BoxGeometry(0.074, 0.156, 0.009); b.add(g, new THREE.Matrix4().compose(new THREE.Vector3(0.008, 0.001, 0.018), new THREE.Quaternion().setFromEuler(new THREE.Euler(2.047, 1.452, 1.378)), new THREE.Vector3(1, 1, 1)), 0x14161a); g.dispose(); },
+  call: (b) => {
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(0.008, 0.001, 0.018), new THREE.Quaternion().setFromEuler(new THREE.Euler(2.047, 1.452, 1.378)), new THREE.Vector3(1, 1, 1));
+    for (const [w, h, d, c] of [[0.084, 0.178, 0.008, 0xc3c7cc], [0.08, 0.174, 0.0125, 0x101216]]) { const g = new THREE.BoxGeometry(w, h, d); b.add(g, m, c); g.dispose(); }
+  },
   // goes on from the forearm, down into the kazan
   ladle: (b) => {
     rod(b, 0.009, 0.66, 0, -0.24, -0.06, 0.24, 0xb9bdc0);

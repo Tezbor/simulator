@@ -132,10 +132,27 @@ export async function lunch(g: Game): Promise<void> {
   }
   if (s.gone) return;
   s.talk.hide();
+  let guest = 0;
+  if (g.calls.table) {
+    g.calls.table = false;
+    if ((await g.calls.line.call('s5')).ok && !s.gone) {
+      // "Which one? I'm coming!" — and here he is
+      const so = s.add('sodiq', LOOKS.sodiq, 1.6, 4.6, PI);
+      me.pose = 'eat'; holdIn(me.p, 'R', held('spoon'));
+      s.cut(-4.9, 2.1, -1.6, -2.4, 1.25, 1.9, 0.95);
+      toast(t('c.lu.sodiq'), 'info', 4200);
+      await so.walk([{ x: 0.2, z: 2.6 }, { x: -2.35, z: 1.45 }], 3.1);
+      if (s.gone) return;
+      so.face(-3.75, 0.2); so.pose = 'cheer'; sfx.plates();
+      await s.wait(1.6);
+      guest = LUNCH.lagmon;
+    }
+    if (s.gone) return;
+  }
   g.curtain(1.5);
   await s.wait(0.6);
   g.closeStage();
-  const cost = friends ? LUNCH.plov : LUNCH.lagmon;
+  const cost = (friends ? LUNCH.plov : LUNCH.lagmon) + guest;
   g.pay(-cost, 'food');
   g.rest(big ? 100 : 80);
   if (friends) g.kind();

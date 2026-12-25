@@ -18,12 +18,12 @@ export const whoOf = (id: string): string => LINES[id]?.[0] ?? 'me';
 /** How long the words take to say when there is no recording, seconds. */
 const guess = (id: string): number => 0.7 + (LINES[id]?.[1].length ?? 20) * 0.062;
 
-export interface SayOpts { volume?: number; speaker?: boolean; muffled?: boolean; p?: Person | null }
+export interface SayOpts { volume?: number; speaker?: boolean; muffled?: boolean; phone?: boolean; p?: Person | null }
 /** Says a line aloud. Resolves at once with the seconds it is going to take. */
 export async function voice(id: string, o: SayOpts = {}): Promise<number> {
   const u = FILES[`./voice/${id}.mp3`], g = guess(id);
   if (o.p) speak(o.p, g);
-  const sec = u ? await playClip([u], { volume: o.volume ?? 1, speaker: o.speaker, muffled: o.muffled }) : 0;
+  const sec = u ? await playClip([u], { volume: o.volume ?? 1, speaker: o.speaker, muffled: o.muffled, phone: o.phone }) : 0;
   if (sec && o.p) speak(o.p, sec);
   return sec || g;
 }
@@ -35,6 +35,8 @@ export interface TalkOpts {
   /** whoever says the next line: turn the camera, move the mouth */
   with?: (who: string, id: string) => Person | null | void;
   speaker?: (who: string) => boolean;
+  /** heard through the telephone */
+  phone?: (who: string) => boolean;
   cls?: string;
 }
 
@@ -58,7 +60,7 @@ export class Talk {
   }
 
   /** Somebody is talking, or an answer is expected. */
-  get on(): boolean { return !this.el.hidden; }
+  get on(): boolean { return !this.gone && !this.el.hidden; }
 
   show(who: string, text: string): void {
     this.el.hidden = false;
@@ -82,7 +84,7 @@ export class Talk {
       let next = (): void => undefined;
       const tapped = new Promise<void>((r) => { next = r; });
       this.skip = () => { sfx.tap(); next(); };
-      const sec = await Promise.race([voice(id, { p, speaker: this.o.speaker?.(who) }), tapped.then(() => 0)]);
+      const sec = await Promise.race([voice(id, { p, speaker: this.o.speaker?.(who), phone: this.o.phone?.(who) }), tapped.then(() => 0)]);
       if (sec) await Promise.race([this.o.wait(sec + 0.28), tapped]);
       this.skip = null;
       hush();

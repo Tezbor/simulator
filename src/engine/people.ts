@@ -45,7 +45,7 @@ export type Pose = 'idle' | 'walk' | 'wave' | 'shake' | 'give' | 'punch' | 'angr
   /** a policeman's greeting, and his raised baton */
   | 'salute' | 'halt'
   /** at the wheel; on the heels at a low table; the same with food; on the back in bed; bent over a phone; at the kazan; arms folded; hands on the hips; a hand held out */
-  | 'drive' | 'floor' | 'eat' | 'lie' | 'play' | 'stir' | 'fold' | 'hips' | 'ask' | 'cheer' | 'hurry';
+  | 'drive' | 'floor' | 'eat' | 'lie' | 'play' | 'stir' | 'fold' | 'hips' | 'ask' | 'cheer' | 'hurry' | 'flex';
 
 interface Anim {
   cur: Float32Array;
@@ -341,7 +341,7 @@ function realPerson(look: PersonLook): Person {
 }
 
 /** Hands of the real people: how far they are closed in each pose, left and right. */
-const FIST: Partial<Record<Pose, [number, number]>> = { salute: [0.24, 0.02], halt: [0.24, 0.8], drive: [0.75, 0.75], eat: [0.3, 0.5], play: [0.5, 0.5], stir: [0.8, 0.85], fold: [0.35, 0.35], hips: [0.5, 0.5], ask: [0.12, 0.04], cheer: [0.8, 0.8], hurry: [0.4, 0.4], phone: [0.22, 0.62], punch: [0.95, 1], angry: [0.1, 0.1], carry: [0.42, 0.42], give: [0.36, 0.36], shake: [0.2, 0.4], wave: [0.2, 0.02], walk: [0.3, 0.3], sit: [0.3, 0.3] };
+const FIST: Partial<Record<Pose, [number, number]>> = { salute: [0.24, 0.02], halt: [0.24, 0.8], drive: [0.75, 0.75], eat: [0.3, 0.5], play: [0.5, 0.5], stir: [0.8, 0.85], fold: [0.35, 0.35], hips: [0.5, 0.5], ask: [0.12, 0.04], cheer: [0.8, 0.8], flex: [0.95, 0.95], hurry: [0.4, 0.4], phone: [0.22, 0.62], punch: [0.95, 1], angry: [0.1, 0.1], carry: [0.42, 0.42], give: [0.36, 0.36], shake: [0.2, 0.4], wave: [0.2, 0.02], walk: [0.3, 0.3], sit: [0.3, 0.3] };
 
 /** The bottom rests on something, so the legs do not lift the body. */
 const SITS = new Set<Pose>(['drive', 'floor', 'eat', 'play']);
@@ -463,7 +463,13 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
     }
     case 'cheer': {
       const k = Math.sin(ph * 2.4);
-      T[ALX] = T[ARX] = -0.3; T[ALZ] = 2.5 + k * 0.12; T[ARZ] = -2.5 - k * 0.12; T[FLX] = T[FRX] = -0.35; T[NRX] -= 0.12; T[BY] = Math.max(0, k) * 0.05;
+      T[ALX] = T[ARX] = -0.3; T[ALZ] = 1.86 + k * 0.1; T[ARZ] = -1.86 - k * 0.1; T[FLX] = T[FRX] = -0.3; T[FLZ] = 0.95; T[FRZ] = -0.95; T[NRX] -= 0.12; T[BY] = Math.max(0, k) * 0.05;
+      break;
+    }
+    case 'flex': {
+      // "Have you seen these muscles?"
+      const k = Math.sin(ph * 1.5) * 0.1;
+      T[ALX] = T[ARX] = -0.12; T[ALZ] = 1.5 + k; T[ARZ] = -1.5 - k; T[FLZ] = 1.85 + k; T[FRZ] = -1.85 - k; T[NRY] = Math.sin(ph * 0.7) * 0.5;
       break;
     }
     case 'hurry':

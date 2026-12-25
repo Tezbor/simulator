@@ -5,7 +5,7 @@ import { btn, clear, h, svg } from '../shared/dom';
 import { num, som, t, tr } from '../shared/i18n';
 import { persist } from '../shared/store';
 import { sfx } from '../shared/audio';
-import { ICON, countUp, toast } from '../shared/ui';
+import { ICON, ask, countUp, toast } from '../shared/ui';
 import { BORDER, CAR_LADDER, HOMES, REGIONS, carPrice, carWorth, homeOf, homeRank, type HomeId } from './data';
 import { buyCar, buyHome, carDeposit, carPayment, homeDeposit, homePayment, nextHome, openShop, outgoings, rentHome, shopsProfit, type LifeSave, type MonthReport, type Purse, type Wheels } from './life';
 import { carPicture } from './thumbs';
@@ -58,6 +58,14 @@ export function showMonth(r: MonthReport, purse: number, host: HTMLElement): Pro
 
 type Tab = 'home' | 'car' | 'shops';
 
+const MW = 100, MH = 63, mx = (lon: number): number => 2 + ((lon - 55.9) / 17.3) * 96, my = (lat: number): number => 2 + ((45.6 - lat) / 8.6) * 59;
+/** Uzbekistan with the shops on it; `spot` is the one that is chosen. */
+export function shopMap(own: readonly string[], spot = ''): string {
+  const dots = REGIONS.map((r) => `<g class="dot ${own.includes(r.id) ? 'own' : ''} ${r.id === spot ? 'sel' : ''}" data-id="${r.id}"><circle cx="${mx(r.lon)}" cy="${my(r.lat)}" r="4.4" class="hit"/><circle cx="${mx(r.lon)}" cy="${my(r.lat)}" r="1.9"/></g>`).join('');
+  const lines = own.map((id) => { const r = REGIONS.find((x) => x.id === id)!; return `<path class="link" d="M${mx(69.28)} ${my(41.31)}Q${(mx(69.28) + mx(r.lon)) / 2} ${(my(41.31) + my(r.lat)) / 2 - 5} ${mx(r.lon)} ${my(r.lat)}"/>`; }).join('');
+  return `<svg viewBox="0 0 ${MW} ${MH}" aria-hidden="true"><path class="land" d="M${BORDER.map(([a, b]) => mx(a).toFixed(1) + ' ' + my(b).toFixed(1)).join('L')}Z"/>${lines}${dots}</svg>`;
+}
+
 /** Homes, cars and shops, with what they cost and how the bank helps. Resolves when the player goes back to work. */
 export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'shops' : 'home'): Promise<void> {
   return page(host, 'life-full', (el, close) => {
@@ -71,8 +79,11 @@ export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'sh
       draw();
     };
     const can = (n: number): boolean => c.purse.money >= n;
+    // big money asks once more
+    const sure = async (label: string, now: number): Promise<boolean> => now < 20_000_000
+      || (await ask(label, t('life.sure', som(c.purse.money - now)), [{ label: t('life.sure.yes'), cls: 'btn btn-go' }, { label: t('ui.cancel'), cls: 'btn' }], host)) === 0;
     const buyBtn = (label: string, now: number, run: () => void, cls = 'btn-go'): HTMLElement => {
-      const b = btn(label, () => { if (!can(now)) { sfx.bad(); toast(t('life.poor', short(now - c.purse.money)), 'bad'); return; } run(); }, 'btn ' + (can(now) ? cls : 'btn-off'));
+      const b = btn(label, () => { if (!can(now)) { sfx.bad(); toast(t('life.poor', short(now - c.purse.money)), 'bad'); return; } void sure(label, now).then((yes) => { if (yes) run(); }); }, 'btn ' + (can(now) ? cls : 'btn-off'));
       return h('div', { class: 'life-buy' }, b, can(now) ? '' : h('div', { class: 'life-prog' }, h('i', { style: { width: Math.min(100, (c.purse.money / now) * 100) + '%' } })));
     };
     const homes = (): HTMLElement[] => HOMES.map((x) => {
@@ -89,7 +100,7 @@ export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'sh
     const cars = (): HTMLElement[] => {
       const worth = carWorth(c.cars.car), debt = c.life.carLoan.left > 0;
       return CAR_LADDER.map((x) => {
-        const have = c.cars.cars.includes(x.id), on = c.cars.car === x.id, cost = Math.max(0, carPrice(x.id) - worth), pic = h('img', { alt: x.name, class: 'life-car', loading: 'lazy' });
+        const have = c.cars.cars.includes(x.id), on = c.cars.car === x.id, diff = carPrice(x.id) - worth, cost = Math.max(0, diff), pic = h('img', { alt: x.name, class: 'life-car', loading: 'lazy' });
         void carPicture(x.id).then((u) => { pic.src = u; });
         const down = carDeposit(cost);
         return h('article', { class: 'life-item' + (on ? ' on' : '') }, h('div', { class: 'life-pic car' }, pic),
@@ -97,16 +108,13 @@ export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'sh
             ...(on ? [h('span', { class: 'life-here' }, t('life.driving'))] : have ? [btn(t('life.drive'), () => { c.cars.car = x.id; pay(true, x.name); }, 'btn btn-go')]
               : x.price ? [
                 worth ? h('p', { class: 'life-note' }, t('life.tradeIn', short(worth))) : '',
-                buyBtn(t('life.cash', short(cost)), cost, () => pay(buyCar(c.life, c.cars, c.purse, x.id, false), t('life.carNew'))),
+                buyBtn(diff < 0 ? t('life.swap', short(-diff)) : t('life.cash', short(cost)), cost, () => pay(buyCar(c.life, c.cars, c.purse, x.id, false), t('life.carNew'))),
                 debt ? '' : cost > 0 && !can(cost) ? buyBtn(t('life.carLoan', short(down), short(carPayment(cost))), down, () => pay(buyCar(c.life, c.cars, c.purse, x.id, true), t('life.carNew'))) : '',
               ] : [])));
       });
     };
     const shops = (): HTMLElement[] => {
-      const W = 100, H = 63, px = (lon: number): number => 2 + ((lon - 55.9) / 17.3) * 96, py = (lat: number): number => 2 + ((45.6 - lat) / 8.6) * 59;
-      const dots = REGIONS.map((r) => `<g class="dot ${c.life.shops.includes(r.id) ? 'own' : ''} ${r.id === spot ? 'sel' : ''}" data-id="${r.id}"><circle cx="${px(r.lon)}" cy="${py(r.lat)}" r="4.4" class="hit"/><circle cx="${px(r.lon)}" cy="${py(r.lat)}" r="1.9"/></g>`).join('');
-      const lines = c.life.shops.map((id) => { const r = REGIONS.find((x) => x.id === id)!; return `<path class="link" d="M${px(69.28)} ${py(41.31)}Q${(px(69.28) + px(r.lon)) / 2} ${(py(41.31) + py(r.lat)) / 2 - 5} ${px(r.lon)} ${py(r.lat)}"/>`; }).join('');
-      const map = h('div', { class: 'life-map', html: `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><path class="land" d="M${BORDER.map(([a, b]) => px(a).toFixed(1) + ' ' + py(b).toFixed(1)).join('L')}Z"/>${lines}${dots}</svg>` });
+      const map = h('div', { class: 'life-map', html: shopMap(c.life.shops, spot) });
       map.addEventListener('click', (e) => { const g = (e.target as Element).closest('.dot') as SVGElement | null; if (g) { spot = g.dataset.id!; sfx.tap(); draw(); } });
       const r = REGIONS.find((x) => x.id === spot)!, own = c.life.shops.includes(r.id);
       return [h('p', { class: 'life-count' }, c.life.shops.length ? t('life.shop.count', c.life.shops.length + 1, short(shopsProfit(c.life))) : t('life.shop.first')), map,

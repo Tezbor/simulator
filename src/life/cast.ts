@@ -12,6 +12,8 @@ export const LOOKS: Record<string, PersonLook> = {
   student: { shirt: 0x8a8f98, pants: 0x3d434d, skin: SKIN[1], hair: 0x17120f, outfit: 'tshirt', real: { years: 23, face: 2, wear: 'polo', cut: 'short' } },
   /** the one who made it, and what the player will wear when he has */
   boy: { shirt: 0x20242c, pants: 0x20242c, skin: SKIN[0], hair: 0x221a15, outfit: 'suit', real: { years: 42, face: 9, wear: 'suit', cut: 'side', gear: ['glasses'], smile: 1.2 } },
+  /** the same young man in his first own shop */
+  shopkeeper: { shirt: 0xf07c22, pants: 0x2b2f36, skin: SKIN[1], hair: 0x17120f, outfit: 'tshirt', real: { years: 27, face: 2, wear: 'polo', cut: 'short' } },
   rich: { shirt: 0x26304a, pants: 0x26304a, skin: SKIN[1], hair: 0x17120f, outfit: 'suit', real: { years: 30, face: 2, wear: 'suit', cut: 'side' } },
   // Fargo
   azamat: { shirt: 0x3a4152, pants: 0x3a4152, skin: SKIN[1], hair: 0x2a2624, outfit: 'suit', beard: 'moustache', real: { years: 47, face: 12, wear: 'suit', cut: 'receding', smile: 1.1 } },

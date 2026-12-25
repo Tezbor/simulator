@@ -251,7 +251,7 @@ export function speak(text: string, lang: string): void {
 
 // ---- Recorded voices --------------------------------------------------------------------------
 
-interface ClipOpts { rate?: number; volume?: number; /** through a car's loudspeaker */ speaker?: boolean; /** from behind a door */ muffled?: boolean }
+interface ClipOpts { rate?: number; volume?: number; /** through a car's loudspeaker */ speaker?: boolean; /** from behind a door */ muffled?: boolean; /** out of a telephone */ phone?: boolean }
 
 const clips = new Map<string, Promise<AudioBuffer>>();
 let playing: AudioBufferSourceNode[] = [];
@@ -284,12 +284,19 @@ export function playClip(urls: string[], o: ClipOpts = {}): Promise<number> {
     const g = c.createGain();
     g.gain.value = (o.volume ?? 1) * 1.5;
     let head: AudioNode = g;
-    if (o.speaker || o.muffled) {
+    if (o.speaker || o.muffled || o.phone) {
       const lo = c.createBiquadFilter();
       lo.type = 'lowpass';
-      lo.frequency.value = o.speaker ? 3200 : 900;
+      lo.frequency.value = o.speaker ? 3200 : o.phone ? 3900 : 900;
       lo.connect(g);
       head = lo;
+      if (o.phone) {
+        const hi = c.createBiquadFilter();
+        hi.type = 'highpass';
+        hi.frequency.value = 330;
+        hi.connect(lo);
+        head = hi;
+      }
       if (o.speaker) {
         const hi = c.createBiquadFilter();
         hi.type = 'highpass';

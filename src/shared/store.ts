@@ -87,6 +87,10 @@ export interface StorySave {
   depo: DepoSave;
   /** things already seen or decided */
   seen: string[];
+  /** what the last working day brought, as a courier and in the shop, and whether the last month was skipped */
+  net: number;
+  shopNet: number;
+  fast: boolean;
 }
 
 export interface TezrideSave {
@@ -175,7 +179,7 @@ function fresh(): Save {
       storyDone: false,
       tutorialDone: false,
     },
-    story: { at: '', money: 120_000, home: freshLife(), courier: freshCourier(0), depo: freshDepo(0), seen: [] },
+    story: { at: '', money: 120_000, home: freshLife(), courier: freshCourier(0), depo: freshDepo(0), seen: [], net: 0, shopNet: 0, fast: false },
   };
 }
 

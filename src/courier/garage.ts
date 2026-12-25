@@ -178,10 +178,10 @@ export class Garage {
     g.modal(body, { title: t('c.md.title') + ' · ' + c.achievements.length + ' / ' + MEDALS.length, dismissable: true, cls: 'prog-sheet' });
   }
 
-  how(): void {
+  how(lines = ['c.how.1', 'c.how.2', 'c.how.3', 'c.how.4', 'c.how.7', 'c.how.5', 'c.how.6']): void {
     const g = this.g;
     const li = (k: string) => h('li', null, t(k));
-    const s = g.modal([h('ul', { class: 'how' }, li('c.how.1'), li('c.how.2'), li('c.how.3'), li('c.how.4'), li('c.how.7'), li('c.how.5'), li('c.how.6')), btn(t('c.how.go'), () => s.close(), 'btn btn-primary btn-lg btn-block')], { title: t('c.g.how') });
+    const s = g.modal([h('ul', { class: 'how' }, ...lines.map(li)), btn(t('c.how.go'), () => s.close(), 'btn btn-primary btn-lg btn-block')], { title: t('c.g.how') });
   }
 
   // ---- after the shift ---------------------------------------------------------------------------

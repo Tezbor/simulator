@@ -2,8 +2,7 @@
 // repository (another studio made it and lets Tezbor use it), so everything here may be missing:
 // then the game falls back to the shapes and pictures it draws itself.
 import * as THREE from 'three';
-
-const ROOT = import.meta.env.BASE_URL + 'td/';
+import { PACK as ROOT, asset } from '../shared/asset';
 
 let there: Promise<boolean> | null = null;
 let has = false;
@@ -25,6 +24,7 @@ export function packReady(): Promise<boolean> {
   return there;
 }
 export const hasPack = (): boolean => has;
+export { asset };
 
 export async function packJson<T>(path: string): Promise<T | null> {
   const r = await get(path);

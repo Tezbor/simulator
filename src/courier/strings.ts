@@ -37,6 +37,7 @@ addTable({
   'c.hint.damage': ['Mashina qattiq shikastlangan. Ustaga boring', 'Машина сильно побита. Езжайте к мастеру', 'The car is badly damaged. See the mechanic'],
   'c.hint.door': ['Yashil belgiga, eshik oldiga boring', 'Идите к зелёной метке у двери', 'Walk to the green mark at the door'],
   'c.hint.back': ['Mashinaga qayting', 'Вернитесь в машину', 'Go back to the car'],
+  'c.shift.last': ['Soat 21:00 bo‘ldi. Qo‘lingizdagi posilkani topshiring-u, uyga!', 'Уже 21:00. Отдайте посылку, которая в машине, — и домой!', 'It is 9 pm. Hand over the parcel you have, then home!'],
   'c.shift.over': ['Soat 21:00. Smena tugadi', '21:00. Смена окончена', '21:00. The shift is over'],
 
   // first shift
@@ -86,6 +87,7 @@ addTable({
   'c.offer.sum': ['{0} ta posilka × {1}', 'посылок: {0} × {1}', '{0} parcels × {1}'],
   'c.stop.many': ['Bu binoga {0} ta posilka. Hammasini {1} qabul qiladi.', 'В этот дом посылок: {0}. Всё примет {1}.', '{0} parcels for this building. {1} takes them all.'],
   'c.g.dealer': ['Avtosalonga · {0}', 'В автосалон · {0}', 'To the dealer · {0}'],
+  'c.lu.sodiq': ['Sodiq aka 40 soniyada yetib keldi. Mana bu tez yetkazish! Uning lag‘moni ham sizdan.', 'Содик ака доехал за 40 секунд. Вот это экспресс-доставка! Его лагман тоже за ваш счёт.', 'Sodiq got here in 40 seconds. That is what express delivery looks like! His lagman is on you, too.'],
   'c.sum.month': ['Oyni yakunlash', 'Закрыть месяц', 'Close the month'],
   'c.offer.up': ['+{0} oshdi', '+{0} выросла', '+{0} more'],
   'c.offer.lost': ['Taklifni boshqa haydovchi oldi', 'Предложение забрал другой водитель', 'Another driver took the offer'],

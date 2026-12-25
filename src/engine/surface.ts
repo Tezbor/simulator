@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { packDetail, packTexture } from './pack';
 
 /** Kinds of flat surface, found from the colour a mesh was painted with. */
-export const KIND = { plain: 0, asphalt: 1, paving: 2, soil: 3, grass: 4, plaza: 5, pitch: 6, water: 7, roof: 8, slate: 9, curb: 10, field: 11 } as const;
+export const KIND = { plain: 0, asphalt: 1, paving: 2, soil: 3, grass: 4, plaza: 5, pitch: 6, water: 7, roof: 8, slate: 9, curb: 10, field: 11, rock: 12 } as const;
 
 function one(r: number, g: number, b: number, srgb = false): THREE.DataTexture {
   const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1);
@@ -41,12 +41,19 @@ export async function loadSurfaces(small: boolean): Promise<void> {
 }
 
 const HEAD_VS = 'varying vec3 vAt,vWn;\n';
-const PUT_VS = '#include <begin_vertex>\nvAt=(modelMatrix*vec4(position,1.)).xyz;vWn=mat3(modelMatrix)*normal;';
+const PUT_VS = `#include <begin_vertex>
+#ifdef USE_INSTANCING
+vAt=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;vWn=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
+#else
+vAt=(modelMatrix*vec4(position,1.)).xyz;vWn=mat3(modelMatrix)*normal;
+#endif
+`;
 const NOISE = `varying vec3 vAt,vWn;
 uniform sampler2D uRoad,uStone,uSoil;uniform mediump sampler2DArray uDetail;uniform float uClock,uNight,uWetness;uniform vec3 uSunAt;
 float gh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return gn(p)*.5+gn(p*2.1+7.)*.28+gn(p*4.3+3.)*.15+gn(p*9.1)*.07;}
+float ridge(vec2 p){float a=.52,s=0.;for(int i=0;i<4;i++){float n=1.-abs(gn(p)*2.-1.);s+=a*n*n;p=mat2(1.6,1.2,-1.2,1.6)*p+3.7;a*=.5;}return s;}
 vec3 gRelief=vec3(0.,0.,1.);float gRough=.9,gOcc=1.;
 vec3 layer(float l,vec2 p){return texture(uDetail,vec3(p,l)).rgb;}
 vec2 tilt(vec3 t){vec2 q=(t.rg*255.-127.5)/127.5;return q;}
@@ -99,6 +106,21 @@ const GROUND = `
     gRelief.xy=tilt(layer(5.,p/2.4))*near*1.5;gRough=.97;
   }else if(k==8&&up){float d=fbm(p*.4);diffuseColor.rgb=base*(.62+.62*d);gRelief.xy=tilt(layer(3.,p/3.2))*near;gRough=.9;
   }else if(k==9){float w=sin((abs(vWn.x)>abs(vWn.z)?p.y:p.x)*24.);diffuseColor.rgb=base*(.72+.18*w+.35*(fbm(p*.5)-.3));gRelief.x=cos((abs(vWn.x)>abs(vWn.z)?p.y:p.x)*24.)*.45*near;gRough=.82;
+  }else if(k==11||k==12){
+    // a bare slope: folds and gullies, tilted layers of rock, dry grass wherever it can hold on
+    vec3 an=abs(vWn);vec2 q=an.x>an.z?vec2(vAt.z+vAt.x*.35,vAt.y):vec2(vAt.x+vAt.z*.35,vAt.y);
+    vec2 r=q*vec2(.052,.034)+fbm(q*.012)*1.6,e=vec2(.05,0.);
+    float h0=ridge(r),hx=ridge(r+e.xy),hy=ridge(r+e.yx),big=fbm(q*.017+3.),g=fbm(q*.9);
+    float band=gn(vec2(q.x*.03+big*2.,q.y*.42+q.x*.11+h0*3.)),snow=smoothstep(.70,.86,min(base.r,base.b));
+    vec3 stone=min(base,vec3(.40))*(.56+.62*h0+.34*(band-.5)+.4*(g-.5))*(.74+1.7*texture2D(uSoil,q/4.6).g)*mix(vec3(.95,.98,1.03),vec3(1.10,1.,.87),big);
+    stone*=mix(.62,1.,smoothstep(.12,.42,h0));
+    // close by: ledges and cracks a hand could hold
+    float c0=.5;vec2 fine=vec2(0.);
+    if(far<70.){vec2 f=q*vec2(.42,.66)+h0*2.;c0=ridge(f);fine=vec2(c0-ridge(f+e.xy*1.6),c0-ridge(f+e.yx*1.6))*2.1*near;stone*=mix(1.,.58+.95*c0,near);}
+    float green=(1.-snow)*smoothstep(.50,.78,vWn.y+(big-.5)*.7+(h0-.45)*.35);
+    stone=mix(stone,mix(vec3(.20,.18,.085),vec3(.125,.14,.055),g)*(.62+.8*g),green*.8);
+    diffuseColor.rgb=mix(stone,vec3(.80,.84,.90)*(.86+.2*g),snow*smoothstep(.10,.42,vWn.y+(h0-.45)*.8));
+    gRelief.xy=vec2(h0-hx,h0-hy)*mix(3.4,1.7,max(green,snow))+fine+tilt(layer(2.,q/3.4))*near*.6;gRough=.95;
   }else{
     vec3 an=abs(vWn);vec2 q=an.y>.7?p:an.x>an.z?vec2(vAt.z,vAt.y):vec2(vAt.x,vAt.y);
     float d=fbm(q*.5);diffuseColor.rgb=base*(.84+.32*d);gRelief.xy=tilt(layer(2.,q/2.4))*near*.8;gRough=.8;
@@ -129,7 +151,7 @@ function patch(m: THREE.MeshStandardMaterial, key: string, vs: string, colour: s
 /** Streets, pavements, parks, roofs: anything flat-coloured. The mesh needs a `kind` attribute (see `kinds`). */
 export function groundMaterial(o: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, ...o });
-  patch(m, 'ground-5', 'attribute float kind;varying float vKind;\n', GROUND);
+  patch(m, 'ground-8', 'attribute float kind;varying float vKind;\n', GROUND);
   return m;
 }
 

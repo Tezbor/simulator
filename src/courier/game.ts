@@ -30,6 +30,7 @@ import { ROOMS, type SetId } from '../life/rooms';
 import { Stage } from '../life/stage';
 import { SET_OF, visit } from '../life/visit';
 import { COURIER_FARGO_LOOK, COURIER_LOOK, type PersonLook } from '../engine/people';
+import { Calls } from './calls';
 import { Street } from './street';
 import { Jobs } from './jobs';
 import { Places } from './places';
@@ -39,7 +40,7 @@ import { Garage } from './garage';
 import { Progress, dayKey, type Sight } from './progress';
 import './strings';
 
-export type Mode = 'menu' | 'drive' | 'foot' | 'scene' | 'stage' | 'over';
+export type Mode = 'menu' | 'drive' | 'foot' | 'scene' | 'stage' | 'call' | 'over';
 export type Cause = 'pedestrian' | 'wreck' | 'injured' | 'licence' | 'arrest' | 'asleep';
 
 export interface Stats {
@@ -65,6 +66,20 @@ export interface Stats {
 }
 
 export type MoneyKind = 'jobs' | 'tips' | 'bonus' | 'fines' | 'fuel' | 'food' | 'repair' | 'family' | 'other';
+
+/** The story takes over what the garage does between shifts. */
+export interface Lead {
+  /** a shift is over */
+  dayOver: () => void;
+  /** the shift ended badly */
+  lost: (cause: Cause, lost: number) => void;
+  /** the player wants to leave */
+  leave: () => void;
+  /** every moment behind the wheel or on foot */
+  tick?: (dt: number) => void;
+  /** things to do that only the story knows */
+  actions?: (out: Action[]) => void;
+}
 
 export interface Target extends NavTarget {
   label: string;
@@ -98,6 +113,7 @@ export class Game {
   peds: Peds;
   services: Services;
   street: Street;
+  calls: Calls;
   /** a room that is shown in place of the city */
   stage: Stage | null = null;
   /** the city as a stage for people with something to say */
@@ -121,6 +137,8 @@ export class Game {
   clock = SHIFT.startMin;
   /** game minutes per second: the story's days are shorter */
   pace: number = SHIFT.minPerSec;
+  /** how many times more parcels an address gets: short days pay like long ones */
+  load = 1;
   fuel = 0.5;
   damage = 0;
   energy = 100;
@@ -203,7 +221,7 @@ export class Game {
   private nodeSig = 0;
   private hintSide = 0;
 
-  constructor(private root: HTMLElement, public exit: () => void) {
+  constructor(private root: HTMLElement, public exit: () => void, public lead: Lead | null = null) {
     this.quality = pickQuality();
     this.view = h('div', { class: 'c-view' });
     this.el = h('div', { class: 'courier game-ui' }, this.view, this.fx);
@@ -244,6 +262,7 @@ export class Game {
     this.foot = new Foot(this);
     this.place = { scene: this.world.scene, camera: this.world.camera, ground: (x, z) => this.city.heightAt(x, z, CURB_H), zoom: (k) => this.world.zoom(k) };
     this.street = new Street(this);
+    this.calls = new Calls(this);
     for (const l of this.city.landmarks) {
       this.sights.push({ id: l.id, x: l.x, z: l.z, get name() { return tr(l.name); } });
     }
@@ -254,10 +273,32 @@ export class Game {
     document.addEventListener('visibilitychange', this.offVis);
     // Test hook: steps the game from the console. Not on the public address unless ?debug is in the link.
     if (location.hostname !== 'simulator.tezbor.uz' || location.search.includes('debug')) (window as unknown as { __sim?: unknown }).__sim = this.debug();
-    this.garage.open();
-    this.last = performance.now();
-    this.raf = requestAnimationFrame((n) => this.frame(n));
+    if (!this.lead) this.garage.open(); else this.hud.show('menu');
+    this.step(0.016);
+    this.warm = Promise.race([this.world.renderer.compileAsync(this.world.scene, this.world.camera).then(() => undefined, () => undefined), new Promise<void>((r) => setTimeout(r, 5000))]).then(() => (this.gone ? undefined : this.rehearse())).then(() => {
+      if (this.gone) return;
+      this.last = performance.now();
+      this.raf = requestAnimationFrame((n) => this.frame(n));
+    });
   }
+  /** Draws the city once in every direction and the telephone's rooms, so that the first drive has nothing left to build. */
+  private async rehearse(): Promise<void> {
+    const w = this.world, cam = w.camera, c = this.car, gl = w.renderer.getContext(), tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0)), px = new Uint8Array(4);
+    this.traffic.hideNear(0, 0, 0);
+    for (let i = 0; i < 4 && !this.gone; i++) {
+      const a = c.heading + (i * Math.PI) / 2;
+      cam.position.set(c.x - Math.sin(a) * 7, 3.2, c.z - Math.cos(a) * 7);
+      cam.lookAt(c.x + Math.sin(a) * 30, 1, c.z + Math.cos(a) * 30);
+      w.render();
+      // asking for a pixel waits until the card has really drawn
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      await tick();
+    }
+    if (!this.gone) { this.calls.line.prepare(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+  }
+  /** the shaders are ready and the first picture can be drawn */
+  warm: Promise<void>;
+  private gone = false;
 
   // ---- the car -----------------------------------------------------------------------------------
 
@@ -325,6 +366,7 @@ export class Game {
     this.setMode('drive');
     this.jobs.onShiftStart();
     this.street.onShiftStart();
+    this.calls.onShiftStart();
     s.shifts++;
     // days in a row, by the player's own calendar
     const today = dayKey();
@@ -356,12 +398,13 @@ export class Game {
     this.waits.length = 0;
     this.foot.leave(true);
     this.street.clear();
+    this.calls.clear();
     this.jobs.onShiftEnd();
     this.services.clear();
     this.setMode('menu');
     stopEngine(); this.sound = null;
     this.hud.show('menu');
-    this.garage.summary();
+    if (this.lead) this.lead.dayOver(); else this.garage.summary();
   }
 
   net(): number {
@@ -375,6 +418,7 @@ export class Game {
     this.waits.length = 0;
     this.foot.leave(true);
     this.street.clear();
+    this.calls.clear();
     this.jobs.onShiftEnd();
     this.setMode('over');
     sfx.gameOver();
@@ -388,15 +432,16 @@ export class Game {
     s.fuel = Math.max(0.3, this.fuel);
     s.damage = cause === 'wreck' || cause === 'injured' || cause === 'pedestrian' ? 0 : this.damage;
     persist();
-    window.setTimeout(() => this.garage.gameOver(cause, lost), 2600);
+    window.setTimeout(() => { if (this.gone) return; if (this.lead) this.lead.lost(cause, lost); else this.garage.gameOver(cause, lost); }, 2600);
   }
 
   setMode(m: Mode): void {
     if (this.mode === 'menu' && m !== 'menu') this.traffic.hideNear(0, 0, 0);
+    const was = this.mode;
     this.mode = m;
     this.el.dataset.mode = m;
-    this.input.setMode(m === 'drive' ? 'drive' : m === 'foot' || m === 'stage' ? 'foot' : 'none');
-    if (m === 'drive' || m === 'scene') { if (!this.sound) { this.sound = startCar(this.spec.model); if (m === 'drive') this.sound?.starter(); } }
+    this.input.setMode(m === 'drive' ? 'drive' : m === 'foot' || (m === 'stage' && this.stage?.free) ? 'foot' : 'none');
+    if (m === 'drive' || m === 'scene') { if (!this.sound) { this.sound = startCar(this.spec.model); if (m === 'drive' && was !== 'call') this.sound?.starter(); } }
     else { stopEngine(); this.sound = null; }
     if (m === 'drive' || m === 'foot' || m === 'scene') { const a = audioOut(); if (a && !this.town) this.town = new StreetSound(a); }
     else { this.town?.stop(); this.town = null; }
@@ -480,6 +525,7 @@ export class Game {
   }
 
   private async askLeave(): Promise<void> {
+    if (this.lead) { if (!this.blocking) this.lead.leave(); return; }
     if (this.mode === 'menu' || this.mode === 'over') { this.exit(); return; }
     if (this.blocking) return;
     const r = await this.choose(t('c.leave.title'), t('c.leave.text'), [
@@ -769,16 +815,19 @@ export class Game {
     this.step(dt);
     this.draw();
   }
-  draw(): void { if (this.stage) this.stage.render(); else this.world.render(); }
+  draw(): void { if (this.calls.live) this.calls.line.render(); else if (this.stage) this.stage.render(); else this.world.render(); }
 
   /** Shows a room; the city stands still meanwhile. */
   openStage(id: SetId): Stage {
     this.stage?.close(this.world.scene);
+    this.jobs.hush();
     this.stage = new Stage({ renderer: this.world.renderer, few: this.quality === 'low', el: this.el, sky: this.world.real, input: this.input }, ROOMS[id]);
     this.setMode('stage');
     this.hud.show('scene');
     return this.stage;
   }
+  /** Engine off, while people stand next to the car and talk. */
+  hushCar(): void { stopEngine(); this.sound = null; }
   /** What the player looks like: in the shirt with the logo or not. */
   get me(): PersonLook { return this.dress ?? (save().courier.sticker ? COURIER_FARGO_LOOK : COURIER_LOOK); }
   /** other clothes, for the story */
@@ -816,6 +865,10 @@ export class Game {
   step(dt: number): void {
     const run = this.blocking === 0;
     this.input.update(dt);
+    if (this.calls.live) {
+      if (run) { this.time += dt; this.tickWaits(dt); this.calls.line.update(dt); }
+      return;
+    }
     if (this.stage) {
       if (run) { this.time += dt; this.tickWaits(dt); this.stage?.update(dt); }
       return;
@@ -849,7 +902,9 @@ export class Game {
       this.ambient(dt, px, pz, true);
       this.services.update(dt);
       this.street.update(dt);
+      this.calls.update(dt);
       this.jobs.update(dt);
+      this.lead?.tick?.(dt);
       this.places.update(dt);
       if (this.camScene) this.camScene(dt);
       else if (this.mode === 'drive' || this.mode === 'scene') this.camDrive(dt);
@@ -1119,7 +1174,10 @@ export class Game {
       this.hud.setPlace(this.city.streetAt(px, pz).name + ' · ' + this.city.districtAt(px, pz));
       this.hud.setClock(this.clock, this.clock > SHIFT.endMin - 45);
       this.refreshHud();
-      if (this.clock >= SHIFT.endMin && this.blocking === 0 && !this.jobs.busy()) { toast(t('c.shift.over'), 'info', 3200); this.endShift(); return; }
+      if (this.clock >= SHIFT.endMin && this.blocking === 0 && !this.jobs.busy()) {
+        // the parcel that is already in the car may still be handed over
+        if (this.jobs.inHand() && this.clock < SHIFT.endMin + 240) { if (this.cool('last', 90)) toast(t('c.shift.last'), 'info', 4200); } else { toast(t('c.shift.over'), 'info', 3200); this.endShift(); return; }
+      }
       if (this.energy < 18 && this.cool('tired', 40)) toast(t('c.hint.tired'), 'bad', 3600);
       if (this.fuel < 0.25 && this.fuel > 0 && !this.jobs.detour && this.cool('fuel', 45)) toast(t('c.hint.fuel'), 'bad', 3600);
       if (this.damage > 70 && this.cool('dmg', 45)) toast(t('c.hint.damage'), 'bad', 3600);
@@ -1132,6 +1190,8 @@ export class Game {
       a.length = 0;
       this.services.actions(a);
       this.street.actions(a);
+      if (!a.length) this.calls.actions(a);
+      if (!a.length) this.lead?.actions?.(a);
       // while an offer is ringing, the offer card is the only thing to press
       if (!a.length && !(this.jobs.offer && this.mode === 'drive')) {
         this.jobs.actions(a);
@@ -1165,6 +1225,7 @@ export class Game {
   }
 
   dispose(): void {
+    this.gone = true;
     cancelAnimationFrame(this.raf);
     document.removeEventListener('visibilitychange', this.offVis);
     persist();
@@ -1172,6 +1233,7 @@ export class Game {
     stopSiren();
     this.garage.dispose();
     this.street.dispose();
+    this.calls.dispose();
     this.stage?.close(this.world.scene);
     this.foot.dispose();
     this.places.dispose();

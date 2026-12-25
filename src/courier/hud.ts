@@ -377,6 +377,15 @@ export class Hud {
     return false;
   }
 
+  /** The app hangs: the map knows nothing but one wrong thing. */
+  freeze(text: string | null): void {
+    this.el.classList.toggle('frozen', !!text);
+    this.ice?.remove();
+    this.ice = text ? h('div', { class: 'map-frozen' }, h('i'), h('span', null, text)) : null;
+    if (this.ice) this.el.appendChild(this.ice);
+  }
+  private ice: HTMLElement | null = null;
+
   get shown(): 'play' | 'menu' | 'scene' { return (this.el.dataset.mode as 'play') ?? 'play'; }
   show(mode: 'play' | 'menu' | 'scene'): void {
     this.el.dataset.mode = mode;

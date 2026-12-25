@@ -583,11 +583,18 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
       return b.build();
     })(),
     rock: (() => {
-      const b = new Builder();
-      const g = new THREE.DodecahedronGeometry(0.9, 0);
-      b.add(g, mat(0, 0.3, 0, 0.3, 0, 0.2, 1.2, 0.75, 0.95), 0xffffff);
-      g.dispose();
-      return b.build();
+      // a boulder half sunk into the slope
+      const g = new THREE.SphereGeometry(0.95, 12, 8), at = g.getAttribute('position') as THREE.BufferAttribute, v = new THREE.Vector3(), n = at.count;
+      for (let k = 0; k < n; k++) {
+        v.fromBufferAttribute(at, k);
+        const q = 0.78 + 0.2 * Math.sin(v.x * 3.1 + v.y * 1.7) * Math.cos(v.z * 2.7 - v.y) + 0.12 * Math.sin(v.y * 6.3 + v.z * 5.1);
+        at.setXYZ(k, v.x * q * 1.2, Math.max(-0.7, v.y * q * 0.78 - 0.12), v.z * q);
+      }
+      g.computeVertexNormals();
+      g.deleteAttribute('uv');
+      g.setAttribute('color', new THREE.Float32BufferAttribute(new Array<number>(n * 3).fill(0.9), 3));
+      g.setAttribute('kind', new THREE.Float32BufferAttribute(new Array<number>(n).fill(KIND.rock), 1));
+      return g;
     })(),
     tuft: (() => {
       const b = new Builder();
@@ -598,21 +605,24 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
       return b.build();
     })(),
     peak: (() => {
-      // a cone with a snow cap, one unit tall and wide
-      const b = new Builder();
-      const seg = 7;
-      const ring = (yy: number, r: number, k: number): [number, number, number] => {
-        const a = (k / seg) * Math.PI * 2;
-        const wob = 1 + Math.sin((k % seg) * 2.3 + yy * 9) * 0.14;
-        return [Math.cos(a) * r * wob, yy, Math.sin(a) * r * wob];
-      };
-      for (let k = 0; k < seg; k++) {
-        const a0 = ring(0, 0.62, k), a1 = ring(0, 0.62, k + 1);
-        const b0 = ring(0.66, 0.2, k), b1 = ring(0.66, 0.2, k + 1);
-        quadC(b, a1[0], a1[1], a1[2], a0[0], a0[1], a0[2], b0[0], b0[1], b0[2], b1[0], b1[1], b1[2], 0x8b8f7a, 0x8b8f7a, 0xa39f98, 0xa39f98);
-        b.tri(b1[0], b1[1], b1[2], b0[0], b0[1], b0[2], 0, 1, 0, 0xf3f5f7);
+      // a mountain one unit tall and about as wide: ridges and gullies run down from the top, snow lies above
+      const RI = 13, SE = 40, at: number[] = [], col: number[] = [], idx: number[] = [];
+      const rid = (a: number, y: number): number => (1 - Math.abs(Math.sin(a * 2.5 + y * 1.4 + 0.6))) * 0.5 + (1 - Math.abs(Math.sin(a * 5.5 - y * 2.6 + 2.1))) * 0.3 + (1 - Math.abs(Math.sin(a * 12.5 + y * 5.2))) * 0.2;
+      for (let r = 0; r <= RI; r++) for (let k = 0; k < SE; k++) {
+        // the angle runs twice over a half circle's worth of ridges, so the seam closes
+        const y = r / RI, a = (k / SE) * Math.PI * 2, q = rid(a <= Math.PI ? a : a - Math.PI, y), w = Math.pow(1 - y, 1.16) * 0.64 * (0.66 + q * 0.62) + 0.012;
+        const lift = y + (q - 0.45) * 0.13 * Math.sin(y * Math.PI), sn = lift + (q - 0.5) * 0.16;
+        at.push(Math.cos(a) * w, lift, Math.sin(a) * w * 0.94);
+        if (sn > 0.66) col.push(0.9, 0.93, 0.97); else { const c = 0.24 + sn * 0.1; col.push(c * 1.04, c, c * 0.93); }
+        if (r < RI) { const n0 = r * SE + k, n1 = r * SE + ((k + 1) % SE); idx.push(n0, n0 + SE, n1, n1, n0 + SE, n1 + SE); }
       }
-      return b.build();
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      g.setAttribute('kind', new THREE.Float32BufferAttribute(new Array<number>(at.length / 3).fill(KIND.rock), 1));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      return g;
     })(),
   };
   let leafMat: THREE.Material | null = null;
@@ -642,7 +652,7 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
       list.push(k);
     }
     for (const [b, list] of buckets) {
-      const mesh = new THREE.InstancedMesh(shapes[kind], barkOnly(kind) ? leafMat! : treeMat, list.length);
+      const mesh = new THREE.InstancedMesh(shapes[kind], kind === 'peak' || kind === 'rock' ? flatMat : barkOnly(kind) ? leafMat! : treeMat, list.length);
       mesh.castShadow = kind !== 'peak';
       const col = new Float32Array(list.length * 3);
       for (let q = 0; q < list.length; q++) {

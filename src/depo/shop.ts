@@ -117,7 +117,7 @@ function introScreen(stage: HTMLElement, back: () => void, rename: () => void, s
         ),
         h(
           'section',
-          { class: 'how' },
+          { class: 'how3' },
           h('div', null, h('span', { class: 'ico', html: I.truck }), h('b', null, t('dp.how.1')), h('span', null, t('dp.how.1s'))),
           h('div', null, h('span', { class: 'ico', html: I.box }), h('b', null, t('dp.how.2')), h('span', null, t('dp.how.2s'))),
           h('div', null, h('span', { class: 'ico', html: I.cash }), h('b', null, t('dp.how.3')), h('span', null, t('dp.how.3s'))),

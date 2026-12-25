@@ -8,8 +8,8 @@ import { pickQuality } from './world';
 
 export interface Need { cars?: string[]; /** finer bodies and further cars that may arrive while playing */ later?: string[]; people?: boolean; trees?: boolean; tip?: string }
 
-/** Loads what a game needs, then calls `ready`; the returned function gives up. */
-export function preload(root: HTMLElement, need: Need, ready: () => void): () => void {
+/** Loads what a game needs, then calls `ready` (and waits a little for what it returns); the returned function gives up. */
+export function preload(root: HTMLElement, need: Need, ready: () => void | Promise<unknown>): () => void {
   const boot = bootScreen(root, need.tip), q = pickQuality(), few = q === 'low', part = [0, 0, 0];
   let gone = false;
   const show = (): void => boot.set((part[0] * 0.45 + part[1] * 0.45 + part[2] * 0.1) * 0.96);
@@ -27,7 +27,8 @@ export function preload(root: HTMLElement, need: Need, ready: () => void): () =>
     // let the bar be painted before the world is built
     await new Promise((r) => setTimeout(r, 30));
     if (gone) return;
-    ready();
+    // the shaders are built behind the loading screen, not in the first seconds of driving
+    await Promise.race([ready(), new Promise((r) => setTimeout(r, 6000))]);
     boot.done();
     if (!pack) return;
     if (few) await loadCars((need.later ?? []).slice(0, 6), 'lo');

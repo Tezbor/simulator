@@ -18,7 +18,7 @@ export class Foot {
   z = 0;
   y = 0;
   heading = 0;
-  private person: Person | null = null;
+  person: Person | null = null;
   private look: PersonLook | null = null;
   private carrying = false;
   private forced: Pose | null = null;

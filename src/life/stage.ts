@@ -96,8 +96,17 @@ export class Stage implements Place {
   ground(x: number, z: number): number { return this.layout.ground?.(x, z) ?? 0; }
   zoom(k: number): void { if (Math.abs(k - this.zoomK) < 0.002) return; this.zoomK = k; this.camera.fov = this.fov / k; this.camera.updateProjectionMatrix(); }
 
+  /** The player has seen enough: everybody arrives, nobody says a word, and nothing takes time any more. */
+  rush(): void {
+    this.hasty = true;
+    this.talk.close();
+    for (const w of this.waits) w.r();
+    this.waits.length = 0;
+    for (const a of this.actors) a.arrive();
+  }
+  hasty = false;
   /** Seconds on the stage's own clock. */
-  wait(sec: number): Promise<void> { return this.gone ? Promise.resolve() : new Promise((r) => this.waits.push({ t: sec, r })); }
+  wait(sec: number): Promise<void> { return this.gone || this.hasty ? Promise.resolve() : new Promise((r) => this.waits.push({ t: sec, r })); }
 
   add(who: string, look: PersonLook, x: number, z: number, heading: number, pose: Pose = 'idle', lift = 0): Actor {
     const a = new Actor(this, look, x, z, heading);
@@ -137,8 +146,8 @@ export class Stage implements Place {
   /** For lines that belong to a picture already chosen. */
   hold(...ids: string[]): Promise<void> { const c = this.cast; this.cast = {}; return this.talk.say(...ids).then(() => { this.cast = { ...c, ...this.cast }; }); }
 
-  say(...ids: string[]): Promise<void> { return this.gone ? Promise.resolve() : this.talk.say(...ids); }
-  pick(...ids: string[]): Promise<number> { return this.gone ? Promise.resolve(0) : this.talk.pick(...ids); }
+  say(...ids: string[]): Promise<void> { return this.gone || this.hasty ? Promise.resolve() : this.talk.say(...ids); }
+  pick(...ids: string[]): Promise<number> { return this.gone || this.hasty ? Promise.resolve(0) : this.talk.pick(...ids); }
 
   /** What can be done here. Labels hang in the room; a tap walks there and does it. */
   offer(list: Hot[]): void {
@@ -158,7 +167,7 @@ export class Stage implements Place {
     } finally { this.busy = false; }
   }
   /** Resolves when one of the things on offer has been chosen that ends the walk. */
-  roam(list: Hot[], view = true): void { this.free = true; if (view) this.whole(); this.offer(list); }
+  roam(list: Hot[], view = true): void { this.free = true; this.o.input?.setMode('foot'); if (view) this.whole(); this.offer(list); }
 
   private stroll(dt: number): void {
     const m = this.me, i = this.o.input?.move;
@@ -183,7 +192,7 @@ export class Stage implements Place {
     this.stroll(dt);
     for (const a of this.actors) a.update(dt);
     for (const f of this.kit.moving) f(this.time, dt);
-    if (this.wide) this.overview(dt); else this.shots.update(dt);
+    if (this.wide) { this.shots.show(); this.overview(dt); } else this.shots.update(dt);
     this.labels();
   }
 

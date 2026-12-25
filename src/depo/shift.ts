@@ -228,9 +228,9 @@ export function playShift(
     'div',
     { class: 'shop-hud' },
     tap(h('button', { type: 'button', class: 'dp-round', 'aria-label': t('dp.pause'), html: I.pause }), () => pause()),
-    h('div', { class: 'hud-clock' }, elClock, elPoint),
+    h('div', { class: 'desk-clock' }, elClock, elPoint),
     h('div', { class: 'hud-stars' }, h('span', { class: 'ico', html: I.star }), elStars),
-    h('div', { class: 'hud-money' }, elMoney),
+    h('div', { class: 'desk-money' }, elMoney),
   );
   const root = h(
     'div',

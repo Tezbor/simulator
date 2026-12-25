@@ -1,21 +1,21 @@
 /* Fargo Kuryer: the 3D view, the HUD over it, the driver's phone, the garage. */
-body[data-route='kuryer'] { overflow: hidden; background: #0c0d10; }
-body[data-route='kuryer'] #app { height: 100dvh; min-height: 0; }
+body:is([data-route='kuryer'], [data-route='story']) { overflow: hidden; background: #0c0d10; }
+body:is([data-route='kuryer'], [data-route='story']) #app { height: 100dvh; min-height: 0; }
 .courier { position: fixed; inset: 0; overflow: hidden; background: #0c0d10; touch-action: none; }
 .c-view { position: absolute; inset: 0; }
 .c-view canvas { width: 100%; height: 100%; display: block; }
 
 /* toasts sit under the turn prompt, beside the little map */
-body[data-route='kuryer'] .toasts {
+body:is([data-route='kuryer'], [data-route='story']) .toasts {
   top: calc(var(--safe-t) + 206px);
   left: calc(10px + var(--safe-l));
   transform: none;
   align-items: flex-start;
   width: min(calc(100vw - 150px), 380px);
 }
-body[data-route='kuryer'] .toast { text-align: left; font-size: 14px; }
-body[data-route='kuryer']:has(.hud-alert:not(.hidden)) .toasts { top: calc(var(--safe-t) + 232px); }
-.courier[data-mode='menu'] ~ .toasts, body[data-route='kuryer']:has(.garage) .toasts { top: calc(var(--safe-t) + 70px); left: 50%; transform: translateX(-50%); align-items: center; width: min(92vw, 420px); }
+body:is([data-route='kuryer'], [data-route='story']) .toast { text-align: left; font-size: 14px; }
+body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)) .toasts { top: calc(var(--safe-t) + 232px); }
+.courier[data-mode='menu'] ~ .toasts, body:is([data-route='kuryer'], [data-route='story']):has(.garage) .toasts { top: calc(var(--safe-t) + 70px); left: 50%; transform: translateX(-50%); align-items: center; width: min(92vw, 420px); }
 
 /* ---- screen effects ---- */
 .fx { position: absolute; inset: 0; pointer-events: none; z-index: 6; opacity: 0; }
@@ -308,7 +308,7 @@ body[data-route='kuryer']:has(.hud-alert:not(.hidden)) .toasts { top: calc(var(-
   .hud-nav { max-width: 400px; left: 50%; right: auto; transform: translateX(-50%); width: 400px; top: calc(8px + var(--safe-t)); }
   .hud-gauges { right: auto; }
   .hud-alert { top: calc(96px + var(--safe-t)); width: 300px; }
-  body[data-route='kuryer'] .toasts { top: calc(var(--safe-t) + 146px); width: 300px; }
+  body:is([data-route='kuryer'], [data-route='story']) .toasts { top: calc(var(--safe-t) + 146px); width: 300px; }
   .minimap { top: calc(66px + var(--safe-t)); width: 132px; height: 132px; }
   .hud-place { top: calc(217px + var(--safe-t)); }
   .hud-bottom { bottom: calc(14px + var(--safe-b)); }
@@ -450,3 +450,9 @@ body[data-route='kuryer']:has(.hud-alert:not(.hidden)) .toasts { top: calc(var(-
 
 /* a room is shown: the garage waits behind it */
 .courier[data-mode="stage"] .garage { display: none; }
+
+/* the app hangs */
+.map-frozen { position: absolute; top: calc(156px + var(--safe-t)); right: calc(10px + var(--safe-r)); width: 116px; height: 116px; border-radius: 50%; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 12px; text-align: center; color: #fff; font-size: 11px; font-weight: 700; line-height: 1.2; background: repeating-linear-gradient(0deg, rgba(30, 90, 160, 0.94) 0 3px, rgba(38, 104, 180, 0.94) 3px 6px); }
+.map-frozen i { width: 24px; height: 24px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; animation: spin 1s linear infinite; }
+.hud.frozen .minimap { filter: grayscale(1) blur(2px); }
+@media (min-aspect-ratio: 1/1) { .map-frozen { top: calc(66px + var(--safe-t)); width: 132px; height: 132px; } }

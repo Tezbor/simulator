@@ -6,7 +6,7 @@ import { hasTrees, treeDepth, treeGeometry, treeMaterial } from '../engine/trees
 import { FURN as F, Kit, PAINT, shade } from './kit';
 import type { Layout, SetOf } from './stage';
 
-export type SetId = 'shared' | 'studio' | 'one' | 'own' | 'house' | 'bank' | 'office' | 'choyxona';
+export type SetId = 'shared' | 'studio' | 'one' | 'own' | 'house' | 'bank' | 'office' | 'choyxona' | 'cabin';
 const PI = Math.PI;
 const IKAT = [['#7a1f4d', '#e8b53a', '#1f7a5c', '#f3ead2', '#b8262e'], ['#1d3f8c', '#e9d27a', '#c22f3a', '#f6f0dd', '#2d8f86'], ['#b5262b', '#f0d9a0', '#1d6d57', '#e9a13b', '#2a2350']];
 
@@ -61,7 +61,7 @@ const shared: SetOf = (k) => {
   for (let i = 0; i < 12; i++) { const a = -W / 2 + (W * i) / 12, b = a + W / 12; k.rod('matt', a, line(a), 0.32, b, line(b), 0.32, 0.004, 0xe9e4d6); }
   const sock = (x: number, z: number, y: number, c: number, r: number): void => { k.soft('cloth', x, y - 0.1, z, 0.075, 0.21, 0.02, 0.009, c, r * 0.5); k.soft('cloth', x, y - 0.21, z + 0.045, 0.075, 0.07, 0.13, 0.02, c, r); k.soft('cloth', x, y - 0.015, z, 0.079, 0.045, 0.024, 0.009, shade(c, 0.75)); k.box('wood', x - 0.006, y - 0.02, z - 0.015, x + 0.006, y + 0.04, z + 0.015, 0xd9b98a); };
   [[-2.1, 0xd9d2c0], [-1.95, 0xd9d2c0], [-1.62, 0x39424e], [-1.47, 0x5a3b34], [-0.72, 0x7e8a5a], [-0.56, 0x7e8a5a], [0.62, 0xc9c2b2], [0.78, 0x39424e], [1.5, 0xa44a3d], [1.65, 0xa44a3d], [2.1, 0xd9d2c0]].forEach(([x, c], i) => sock(x, 0.32, line(x), c, 0.08 * ((i % 3) - 1)));
-  k.soft('cloth', -1.05, line(-1.05) - 0.25, 0.32, 0.34, 0.5, 0.022, 0.01, 0xf0eee6); k.soft('cloth', 0.12, line(0.12) - 0.33, 0.32, 0.46, 0.64, 0.016, 0.007, 0x4e7ea0); k.box('cloth', -0.11, line(0.12) - 0.58, 0.311, 0.35, line(0.12) - 0.52, 0.33, 0xf0e2c0);
+  k.soft('cloth', -1.05, line(-1.05) - 0.25, 0.32, 0.34, 0.5, 0.022, 0.01, 0xf0eee6); k.soft('cloth', 0.12, line(0.12) - 0.17, 0.32, 0.46, 0.32, 0.02, 0.009, 0x4e7ea0); k.box('cloth', -0.11, line(0.12) - 0.3, 0.309, 0.35, line(0.12) - 0.255, 0.331, 0xe9e4d6);
   // and more of them on the floor
   for (const [x, z, r, c] of [[-1.35, -0.25, 0.4, 0xd9d2c0], [-1.2, -0.02, 2.1, 0x39424e], [-0.55, 0.95, 1.2, 0x7e8a5a], [1.3, 0.75, 2.7, 0xa44a3d], [0.2, 1.45, 0.2, 0xd9d2c0]]) { k.soft('cloth', x, 0.022, z, 0.09, 0.035, 0.24, 0.014, c, 0, r); k.soft('cloth', x + Math.cos(r) * 0.07, 0.022, z - Math.sin(r) * 0.07, 0.13, 0.036, 0.08, 0.014, shade(c, 0.93), 0, r); }
   k.at(1.75, 1.7, 0.4, () => { for (let i = 0; i < 6; i++) k.soft('satin', (i % 2) * 0.02, 0.02 + i * 0.036, 0, 0.21, 0.032, 0.29, 0.004, [0x2f5f8f, 0xc7a13c, 0x8a3b3b, 0x3c7a5a, 0xdad4c6, 0x5a4a8a][i], 0, i * 0.12); });
@@ -316,7 +316,33 @@ function trees(k: Kit): void {
   }
 }
 
-export const ROOMS: Record<SetId, SetOf> = { shared, studio, one, own, house, bank, office, choyxona };
+/** Inside the car, seen from the dashboard: only for telephone calls. The driver sits at the origin. */
+const cabin: SetOf = (k) => {
+  const cloth = 0x53565c, dark = 0x26282c, trim = 0xc9c5bb;
+  for (const x of [0, -0.74]) k.at(x, 0, 0, () => {
+    k.soft('cloth', 0, 0.43, 0.06, 0.52, 0.17, 0.54, 0.06, cloth); k.soft('cloth', 0, 0.86, -0.25, 0.5, 0.74, 0.17, 0.075, cloth, -0.15);
+    for (const s of [-1, 1]) { k.soft('cloth', s * 0.22, 0.85, -0.2, 0.1, 0.62, 0.17, 0.045, shade(cloth, 0.82), -0.15); k.rod('chrome', s * 0.07, 1.16, -0.32, s * 0.07, 1.3, -0.345, 0.007, 0xb9bdc0); }
+    k.soft('cloth', 0, 1.36, -0.345, 0.27, 0.19, 0.11, 0.05, cloth, -0.1);
+  });
+  k.soft('cloth', -0.37, 0.8, -1.28, 1.34, 0.72, 0.17, 0.07, shade(cloth, 0.8), -0.2); k.soft('cloth', -0.37, 0.42, -1.02, 1.34, 0.2, 0.52, 0.07, shade(cloth, 0.8));
+  // the street behind the glass, brighter than anything inside
+  const town = k.paint(1024, 420, PAINT.town(0), false), glass = { glow: true, dim: 1.05 };
+  k.pic(town, -0.37, 1.32, -2.0, 2.0, 0.82, glass);
+  k.at(0.74, -0.2, -PI / 2, () => k.pic(town, 0, 1.36, 0, 2.6, 0.86, glass)); k.at(-1.5, -0.2, PI / 2, () => k.pic(town, 0, 1.36, 0, 2.6, 0.86, glass));
+  for (const s of [-1, 1]) {
+    const x = s > 0 ? 0.46 : -1.2, o = s * 0.05;
+    k.soft('satin', x + o, 0.62, 0.0, 0.09, 0.68, 2.6, 0.03, dark); k.soft('cloth', x, 0.72, 0.1, 0.05, 0.24, 0.8, 0.02, shade(cloth, 0.9)); k.soft('gloss', x + o, 0.965, 0.0, 0.1, 0.025, 2.6, 0.01, 0x151618);
+    // pillars, and the frame under the roof
+    k.rod('satin', x + o, 0.95, -0.42, x + o * 0.2, 1.56, -0.5, 0.055, trim); k.rod('satin', x + o, 0.95, -1.35, x + o * 0.2, 1.56, -1.0, 0.07, trim); k.rod('satin', x + o * 0.2, 1.56, 0.8, x + o * 0.2, 1.56, -1.1, 0.05, trim);
+  }
+  k.box('cloth', -1.35, 1.57, -1.3, 0.62, 1.62, 1.0, trim); k.box('satin', -1.3, 0.9, -1.62, 0.56, 0.95, -1.36, dark); k.box('satin', -1.3, 1.5, -1.5, 0.56, 1.6, -1.2, trim);
+  // the belt that the inspector always asks about
+  for (let i = 0; i < 9; i++) { const a = i / 9, b = (i + 1.05) / 9, p = (q: number): [number, number, number] => [0.19 - 0.34 * q, 1.13 - 0.52 * q, 0.05 + Math.sin(Math.min(1, q * 1.25) * PI * 0.62) * 0.135]; const [x0, y0, z0] = p(a), [x1, y1, z1] = p(b); k.rod('cloth', x0, y0, z0, x1, y1, z1, 0.021, 0x1a1b1e); }
+  k.lamp(0.1, 1.45, 0.9, 0xfff1de, 2.2, 3);
+  return { cam: [0.34, 1.3, 1.62, 0.02, 1.13, 0], env: 0.75, sun: [1.4, 2.6, 3.2, 2.1, 0xfff0da], floor: [-1, -1, 1, 1], back: 0xbfd3e2 };
+};
+
+export const ROOMS: Record<SetId, SetOf> = { shared, studio, one, own, house, bank, office, choyxona, cabin };
 /** A car on a set. */
 export function carOn(id: string, x: number, z: number, heading: number, color?: number): THREE.Group {
   const c = buildCar(MODEL_DIMS[id as keyof typeof MODEL_DIMS], { color: color ?? 0x15171b });

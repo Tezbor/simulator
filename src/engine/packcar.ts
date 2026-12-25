@@ -69,9 +69,11 @@ function sidePicture(look: CarLook): THREE.CanvasTexture | null {
     g.fillText('YPX', w * 0.5, h * 0.527);
   });
   if (look.lightbar === 'ambulance') return sideTexture('ambulance', (g, w, h) => { g.fillStyle = '#d42027'; g.fillRect(0, h * 0.5, w, h * 0.1); g.font = `900 64px ${FONT}`; g.textAlign = 'center'; g.fillText('103', w * 0.55, h * 0.46); });
-  if (look.fargo) return sideTexture('fargo', (g, w, h) => {
+  // white lettering on dark paint
+  const c = look.color, dark = ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11 < 105;
+  if (look.fargo) return sideTexture(dark ? 'fargo-w' : 'fargo', (g, w, h) => {
     g.translate(w * 0.5 - 150, h * 0.475); g.scale(3.15, 3.15);
-    g.fillStyle = '#282a2d'; g.fill(new Path2D(FARGO.ink + FARGO.word), 'evenodd');
+    g.fillStyle = dark ? '#ffffff' : '#282a2d'; g.fill(new Path2D(FARGO.ink + FARGO.word), 'evenodd');
     g.fillStyle = '#e52a2f'; g.fill(new Path2D(FARGO.red));
   });
   if (look.taxi) return sideTexture('taxi', (g, w, h) => { for (let i = 0; i < 64; i++) for (let k = 0; k < 2; k++) { g.fillStyle = (i + k) % 2 ? '#111' : '#fff'; g.fillRect(i * 16, h * 0.5 + k * 13, 16, 13); } });

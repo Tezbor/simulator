@@ -81,6 +81,8 @@ export class Jobs {
   private upEl: HTMLElement | null = null;
   private eachEl: HTMLElement | null = null;
   private nextT = 6;
+  /** no offers for now */
+  rest = false;
   private routeDone = false;
   private listed: Offer[] = [];
   private door: { x: number; z: number } | null = null;
@@ -88,7 +90,7 @@ export class Jobs {
   private doorBeam: THREE.Mesh;
   private npc: Person | null = null;
   private npcPos = { x: 0, z: 0 };
-  private flow = false;
+  flow = false;
   private tut = 0;
   private moved = 0;
   private phoneClose: (() => void) | null = null;
@@ -144,7 +146,7 @@ export class Jobs {
     const metres = driveDistance(g.city, from.x, from.z, end);
     const r = Math.random();
     const size: SizeClass = r < 0.7 ? 'S' : r < 0.92 ? 'M' : 'L';
-    const n = randInt(...PAY.bundle[size]), each = round500((PAY.expressBase + (PAY.expressPerKm * metres) / 1000) * this.relK());
+    const n = Math.round(randInt(...PAY.bundle[size]) * g.load), each = round500((PAY.expressBase + (PAY.expressPerKm * metres) / 1000) * this.relK());
     const toPickup = driveDistance(g.city, px, pz, { x: from.x, z: from.z, front: from.front });
     // driving at city speed plus the two stops, with some slack
     const allow = Math.round((((metres + toPickup) / 7.5 + 75) * 1.5) / 10) * 10;
@@ -156,7 +158,7 @@ export class Jobs {
 
   private makeRoute(): Offer | null {
     const g = this.g;
-    const n = PAY.routeStops[g.spec.size];
+    const n = Math.max(3, Math.round(PAY.routeStops[g.spec.size] / Math.sqrt(g.load)));
     const hub = g.city.hub;
     // one neighbourhood not far from the hub; from door to door always the nearest next
     const all = g.city.addressable().filter((b) => Math.hypot(b.front.cx - hub.x, b.front.cz - hub.z) < PAY.routeWithin);
@@ -178,7 +180,7 @@ export class Jobs {
     const code = String.fromCharCode(65 + randInt(0, 5)) + randInt(10, 99);
     // the drive to the hub and round the addresses, loading, and a walk to every door
     const toHub = driveDistance(g.city, g.car.x, g.car.z, { x: hub.x, z: hub.z, front: hub.front });
-    const parcels = order.map((b) => this.parcel(b, null, each, randInt(PAY.routeBundle[0], PAY.routeBundle[1])));
+    const parcels = order.map((b) => this.parcel(b, null, each, Math.round(randInt(PAY.routeBundle[0], PAY.routeBundle[1]) * g.load)));
     return {
       type: 'route', from: hub, parcels, price: parcels.reduce((a, p) => a + p.pay, 0), km: metres / 1000, size: g.spec.size,
       locked: false, allow: Math.round(((metres + toHub) / 6.5 + n * 45 + 80) / 10) * 10, step: 0, t: 30, stepT: 99, code,
@@ -719,7 +721,7 @@ export class Jobs {
         }
       }
       if (o.t <= 0) { if (o.type === 'express' && !o.locked) this.lost(); else this.decline(); }
-    } else if (!this.job && !g.services.busy() && !g.street.busy && g.mode === 'drive') {
+    } else if (!this.job && !g.services.busy() && !this.rest && !g.street.busy && !g.calls.on && g.mode === 'drive') {
       this.nextT -= dt;
       if (this.nextT <= 0) {
         const first = !save().courier.tutorialDone;
@@ -762,6 +764,11 @@ export class Jobs {
   busy(): boolean {
     return this.flow;
   }
+  /** On the way to a door with a parcel. */
+  inHand(): boolean {
+    const p = this.job?.phase;
+    return p === 'carry' || p === 'toDrop' || p === 'walkDrop';
+  }
 
   /** Time left on the job, for the turn prompt. */
   timeLeft(): string {
@@ -796,6 +803,7 @@ export class Jobs {
   }
 
   onShiftEnd(): void {
+    if (this.job?.phase === 'walkBack' && this.job.idx >= this.job.offer.parcels.length - 1) this.endJob(true);
     this.closeCard();
     this.phoneClose?.();
     this.clearDoor();
