@@ -65,7 +65,7 @@ export interface CarMesh {
   /** how far each wheel hangs above or below its place, metres */
   drops?: number[];
   /** push the metal in at a point of the car, towards (dx, dz) in the car's axes, `k` 0–1 hard */
-  dent?(x: number, y: number, z: number, dx: number, dz: number, k: number): void;
+  dent?(x: number, y: number, z: number, dx: number, dz: number, k: number, most?: number): void;
   mend?(): void;
   free?(): void;
 }

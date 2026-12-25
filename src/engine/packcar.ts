@@ -176,37 +176,85 @@ function blob(d: CarDims, shadow: THREE.Mesh, group: THREE.Group): void {
 
 // ---- dents --------------------------------------------------------------------------------------------------
 
+/** Metal gives way in long folds, with a few short ones between. */
 function noise3(x: number, y: number, z: number): number {
-  return Math.sin(x * 11.3 + y * 4.1) * Math.sin(z * 9.7 - y * 7.3 + 1.3) * 0.6 + Math.sin(x * 23.1 + z * 19.7 + y * 17.9) * 0.4;
+  return Math.sin(x * 8.3 + y * 4.1) * Math.sin(z * 7.7 - y * 5.3 + 1.3) * 0.72 + Math.sin(x * 15.1 + z * 13.7 + y * 11.9) * 0.28;
 }
 
-/** Push the body in around a point (car's own axes) towards `dir`, `k` 0–1 hard. */
-export function dentBody(g: THREE.BufferGeometry, px: number, py: number, pz: number, dx: number, dz: number, k: number): void {
-  const pos = g.getAttribute('position') as THREE.BufferAttribute, nor = g.getAttribute('normal') as THREE.BufferAttribute, wear = g.getAttribute('wear') as THREE.BufferAttribute;
-  const P = pos.array as Float32Array, N = nor.array as Float32Array, W = wear.array as Float32Array;
-  const o = (g.userData.home ??= P.slice()) as Float32Array;
-  const R = 0.42 + 0.75 * k, deep = 0.035 + 0.3 * k * k + 0.08 * k, R2 = R * R;
-  const f = (x: number, y: number, z: number): number => {
-    const ex = x - px, ey = (y - py) * 0.75, ez = z - pz, d2 = ex * ex + ey * ey + ez * ez;
-    if (d2 > R2) return 0;
-    const w = 1 - d2 / R2;
-    return deep * w * w * (0.82 + 0.5 * noise3(x, y, z));
-  };
-  const e = 0.02;
+/** The body as it left the factory. Corners that belong to one smooth surface share a number: the model has them apart wherever its picture is cut. */
+interface Skin { at: Float32Array; n: Float32Array; g: Int32Array; flat: Float32Array; sum: Float32Array; hit: Uint8Array }
+
+/** The direction every surface looks, by its own triangles; with `hit` only where something has moved. */
+function faces(P: Float32Array, idx: ArrayLike<number>, s: Skin, out: Float32Array, all: boolean): void {
+  const g = s.g, hit = s.hit;
+  out.fill(0);
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t], b = idx[t + 1], c = idx[t + 2], ga = g[a], gb = g[b], gc = g[c];
+    if (!all && !hit[ga] && !hit[gb] && !hit[gc]) continue;
+    const A = a * 3, B = b * 3, C = c * 3, x0 = P[A], y0 = P[A + 1], z0 = P[A + 2];
+    const ux = P[B] - x0, uy = P[B + 1] - y0, uz = P[B + 2] - z0, vx = P[C] - x0, vy = P[C + 1] - y0, vz = P[C + 2] - z0;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const q of [ga * 3, gb * 3, gc * 3]) { out[q] += nx; out[q + 1] += ny; out[q + 2] += nz; }
+  }
+  for (let q = 0; q < out.length; q += 3) { const l = Math.hypot(out[q], out[q + 1], out[q + 2]) || 1; out[q] /= l; out[q + 1] /= l; out[q + 2] /= l; }
+}
+
+function skinOf(g: THREE.BufferGeometry, idx: ArrayLike<number>): Skin {
+  const P = g.getAttribute('position').array as Float32Array, N = g.getAttribute('normal').array as Float32Array, count = P.length / 3;
+  const size = 1 << Math.ceil(Math.log2(count * 2)), head = new Int32Array(size).fill(-1), next = new Int32Array(count), group = new Int32Array(count);
+  let n = 0;
+  for (let i = 0; i < count; i++) {
+    const a = i * 3, x = P[a], y = P[a + 1], z = P[a + 2];
+    const h = (Math.imul(Math.round(x * 2000), 73856093) ^ Math.imul(Math.round(y * 2000), 19349663) ^ Math.imul(Math.round(z * 2000), 83492791)) & (size - 1);
+    let j = head[h];
+    for (; j >= 0; j = next[j]) { const b = j * 3; if (Math.abs(P[b] - x) + Math.abs(P[b + 1] - y) + Math.abs(P[b + 2] - z) < 1e-3 && N[a] * N[b] + N[a + 1] * N[b + 1] + N[a + 2] * N[b + 2] > 0.8) break; }
+    group[i] = j >= 0 ? group[j] : n++;
+    next[i] = head[h]; head[h] = i;
+  }
+  const s: Skin = { at: P.slice(), n: N.slice(), g: group, flat: new Float32Array(n * 3), sum: new Float32Array(n * 3), hit: new Uint8Array(n) };
+  faces(P, idx, s, s.flat, true);
+  return s;
+}
+
+/** Moves the points `P` that lie around a hit; `o` is where they were when the car was new. */
+function bend(P: Float32Array, o: Float32Array, px: number, py: number, pz: number, dx: number, dz: number, k: number, most: number, each?: (v: number, w: number) => void): void {
+  const R = 0.42 + 0.75 * k, deep = 0.035 + 0.3 * k * k + 0.08 * k, R2 = R * R, cap = 0.05 + 0.3 * most;
   for (let i = 0; i < P.length; i += 3) {
     const x = P[i], y = P[i + 1], z = P[i + 2];
     const ex = x - px, ey = (y - py) * 0.75, ez = z - pz, d2 = ex * ex + ey * ey + ez * ez;
     if (d2 > R2) continue;
-    const w0 = 1 - d2 / R2;
-    W[i / 3] = Math.min(1, W[i / 3] + w0 * w0 * w0 * (0.12 + k * 0.62));
-    const h = f(x, y, z);
-    if (h <= 0) continue;
-    // never further than 35 cm from where the metal was
-    const mx = x + dx * h - o[i], mz = z + dz * h - o[i + 2], m = Math.hypot(mx, mz), lim = m > 0.35 ? 0.35 / m : 1;
-    const gx = (f(x + e, y, z) - h) / e, gy = (f(x, y + e, z) - h) / e, gz = (f(x, y, z + e) - h) / e;
-    P[i] = o[i] + mx * lim; P[i + 1] = y - Math.abs(h) * 0.12; P[i + 2] = o[i + 2] + mz * lim;
-    const dn = dx * N[i] + dz * N[i + 2], q = dn / Math.max(0.3, 1 + dx * gx + dz * gz);
-    const nx = N[i] - gx * q, ny = N[i + 1] - gy * q, nz = N[i + 2] - gz * q, l = Math.hypot(nx, ny, nz) || 1;
+    const w = 1 - d2 / R2, h = deep * w * w * (0.86 + 0.34 * noise3(o[i], o[i + 1], o[i + 2]));
+    // never further from where the metal was than the damage allows
+    const mx = x + dx * h - o[i], mz = z + dz * h - o[i + 2], m = Math.hypot(mx, mz), lim = m > cap ? cap / m : 1;
+    P[i] = o[i] + mx * lim; P[i + 1] = o[i + 1] - m * lim * 0.12; P[i + 2] = o[i + 2] + mz * lim;
+    each?.(i / 3, w);
+  }
+}
+
+/**
+ * Push the body in around a point (car's own axes) towards `dir`, `k` 0–1 hard.
+ * `most` 0–1 is how badly the car may look by now: many light knocks do not make a wreck.
+ */
+export function dentBody(g: THREE.BufferGeometry, px: number, py: number, pz: number, dx: number, dz: number, k: number, most = 0.7): void {
+  const pos = g.getAttribute('position') as THREE.BufferAttribute, nor = g.getAttribute('normal') as THREE.BufferAttribute, wear = g.getAttribute('wear') as THREE.BufferAttribute;
+  const P = pos.array as Float32Array, N = nor.array as Float32Array, W = wear.array as Float32Array, idx = g.index!.array;
+  const s = (g.userData.skin ??= skinOf(g, idx)) as Skin, o = s.at, hit = s.hit;
+  const worn = 0.22 + 0.78 * most;
+  hit.fill(0);
+  let any = false;
+  bend(P, o, px, py, pz, dx, dz, k, most, (v, w) => {
+    W[v] = Math.max(W[v], Math.min(worn, W[v] + w * w * w * (0.1 + k * 0.5)));
+    hit[s.g[v]] = 1;
+    any = true;
+  });
+  if (!any) return;
+  // the light falls on the shape the metal has now
+  faces(P, idx, s, s.sum, false);
+  for (let v = 0; v < s.g.length; v++) {
+    const q = s.g[v];
+    if (!hit[q]) continue;
+    const i = v * 3, j = q * 3, f = s.flat, t = s.sum, side = f[j] * s.n[i] + f[j + 1] * s.n[i + 1] + f[j + 2] * s.n[i + 2] < 0 ? -1 : 1;
+    const nx = s.n[i] + (t[j] - f[j]) * side, ny = s.n[i + 1] + (t[j + 1] - f[j + 1]) * side, nz = s.n[i + 2] + (t[j + 2] - f[j + 2]) * side, l = Math.hypot(nx, ny, nz) || 1;
     N[i] = nx / l; N[i + 1] = ny / l; N[i + 2] = nz / l;
   }
   pos.needsUpdate = nor.needsUpdate = wear.needsUpdate = true;
@@ -264,12 +312,20 @@ export function buildPackCar(d: CarDims, look: CarLook, shadow: () => THREE.Mesh
   live.add(me);
   out.pose = (steer, f, r) => wheels.pose(steer, f, r);
   out.drops = wheels.drop;
-  out.dent = (x, y, z, dx, dz, k) => {
+  out.dent = (x, y, z, dx, dz, k, most) => {
     if (!own) { mesh.geometry = mesh.geometry.clone(); own = true; }
-    dentBody(mesh.geometry, x, y, z, dx, dz, k);
+    dentBody(mesh.geometry, x, y, z, dx, dz, k, most);
+    // the number plate goes in with the metal it is screwed to
+    if (!pl) return;
+    if (!plate) { plate = pl.geometry; pl.geometry = plate.clone(); }
+    const at = pl.geometry.getAttribute('position');
+    bend(at.array as Float32Array, plate.getAttribute('position').array as Float32Array, x, y, z, dx, dz, k, most ?? 0.7);
+    at.needsUpdate = true;
   };
-  out.mend = () => { if (own) { mesh.geometry.dispose(); own = false; mesh.geometry = me.have.geometry; } };
-  out.free = () => { live.delete(me); lit.delete(mat.u); if (own) mesh.geometry.dispose(); mat.dispose(); wheels.mesh.dispose(); if (look.number) (pl?.material as THREE.Material | undefined)?.dispose(); };
+  let plate: THREE.BufferGeometry | null = null;
+  const unbend = (): void => { if (pl && plate) { pl.geometry.dispose(); pl.geometry = plate; plate = null; } };
+  out.mend = () => { unbend(); if (own) { mesh.geometry.dispose(); own = false; mesh.geometry = me.have.geometry; } };
+  out.free = () => { unbend(); live.delete(me); lit.delete(mat.u); if (own) mesh.geometry.dispose(); mat.dispose(); wheels.mesh.dispose(); if (look.number) (pl?.material as THREE.Material | undefined)?.dispose(); };
   if (look.lightbar) barParts(out, box.max.y - 0.03, id === 'damas' ? 0.35 : -0.12, Math.min(1.15, box.max.x * 1.15), look.lightbar);
   if (look.taxi) {
     const sign = new THREE.Mesh(part('taxisign', () => new THREE.BoxGeometry(0.62, 0.15, 0.2)), taxiMats());

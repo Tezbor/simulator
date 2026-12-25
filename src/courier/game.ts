@@ -363,7 +363,7 @@ export class Game {
     m.mend?.();
     if (!m.dent || k < 0.06) return;
     const at: [number, number, number, number][] = [[0.5 * wid, len, 0, -1], [-wid, 0.3 * len, 1, 0], [-0.4 * wid, -len, 0, 1], [wid, -0.35 * len, -1, 0], [-0.7 * wid, len, 0.4, -0.9], [wid, 0.55 * len, -1, 0]];
-    for (let i = 0; i < Math.ceil(k * 6); i++) { const [x, z, dx, dz] = at[i % at.length]; m.dent(x, 0.55, z, dx, dz, 0.25 + k * 0.4); }
+    for (let i = 0; i < Math.ceil(k * 6); i++) { const [x, z, dx, dz] = at[i % at.length]; m.dent(x, 0.55, z, dx, dz, 0.25 + k * 0.4, Math.min(1, k * 1.43)); }
   }
 
   /** −1 far left … 1 far right, as the driver hears it. */
@@ -637,10 +637,13 @@ export class Game {
     if (this.health <= 0 && this.foot.active) void this.foot.faint();
   }
 
+  /** 0–1: how much of a wreck the car may look by now, by the damage it has (and `more` to come). */
+  private ruin(more = 0): number { return Math.min(1, (this.damage + more) / 70); }
+
   /** Somebody kicks the player's own car, or stands on it. */
   dentMine(x: number, z: number, k: number): void {
     const c = this.car, dx = x - c.x, dz = z - c.z, lx = dx * c.fz - dz * c.fx, lz = dx * c.fx + dz * c.fz, side = Math.abs(lx) / c.spec.wid > Math.abs(lz) / c.spec.len;
-    this.carMesh.dent?.(lx, 0.6, lz, side ? -Math.sign(lx) : 0, side ? 0 : -Math.sign(lz), Math.min(1, k));
+    this.carMesh.dent?.(lx, 0.6, lz, side ? -Math.sign(lx) : 0, side ? 0 : -Math.sign(lz), Math.min(1, k), this.ruin(k * 2));
     this.damage = Math.min(99, this.damage + k * 2);
   }
 
@@ -807,7 +810,7 @@ export class Game {
   /** What a hit looks and sounds like, however small. */
   private smash(b: Bang, other: AiCar | null): void {
     const c = this.car, k = Math.min(1, b.impact / 14), y = c.y + 0.5;
-    if (b.impact > 1.1) this.carMesh.dent?.(b.lx, 0.42 + Math.random() * 0.3, b.lz, b.dx, b.dz, k);
+    if (b.impact > 1.1) this.carMesh.dent?.(b.lx, 0.42 + Math.random() * 0.3, b.lz, b.dx, b.dz, k, this.ruin(k * 10));
     if (this.time < this.bangT) return;
     this.bangT = this.time + 0.14;
     this.shake = Math.max(this.shake, Math.min(1, b.impact / 11));

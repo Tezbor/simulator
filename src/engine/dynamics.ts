@@ -298,7 +298,9 @@ export class Car extends Vehicle {
       this.wr = this.axle(h, this.v, vr, this.wr, gr, pr, br, Jr);
       const Xr = this.fx1, Yr = this.fy1;
       const sp = Math.hypot(this.v, this.vy);
-      const air = 0.6 * d.cda * sp + (sp > 0.05 ? (m * G * 0.013 * (this.surf < 0.9 ? 3.2 : 1)) / sp : 0);
+      // soft tyres hold the car back, and hard above 50 km/h
+      const rub = 0.013 * (this.surf < 0.9 ? 3.2 : 1) + (this.flat ? 0.05 + 0.2 * clamp((sp - 13) / 6, 0, 1) : 0);
+      const air = 0.6 * d.cda * sp + (sp > 0.05 ? (m * G * rub) / sp : 0);
       const FX = Xf * cs - Yf * sn + Xr - air * this.v;
       const FY = Xf * sn + Yf * cs + Yr - air * this.vy;
       const ax = FX / m, ay = FY / m;

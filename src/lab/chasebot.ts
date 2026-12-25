@@ -102,3 +102,24 @@ export function flee(sec = 60, o: FleeOpts = {}): unknown {
   }
   return { out, hits, went, km: Math.round(km), seen: Math.round((seen / (sec * 60)) * 100) + '%', ms: (sum / (sec * 60)).toFixed(2), worst: worst.toFixed(0), slow: slow.slice(0, 12) };
 }
+
+/** Straight over the nails, and on for a while on four soft tyres; `see` takes the pictures. */
+export async function nails(see: (what: string) => void, sec = 14): Promise<unknown> {
+  await flee(60, { stars: 5, until: (g) => !!g.services.chase.block?.strip });
+  const g = (window as any).__g ?? (window as any).__sim.g, ch = g.services.chase, s = ch.block?.strip, c = g.car, inp = g.input.drive, log: string[] = [];
+  if (!s) return 'no strip';
+  g.input.update = () => {};
+  const m = (s.l0 + s.l1) / 2, x = s.x + s.tz * m - s.tx * 38, z = s.z - s.tx * m - s.tz * 38;
+  g.traffic.hideNear(x, z, 60); g.traffic.hideNear(s.x, s.z, 40);
+  c.place(x, z, Math.atan2(s.tx, s.tz)); c.v = 15; g.refreshCar();
+  let hit = -1, top = 0;
+  for (let i = 0; i < 60 * sec; i++) {
+    inp.throttle = 1; inp.steer = 0; inp.brake = 0;
+    g.step(1 / 60);
+    if (hit < 0 && c.flat) { hit = i; log.push(`burst at ${(i / 60).toFixed(1)} s, ${Math.round(c.kmh)} km/h`); }
+    if (hit >= 0 && i > hit + 120) top = Math.max(top, c.kmh);
+    if (i === 60 || i === hit + 8 || i === hit + 50 || i === hit + 160 || i === hit + 260) { see(`${(i / 60).toFixed(1)} s ${Math.round(c.kmh)}`); await new Promise((r) => setTimeout(r, 0)); }
+    if (g.blocking || g.mode !== 'drive') { log.push('stopped: ' + g.mode); break; }
+  }
+  return { log, top: Math.round(top), flat: c.flat };
+}
