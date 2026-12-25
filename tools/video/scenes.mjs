@@ -154,18 +154,172 @@ export const SCENES = {
       r.mark('shout'); await tap('q'); await r.frames(3);
     },
   },
-  /** An inspector without a camera. */
+  /** A young sergeant is asked for his papers and for his camera. */
   check: {
     car: 'cobalt', max: 200,
     setup: async () => {
       const H = await import('/tools/video/help.js'); window.H = H;
-      const g = await H.shift(10 * 60 + 40), st = await H.scene('check', 1);
-      H.beside(st.post.at, 42, 8); H.replies([0, 0, 0, 0]); await H.pilot(0.8);
-      window.__post = st.post.at;
+      const g = await H.shift(10 * 60 + 40), S = g.street; S.used.p = ['pn'];
+      let ok = false; for (let i = 0; i < 24 && !ok; i++) { if (i % 6 === 0) { H.far(i / 6); await H.nap(500); } ok = S.setPost(); if (!ok) await H.nap(250); }
+      const at = S.post.at; S.post.fast = false;
+      H.beside(at, 40, 8); await H.says(['lm.id', 'lm.cam', 'lm.why', 'lm.ok'], 1.4); await H.pilot(0.8);
+      window.__post = at;
     },
     play: async (r) => {
       await r.frames(9, () => { const g = window.__sim.g, p = window.__post; if (g.street.scene) return true; if (Math.hypot(p.x - g.car.x, p.z - g.car.z) < 19) window.H.hold(); return false; });
       r.mark('talk'); await r.frames(SEC || 46, () => !window.__sim.g.street.scene && window.__sim.g.mode === 'drive');
+    },
+  },
+  /** The start page with everything there is to play. */
+  hub: {
+    route: '', css: '.toasts{display:none}',
+    setup: async () => { const H = await import('/tools/video/help.js'); window.H = H; await H.until(() => document.querySelectorAll('.hub-card, .card').length > 2, 20000); await H.nap(900); },
+    play: async (r) => {
+      const y = await r.ev(() => { const e = document.scrollingElement; return [e.scrollHeight - innerHeight, [...document.querySelectorAll('h2')].map((h) => [h.textContent, Math.round(h.getBoundingClientRect().top)])]; });
+      r.log = y;
+      await r.frames(1.6);
+      const to = Math.min(y[0], 1500);
+      for (let i = 1; i <= 150; i++) { const k = i / 150, q = k * k * (3 - 2 * k); await r.ev((t) => window.scrollTo(0, t), to * q); await r.frames(1 / 30); }
+      await r.frames(1.4);
+    },
+  },
+  /** A small boy opens, and his father is not at home. TALE=pul,dy,cod: another door. */
+  door: {
+    car: 'cobalt', max: 200,
+    setup: async ([tale, role, kind, ...say]) => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      await H.shift(11 * 60 + 20); await H.door(role, tale, kind); await H.says(say, 1.5);
+    },
+    arg: (process.env.TALE ?? 'uy,da,plain,c.d.uy.a').split(','),
+    play: async (r) => {
+      await r.frames(0.4); await r.ev(() => { void window.__sim.g.jobs.atDoor(); });
+      await r.frames(SEC || 40, () => !window.__sim.g.jobs.flow);
+      await r.frames(3);
+    },
+  },
+  /** In a hurry: the parcel flies, the customer catches. */
+  toss: {
+    car: 'cobalt', max: 160,
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      await H.shift(11 * 60 + 40); await H.door('dy', null, 'plain', +(window.__AWAY ?? 6.5));
+    },
+    play: async (r) => {
+      await r.frames(0.5); await r.ev(() => window.__sim.g.throwing.begin()); r.mark('aim');
+      await r.frames(0.9);
+      await r.frames(6, () => { const g = window.__sim.g, T = g.throwing, n = g.jobs.npc.group.position, d = Math.hypot(n.x - g.foot.x, n.z - g.foot.z); return Math.abs(T.far - d + 0.35) < 0.14; });
+      r.mark('go'); await r.ev(() => window.__sim.g.throwing.release()); await r.frames(5);
+      r.log = await r.ev(() => document.querySelector('.toasts')?.textContent);
+    },
+  },
+  /** The horn, and somebody who is on the zebra and in the right. */
+  horn: {
+    car: 'cobalt', max: 200,
+    setup: async (who) => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      const g = await H.shift(12 * 60 + 10), { streetVoice } = await import('/src/talk/who.ts'); H.hold();
+      let p = null; const shops = g.city.poisOf('shop');
+      for (let i = 0; i < 400 && !p; i++) {
+        if (i % 40 === 39) { const s = shops[((i / 40) | 0) % shops.length].front; H.put(s.cx, s.cz, Math.atan2(s.dx, s.dz)); }
+        await H.nap(250);
+        p = g.peds.list.find((o) => o.state === 'cross' && !o.link?.done && streetVoice(o.p.look) === who && Math.hypot(o.tx - o.x, o.tz - o.z) > 6);
+      }
+      if (!p) throw new Error('nobody crosses');
+      // the car stands across his way, on the side he has just left
+      const a = Math.atan2(p.tx - p.x, p.tz - p.z), side = window.__side ?? 1, h = a + side * Math.PI / 2, x = p.x + (p.tx - p.x) * 0.45, z = p.z + (p.tz - p.z) * 0.45;
+      H.put(x - Math.sin(h) * 8.5, z - Math.cos(h) * 8.5, h, 0, 24); window.__p = p;
+    },
+    arg: process.env.WHO ?? 'pm1',
+    play: async (r) => {
+      const k = r.page.keyboard;
+      await r.frames(0.7); r.mark('toot'); await k.down('h'); await r.frames(0.35); await k.up('h');
+      await r.frames(4.2);
+      r.mark('hazard'); await k.press('j'); await r.frames(3);
+      r.log = await r.ev(() => [window.__p.state, document.querySelector('.bubble')?.textContent]);
+    },
+  },
+  /** The map on the whole screen: a wedding hall, and the way there. */
+  bigmap: {
+    car: 'cobalt', max: 160,
+    setup: async () => { const H = await import('/tools/video/help.js'); window.H = H; await H.shift(15 * 60); await H.pilot(0.8); await H.nap(2500); H.hold(); },
+    play: async (r) => {
+      const k = r.page.keyboard;
+      await r.frames(0.8); await k.press('m'); r.mark('open'); await r.frames(1.4);
+      r.mark('find'); await r.ev(() => window.H.click('To‘yxona')); await r.frames(1.8);
+      await r.ev(() => window.H.click('', '.bm-side button:nth-child(2)')); await r.frames(1.2);
+      r.mark('go'); r.log = await r.ev(() => [document.querySelector('.bm-card')?.textContent, window.H.click('Yo‘l ko‘rsat')]);
+      await r.frames(0.8); await r.ev(() => window.H.pilot(1.05)); await r.frames(4);
+    },
+  },
+  /** An evening in a wedding hall: the way in, the famous guest, the dance. STAR=1: only the talk with him. */
+  hall: {
+    car: 'lacetti', max: 280, courier: { shifts: 0, weddings: 2 },
+    setup: async (i) => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      const g = await H.shift(16 * 60 + 35), p = g.city.poisOf('hall')[i], f = p.front; H.hold();
+      H.put(f.cx - f.dx * 3, f.cz - f.dz * 3, Math.atan2(f.dx, f.dz)); await H.nap(1500);
+      const T = g.street.toy; window.__T = T;
+      const e = (u, v) => T.spot(u, v);
+      H.camera((t) => { const a = e(-15 + t * 3.2, -11 + t * 0.8), b = e(0, 9); return [a.x, 2.2 + t * 0.55, a.z, b.x, 4.6, b.z, 55]; });
+    },
+    arg: +(process.env.HALL ?? 0),
+    play: async (r) => {
+      await r.frames(4); r.mark('in'); await r.ev(() => { window.H.camera(null); window.H.press('toy'); });
+      await r.frames(7.5);
+      r.log = await r.ev(() => [...document.querySelectorAll('.stage-ui .hot')].map((e) => e.textContent));
+      await r.ev(() => { window.H.replies([0, 0, 0, 0]); });
+      r.mark('star'); await r.ev(() => window.H.tap('★')); await r.frames(SEC || 26, () => { const g = window.__sim.g; return g.stage.free && document.querySelectorAll('.stage-ui .hot').length > 4 && g.time - (window.__t0 ??= g.time) > 6; });
+      await r.ev(() => document.querySelector('.sheet .icon-btn')?.click()); await r.frames(0.6);
+      r.mark('dance'); await r.ev(() => window.H.tap('Raqs')); await r.frames(1.2);
+      await r.ev(() => document.querySelectorAll('.whl-p')[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))); await r.frames(12);
+    },
+  },
+  /** On the pavement: the wheel, a dance, and everybody joins in. EMOTE=qoshiq or yor: he sings. */
+  dance: {
+    car: 'cobalt', max: 200, save: { codes: ['party'], emotes: ['davra', 'yelka', 'lazgi', 'qarsak', 'polka', 'qoshiq', 'yor', 'pul'] },
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      const g = await H.shift(12 * 60); H.hold();
+      // a wide pavement where people walk
+      const shops = g.city.pois.filter((p) => ['shop', 'choyxona', 'depo', 'hub'].includes(p.type)).map((p) => ({ p, n: g.city.locate(p.x, p.z).seg?.road.cls ?? 9 })).filter((q) => q.n < 3).sort((a, b) => b.n - a.n), f = shops[window.__at ?? 0].p.front;
+      H.put(f.cx - f.dx * 2, f.cz - f.dz * 2, Math.atan2(f.dx, f.dz)); await H.nap(3500);
+      window.H.press('out') || H.click('Mashinadan tushish'); await H.nap(1800);
+      g.input.update = () => { const m = g.input.move; m.x = m.y = 0; };
+      const w = g.peds.list.filter((q) => q.state === 'walk' && q.role === 'none').sort((a, b) => Math.hypot(a.x - g.foot.x, a.z - g.foot.z) - Math.hypot(b.x - g.foot.x, b.z - g.foot.z)).slice(0, 8);
+      w.forEach((q, i) => { const a = i * 0.8; q.x = g.foot.x + Math.sin(a) * (7 + i % 3); q.z = g.foot.z + Math.cos(a) * (7 + i % 3); }); await H.nap(300);
+    },
+    play: async (r) => {
+      await r.frames(0.6); r.mark('wheel'); await r.ev(() => window.__sim.g.party.toggle()); await r.frames(1.5);
+      r.log = await r.ev(() => [...document.querySelectorAll('.whl-p')].map((e) => e.textContent));
+      await r.ev(async (id) => { const g = window.__sim.g, { EMOTES } = await import('/src/shared/emotes.ts'); g.party.wheel?.close(); void g.party.play(EMOTES.find((e) => e.id === id)); }, process.env.EMOTE ?? 'davra');
+      r.mark('dance'); await r.frames(SEC || 22);
+    },
+  },
+  /** A Depo+ point of one's own, bought and run from the phone. */
+  biz: {
+    car: 'song', max: 200, courier: { cars: ['spark', 'song'], money: 64_000_000 },
+    setup: async () => { const H = await import('/tools/video/help.js'); window.H = H; const g = await H.shift(13 * 60); await H.pilot(0.8); await H.nap(2500); H.hold(); g.jobs.openPhone('biz'); await H.nap(900); },
+    play: async (r) => {
+      await r.frames(1.6); r.mark('buy'); await r.ev(() => window.H.click('Sotib olish')); await r.frames(1.5);
+      r.log = await r.ev(() => [...document.querySelectorAll('.sheet button')].filter((b) => b.offsetParent).map((b) => b.textContent));
+      await r.ev(() => { const g = window.__sim.g, p = g.biz.own[0]; g.biz.till = 486_000; p.made = 3_940_000; p.days = [180_000, 240_000, 310_000, 290_000, 420_000]; g.jobs.openPhone('biz'); });
+      r.mark('own'); await r.frames(1.4); await r.ev(() => window.H.click('Olish', '.biz-till button')); await r.frames(1.4);
+      for (let i = 0; i < 2; i++) { await r.ev(() => [...document.querySelectorAll('.biz-step button')].at(-1)?.click()); await r.frames(0.8); }
+      await r.frames(1.5);
+    },
+  },
+  /** Behind the gear: the name, a secret word, and from zero again. */
+  codes: {
+    car: 'spark', courier: { money: -7_350_000, delivered: 61 },
+    setup: async () => { const H = await import('/tools/video/help.js'); window.H = H; await H.until(() => window.__sim?.g, 90000); const g = window.__sim.g; await g.warm; await H.nap(1200); },
+    play: async (r) => {
+      await r.frames(1.2); await r.ev(() => window.__sim.g.setup()); r.mark('gear'); await r.frames(1.4);
+      await r.ev(() => window.H.click('kod')); await r.frames(1.0); r.mark('type');
+      for (const c of 'PULBOR') { await r.ev((k) => { const i = document.querySelector('.cheat-in'); i.focus(); i.value += k; i.dispatchEvent(new Event('input', { bubbles: true })); }, c); await r.frames(0.2); }
+      await r.frames(0.3); await r.ev(() => document.querySelector('.cheat-in').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))); r.mark('ok'); await r.frames(2.2);
+      r.log = await r.ev(() => [document.querySelector('.toasts')?.textContent, [...document.querySelectorAll('.sheet button')].filter((b) => b.offsetParent).map((b) => b.textContent)]);
+      await r.ev(() => { for (const b of document.querySelectorAll('.sheet .icon-btn')) b.click(); window.__sim.g.setup(); }); await r.frames(0.6);
+      r.mark('zero'); await r.ev(() => window.H.click('noldan')); await r.frames(2.4);
     },
   },
   /** The rush to a toilet. */

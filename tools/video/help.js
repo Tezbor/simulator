@@ -124,3 +124,40 @@ export async function hush() {
     if (now !== first) { el.remove(); clearInterval(t); }
   }, 30);
 }
+/** The same with words instead of numbers: `list` are keys of lines (`lm.cam`) or of texts (`c.d.uy.a`); the last answer when it is not offered. */
+export async function says(list, wait = 1.5) {
+  const { lineOf } = await import('/src/talk/talk.ts'), { t } = await import('/src/shared/i18n.ts');
+  const word = (k) => { const a = lineOf(k); return a && !a.startsWith('v.') ? a : t(k); };
+  let seen = null, since = 0;
+  setInterval(() => {
+    const o = [...document.querySelectorAll('.talk-opt')].filter((b) => b.offsetParent);
+    if (o.length < 2) { seen = null; return; }
+    if (seen !== o[0]) { seen = o[0]; since = performance.now(); return; }
+    const s = (performance.now() - since) / 1000, b = o.find((x) => x.textContent.trim() === word(list[0] ?? '')) ?? o.at(-1);
+    if (s > wait - 0.35) { b.style.outline = '3px solid #fff'; b.style.filter = 'brightness(1.5)'; }
+    if (s > wait) { list.shift(); seen = null; b.click(); }
+  }, 50);
+}
+/** At a door with the parcel in his arms: who lives there, which story, how far off he stands. */
+export async function door(role, tale, kind = 'plain', away = 1.2, more = {}) {
+  const g = G(), J = g.jobs;
+  let o = null;
+  for (let i = 0; i < 80 && (!o || o.locked || o.parcels.length !== 1 || o.parcels[0].depo); i++) o = J.makeExpress();
+  const p = o.parcels[0];
+  Object.assign(p, { role, tale, kind, female: role === 'dq' || role === 'dx', home: true, name: { dy: 'Jasur', da: 'Rustam aka', dq: 'Malika', dx: 'Karomat xola' }[role] }, more);
+  J.accept(o); J.job.phase = 'toDrop'; J.sync();
+  window.__sim.toTarget(); g.car.v = 0; hold(); free(g.car.x, g.car.z, 26);
+  await nap(300); J.job.deadline = g.time + 600;
+  void J.parked();
+  for (let i = 0; i < 60 && !J.door; i++) { document.querySelector('.sheet .btn-go')?.click(); await nap(120); }
+  await nap(900);
+  const d = J.door, a = J.npc ? J.npc.group.rotation.y : 0;
+  g.foot.put(d.x + Math.sin(a) * away, d.z + Math.cos(a) * away, a + Math.PI);
+  g.input.update = () => { const m = g.input.move; m.x = m.y = 0; };
+  await nap(500);
+  return p;
+}
+/** What can be done in a room: the label with these words. */
+export const tap = (part) => { const e = [...document.querySelectorAll('.stage-ui .hot')].find((x) => x.textContent.includes(part)); e?.click(); return !!e; };
+/** A button with these words, wherever it is. */
+export const click = (part, sel = 'button') => { const e = [...document.querySelectorAll(sel)].find((x) => x.offsetParent && x.textContent.includes(part)); e?.click(); return !!e; };

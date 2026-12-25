@@ -13,6 +13,7 @@ import { CARS, DEBT, FAMILY_GOAL, PAY, RANKS, REWARDS, SHIFT, STARTERS, rankFor,
 import { CAR_LADDER, carFee, carPlus, carRank } from '../life/data';
 import { closeMonth, takeCar } from '../life/life';
 import { carPicture } from '../life/thumbs';
+import { hasKeys } from '../engine/input';
 import { askReset } from '../shared/setup';
 import { betterCar, byParcels, carFeel, openLife, short, showMonth, type LifeCtx, type Tab } from '../life/ui';
 import type { Game } from './game';
@@ -269,6 +270,7 @@ export class Garage {
 
   how(lines = ['c.how.1', 'c.how.2', 'c.how.3', 'c.how.4', 'c.how.7', 'c.how.5', 'c.how.6']): void {
     const g = this.g;
+    if (hasKeys()) lines = [...lines, 'c.how.8'];
     const li = (k: string) => h('li', null, t(k));
     const s = g.modal([h('ul', { class: 'how' }, ...lines.map(li)), btn(t('c.how.go'), () => s.close(), 'btn btn-primary btn-lg btn-block')], { title: t('c.g.how') });
   }
