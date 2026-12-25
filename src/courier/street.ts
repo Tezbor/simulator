@@ -7,17 +7,18 @@ import { sfx } from '../shared/audio';
 import { save } from '../shared/store';
 import { toast } from '../shared/ui';
 import { SERVICE, buildCar, type CarMesh } from '../engine/cars';
-import { POLICE_LOOK, holdIn, type Person, type PersonLook, type Pose } from '../engine/people';
+import { holdIn, type Person, type PersonLook, type Pose } from '../engine/people';
 import { insideSolid, type Solid } from '../engine/solid';
 import { Actor, Shots } from '../life/actors';
 import { LOOKS } from '../life/cast';
 import { held, type Held } from '../life/held';
 import { heard, Talk, voice } from '../talk/talk';
 import type { Poi, PoiType, Pose as Along, Segment } from './city';
-import { FINES, STREET, TOY } from './config';
+import { FINES, RULES, STREET, TOY } from './config';
 import type { Game } from './game';
 import type { Action } from './hud';
 import { planRoute } from './nav';
+import { COPS, copLook, lawTalk, type Cop } from './law';
 import type { Ped } from './peds';
 import type { Obstacle } from './traffic';
 import { Wedding } from './wedding';
@@ -51,11 +52,11 @@ export interface Stand {
 /** A free stretch at the right-hand kerb, with the traffic along (tx, tz) and the pavement towards (nx, nz). */
 export interface Kerb { seg: Segment; s: number; dir: 1 | -1; x: number; z: number; tx: number; tz: number; nx: number; nz: number }
 
-interface Post { at: Kerb; mesh: CarMesh; cop: Actor; phase: 'wait' | 'called' | 'talk' | 'over'; n: number }
+interface Post { at: Kerb; mesh: CarMesh; cop: Actor; phase: 'wait' | 'called' | 'talk' | 'over'; who: Cop; fast: boolean }
 interface Fare { n: number; at: Kerb; who: string; a: Actor | null; phase: 'waiting' | 'riding' | 'talk' | 'over'; hailed: boolean; drop: { x: number; z: number } | null; fresh: number }
 interface Rush { left: number; all: number; poi: Poi | null; phase: 'app' | 'go' | 'in'; said: number; shown: number }
 
-const COP = (camera: 'on' | 'off'): PersonLook => ({ ...POLICE_LOOK, real: { years: 38, wear: 'ypxs', gear: ['ypxcap'], camera } });
+
 /** Who asks for a lift (t1.*, t2.* …): what he pays, what he carries, and how many lines he has before the last one. */
 const FARES: { who: string; pay: number; snack?: number; bag?: Held; films?: boolean; end?: number; thanks?: Pose }[] = [
   { who: 'ota', pay: 15_000, thanks: 'omin' }, { who: 'qiz', pay: 10_000, end: 9 }, { who: 'aka', pay: 20_000 }, { who: 'xola', pay: 15_000, snack: 25, bag: 'bag', thanks: 'give' },
@@ -268,6 +269,8 @@ export class Street {
     }
     return a.p;
   }
+  /** what somebody is called in this scene */
+  private names: Record<string, string> = {};
   /** on which side of the line between them the camera stands */
   private side = 1;
 
@@ -281,7 +284,7 @@ export class Street {
     g.car.v = 0;
     g.setMode('scene');
     g.hud.show('scene');
-    this.big = new Talk(g.el, { wait: (s) => g.wait(s), with: (who) => this.who(who) });
+    this.big = new Talk(g.el, { wait: (s) => g.wait(s), with: (who) => this.who(who), phone: (who) => who === 'police' && !this.cast.police, label: (who) => this.names[who] ?? (COPS.includes(who as Cop) ? t('who.police') : undefined) });
     g.camScene = (dt) => this.shots.update(dt);
   }
 
@@ -442,14 +445,17 @@ export class Street {
 
   private setPost(): boolean {
     const g = this.g, at = this.roadside(110, 230);
+    // whoever has a friend there is not stopped
+    if (g.lucky.friend) return true;
     if (!at) return false;
+    const who = this.next('p', [...COPS]) as Cop;
     const mesh = buildCar(SERVICE.police.dims, SERVICE.police.look), hd = Math.atan2(at.tx, at.tz);
     mesh.group.position.set(at.x + at.tx * 11 + at.nx * 0.1, 0, at.z + at.tz * 11 + at.nz * 0.1);
     mesh.group.rotation.y = hd;
     g.world.scene.add(mesh.group);
-    const cop = this.actor(COP('off'), at.x + at.nx * 0.55, at.z + at.nz * 0.55, hd + Math.PI);
+    const cop = this.actor(copLook(who), at.x + at.nx * 0.55, at.z + at.nz * 0.55, hd + Math.PI);
     holdIn(cop.p, 'R', held('baton'));
-    this.post = { at, mesh, cop, phase: 'wait', n: Number(this.next('p', ['1', '2', '3'])) };
+    this.post = { at, mesh, cop, phase: 'wait', who, fast: false };
     return true;
   }
 
@@ -466,6 +472,7 @@ export class Street {
     if (g.mode !== 'drive' || this.scene) return;
     p.cop.eye = d < 40 ? { x: c.x, z: c.z, h: 1.1 } : null;
     const inLine = Math.abs(dx * p.at.nx + dz * p.at.nz) < 12;
+    if (p.phase === 'wait' && inLine && ahead > 30 && d < 200 && c.kmh > RULES.limitKmh + 4) p.fast = true;
     if (p.phase === 'wait' && inLine && ahead > 0 && ahead < 72) {
       p.phase = 'called';
       p.cop.pose = 'halt';
@@ -487,9 +494,9 @@ export class Street {
 
   private check(p: Post): void {
     this.play(async (s) => {
-      const g = this.g, c = g.car, cop = p.cop, n = p.n;
-      this.begin('police');
-      this.cast.police = cop;
+      const g = this.g, c = g.car, cop = p.cop;
+      this.begin(p.who);
+      this.cast[p.who] = cop;
       cop.pose = 'idle';
       const mine = this.beside(c.spec.wid / 2 + 0.72, 0.35), his = this.beside(c.spec.wid / 2 + 0.72, 1.75), cam = this.beside(2.7, -3.6);
       this.shots.from(cam.x, 1.75, cam.z, his.x, 1.25, his.z);
@@ -497,46 +504,23 @@ export class Street {
       const me = this.stepOut();
       cop.face(mine.x, mine.z); me.face(his.x, his.z, true);
       holdIn(cop.p, 'R', null);
-      cop.pose = 'salute';
       this.shots.two(me, cop);
-      await s.wait(0.7);
-      void g.wait(1.9).then(() => { if (cop.pose === 'salute') cop.pose = 'idle'; });
-      const talk = (k: string, all: number) => Array.from({ length: all }, (_, i) => `p${n}.${k}${i + 1}`);
-      let r: number;
-      if (n === 1) {
-        await s.say(...talk('', 5));
-        me.pose = 'ask';
-        r = await s.pick('p1.a1', 'p1.b1', 'p1.c1');
-        if (r === 0) await s.say('p1.a2', 'p1.a3', 'p1.a4');
-        else if (r === 1) { me.pose = 'give'; holdIn(me.p, 'R', held('paper')); await s.say('p1.b2', 'p1.b3', 'p1.b4'); } else {
-          me.pose = 'idle';
-          cop.dress(COP('on')); cop.pose = 'salute';
-          await s.say('p1.c2', 'p1.c3');
-        }
-      } else if (n === 2) {
-        await s.say(...talk('', 7));
-        me.pose = 'ask';
-        r = await s.pick('p2.a1', 'p2.b1', 'p2.c1');
-        if (r === 1) { me.pose = 'give'; holdIn(me.p, 'R', held('paper')); }
-        await s.say(...(r === 0 ? ['p2.a2'] : r === 1 ? ['p2.b2', 'p2.b3'] : ['p2.c2']));
-      } else {
-        await s.say(...talk('', 9));
-        me.pose = 'ask';
-        r = await s.pick('p3.a1', 'p3.c1');
-        await s.say(...(r === 0 ? ['p3.a2'] : ['p3.c2', 'p3.c3', 'p3.c4']));
-      }
-      cop.pose = 'salute';
+      await s.wait(0.5);
+      const v = await lawTalk({ s, cop, me, who: p.who, fast: p.fast, known: () => { this.names[p.who] = t('who.' + p.who); } });
       this.shots.two(me, cop, 1, 0.6);
-      await s.wait(1);
+      await s.wait(0.9);
       sfx.door();
       cop.pose = 'idle'; cop.eye = null;
-      delete this.cast.police;
+      delete this.cast[p.who];
       p.phase = 'over';
       holdIn(cop.p, 'R', held('baton'));
       void cop.walk({ x: p.at.x + p.at.nx * 2.2, z: p.at.z + p.at.nz * 2.2 }, 1.5).then(() => cop.face(cop.x - p.at.tx, cop.z - p.at.tz));
+      this.names = {};
       this.end();
-      g.kind();
-      toast(t(r === 1 && n < 3 ? 'c.st.check.ok' : 'c.st.check.law'), 'good', 3600);
+      g.addTime(Math.round(v.turns * 0.6));
+      if (v.kind > 0) g.kind();
+      if (v.fine) g.pay(-v.fine, 'fines', true);
+      toast(t('c.law.' + v.end, som(v.fine)), v.end === 'fine' ? 'bad' : v.end === 'warn' ? 'info' : 'good', 3800);
       this.gap = STREET.gapSec;
     });
   }

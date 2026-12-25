@@ -12,8 +12,7 @@ addTable({
   'c.hit.8': ['Mayli, okam, temir narsa-da. Sog‘ bo‘ling!', 'Ладно, братан, железка же. Будь здоров!', 'Never mind, bro, it is only metal. Stay well!'],
   'c.v.nostop': ['Inspektorning ishorasida to‘xtamaslik', 'Не остановился по сигналу инспектора', 'Did not stop when signalled'],
   'c.st.check': ['Inspektor to‘xtatvotti: o‘ngga olib to‘xtang', 'Инспектор останавливает: примите вправо и встаньте', 'An inspector is waving you over: pull in on the right'],
-  'c.st.check.ok': ['Hujjatlar joyida. Yo‘lingiz oq bo‘lsin!', 'Документы в порядке. Счастливого пути!', 'Papers in order. Safe journey!'],
-  'c.st.check.law': ['Kamera yonmasa, hujjat ham yo‘q. Haqsiz!', 'Нет камеры — нет документов. Вы правы!', 'No camera, no papers. You were right!'],
+
   'c.st.lunch': ['Soat 12 bo‘ldi. Choyxonada osh damlanibdi!', 'Полдень. В чайхане готов плов!', 'It is noon. Plov is ready at the teahouse!'],
   'c.act.toy': ['To‘y oshiga kirish', 'Зайти на свадебный плов', 'Go in for the wedding plov'],
   'c.ty.hint': ['To‘y oshi! To‘xtasangiz, sizni ham kutishyapti', 'Свадебный плов! Остановитесь, вас тоже ждут', 'A wedding plov! Stop, they are waiting for you too'],

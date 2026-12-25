@@ -2,7 +2,7 @@
 // out and walks to the window, and until the two of them talk the courier can put it into reverse and go.
 // Then there are stars, sirens and more patrols, until they have lost sight of him, or he stands still.
 import * as THREE from 'three';
-import { h } from '../shared/dom';
+import { h, pick } from '../shared/dom';
 import { som, t } from '../shared/i18n';
 import { sfx, stopSiren } from '../shared/audio';
 import { toast } from '../shared/ui';
@@ -11,6 +11,8 @@ import { insideSolid, type Solid } from '../engine/solid';
 import { CHASE, FINES, RELIABILITY } from './config';
 import type { Game } from './game';
 import { plateFame } from '../life/plates';
+import { Talk } from '../talk/talk';
+import { COPS, lawAsk } from './law';
 import type { Role } from './patrol';
 import type { Services, Unit, Walker } from './services';
 import { hush, police, type PoliceLine } from './voice';
@@ -498,20 +500,36 @@ export class Chase {
     if (w.items.some((it) => it.key === 'c.v.red')) words.push('red');
     if (kind && o) { o.puff = 0; g.mouth.say('m.1', o, '', true); } else police(...words);
     if (o) { o.after = null; o.p.pose = caught ? 'hips' : 'wave'; o.p.group.rotation.y = Math.atan2(this.s.me.x - o.x, this.s.me.z - o.z); }
-    const list = h('div', { class: 'proto' },
+    let owed = total, asked = false;
+    const list = () => h('div', { class: 'proto' },
       h('p', { class: 'proto-say' }, kind ? t('v.m.1') : words.map((l) => t('c.vp.' + l)).join(' ')),
       h('p', { class: 'sheet-text' }, t(kind ? 'c.po.kind' : caught ? 'c.po.caught' : plateFame() > 0.4 ? 'c.po.introVip' : 'c.police.intro')),
       h('ul', { class: 'proto-list' }, w.items.map((it) => h('li', null, h('span', null, t(it.key), it.n > 1 ? ' ×' + it.n : ''), h('b', null, som(it.fine))))),
-      h('div', { class: 'proto-total' }, h('span', null, t(kind ? 'c.po.half' : 'c.police.total')), h('b', null, som(total))),
+      h('div', { class: 'proto-total' }, h('span', null, t(kind ? 'c.po.half' : 'c.police.total')), h('b', null, som(owed))),
       strike ? h('p', { class: 'proto-strike' }, t('c.police.strike')) : null,
     );
-    const r = await g.choose(t('c.police.title'), list, [
-      { label: t('c.police.sorry'), cls: 'btn btn-primary' },
-      { label: t('c.police.argue'), cls: 'btn' },
-      ...(w.stars < 4 ? [{ label: t(foot ? 'c.po.run' : 'c.po.gas'), cls: 'btn btn-danger' }] : []),
-    ]);
-    if (this.w !== w || g.mode === 'menu') return;
-    hush();
+    let r: number;
+    const gone = (): boolean => this.w !== w || g.mode === 'menu';
+    for (;;) {
+      const runs = w.stars < 4, n = await g.choose(t('c.police.title'), list(), [
+        { label: t('c.police.sorry'), cls: 'btn btn-primary' },
+        { label: t('c.police.argue'), cls: 'btn' },
+        ...(runs ? [{ label: t(foot ? 'c.po.run' : 'c.po.gas'), cls: 'btn btn-danger' }] : []),
+        ...(asked || kind ? [] : [{ label: t('c.law.ask'), cls: 'btn' }]),
+      ]);
+      if (gone()) return;
+      hush();
+      r = n;
+      if (asked || kind || n !== (runs ? 3 : 2)) break;
+      // two questions of his own before he pays
+      asked = true;
+      const who = pick([...COPS]), talk = new Talk(g.el, { wait: (s) => g.wait(s), with: (q) => (q === 'me' ? (foot ? g.foot.person : null) : (o?.p ?? null)), label: (q) => (q === 'me' ? undefined : t('who.police')) });
+      const less = await lawAsk(talk, who);
+      talk.close();
+      if (gone()) return;
+      if (less) owed = Math.round(total / 2000) * 1000;
+      toast(t(less ? 'c.law.half' : 'c.law.same'), less ? 'good' : 'info', 3400);
+    }
     if (foot) g.foot.hold(false); else if (g.mode === 'scene') g.setMode('drive');
     if (r === 2) {
       // the officer steps back: he did not expect that
@@ -520,8 +538,8 @@ export class Chase {
       return;
     }
     if (o) o.p.pose = 'idle';
-    g.pay(-total, 'fines', true);
-    toast(t('c.fine', som(total)), 'bad', 3200);
+    g.pay(-owed, 'fines', true);
+    toast(t('c.fine', som(owed)), 'bad', 3200);
     g.reliability(RELIABILITY.violation);
     if (r === 1) { g.addTime(25); toast(t('c.police.argued'), 'info', 4200); } else if (o) { g.hud.bubble(o.x, 2.3, o.z, t('c.vp.bye'), 2600); police('bye'); }
     this.leave();

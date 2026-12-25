@@ -155,6 +155,7 @@ export const FINES = {
   fleeing: 100_000,
   assault: 150_000,
   noStop: 80_000,
+  belt: 30_000,
   /** running into a patrol car; a fist or a tomato for an officer */
   police: 120_000,
   cop: 200_000,
