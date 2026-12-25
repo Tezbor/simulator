@@ -375,7 +375,7 @@ export class Hud {
     const four = all ? ' all' + (lit ? ' lit' : '') : '';
     this.indL.className = 'ind ind-l' + (four || (side < 0 ? ' on' : '') + (side < 0 && lit ? ' lit' : '')) + (hint < 0 ? ' want' : '');
     this.indR.className = 'ind ind-r' + (four || (side > 0 ? ' on' : '') + (side > 0 && lit ? ' lit' : '')) + (hint > 0 ? ' want' : '');
-    this.hazEl.classList.toggle('hot', all);
+    this.hazEl.classList.toggle('blinks', all);
     this.hazEl.classList.toggle('lit', all && lit);
     this.hazEl.setAttribute('aria-pressed', String(all));
   }

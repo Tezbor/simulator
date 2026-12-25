@@ -399,7 +399,7 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
 .toot .ico { width: 24px; height: 24px; }
 .toot.on { transform: scale(0.93); background: rgba(255, 255, 255, 0.3); }
 .toot-haz { color: #ff8f87; border-color: rgba(255, 120, 110, 0.6); }
-.toot-haz.hot { border-color: #ff4b4b; }
+.toot-haz.blinks { border-color: #ff4b4b; }
 .toot-haz.lit { background: #d3202a; color: #fff; box-shadow: 0 0 16px rgba(255, 60, 50, 0.75); }
 .hud-toots { display: none; }
 .courier[data-mode='foot'] .hud-toots { visibility: hidden; }
