@@ -451,7 +451,7 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
       break;
     }
     case 'fold':
-      T[ALX] = -0.72; T[ARX] = -0.62; T[ALZ] = -0.02; T[ARZ] = 0.02; T[FLX] = -1.72; T[FRX] = -1.62; T[FLZ] = -0.95; T[FRZ] = 0.95; T[CRX] = -0.04; T[NRY] = Math.sin(a.t * 0.4 + a.seed) * 0.15;
+      T[ALX] = -0.5; T[ALY] = -0.04; T[ALZ] = 0.04; T[FLX] = -1.5; T[FLZ] = -1.28; T[ARX] = -0.78; T[ARY] = 0.32; T[ARZ] = -0.04; T[FRX] = -1.3; T[FRZ] = 1.42; T[CRX] = -0.04; T[NRY] = Math.sin(a.t * 0.4 + a.seed) * 0.15;
       break;
     case 'hips':
       T[ALZ] = 0.75; T[ARZ] = -0.75; T[ALX] = T[ARX] = 0.2; T[FLX] = T[FRX] = -0.5; T[FLZ] = -1.35; T[FRZ] = 1.35; T[CRX] = -0.03;

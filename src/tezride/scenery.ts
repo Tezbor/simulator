@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { Builder, mat } from '../engine/geo';
 import { SignAtlas, makeFacades, mountainTexture, type Facade } from '../engine/textures';
 import { KIND, groundMaterial, kinds } from '../engine/surface';
-import { hasTrees, treeGeometry, treeMaterial } from '../engine/trees';
+import { BUSH, hasTrees, treeGeometry, treeMaterial } from '../engine/trees';
 import type { Quality } from '../engine/world';
+import { Billboards, type BoardSpot } from '../engine/billboards';
 import { mulberry32 } from '../shared/dom';
 import { ROAD, type FieldLook, type Region, type RouteDef } from './config';
 import { poseAt, type Path, type Pose, type RoadPlan } from './path';
@@ -126,7 +127,7 @@ interface Chunk {
 export interface RoadScene {
   group: THREE.Group;
   /** show what is near the player, tint the lights for dusk and the tunnel */
-  update(playerS: number, camera: THREE.Camera, night: number): void;
+  update(playerS: number, camera: THREE.Camera, night: number, time: number): void;
   /** metres from the centre line to where a car's side meets a kerb, rail or ditch */
   limitLeft(s: number): number;
   limitRight(s: number): number;
@@ -456,6 +457,19 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
   };
   addProps(ctx);
 
+  // billboards where people live: mostly on the right, now and then across the road
+  const spots: BoardSpot[] = [];
+  for (let s = 240; s < p.length - 160; s += 45) {
+    const i = Math.round(s / p.step), side = spots.length % 4 === 3 ? 1 : -1, d = side * ((side > 0 ? EL : p.er[i]) + 5.6), region = p.sections[p.sec[i]].region;
+    if (p.tun[i] > 0 || p.mt[i] > 0.2 || [-45, -20, 0, 8].some((q) => blocked(s + q, side))) continue;
+    poseAt(p, s, d, pose);
+    spots.push({ x: pose.x, y: pose.y + groundY(s, d) - 0.15, z: pose.z, ry: pose.h + (side > 0 ? 0 : Math.PI) - 0.14, led: region === 'city' && spots.length % 3 === 1 });
+    keepOut.push({ s0: s - 62, s1: s + 12, side });
+    s += 330;
+  }
+  const boards = new Billboards(spots, quality, 560, 11);
+  group.add(boards.group);
+
   const lean = quality === 'low' ? 0.55 : quality === 'medium' ? 0.8 : 1;
   for (let i = 2; i < n - 2; i++) {
     if (p.tun[i] > 0.3) continue;
@@ -629,12 +643,13 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
   if (hasTrees()) {
     // real trees out of the picture pack: poplars along the road, small round ones in the orchards
     leafMat = treeMaterial(quality === 'high');
-    shapes.poplar.dispose(); shapes.round.dispose();
+    shapes.poplar.dispose(); shapes.round.dispose(); shapes.bush.dispose();
     shapes.poplar = treeGeometry(1, true);
     shapes.round = treeGeometry(4, true).scale(0.72, 0.68, 0.72);
+    shapes.bush = treeGeometry(BUSH, true).scale(0.8, 0.72, 0.8);
     disposables.push(leafMat);
   }
-  const barkOnly = (kind: TreeKind): boolean => !!leafMat && (kind === 'poplar' || kind === 'round');
+  const barkOnly = (kind: TreeKind): boolean => !!leafMat && (kind === 'poplar' || kind === 'round' || kind === 'bush');
   for (const g of Object.values(shapes)) disposables.push(g);
 
   // one instanced mesh per kind per stretch of road, so far-away trees cost nothing
@@ -660,7 +675,7 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
         tmpM.fromArray(t.m, k * 16);
         mesh.setMatrixAt(q, tmpM);
         // a photographed leaf has its own green: keep only a little of the painted one
-        const w = barkOnly(kind) ? 0.82 : 0;
+        const w = !barkOnly(kind) ? 0 : kind === 'bush' ? 0.42 : 0.82;
         for (let e = 0; e < 3; e++) col[q * 3 + e] = t.c[k * 3 + e] + (1 - t.c[k * 3 + e]) * w;
       }
       mesh.instanceColor = new THREE.InstancedBufferAttribute(col, 3);
@@ -719,7 +734,9 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
 
   return {
     group,
-    update(playerS: number, camera: THREE.Camera, night: number): void {
+    update(playerS: number, camera: THREE.Camera, night: number, time: number): void {
+      boards.setNight(night);
+      boards.update(time, camera.position.x, camera.position.z);
       // which chunks and tree groups are worth drawing
       if (Math.abs(playerS - lastChunkS) > 12) {
         lastChunkS = playerS;
@@ -729,7 +746,7 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
           for (const m of c.meshes) m.visible = vis;
         }
         for (const g of groups) {
-          g.mesh.visible = g.far ? g.s1 > playerS - 520 && g.s0 < playerS + 900 : g.s1 > playerS - behind && g.s0 < playerS + ahead;
+          g.mesh.visible = g.far ? g.s1 > playerS - 1100 && g.s0 < playerS + 2600 : g.s1 > playerS - behind && g.s0 < playerS + ahead;
         }
         for (const o of objects) o.obj.visible = o.s > playerS - 140 && o.s < playerS + 420;
         const i = Math.max(0, Math.min(n - 1, Math.round(playerS / p.step)));
@@ -750,6 +767,7 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
     limitRight: (s: number) => limit(Math.max(0, Math.min(n - 1, Math.round(s / p.step))), -1),
     dispose(): void {
       for (const d of disposables) d.dispose();
+      boards.dispose();
       for (const g of groups) g.mesh.dispose();
       group.removeFromParent();
     },

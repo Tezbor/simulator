@@ -5,8 +5,8 @@ import { mulberry32 } from '../shared/dom';
 import { packTexture } from './pack';
 import { SURF } from './surface';
 
-/** 0 plane tree, 1 poplar, 2 juniper, 3 elm, 4 lime */
-export const TREE_KINDS = 5;
+/** 0 plane tree, 1 poplar, 2 juniper, 3 elm, 4 lime, 5 a bush */
+export const TREE_KINDS = 6, BUSH = 5;
 interface Kind { cells: [number, number][]; cards: number; trunk: [number, number, number]; y0: number; y1: number; len: [number, number]; lean: [number, number]; wide: number; bark: 0 | 1; wash: number }
 // cells: column and row in the 4 × 4 sheet; len and lean run from the lowest branches to the top
 const KINDS: Kind[] = [
@@ -15,9 +15,10 @@ const KINDS: Kind[] = [
   { cells: [[2, 2], [3, 2]], cards: 20, trunk: [0.16, 0.05, 5.2], y0: 0.5, y1: 5.0, len: [2.1, 1.5], lean: [1.0, 0.1], wide: 0.95, bark: 1, wash: 0 },
   { cells: [[0, 2], [0, 3]], cards: 26, trunk: [0.2, 0.1, 5.0], y0: 2.3, y1: 5.6, len: [3.3, 2.7], lean: [1.3, 0.2], wide: 1.05, bark: 1, wash: 1.35 },
   { cells: [[2, 1], [0, 1]], cards: 24, trunk: [0.18, 0.09, 4.4], y0: 2.1, y1: 4.9, len: [2.9, 2.5], lean: [1.25, 0.2], wide: 1.0, bark: 1, wash: 1.3 },
+  { cells: [[2, 1], [0, 1]], cards: 17, trunk: [0.03, 0.02, 0.5], y0: 0.06, y1: 0.6, len: [1.15, 1.0], lean: [1.22, 0.2], wide: 1.05, bark: 1, wash: 0 },
 ];
 /** how far a crown reaches and how high it stands, for shadows drawn flat on the ground */
-export const CROWN: [number, number][] = [[3.6, 5.6], [1.6, 6.5], [1.9, 3], [3.3, 5], [2.9, 4.4]];
+export const CROWN: [number, number][] = [[3.6, 5.6], [1.6, 6.5], [1.9, 3], [3.3, 5], [2.9, 4.4], [1.1, 0.6]];
 
 let map: THREE.Texture | null = null, relief: THREE.Texture | null = null;
 export async function loadTrees(small: boolean): Promise<void> {

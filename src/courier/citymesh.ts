@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../shared/dom';
 import { Builder, canvasTexture } from '../engine/geo';
+import { Billboards, type BoardSpot } from '../engine/billboards';
 import { crownGeometry, leafMaterial, leafTexture } from '../engine/foliage';
 import { glowMaterial, glowPoints } from '../engine/nightlights';
 import { KIND, groundMaterial, kinds } from '../engine/surface';
-import { CROWN, TREE_KINDS, hasTrees, treeGeometry, treeMaterial } from '../engine/trees';
+import { BUSH, CROWN, TREE_KINDS, hasTrees, treeGeometry, treeMaterial } from '../engine/trees';
 import { SHADOW_R } from '../engine/world';
 import { insideSolid, type Solid } from '../engine/solid';
 import { PaintAtlas, horizonTexture, makeWallAtlas } from '../engine/atlas';
@@ -25,7 +26,9 @@ export interface CityMesh {
   setNight(k: number): void;
   updateSignals(time: number): void;
   /** hide patches that are lost in the haze, keep the mountains on the horizon */
-  update(x: number, z: number): void;
+  update(x: number, z: number, time: number): void;
+  /** where the billboards stand */
+  boards: BoardSpot[];
   dispose(): void;
 }
 
@@ -333,6 +336,24 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
     const cs = Math.cos(m.rot), sn = Math.sin(m.rot);
     return Math.abs(dx * cs - dz * sn) < m.def.w / 2 && Math.abs(dx * sn + dz * cs) < m.def.d / 2;
   });
+  // billboards along the large streets, turned a little towards those who drive up to them
+  const boards: (BoardSpot & { seg: Segment; s: number; side: number })[] = [];
+  const free = (seg: Segment, s: number, side: number, k: number): boolean => {
+    for (let off = 0; off <= 3.2 * k; off += 1.6) { besideLine(city, seg, s, side * (seg.road.half + SIDEWALK + 1.3 + off), p0); if (!clear(p0.x, p0.z, 0.9) || onModel(p0.x, p0.z)) return false; }
+    besideLine(city, seg, s, side * (seg.road.half + SIDEWALK + 1.3), p0);
+    return !boards.some((b) => Math.hypot(b.x - p0.x, b.z - p0.z) < (b.side === side && b.seg === seg ? 170 : 84)) && !city.pois.some((p) => Math.hypot(p.front.cx - p0.x, p.front.cz - p0.z) < 17 || Math.hypot(p.x - p0.x, p.z - p0.z) < p.r + 6);
+  };
+  for (const seg of city.segs) for (const side of [1, -1]) {
+    if (seg.road.cls > 1 || !seg.open || seg.len < 74 || !(side > 0 ? seg.walkR && seg.f : seg.walkL && seg.r)) continue;
+    for (let s = 34 + rnd() * 16; s < seg.len - 30; s += 11) {
+      const size = seg.road.cls === 0 && seg.road.lanes > 2 ? 1.22 : 1;
+      if (boards.length >= (low ? 90 : 220) || !free(seg, s, side, size)) continue;
+      const drive = p0.heading + (side > 0 ? 0 : Math.PI);
+      boards.push({ x: p0.x, z: p0.z, ry: drive + Math.PI - 0.16, size, led: seg.road.cls === 0 && boards.length % 4 === 3, seg, s, side });
+      s += 160;
+    }
+  }
+  const hides = (seg: Segment, s: number, side: number): boolean => boards.some((b) => b.seg === seg && b.side === side && (s - b.s) * side > -30 && (s - b.s) * side < 9);
   const step = low ? 24 : quality === 'medium' ? 16 : 12;
   const poles: { x: number; z: number; ry: number }[] = [];
   for (const seg of city.segs) for (const side of [1, -1]) {
@@ -341,7 +362,7 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
     const type = [0, 3, 0, 4, 1][seg.id % 5];
     for (let s = 9; s < seg.len - 8; s += step) {
       besideLine(city, seg, s + rnd() * 2, side * (seg.road.half + SIDEWALK + 1.3), p0);
-      if (clear(p0.x, p0.z, 1.6) && !onModel(p0.x, p0.z)) trees.push({ x: p0.x, z: p0.z, s: 0.85 + rnd() * 0.5, type });
+      if (!hides(seg, s, side) && clear(p0.x, p0.z, 1.6) && !onModel(p0.x, p0.z)) trees.push({ x: p0.x, z: p0.z, s: 0.85 + rnd() * 0.5, type });
     }
     if (seg.road.cls <= 1) for (let s = side > 0 ? 14 : 30; s < seg.len - 10; s += low ? 50 : 34) {
       besideLine(city, seg, s, side * (seg.road.half + 0.6), p0);
@@ -355,7 +376,12 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
     for (let i = 0; i < count; i++) {
       const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0);
       if (x < B.x0 - 60 || x > B.x1 + 60 || z < B.z0 - 60 || z > B.z1 + 60) continue;
-      if (insideSolid(a.poly, x, z) && !onModel(x, z) && clear(x, z, 2)) trees.push({ x, z, s: 0.8 + rnd() * 0.7, type: [0, 0, 3, 4, 2, 2][Math.floor(rnd() * 6)] });
+      if (insideSolid(a.poly, x, z) && !onModel(x, z) && clear(x, z, 2) && !boards.some((b) => Math.hypot(b.x - x, b.z - z) < 6)) trees.push({ x, z, s: 0.8 + rnd() * 0.7, type: [0, 0, 3, 4, 2, 2][Math.floor(rnd() * 6)] });
+    }
+    // bushes in between
+    if (hasTrees() && !low) for (let i = 0; i < count * 0.55; i++) {
+      const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0);
+      if (x > B.x0 && x < B.x1 && z > B.z0 && z < B.z1 && insideSolid(a.poly, x, z) && !onModel(x, z) && clear(x, z, 1)) trees.push({ x, z, s: 0.7 + rnd() * 0.6, type: BUSH });
     }
   }
   if (!low) for (const t of trees) kitAt(t.x, t.z).shade.blob(t.x, t.z, CROWN[t.type][0] * t.s, CROWN[t.type][1] * t.s);
@@ -433,6 +459,9 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
   disposables.push(glowMat);
   disposables.push(poleGeo, headGeo, poleMat, headMat, poolGeo, poolMat, poolMat.map!);
 
+  const ads = new Billboards(boards, quality, low ? 420 : 620);
+  group.add(ads.group);
+
   // ---- the merged patches ----
   const merged = kitMeshes([...kits.values()], { shadows: !low, far: SHADOW_R[quality] });
   group.add(merged.group);
@@ -458,21 +487,25 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
   updateSignals(0);
   return {
     group,
+    boards,
     updateSignals,
     setNight(k: number): void {
       night = k;
       merged.setNight(k);
+      ads.setNight(k);
       headMat.color.copy(dayHead).lerp(nightHead, k);
       pools.visible = glows.visible = k > 0.05;
       poolMat.opacity = k * 0.9;
       mtMat.color.setScalar(1 - k * 0.72);
     },
-    update(x: number, z: number): void {
+    update(x: number, z: number, time: number): void {
+      ads.update(time, x, z);
       mt.position.x = x; mt.position.z = z;
       for (const p of patches) p.mesh.visible = Math.hypot(p.x - x, p.z - z) < SEE + PATCH * 0.71 && ((p.mesh as THREE.Mesh).renderOrder !== 3 || night > 0.03);
     },
     dispose(): void {
       merged.dispose();
+      ads.dispose();
       for (const d of disposables) d.dispose();
       group.traverse((o) => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); });
     },

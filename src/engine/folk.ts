@@ -89,11 +89,12 @@ function specOf(l: PersonLook): Spec {
   if (x.inks) inks = x.inks;
   const cloth: ClothLook = { dye: ZONES.map((z) => col(dye[z])), inks: inks?.map(col), service, knit: wear === 'polo' || wear === 'hoodie' };
   // hair, beard, hat
-  const gear = x.gear ? [...x.gear] : l.hat === 'doppi' ? ['doppi'] : l.hat === 'cap' ? ['cap'] : l.hat === 'police' ? ['ypxcap'] : l.hat === 'helmet' ? ['kepi'] : [];
+  let gear = x.gear ? [...x.gear] : l.hat === 'doppi' ? ['doppi'] : l.hat === 'cap' ? ['cap'] : l.hat === 'police' ? ['ypxcap'] : l.hat === 'helmet' ? ['kepi'] : [];
   if (!x.gear && !f && age === 'elder' && h(12, 3) === 0) gear.push('glasses');
   let hair = x.cut ?? '';
   const covered = f && (l.hat === 'scarf' || l.hat === 'hijab');
   if (covered) { hair = 'scarf'; gear.push('scarf'); gearHex = l.hatColor; }
+  gear = gear.filter((g) => part(`gear-${sex}-${g}`));
   const hat = gear.some((g) => g !== 'glasses' && g !== 'scarf');
   if (!hair) {
     if (f) hair = l.hairStyle === 'braids' ? 'braids' : l.hairStyle === 'bun' ? ['bun', 'lowbun', 'ponytail'][h(13, 3)] : ['long', 'wavy', 'ponytail', 'bob', 'layered', 'fringe'][h(13, 6)];
@@ -260,7 +261,7 @@ function build(s: Spec): Built {
     hair.push({ geo: shell(p, q, n, id), lods: l });
   }
   const gear = s.gear.flatMap((g): Piece[] => {
-    const p = part(`gear-${s.sex}-${g}`) ?? part('gear-m-' + g);
+    const p = part(`gear-${s.sex}-${g}`); // cut to fit one body: the other sex's would hang in shreds
     if (!p) return [];
     const q = sit(p, bare), [t, l, id] = lodTris(p);
     return [{ geo: shell(p, q, normals(q, t, p.has('weld') ? p.get('weld') : null), id), lods: l }];
@@ -333,7 +334,7 @@ export class Folk {
     this.add(b.skin, skin);
     this.add(b.cloth, clothMaterial(pic(`wear-${s.sex}-${s.wear}`), pic(`wear-${s.sex}-${s.wear}-n`), s.cloth));
     b.hair.forEach((p, i) => { const map = i ? null : pic(`hair-${s.sex}-${s.hair}`); this.add(p, hairMaterial(map, i ? col(s.beardColor) : hc, sharpHair)); });
-    b.gear.forEach((p, i) => this.add(p, clothMaterial(pic(`gear-${s.sex}-${s.gear[i]}`) ?? pic('gear-m-' + s.gear[i]), null, s.gearCloth[i])));
+    b.gear.forEach((p, i) => this.add(p, clothMaterial(pic(`gear-${s.sex}-${s.gear[i]}`), null, s.gearCloth[i])));
     if (s.camera) this.wearCamera(s.camera);
   }
 
@@ -512,7 +513,7 @@ export async function loadFolk(few: boolean, onStep?: (k: number) => void): Prom
     for (const a of ['young', 'middle', 'old']) all.push(wantPic(`face-${s}-${a}-n`, false, `face-${s}-${a}-n${h}`));
   }
   all.push(wantFolk('m', { wear: few ? M_WEAR.filter((w) => w !== 'hoodie' && w !== 'suit') : M_WEAR, hair: few ? ['short', 'crop', 'side'] : M_HAIR, gear: ['doppi', 'cap', 'ypxcap', 'kepi', 'glasses'], beard: ['moustache', 'short', 'full'] }, few));
-  all.push(wantFolk('f', { wear: few ? ['blouse', 'atlas', 'dress'] : F_WEAR, hair: few ? ['ponytail', 'bob', 'scarf'] : F_HAIR, gear: ['scarf'] }, few));
+  all.push(wantFolk('f', { wear: few ? ['blouse', 'atlas', 'dress'] : F_WEAR, hair: few ? ['ponytail', 'bob', 'scarf'] : F_HAIR, gear: ['scarf', 'glasses', 'doppi'] }, few));
   let n = 0;
   for (const p of all) void p.then(() => onStep?.(++n / all.length));
   await Promise.all(all);

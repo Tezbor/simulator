@@ -151,7 +151,13 @@ function patch(m: THREE.MeshStandardMaterial, key: string, vs: string, colour: s
 /** Streets, pavements, parks, roofs: anything flat-coloured. The mesh needs a `kind` attribute (see `kinds`). */
 export function groundMaterial(o: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, ...o });
-  patch(m, 'ground-8', 'attribute float kind;varying float vKind;\n', GROUND);
+  // the haze lies low: a far mountain fades at its foot and stays blue and clear at the top
+  patch(m, 'ground-9', 'attribute float kind;varying float vKind;\n', GROUND, (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
+  float fogFactor=smoothstep(fogNear,fogFar,vFogDepth),peak=vKind>11.5?smoothstep(8.,120.,vAt.y-cameraPosition.y):0.;
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(fogColor,fogColor*vec3(.70,.80,.93),peak),fogFactor*(1.-.36*peak));
+#endif`);
+  });
   return m;
 }
 

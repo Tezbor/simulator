@@ -571,7 +571,7 @@ export class DriveSession {
       this.simulate(dt);
     }
     this.updateCamera(dt);
-    this.scene.update(this.s, this.world.camera, this.world.night);
+    this.scene.update(this.s, this.world.camera, this.world.night, this.time);
     this.bubbles.update(dt, this.world.camera, this.viewW, this.viewH);
     if (render) this.world.render();
   }

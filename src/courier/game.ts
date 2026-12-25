@@ -935,7 +935,7 @@ export class Game {
     this.fume.update(dt, this.fumeSky.setScalar(day), this.fumeSun.copy(this.world.sun.color).multiplyScalar(day));
     if (this.mode !== 'menu' && this.mode !== 'over') this.hear(dt);
     this.mesh.updateSignals(this.time);
-    this.mesh.update(this.world.camera.position.x, this.world.camera.position.z);
+    this.mesh.update(this.world.camera.position.x, this.world.camera.position.z, this.time);
     this.lamps(dt);
     if (this.target) {
       const k = 0.85 + Math.sin(this.time * 4) * 0.15;
