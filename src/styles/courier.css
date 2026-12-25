@@ -395,7 +395,7 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
 .ind .ico { width: 24px; height: 24px; }
 .ind.on { border-color: #2fd866; color: #2b8f4c; }
 /* the horn and the four blinkers */
-.toot { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: rgba(20, 18, 16, 0.72); border: 2px solid rgba(255, 255, 255, 0.34); color: #fff; touch-action: none; }
+.toot { flex: none; pointer-events: auto; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: rgba(20, 18, 16, 0.72); border: 2px solid rgba(255, 255, 255, 0.34); color: #fff; touch-action: none; }
 .toot .ico { width: 24px; height: 24px; }
 .toot.on { transform: scale(0.93); background: rgba(255, 255, 255, 0.3); }
 .toot-haz { color: #ff8f87; border-color: rgba(255, 120, 110, 0.6); }
@@ -625,6 +625,20 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
   .g-top { gap: 7px; }
   .g-top > .icon-btn, .g-top > .chip-btn { flex: none; }
   .g-title { display: none; }
+}
+
+/* the narrowest phones: the gear, the arrows and both pills stay inside the edge */
+@media (max-width: 345px) {
+  .g-top { gap: 4px; }
+  .g-top .g-logo { font-size: 17px; min-width: 0; }
+  .g-top > .chip-btn { padding: 0 12px; }
+  .g-pill { padding: 0 9px; gap: 5px; }
+  .g-pill small { font-size: 12px; }
+  .g-pill b { font-size: 13px; }
+  .g-car { gap: 2px; }
+  .g-name { min-width: 0; }
+  .g-plate { gap: 6px; padding: 0 2px; }
+  .g-plate canvas { width: 96px; }
 }
 
 /* arm wrestling: her side on the left, his on the right */

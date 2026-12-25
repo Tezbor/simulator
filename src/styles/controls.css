@@ -53,6 +53,14 @@
 .with-hand .ctl-brake { height: 80px; }
 .with-hand .ctl-gas { height: 130px; }
 .controls.tilt .ctl-steer { opacity: 0.35; }
+/* the smallest phones: four pads side by side without losing the gas over the edge */
+@media (max-width: 361px) {
+  .ctl-pads { padding-left: calc(8px + env(safe-area-inset-left)); padding-right: calc(8px + env(safe-area-inset-right)); }
+  .ctl-group { gap: 8px; }
+  .ctl-left, .ctl-right { width: 66px; height: 78px; }
+  .ctl-brake, .ctl-hand { width: 66px; }
+  .ctl-gas { width: 72px; }
+}
 
 .stick-zone {
   position: absolute;
@@ -144,8 +152,8 @@
   .ctl-left, .ctl-right { width: 70px; height: 70px; }
   .ctl-gas, .with-hand .ctl-gas { height: 96px; }
   .ctl-brake { height: 72px; }
-  .with-hand .ctl-brake { height: 48px; }
-  .ctl-hand { height: 42px; }
+  .with-hand .ctl-brake { height: 46px; }
+  .ctl-hand { height: 44px; }
   .tap-pads { height: 166px; }
   .tap-jump { width: 70px; height: 70px; bottom: 12px; }
   .tap-hit { right: 92px; bottom: 10px; width: 60px; height: 60px; }

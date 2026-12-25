@@ -22,6 +22,10 @@ Read `README.md` first for what it is and how it runs.
   keyboard. On a phone the screen stays empty: `src/shared/tidy.ts` puts `tidy` on `<html>`, the rules are
   in "in the hand" of `courier.css`. One message at a time, and what is recorded is heard, not written
   (`heardOnly()`; the button "Matni bilan" brings the words). A wide screen shows everything.
+- **Fingers are not mice:** the round pads act on `pointerdown`, and the click of the same finger follows when it goes
+  up, on whatever has opened under it by then (`noClick` in `src/engine/input.ts` takes it away). The HUD lets touches
+  through (`pointer-events: none`), so every button in it needs `pointer-events: auto`. Try new phone buttons with
+  real touches (Playwright `hasTouch`, `touchscreen.tap`), not with `.click()` or keys, also at 320 px width.
 - **One game, one folder, one stylesheet.** A game touches only its own folder and stylesheet,
   plus an additive section in `store.ts`. Shared code changes need a reason that holds for
   every game. Nobody real is in the games unless they agreed: no names, faces or voices of well-known

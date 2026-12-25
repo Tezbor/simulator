@@ -282,3 +282,4 @@
   .hub-brand { gap: 5px; }
   .hub-brand span { font-size: 11px; letter-spacing: 0.06em; }
 }
+@media (max-width: 345px) { .hub-brand span { display: none; } }

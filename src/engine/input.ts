@@ -51,6 +51,15 @@ const RUN_ON = 1.42, RUN_OFF = 1.12;
 /** Is this a computer with a mouse and keys rather than a touch screen? */
 export const hasKeys = (): boolean => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
+/** These buttons act when the finger comes down; its click follows when it goes up. What has opened under it by then
+ *  must not get that click: the wheel of dances closed at once on every phone. */
+function noClick(): void {
+  const off = (): void => { window.removeEventListener('click', stop, true); window.removeEventListener('pointerdown', off, true); };
+  const stop = (e: MouseEvent): void => { off(); if (e.detail) { e.stopPropagation(); e.preventDefault(); } };
+  window.addEventListener('click', stop, true);
+  window.addEventListener('pointerdown', off, true);
+}
+
 export class Input {
   drive: DriveInput = { steer: 0, throttle: 0, brake: 0, handbrake: false };
   /** walking: x to the right of the screen, y up the screen, length 0–1 */
@@ -156,7 +165,7 @@ export class Input {
       const tap = (t: Tap): HTMLElement => {
         const b = h('div', { class: 'ctl tap tap-' + t, role: 'button', 'aria-label': names[t] }, h('span', { class: 'ctl-ico', html: ICONS[t] }), h('small', null, names[t]));
         const up = () => b.classList.remove('on');
-        b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('on'); if (this.mode === 'foot') this.opts.onTap?.(t); });
+        b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('on'); if (e.isTrusted) noClick(); if (this.mode === 'foot') this.opts.onTap?.(t); });
         for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, up);
         b.addEventListener('contextmenu', (e) => e.preventDefault());
         return b;

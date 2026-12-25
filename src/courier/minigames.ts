@@ -106,14 +106,13 @@ export function codeOptions(code: string): { opts: string[]; right: number } {
   return { opts: all.map((c) => c.split('').join(' ')), right: all.indexOf(code) };
 }
 
-/** Loading at the sorting centre: scan your own parcels, leave the ones of another route. */
-/** Arm against arm: she pushes all the time, and only quick taps push back. */
+/** Arm against arm: she pushes all the time, and only quick taps push back. Four and a bit a second win, one thumb can do it. */
 export function tug(g: Game, title: string, hint: string, button: string): Promise<boolean> {
   return new Promise((resolve) => {
     const mark = h('i', { class: 'tug-mark' }), bar = h('div', { class: 'tug-bar' }, mark);
     let k = 0.5, t0 = performance.now(), last = t0, raf = 0, on = true;
     const end = (won: boolean): void => { if (!on) return; on = false; cancelAnimationFrame(raf); window.removeEventListener('keydown', key); s.close(); resolve(won); };
-    const push = (): void => { if (!on) return; k = Math.min(1, k + 0.052); sfx.tap(); };
+    const push = (): void => { if (!on) return; k += 0.06; sfx.tap(); if (k >= 1) { mark.style.left = '100%'; end(true); } };
     const key = (e: KeyboardEvent): void => { if (!e.repeat && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE')) { e.preventDefault(); push(); } };
     const b = h('button', { type: 'button', class: 'btn btn-primary btn-big tug-go', onpointerdown: (e: Event) => { e.preventDefault(); push(); } }, button);
     const s = g.modal([h('p', { class: 'tug-how' }, hint), bar, b], { title, dismissable: false, cls: 'tug-sheet' });
@@ -121,15 +120,16 @@ export function tug(g: Game, title: string, hint: string, button: string): Promi
     const tick = (now: number): void => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       // harder with every second
-      k -= dt * (0.15 + ((now - t0) / 1000) * 0.022);
+      k -= dt * (0.12 + ((now - t0) / 1000) * 0.015);
       mark.style.left = `${Math.max(0, Math.min(1, k)) * 100}%`;
       bar.style.setProperty('--k', String(k));
-      if (k >= 1) end(true); else if (k <= 0) end(false); else raf = requestAnimationFrame(tick);
+      if (k <= 0) end(false); else raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame((n) => { t0 = last = n; tick(n); });
   });
 }
 
+/** Loading at the sorting centre: scan your own parcels, leave the ones of another route. */
 export function loading(g: Game, routeCode: string, count: number): Promise<number> {
   return new Promise((resolve) => {
     let left = count;
