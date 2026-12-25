@@ -11,6 +11,7 @@ addTable({
   'life.l.food': ['Ro‘zg‘or', 'Еда и быт', 'Food and living'],
   'life.l.family': ['Ota-onaga yordam', 'Помощь родителям', 'Help for the parents'],
   'life.l.homeLoan': ['Ipoteka', 'Ипотека', 'Mortgage'],
+  'life.l.uncle': ['Tog‘angiz qo‘shib berdi', 'Дядя добавил', 'Your uncle chipped in'],
   'life.l.carLoan': ['Avtokredit', 'Автокредит', 'Car loan'],
   'life.saved': ['Shu oyda qoldi', 'Осталось за месяц', 'Left this month'],
   'life.purse': ['Hamyonda', 'В кошельке', 'In the wallet'],

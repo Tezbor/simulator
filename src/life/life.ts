@@ -21,7 +21,7 @@ export const freshLife = (home: HomeId = 'room'): LifeSave => ({ home, month: 1,
 /** The one purse a game pays from. `credit` in the functions below: how far below nothing it may go. */
 export interface Purse { money: number }
 
-export type LineId = 'work' | 'shops' | 'rent' | 'food' | 'family' | 'homeLoan' | 'carLoan';
+export type LineId = 'work' | 'shops' | 'rent' | 'food' | 'family' | 'homeLoan' | 'carLoan' | 'uncle';
 export interface MonthReport { lines: { id: LineId; n: number }[]; total: number; month: number; /** the rent could not be paid: back to the shared room */ evicted: boolean }
 
 const monthly = (d: Debt): number => Math.min(d.left, d.pay);
@@ -42,10 +42,13 @@ export function closeMonth(l: LifeSave, p: Purse, dayNet: number, credit = 0): M
   // part of each payment is interest; what is left falls by the rest
   l.homeLoan.left = settle(l.homeLoan, BANK.homeRate);
   l.carLoan.left = settle(l.carLoan, BANK.carRate);
-  const total = lines.reduce((a, x) => a + x.n, 0), month = l.month++;
+  const sum = (): number => lines.reduce((a, x) => a + x.n, 0), month = l.month++;
+  // nobody lends any more: back to the cheap room, and the uncle puts in what is missing
+  const short = -credit - (p.money + sum()), evicted = short > 0 && homeOf(l.home).rent > homeOf('room').rent;
+  if (evicted) l.home = 'room';
+  if (short > 0) add('uncle', short);
+  const total = sum();
   p.money += total;
-  let evicted = false;
-  if (p.money < -credit) { if (homeOf(l.home).rent > homeOf('room').rent) { l.home = 'room'; evicted = true; } p.money = -credit; }
   return { lines, total, month, evicted };
 }
 function settle(d: Debt, rate: number): number {

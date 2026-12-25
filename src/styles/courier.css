@@ -313,8 +313,8 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
 .g-links .btn { flex: 1; min-height: 40px; font-size: 13.5px; padding: 0 8px; border-color: rgba(255, 255, 255, 0.16); }
 @media (max-aspect-ratio: 1/1) { .g-blurb, .g-stats { display: none; } .g-wallet small { display: block; } }
 
-.garage.sum { background: rgba(10, 9, 8, 0.72); overflow-y: auto; pointer-events: auto; justify-content: center; align-items: center; touch-action: pan-y; }
-.sum-card { width: min(100%, 440px); margin: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 20px 18px; display: flex; flex-direction: column; gap: 10px; animation: sheet-up 0.3s ease both; }
+.garage.sum { background: rgba(10, 9, 8, 0.72); overflow-y: auto; pointer-events: auto; align-items: center; touch-action: pan-y; }
+.sum-card { flex: none; width: min(100%, 440px); margin: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 20px 18px; display: flex; flex-direction: column; gap: 10px; animation: sheet-up 0.3s ease both; }
 .sum-kicker { color: var(--text-2); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: 12px; }
 .sum-card h2 { font-size: 26px; }
 .sum-net { font-family: var(--display); font-weight: 800; font-size: 38px; color: #6fe08a; }
