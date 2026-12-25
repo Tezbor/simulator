@@ -18,7 +18,7 @@ const inPage = readFileSync(join(import.meta.dirname, 'page.js'), 'utf8');
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--mute-audio', '--force-color-profile=srgb'] });
 
 async function film(name) {
-  const s = SCENES[name], phone = s.view === 'phone';
+  const s = SCENES[name], phone = s.view === 'phone' || !!process.env.PHONE;
   const view = phone ? { width: 390, height: 844 } : { width: 1280, height: 720 };
   const dpr = FAST ? (phone ? 0.75 : 0.625) : phone ? 2 : 1.5;
   const ctx = await browser.newContext({ viewport: view, deviceScaleFactor: dpr, hasTouch: phone, isMobile: phone, locale: 'en-GB' });
@@ -104,7 +104,7 @@ const MEDALS = ['first', 'p10', 'p50', 'p100', 'ontime', 'rel', 'clean', 'clean5
 /** A player who has got somewhere: money, a car and no hints for beginners. */
 function save(s) {
   return {
-    v: 3, lang: 'uz', settings: { sound: true, voice: true, subs: s.subs ?? true, slow: 0, steer: 'buttons', vibrate: false, quality: 'high' },
+    v: 3, lang: 'uz', nick: 'Qudrat', named: true, settings: { sound: true, voice: true, subs: s.subs ?? true, slow: 0, steer: 'buttons', vibrate: false, quality: 'high' },
     ...s.save,
     courier: { money: 4_250_000, tutorialDone: true, achievements: MEDALS, chosen: true, reliability: 96, delivered: 214, walks: 9, sticker: true, logo: 'fargo', plate: '01 777 UZZ', plates: ['01 777 UZZ'], car: s.car ?? 'spark', cars: [s.car ?? 'spark'], fuel: 0.9, ...s.courier },
   };

@@ -103,23 +103,34 @@ export async function bazm(g: Game, hall: number, back: 'drive' | 'foot'): Promi
     notes.update(dt);
     if ((noise -= dt) <= 0) { noise = 1.2 + Math.random() * 2; if (!show) sfx.plates(); }
   });
-  /** the camera goes slowly round whoever has the floor, or to and fro where there is a wall behind him */
-  const turn = (who: Actor, r = 3.6, high = 1.7, swing = false): void => { let c = 0, a = 0; s.eyes = (dt) => { c += dt; a = swing ? 0.1 + 0.55 * Math.sin(c * 0.3) : 0.5 + c * 0.17; const tall = s.camera.aspect < 0.95, k = tall ? 1.12 : 1; s.zoom(1); s.camera.position.set(who.x + Math.sin(a) * r * k, high + who.lift, who.z + Math.cos(a) * r * k); s.camera.lookAt(who.x, 1.02 + who.lift, who.z); }; };
+  /** the camera goes slowly to and fro before whoever has the floor */
+  const turn = (who: Actor, r: number, high = 1.7): void => { let c = 0; s.eyes = (dt) => { c += dt; const a = 0.1 + 0.55 * Math.sin(c * 0.3), k = s.camera.aspect < 0.95 ? 1.12 : 1; s.zoom(1); s.camera.position.set(who.x + Math.sin(a) * r * k, high + who.lift, who.z + Math.cos(a) * r * k); s.camera.lookAt(who.x, 1.02 + who.lift, who.z); }; };
   const straight = (): void => { s.eyes = null; s.whole(); };
-  const cheer = (on: boolean): void => { ring.forEach((d, i) => { d.p.move = on ? (i % 3 === 2 ? 'zor' : 'qarsak') : CROWD[(i + day) % 3]; const m = on ? me : { x: 0, z: -2.35 }; d.face(m.x, m.z); }); };
+  /** They clap, and make room so that nobody stands before the camera: half a circle behind the dancer, two rows beside the platform. */
+  const spots = ring.map((d) => ({ x: d.x, z: d.z }));
+  const cheer = (on: '' | 'here' | 'floor' | 'stage'): void => {
+    ring.forEach((d, i) => {
+      d.p.move = on ? (i % 3 === 2 ? 'zor' : 'qarsak') : CROWD[(i + day) % 3];
+      const m = on ? me : { x: 0, z: -2.35 }, a = 1.45 + (i / (ring.length - 1)) * (PI * 2 - 2.9), row = i >> 1, side = i % 2 ? 1 : -1;
+      if (on === 'here') { d.face(m.x, m.z); return; }
+      d.pose = 'idle';
+      void d.walk(on === 'floor' ? { x: Math.sin(a) * 2.45, z: -2.35 + Math.cos(a) * 1.8 } : on ? { x: me.x + side * (2.3 + row * 0.8), z: -4.7 + row * 0.6 } : spots[i], 2.6)
+        .then(() => { if (s.gone || d.walking) return; d.face(m.x, m.z); d.pose = 'dance'; });
+    });
+  };
 
   /** Up to a quarter of a minute in the middle, or until one has had enough. */
   const dance = async (e: Emote, there = true): Promise<void> => {
     if (there) await me.walk({ x: 0, z: -2.2 }, 2.2);
     if (s.gone) return;
     me.face(me.x * 0.8, 6); show = 1; play(e.id);
-    me.p.move = moveOf(e); me.pose = 'dance'; cheer(true); turn(me, 3.6, 1.7, !there);
+    me.p.move = moveOf(e); me.pose = 'dance'; cheer(there ? 'floor' : 'here'); turn(me, 3.6);
     s.kit.moving.push(rain);
     const enough = Promise.race([s.talk.choose([t('c.pt.stop')]), s.wait(e.kind === 'dance' ? 15 : 8)]);
     void s.wait(2.6).then(() => { if (show && !s.gone) void voice('wd.2', { p: s.cast.pf2?.p, volume: 0.9 }); });
     await enough;
     s.talk.hide();
-    me.pose = 'idle'; show = 0; cheer(false);
+    me.pose = 'idle'; show = 0; cheer('');
     straight();
   };
   const rain = (_t: number, dt: number): void => { if (show && me.pose === 'dance' && me.p.move === 'pul' && Math.random() < dt * 8) notes.throw(me.x, 1.8, me.z, me.heading); };
@@ -130,12 +141,12 @@ export async function bazm(g: Game, hall: number, back: 'drive' | 'foot'): Promi
     me.x = 1.3; me.z = -6.2; me.lift = up; me.face(1.0, 0, true); show = 1;
     singer.p.move = 'qarsak';
     play(id); song = { w: new Words(g.el, id), who: me };
-    me.p.move = 'sing'; me.pose = 'dance'; holdIn(me.p, 'R', held('mic')); cheer(true); turn(me, 3.3, 1.75, true);
+    me.p.move = 'sing'; me.pose = 'dance'; holdIn(me.p, 'R', held('mic')); cheer('stage'); turn(me, 3.3, 1.75);
     await Promise.race([s.talk.choose([t('c.pt.stop')]), s.wait(lengthOf(id) + 0.3)]);
     s.talk.hide(); (song as { w: Words } | null)?.w.remove(); song = null;
     show = 0; me.pose = 'idle'; holdIn(me.p, 'R', null); singer.p.move = 'sing';
     if (s.gone) return;
-    sfx.ok(); play('davra'); cheer(false);
+    sfx.ok(); play('davra'); cheer('');
     me.lift = 0; me.x = 1.6; me.z = -4.9;
     straight();
   };

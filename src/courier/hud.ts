@@ -467,8 +467,8 @@ export class Hud {
 
   /** What somebody says, floating over their head. */
   bubble(x: number, y: number, z: number, text: string, ms = 2600, cls = '', on: Bubble['on'] = null): void {
-    // he takes back what he said last
-    if (on) for (const b of this.bubbles) if (b.on === on) b.until = 0;
+    // what he said last goes away, whether we know him or only the place where he stands
+    for (const b of this.bubbles) if ((on && b.on === on) || Math.hypot(b.pos.x - x, b.pos.z - z) < 0.5) b.until = 0;
     const el = h('div', { class: 'bubble ' + cls }, text);
     el.style.display = 'none';
     this.bubbleHost.appendChild(el);

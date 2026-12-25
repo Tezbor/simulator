@@ -761,7 +761,7 @@ export class Game {
         if (this.arriving(loc.node, this.lastSeg) && this.city.signal(loc.node, this.lastSeg, this.time) === 'r' && this.cool('red', 6)) {
           this.reds = this.reds.filter((q) => this.time - q < RULES.redWindow);
           this.reds.push(this.time);
-          if (this.reds.length < RULES.redAllowed) { sfx.tap(); toast(t('c.hint.red'), 'info', 3200); }
+          if (this.reds.length < RULES.redAllowed) { if (!this.services.hunted) { sfx.tap(); toast(t('c.hint.red'), 'info', 3200); } }
           else { this.reds = []; this.st.violations++; this.services.pullOver('c.v.red', FINES.redLight, true); }
         }
       }
@@ -853,7 +853,8 @@ export class Game {
       return;
     }
     this.st.noSignal++;
-    if (this.cool('nosig', SIGNALS.remindSec)) { sfx.tap(); toast(t('c.hint.signal'), 'info', 3800); }
+    // with the police behind him he has other worries
+    if (!this.services.hunted && this.cool('nosig', SIGNALS.remindSec)) { sfx.tap(); toast(t('c.hint.signal'), 'info', 3800); }
   }
 
   /** Blink, switch off after the turn, and light the brake lamps. */

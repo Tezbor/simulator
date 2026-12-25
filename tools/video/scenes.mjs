@@ -10,6 +10,18 @@ const goOn = async () => {
 const story = (at, more = {}) => ({ route: 'story', save: { story: { at, film: true, seen: ['roam'], ...more } }, setup: goOn, calm: 0 });
 const arrows = [[null], ['ArrowUp', '↑'], [null], ['ArrowLeft', '←'], ['ArrowDown', '↓'], ['ArrowRight', '→'], [' ', 'Space', 'w']];
 
+/** A page of the site, looked through from the top to the bottom. */
+const page = (route, there, far, save = {}) => ({
+  route, save, css: '.toasts{display:none}',
+  setup: `async () => { const H = await import('/tools/video/help.js'); window.H = H; await H.until(() => document.querySelectorAll('${there}').length > 1, 20000); await H.nap(1200); }`,
+  play: async (r) => {
+    const h = await r.ev(() => { const e = window.__page = [...document.querySelectorAll('*')].find((x) => x.scrollHeight - x.clientHeight > 40 && /auto|scroll/.test(getComputedStyle(x).overflowY)) ?? document.scrollingElement; return e.scrollHeight - e.clientHeight; });
+    await r.frames(1.6);
+    const to = Math.min(h, far);
+    for (let i = 1; i <= 120; i++) { const k = i / 120, q = k * k * (3 - 2 * k); await r.ev((t) => { window.__page.scrollTop = t; }, to * q); await r.frames(1 / 30); }
+    await r.frames(1.2); r.log = h;
+  },
+});
 export const SCENES = {
   /** The film before the story: a wet night, a debt, a car that nearly does not stop. */
   film: { route: 'story', setup: goOn, calm: 0, max: 220, play: (r) => r.frames(SEC || 44) },
@@ -85,10 +97,10 @@ export const SCENES = {
       const J = g.jobs; let best = null, bd = 1e9;
       for (let i = 0; i < 160; i++) {
         const o = J.makeExpress(); if (!o || o.locked || o.parcels.length !== 1 || o.parcels[0].depo) continue;
-        const f = o.from.front, d = Math.hypot(f.cx - g.car.x, f.cz - g.car.z), p = o.parcels[0]; p.home = true; p.mood = 'nice';
+        const f = o.from.front, d = Math.hypot(f.cx - g.car.x, f.cz - g.car.z), p = o.parcels[0]; p.home = true; p.mood = 'nice'; p.tale = null; p.kind = 'plain'; if (p.to.kind !== 'apart' && p.to.kind !== 'mahalla') continue;
         if (d > 120 && d < bd) { bd = d; best = o; }
       }
-      window.__o = best;
+      window.__o = best; H.replies([0, 0, 0, 0, 0, 0], 1.1);
       H.script([[1.2, { throttle: 0.7 }], [99, { throttle: 0.25 }]]);
     },
     play: async (r) => {
@@ -162,7 +174,7 @@ export const SCENES = {
       const g = await H.shift(10 * 60 + 40), S = g.street; S.used.p = ['pn'];
       let ok = false; for (let i = 0; i < 24 && !ok; i++) { if (i % 6 === 0) { H.far(i / 6); await H.nap(500); } ok = S.setPost(); if (!ok) await H.nap(250); }
       const at = S.post.at; S.post.fast = false;
-      H.beside(at, 40, 8); await H.says(['lm.id', 'lm.cam', 'lm.why', 'lm.ok'], 1.4); await H.pilot(0.8);
+      H.beside(at, 40, 8); await H.says(['lm.id', 'lm.snap', 'lm.cam', 'lm.ok'], 1.4); await H.pilot(0.8);
       window.__post = at;
     },
     play: async (r) => {
@@ -170,19 +182,10 @@ export const SCENES = {
       r.mark('talk'); await r.frames(SEC || 46, () => !window.__sim.g.street.scene && window.__sim.g.mode === 'drive');
     },
   },
-  /** The start page with everything there is to play. */
-  hub: {
-    route: '', css: '.toasts{display:none}',
-    setup: async () => { const H = await import('/tools/video/help.js'); window.H = H; await H.until(() => document.querySelectorAll('.hub-card, .card').length > 2, 20000); await H.nap(900); },
-    play: async (r) => {
-      const y = await r.ev(() => { const e = document.scrollingElement; return [e.scrollHeight - innerHeight, [...document.querySelectorAll('h2')].map((h) => [h.textContent, Math.round(h.getBoundingClientRect().top)])]; });
-      r.log = y;
-      await r.frames(1.6);
-      const to = Math.min(y[0], 1500);
-      for (let i = 1; i <= 150; i++) { const k = i / 150, q = k * k * (3 - 2 * k); await r.ev((t) => window.scrollTo(0, t), to * q); await r.frames(1 / 30); }
-      await r.frames(1.4);
-    },
-  },
+  /** The start page with everything there is to play; and the pages of Depo+ and Tezride. */
+  hub: page('', '.hub-card, .card', 1500),
+  depo: page('depo', '.role-market, .role', 1500, { depo: { tutorialDone: true, shopShifts: 6, market: { day: 14, money: 12_400_000, best: 9_800_000, service: 1.15 } } }),
+  rides: page('tezride', 'button', 900, { tezride: { coins: 5200, trips: 9, cars: ['nexia', 'cobalt', 'lacetti'], car: 'lacetti' } }),
   /** A small boy opens, and his father is not at home. TALE=pul,dy,cod: another door. */
   door: {
     car: 'cobalt', max: 200,
@@ -192,9 +195,22 @@ export const SCENES = {
     },
     arg: (process.env.TALE ?? 'uy,da,plain,c.d.uy.a').split(','),
     play: async (r) => {
-      await r.frames(0.4); await r.ev(() => { void window.__sim.g.jobs.atDoor(); });
+      await r.frames(2.6); r.mark('knock'); await r.ev(() => { void window.__sim.g.jobs.atDoor(); });
       await r.frames(SEC || 40, () => !window.__sim.g.jobs.flow);
       await r.frames(3);
+      if (process.env.PROBE) r.log = await r.ev(([px, py]) => {
+        const g = window.__sim.g, cam = g.world.camera, out = [], v = cam.position.clone();
+        g.world.scene.traverseVisible((o) => {
+          if (!(o.isMesh || o.isSprite || o.isPoints || o.isInstancedMesh)) return;
+          const n = o.isInstancedMesh ? o.count : 1, m = o.matrixWorld.clone(), im = o.matrixWorld.clone();
+          for (let i = 0; i < n; i++) {
+            if (o.isInstancedMesh) { o.getMatrixAt(i, im); im.premultiply(m); }
+            v.setFromMatrixPosition(im); const d = v.distanceTo(cam.position); v.project(cam);
+            if (v.z < 1 && Math.hypot((v.x + 1) * 640 - px, (1 - v.y) * 360 - py) < 14) out.push([o.name || o.type, o.parent?.name, Math.round(d), o.material?.color?.getHexString?.(), o.material?.depthTest, o.renderOrder]);
+          }
+        });
+        return out.slice(0, 30);
+      }, process.env.PROBE.split(',').map(Number));
     },
   },
   /** In a hurry: the parcel flies, the customer catches. */
@@ -222,17 +238,22 @@ export const SCENES = {
       for (let i = 0; i < 400 && !p; i++) {
         if (i % 40 === 39) { const s = shops[((i / 40) | 0) % shops.length].front; H.put(s.cx, s.cz, Math.atan2(s.dx, s.dz)); }
         await H.nap(250);
-        p = g.peds.list.find((o) => o.state === 'cross' && !o.link?.done && streetVoice(o.p.look) === who && Math.hypot(o.tx - o.x, o.tz - o.z) > 6);
+        p = g.peds.list.find((o) => o.state === 'cross' && !o.link?.done && streetVoice(o.p.look) === who && Math.hypot(o.tx - o.x, o.tz - o.z) > 9);
       }
       if (!p) throw new Error('nobody crosses');
       // the car stands across his way, on the side he has just left
       const a = Math.atan2(p.tx - p.x, p.tz - p.z), side = window.__side ?? 1, h = a + side * Math.PI / 2, x = p.x + (p.tx - p.x) * 0.45, z = p.z + (p.tz - p.z) * 0.45;
-      H.put(x - Math.sin(h) * 8.5, z - Math.cos(h) * 8.5, h, 0, 24); window.__p = p;
+      const cx = x - Math.sin(h) * 7, cz = z - Math.cos(h) * 7;
+      H.put(cx, cz, h, 0, 24); window.__p = p;
+      // over the shoulder of the car: he walks from the left to the right, close enough to see his hands
+      const rx = -Math.cos(h) * side, rz = Math.sin(h) * side;
+      let lx = p.x, lz = p.z;
+      H.camera((t) => { lx += (p.x - lx) * 0.08; lz += (p.z - lz) * 0.08; return [cx - Math.sin(h) * 3.9 - rx * 1.7, 2.05, cz - Math.cos(h) * 3.9 - rz * 1.7, lx * 0.7 + (cx + Math.sin(h) * 7) * 0.3, 1.25, lz * 0.7 + (cz + Math.cos(h) * 7) * 0.3, 40]; });
     },
     arg: process.env.WHO ?? 'pm1',
     play: async (r) => {
       const k = r.page.keyboard;
-      await r.frames(0.7); r.mark('toot'); await k.down('h'); await r.frames(0.35); await k.up('h');
+      await r.frames(1.5); r.mark('toot'); await k.down('h'); await r.frames(0.35); await k.up('h');
       await r.frames(4.2);
       r.mark('hazard'); await k.press('j'); await r.frames(3);
       r.log = await r.ev(() => [window.__p.state, document.querySelector('.bubble')?.textContent]);
@@ -251,7 +272,7 @@ export const SCENES = {
       await r.frames(0.8); await r.ev(() => window.H.pilot(1.05)); await r.frames(4);
     },
   },
-  /** An evening in a wedding hall: the way in, the famous guest, the dance. STAR=1: only the talk with him. */
+  /** An evening in a wedding hall: the way in, the famous guest, the dance. DO=Kuylash: a song instead, MOVE says which. */
   hall: {
     car: 'lacetti', max: 280, courier: { shifts: 0, weddings: 2 },
     setup: async (i) => {
@@ -264,26 +285,30 @@ export const SCENES = {
     },
     arg: +(process.env.HALL ?? 0),
     play: async (r) => {
+      const who = process.env.STAR ?? 'Siyarov', what = process.env.MOVE ?? 'Yelka';
       await r.frames(4); r.mark('in'); await r.ev(() => { window.H.camera(null); window.H.press('toy'); });
-      await r.frames(7.5);
+      await r.frames(9, () => document.querySelectorAll('.stage-ui .hot').length > 4); r.mark('hall'); await r.frames(3.2);
       r.log = await r.ev(() => [...document.querySelectorAll('.stage-ui .hot')].map((e) => e.textContent));
-      await r.ev(() => { window.H.replies([0, 0, 0, 0]); });
-      r.mark('star'); await r.ev(() => window.H.tap('★')); await r.frames(SEC || 26, () => { const g = window.__sim.g; return g.stage.free && document.querySelectorAll('.stage-ui .hot').length > 4 && g.time - (window.__t0 ??= g.time) > 6; });
-      await r.ev(() => document.querySelector('.sheet .icon-btn')?.click()); await r.frames(0.6);
-      r.mark('dance'); await r.ev(() => window.H.tap('Raqs')); await r.frames(1.2);
-      await r.ev(() => document.querySelectorAll('.whl-p')[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true }))); await r.frames(12);
+      await r.ev((l) => { window.H.replies(l); }, (process.env.SAY ?? '0,1,0,0').split(',').map(Number));
+      r.mark('star'); await r.ev((w) => window.H.tap(w), who); await r.frames(SEC || 32, () => !!document.querySelector('.sheet .icon-btn')?.offsetParent);
+      r.mark('card'); await r.frames(1.5); await r.ev(() => { for (const b of document.querySelectorAll('.sheet .icon-btn')) b.click(); }); await r.frames(0.8);
+      r.mark('floor'); await r.ev((w) => window.H.tap(w), process.env.DO ?? 'Raqsga'); await r.frames(12, () => !!document.querySelector('.whl-p')); r.mark('wheel'); await r.frames(1.1);
+      await r.ev((w) => [...document.querySelectorAll('.whl-p')].find((e) => e.textContent.includes(w))?.dispatchEvent(new MouseEvent('click', { bubbles: true })), what); r.mark('dance'); await r.frames(11);
     },
   },
   /** On the pavement: the wheel, a dance, and everybody joins in. EMOTE=qoshiq or yor: he sings. */
   dance: {
     car: 'cobalt', max: 200, save: { codes: ['party'], emotes: ['davra', 'yelka', 'lazgi', 'qarsak', 'polka', 'qoshiq', 'yor', 'pul'] },
-    setup: async () => {
+    arg: [process.env.SIGHT ?? 'uzhotel', +(process.env.FAR ?? 24), +(process.env.AT ?? 15 * 60)],
+    setup: async ([sight, far, clock]) => {
       const H = await import('/tools/video/help.js'); window.H = H;
-      const g = await H.shift(12 * 60); H.hold();
-      // a wide pavement where people walk
-      const shops = g.city.pois.filter((p) => ['shop', 'choyxona', 'depo', 'hub'].includes(p.type)).map((p) => ({ p, n: g.city.locate(p.x, p.z).seg?.road.cls ?? 9 })).filter((q) => q.n < 3).sort((a, b) => b.n - a.n), f = shops[window.__at ?? 0].p.front;
-      H.put(f.cx - f.dx * 2, f.cz - f.dz * 2, Math.atan2(f.dx, f.dz)); await H.nap(3500);
-      window.H.press('out') || H.click('Mashinadan tushish'); await H.nap(1800);
+      const g = await H.shift(clock); H.hold();
+      // in front of a sight of the city, his back to it: that way the camera sees both
+      const { SIGHTS } = await import('/src/courier/sights.ts'), id = sight, v = g.sights.find((q) => q.id === id), def = SIGHTS.find((q) => q.id === id);
+      const mx = v.x - (def.vx ?? 0), mz = v.z - (def.vz ?? 0), L = Math.hypot(mx - v.x, mz - v.z), dx = (mx - v.x) / L, dz = (mz - v.z) / L;
+      H.put(v.x, v.z, Math.atan2(-dz, dx)); H.free(v.x, v.z, 90); await H.nap(3500);
+      window.H.press('out') || H.click('Mashinadan tushish'); await H.nap(1500);
+      g.foot.put(v.x + dx * far, v.z + dz * far, Math.atan2(-dx, -dz)); await H.nap(400);
       g.input.update = () => { const m = g.input.move; m.x = m.y = 0; };
       const w = g.peds.list.filter((q) => q.state === 'walk' && q.role === 'none').sort((a, b) => Math.hypot(a.x - g.foot.x, a.z - g.foot.z) - Math.hypot(b.x - g.foot.x, b.z - g.foot.z)).slice(0, 8);
       w.forEach((q, i) => { const a = i * 0.8; q.x = g.foot.x + Math.sin(a) * (7 + i % 3); q.z = g.foot.z + Math.cos(a) * (7 + i % 3); }); await H.nap(300);
@@ -297,20 +322,20 @@ export const SCENES = {
   },
   /** A Depo+ point of one's own, bought and run from the phone. */
   biz: {
-    car: 'song', max: 200, courier: { cars: ['spark', 'song'], money: 64_000_000 },
+    view: 'phone', car: 'song', max: 200, courier: { cars: ['spark', 'song'], money: 64_000_000 },
     setup: async () => { const H = await import('/tools/video/help.js'); window.H = H; const g = await H.shift(13 * 60); await H.pilot(0.8); await H.nap(2500); H.hold(); g.jobs.openPhone('biz'); await H.nap(900); },
     play: async (r) => {
       await r.frames(1.6); r.mark('buy'); await r.ev(() => window.H.click('Sotib olish')); await r.frames(1.5);
       r.log = await r.ev(() => [...document.querySelectorAll('.sheet button')].filter((b) => b.offsetParent).map((b) => b.textContent));
-      await r.ev(() => { const g = window.__sim.g, p = g.biz.own[0]; g.biz.till = 486_000; p.made = 3_940_000; p.days = [180_000, 240_000, 310_000, 290_000, 420_000]; g.jobs.openPhone('biz'); });
-      r.mark('own'); await r.frames(1.4); await r.ev(() => window.H.click('Olish', '.biz-till button')); await r.frames(1.4);
-      for (let i = 0; i < 2; i++) { await r.ev(() => [...document.querySelectorAll('.biz-step button')].at(-1)?.click()); await r.frames(0.8); }
-      await r.frames(1.5);
+      await r.off(async () => { for (const b of document.querySelectorAll('.sheet .icon-btn')) b.click(); await window.H.nap(700); const g = window.__sim.g, p = g.biz.own[0]; g.biz.till = 486_000; p.made = 3_940_000; p.days = [180_000, 240_000, 310_000, 290_000, 420_000]; document.querySelector('.toasts')?.replaceChildren(); g.jobs.openPhone('biz'); await window.H.nap(700); });
+      r.mark('own'); await r.frames(1.4); await r.ev(() => window.H.click('Olish')); r.mark('till'); await r.frames(1.6);
+      for (const i of [1, 3, 1]) { await r.ev((k) => document.querySelectorAll('.biz-step button')[k]?.click(), i); await r.frames(0.8); }
+      await r.frames(1.2);
     },
   },
   /** Behind the gear: the name, a secret word, and from zero again. */
   codes: {
-    car: 'spark', courier: { money: -7_350_000, delivered: 61 },
+    view: 'phone', car: 'spark', courier: { money: -7_350_000, delivered: 61 },
     setup: async () => { const H = await import('/tools/video/help.js'); window.H = H; await H.until(() => window.__sim?.g, 90000); const g = window.__sim.g; await g.warm; await H.nap(1200); },
     play: async (r) => {
       await r.frames(1.2); await r.ev(() => window.__sim.g.setup()); r.mark('gear'); await r.frames(1.4);
@@ -330,7 +355,7 @@ export const SCENES = {
       const g = await H.shift(13 * 60); g.street.start('wc'); await H.nap(1500);
     },
     play: async (r) => {
-      r.mark('alarm'); await r.frames(8, () => { const b = document.querySelector('.hojat-row'); if (b && !window.__b) window.__b = performance.now(); return b && performance.now() - window.__b > 1700; });
+      r.mark('alarm'); await r.frames(16, () => { const b = document.querySelector('.hojat-row'); if (b && !window.__b) window.__b = performance.now(); return b && performance.now() - window.__b > 1700; });
       await r.ev(() => { document.querySelector('.hojat-row')?.click(); return window.H.pilot(1.5); });
       r.mark('drive'); await r.frames(5);
       await r.off(async () => { const g = window.__sim.g; if (g.target) window.__sim.toTarget(); g.car.v = 0; window.H.hold(); window.H.replies([0, 0, 0]); await window.H.nap(200); });
@@ -353,23 +378,6 @@ export const SCENES = {
       r.mark('in'); await r.ev(() => [...document.querySelectorAll('.hud-actions button')][0]?.click());
       await r.frames(4); await r.ev(() => window.H.pilot(1.05));
       r.mark('ride'); await r.frames(SEC || 40, () => !window.__sim.g.street.fare);
-    },
-  },
-  /** Osh at a wedding, early in the morning. */
-  toy: {
-    car: 'lacetti', max: 220,
-    setup: async () => {
-      const H = await import('/tools/video/help.js'); window.H = H;
-      const g = await H.shift(9 * 60 + 20); await H.scene('toy'); await H.nap(1500);
-      const T = g.street.toy, p = T.spot(-34, -1.9); H.put(p.x, p.z, Math.atan2(T.at.tx, T.at.tz), 6, 0); await H.pilot(0.7); H.replies([0, 0, 0, 0]);
-      window.__gate = T.spot(-3, -1.9);
-    },
-    play: async (r) => {
-      await r.frames(9, () => { const g = window.__sim.g, p = window.__gate; if (Math.hypot(p.x - g.car.x, p.z - g.car.z) < 8) window.H.hold(); return g.car.v < 0.2; });
-      await r.frames(1);
-      r.mark('enter'); r.log = await r.ev(() => { const b = [...document.querySelectorAll('.hud-actions button')]; b[0]?.click(); return b.map((x) => x.textContent); });
-      await r.frames(SEC || 66, () => window.__sim.g.mode === 'drive' && window.__sim.g.time - (window.__t0 ??= window.__sim.g.time) > 6);
-      await r.frames(1);
     },
   },
   /** Everybody at once round one ladle. */
