@@ -1,5 +1,5 @@
 // Everybody with a name and a face: the four of the shared room, the people of Fargo, and those one meets.
-import { COURIER_FARGO_LOOK, type PersonLook } from '../engine/people';
+import { COURIER_FARGO_LOOK, POLICE_LOOK, type PersonLook } from '../engine/people';
 
 const SKIN = [0xe3b48c, 0xd6a57e, 0xcb986f, 0xeac4a2];
 export const LOOKS: Record<string, PersonLook> = {
@@ -24,6 +24,11 @@ export const LOOKS: Record<string, PersonLook> = {
   sodiq: { shirt: 0x1d1f24, pants: 0x2b3038, skin: SKIN[2], hair: 0x1c1512, outfit: 'tshirt', height: 1.86, beard: 'full', beardColor: 0x1c1512, real: { years: 33, face: 17, wear: 'polo', cut: 'ponytail', beardLong: 1.9, muscles: 1, smile: 0.7 } },
   ramil: { shirt: 0xe52a2f, pants: 0x2b3038, skin: SKIN[3], hair: 0x3a281a, outfit: 'tshirt', real: { years: 29, face: 20, wear: 'polo', cut: 'wavy', smile: 1.3 } },
   shukurillo: { shirt: 0xd11f26, pants: 0x23262b, skin: SKIN[0], hair: 0x17120f, outfit: 'tshirt', build: 'slim', real: { years: 22, face: 3, wear: 'hoodie', cut: 'wavy', gear: ['glasses'] } },
+  // the police station, and whoever mends a car by the road
+  kapitan: { ...POLICE_LOOK, hat: 'none', hair: 0x4a4640, build: 'heavy', real: { years: 52, face: 18, wear: 'ypxs', cut: 'receding', smile: 1.2 } },
+  mirshab: { ...POLICE_LOOK, beard: undefined, hat: 'none', real: { years: 26, face: 5, wear: 'ypxs', cut: 'crop', smile: 1.3 } },
+  ypx: { ...POLICE_LOOK, real: { years: 38, wear: 'ypxs', gear: ['ypxcap'] } },
+  usta: { shirt: 0x2c4a7c, pants: 0x2a3140, skin: SKIN[2], hair: 0x3a3430, outfit: 'shirt', beard: 'moustache', real: { years: 51, face: 13, wear: 'shirt', cut: 'crop', gear: ['cap'], smile: 1.35 } },
   // where money goes
   egasi: { shirt: 0x7a5a8c, pants: 0x3a3340, skin: SKIN[0], hair: 0x4a2f1c, female: true, outfit: 'dress', build: 'heavy', real: { years: 54, face: 15, wear: 'dress', cut: 'bun' } },
   bank: { shirt: 0x1f6b5d, pants: 0x20242c, skin: SKIN[3], hair: 0x241a14, female: true, outfit: 'suit', real: { years: 29, face: 7, wear: 'suit', cut: 'bob', smile: 1.2 } },

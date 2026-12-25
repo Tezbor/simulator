@@ -392,22 +392,6 @@ addTable({
   'c.cta.courier': ['Fargo kuryeri bo‘lish', 'Стать курьером Fargo', 'Become a Fargo courier'],
 
   // the end
-  'c.over.kicker': ['Smena shu yerda tugadi', 'Смена закончилась здесь', 'The shift ends here'],
-  'c.over.pedestrian': ['Piyodani urib yubordingiz', 'Вы сбили пешехода', 'You hit a pedestrian'],
-  'c.over.pedestrian.text': ['Tez yordam va YPX yetib keldi. Piyoda kasalxonaga olib ketildi, siz bilan esa tergov ishlaydi.', 'Приехали скорая и ДПС. Пешехода увезли в больницу, а с вами работает следствие.', 'The ambulance and the police have come. The pedestrian was taken to hospital and you are under investigation.'],
-  'c.over.wreck': ['Mashina yonib ketdi', 'Машина сгорела', 'The car burned out'],
-  'c.over.wreck.text': ['Ketma-ket zarbalardan so‘ng motor yondi. O‘t o‘chiruvchilar (101) olovni o‘chirdi, lekin mashina endi yurmaydi.', 'После ударов подряд загорелся мотор. Пожарные (101) потушили огонь, но машина больше не поедет.', 'After one hit too many the engine caught fire. The fire service (101) put it out, but the car will not drive again.'],
-  'c.over.injured': ['Og‘ir avariya', 'Тяжёлая авария', 'A serious crash'],
-  'c.over.injured.text': ['Katta tezlikdagi zarbadan so‘ng tez yordam (103) sizni kasalxonaga olib ketdi.', 'После удара на большой скорости скорая (103) увезла вас в больницу.', 'After the high-speed impact the ambulance (103) took you to hospital.'],
-  'c.over.licence': ['Guvohnoma olib qo‘yildi', 'Права отобрали', 'Your licence was taken'],
-  'c.over.licence.text': ['Bir smenada uchta qo‘pol qoidabuzarlik. YPX guvohnomangizni olib qo‘ydi.', 'Три грубых нарушения за одну смену. ДПС забрала ваши права.', 'Three serious offences in one shift. The traffic police took your licence.'],
-  'c.over.arrest': ['Sizni hibsga olishdi', 'Вас задержали', 'You were arrested'],
-  'c.over.arrest.text': ['Politsiya bilan o‘ynashib bo‘lmaydi. Mashina jarima maydonchasida, siz esa bo‘limdasiz.', 'С полицией шутки плохи. Машина на штрафстоянке, а вы в отделении.', 'You do not play games with the police. The car is impounded and you are at the station.'],
-  'c.over.asleep': ['Rulda uxlab qoldingiz', 'Вы уснули за рулём', 'You fell asleep at the wheel'],
-  'c.over.asleep.text': ['Charchoq sizni tezlikda yengdi. Mashina yo‘ldan chiqib ketdi, tez yordam chaqirildi.', 'Усталость накрыла вас на скорости. Машина вылетела с дороги, вызвана скорая.', 'Tiredness caught you at speed. The car left the road and an ambulance was called.'],
-  'c.over.lost': ['Smena daromadining yarmi — {0} — oqibatlarni qoplashga ketdi.', 'Половина дохода за смену — {0} — ушла на последствия.', 'Half of the shift’s earnings — {0} — went on the consequences.'],
-  'c.over.real': ['Hayotda «qaytadan boshlash» tugmasi yo‘q. Yo‘lda ehtiyot bo‘ling.', 'В жизни кнопки «начать заново» нет. Берегите себя на дороге.', 'Real life has no restart button. Take care on the road.'],
-  'c.over.again': ['Qaytadan boshlash', 'Начать заново', 'Start again'],
 
   // turn indicators
   'c.ind.left': ['Chapga burilish chirog‘i', 'Левый поворотник', 'Left indicator'],

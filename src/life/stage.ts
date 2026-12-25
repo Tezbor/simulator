@@ -91,7 +91,7 @@ export class Stage implements Place {
     Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 40 });
     this.scene.add(new THREE.HemisphereLight(0xfff6ea, 0x8a7a66, l.hemi ?? 0.32));
     o.el.appendChild(this.ui);
-    this.talk = new Talk(o.el, { wait: (t) => this.wait(t), with: (who) => this.film(who) });
+    this.talk = new Talk(o.el, { wait: (t) => this.wait(t), with: (who) => this.film(who), phone: (who) => who === this.wire });
     this.resize();
   }
 
@@ -107,6 +107,8 @@ export class Stage implements Place {
     for (const a of this.actors) a.arrive();
   }
   hasty = false;
+  /** this one is heard through a telephone */
+  wire = '';
   /** somebody else holds the camera */
   eyes: ((dt: number) => void) | null = null;
   /** Seconds on the stage's own clock. */

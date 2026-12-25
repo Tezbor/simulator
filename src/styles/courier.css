@@ -305,8 +305,7 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
 .g-links { display: flex; gap: 6px; }
 .g-links .btn { flex: 1; min-height: 40px; font-size: 13.5px; padding: 0 8px; border-color: rgba(255, 255, 255, 0.16); }
 
-.garage.sum, .garage.over { background: rgba(10, 9, 8, 0.72); overflow-y: auto; pointer-events: auto; justify-content: center; align-items: center; touch-action: pan-y; }
-.garage.over { background: rgba(60, 6, 8, 0.72); }
+.garage.sum { background: rgba(10, 9, 8, 0.72); overflow-y: auto; pointer-events: auto; justify-content: center; align-items: center; touch-action: pan-y; }
 .sum-card { width: min(100%, 440px); margin: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 20px 18px; display: flex; flex-direction: column; gap: 10px; animation: sheet-up 0.3s ease both; }
 .sum-kicker { color: var(--text-2); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: 12px; }
 .sum-card h2 { font-size: 26px; }
@@ -318,10 +317,6 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
 .sum-fam { display: flex; justify-content: space-between; font-weight: 650; }
 .sum-line { color: var(--text-2); font-size: 14px; }
 .sum-cta { background: rgba(237, 31, 43, 0.12); border: 1px solid rgba(237, 31, 43, 0.4); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
-.over-card h2 { font-size: 28px; color: #fff; }
-.over-text { font-size: 16px; }
-.over-lost { color: #ffb0b0; font-weight: 650; }
-.over-real { color: var(--text-2); font-style: italic; }
 
 /* ---- wide screens: phone held sideways, or a computer ---- */
 @media (min-aspect-ratio: 1/1) {
@@ -334,9 +329,9 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
   .hud-view { top: calc(252px + var(--safe-t)); }
   .hud-bottom { bottom: calc(14px + var(--safe-b)); }
   .offer-card { top: calc(74px + var(--safe-t)); width: 400px; }
-  .garage:not(.sum):not(.over) { align-items: flex-end; }
-  .garage:not(.sum):not(.over) .g-top { align-self: stretch; }
-  .garage:not(.sum):not(.over) .g-wallet { align-self: flex-start; }
+  .garage:not(.sum) { align-items: flex-end; }
+  .garage:not(.sum) .g-top { align-self: stretch; }
+  .garage:not(.sum) .g-wallet { align-self: flex-start; }
   .g-panel { width: 370px; align-self: flex-end; }
   .courier[data-mode='foot'] .hud-bottom { bottom: calc(14px + var(--safe-b)); align-items: center; }
   .courier[data-mode='foot'] .hud-actions { width: 260px; }
@@ -360,7 +355,6 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
 .ph-offer .offer-head b { margin-left: auto; font-size: 17px; white-space: nowrap; }
 .sheet.phone .sheet-head .icon-btn, .sheet.phone-sheet .sheet-head .icon-btn { color: #0e1712; }
 /* the end: keep the scene in view above the card */
-.garage.over .sum-card { margin: auto auto 0; }
 
 /* ---- turn indicators: the arrows either side of the speedometer ---- */
 .hud-mid { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 206px; }
@@ -439,7 +433,7 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
 .sheet.phone .goal-ico { color: var(--go-dark); }
 .sheet.phone .goal.done .goal-pay, .sheet.phone .goal.done small { color: var(--go-dark); }
 @media (min-aspect-ratio: 1/1) {
-  .garage:not(.sum):not(.over) .g-row { align-self: stretch; }
+  .garage:not(.sum) .g-row { align-self: stretch; }
 }
 .sheet.phone .goal .bar { background: rgba(0, 0, 0, 0.1); }
 /* in the end-of-shift card a goal is one line */
@@ -458,6 +452,9 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
 
 /* ---- scenes in the street ---- */
 .curtain { position: absolute; inset: 0; z-index: 21; background: #000; pointer-events: none; animation: curtain 2s ease both; }
+.curtain:not(:empty) { display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; text-align: center; color: #fff; }
+.curtain b { font-family: var(--display); font-size: clamp(26px, 6vw, 40px); font-weight: 800; }
+.curtain span { font-size: 17px; opacity: .78; }
 @keyframes curtain { 0%, 100% { opacity: 0; } 22%, 78% { opacity: 1; } }
 .hojat-top { display: flex; align-items: baseline; gap: 10px; padding: 14px 16px; border-radius: 16px; background: linear-gradient(120deg, #1f6fb0, #2f9bd6); color: #fff; margin-bottom: 10px; }
 .hojat-top b { font-size: 22px; font-weight: 850; }

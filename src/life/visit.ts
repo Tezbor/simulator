@@ -3,6 +3,7 @@ import type { PersonLook, Pose } from '../engine/people';
 import { sfx } from '../shared/audio';
 import { addTable, t } from '../shared/i18n';
 import { toast } from '../shared/ui';
+import { SEAT } from './actors';
 import type { HomeId } from './data';
 import type { SetId } from './rooms';
 import type { Hot, Stage } from './stage';
@@ -60,18 +61,18 @@ const DO: Record<HomeId, Do[]> = {
     { id: 'view', x: 0.85, z: -2.1, y: 1.9, at: [0.75, -1.55], pose: 'hips' },
   ],
   one: [
-    { id: 'sofa', x: 1.95, z: -1.45, y: 1.35, at: [0.65, -0.9], rest: [1.75, -1.06, 0, -0.29], pose: 'sit' },
+    { id: 'sofa', x: 1.95, z: -1.45, y: 1.35, at: [0.65, -0.9], rest: [1.75, -1.06, 0, SEAT], pose: 'sit' },
     { id: 'room', x: 0.03, z: -2.4, y: 2.25, at: [0.03, -1.9], pose: 'hips' },
     { id: 'eat', x: -1.9, z: 0.35, y: 1.35, at: [-0.85, 0.75], pose: 'ask' },
   ],
   flat: [
     { id: 'view', x: 1.7, z: -2.9, y: 2.5, at: [0.35, -2.2], pose: 'hips' },
     { id: 'eat', x: -2.5, z: -0.75, y: 1.6, at: [-2.5, 0.45], pose: 'cheer' },
-    { id: 'sofa', x: 1.55, z: -1.45, y: 1.45, at: [-0.15, -0.8], rest: [1.0, -1.06, 0, -0.29], pose: 'sit' },
+    { id: 'sofa', x: 1.55, z: -1.45, y: 1.45, at: [-0.15, -0.8], rest: [1.0, -1.06, 0, SEAT], pose: 'sit' },
   ],
   house: [
     { id: 'view', x: 0.9, z: -3.6, y: 3.0, at: [-1.3, -2.8], pose: 'hips' },
-    { id: 'sofa', x: 0.9, z: -1.75, y: 1.5, at: [-1.1, -1.0], rest: [0.4, -1.36, 0, -0.29], pose: 'sit' },
+    { id: 'sofa', x: 0.9, z: -1.75, y: 1.5, at: [-1.1, -1.0], rest: [0.4, -1.36, 0, SEAT], pose: 'sit' },
     { id: 'eat', x: -3.9, z: -1.6, y: 1.75, at: [-3.5, -0.35], pose: 'cheer' },
   ],
 };

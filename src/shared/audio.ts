@@ -169,9 +169,18 @@ export const sfx = {
   fanfare: () => {
     [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.2, 'triangle', 0.18, i * 0.13));
   },
-  gameOver: () => {
-    [392, 330, 262, 196].forEach((f, i) => tone(f, 0.35, 'sawtooth', 0.14, i * 0.22));
-  },
+  /** everything goes black */
+  faint: () => { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.42, 'triangle', 0.16, i * 0.24)); noise(1.4, 0.12, 300, 0.7, 0.1); },
+  /** an engine that coughs, rattles and gives up */
+  stall: () => { for (let i = 0; i < 6; i++) { const at = i * (0.09 + i * 0.028); tone(92 - i * 8, 0.09, 'sawtooth', 0.26 - i * 0.03, at, 54); noise(0.07, 0.4 - i * 0.05, 520, 1, at); } noise(1.5, 0.2, 2600, 0.7, 0.75, 'highpass'); tone(64, 0.5, 'triangle', 0.3, 0.8, 34); },
+  /** the same engine a while later */
+  starter: () => { for (let i = 0; i < 7; i++) { tone(118 + (i % 2) * 16, 0.07, 'sawtooth', 0.15, i * 0.085, 96); noise(0.05, 0.16, 1300, 1, i * 0.085); } tone(74, 0.7, 'sawtooth', 0.22, 0.62, 118); noise(0.6, 0.24, 480, 0.8, 0.62); },
+  ratchet: () => { for (let i = 0; i < 7; i++) noise(0.022, 0.42, 3300 + (i % 3) * 240, 3, i * 0.052, 'bandpass'); },
+  hammer: () => { tone(820, 0.12, 'triangle', 0.3, 0, 640); noise(0.05, 0.6, 2100, 1.8, 0, 'bandpass'); tone(1630, 0.2, 'sine', 0.09, 0.005); },
+  /** sticky tape off the roll */
+  tape: () => { noise(0.42, 0.42, 3000, 0.8, 0, 'bandpass'); noise(0.05, 0.4, 5200, 1, 0.44, 'highpass'); },
+  /** a telephone that shakes on the dashboard */
+  buzz: () => { for (let k = 0; k < 2; k++) for (let i = 0; i < 7; i++) tone(i % 2 ? 168 : 150, 0.034, 'square', 0.12, k * 0.36 + i * 0.036); tone(1175, 0.1, 'sine', 0.12, 0.02); tone(1568, 0.14, 'sine', 0.12, 0.13); },
   ring: () => {
     for (let i = 0; i < 2; i++) {
       tone(440, 0.35, 'sine', 0.1, i * 0.9);

@@ -6,7 +6,7 @@ import { hasTrees, treeDepth, treeGeometry, treeMaterial } from '../engine/trees
 import { FURN as F, Kit, PAINT, shade } from './kit';
 import type { Layout, SetOf } from './stage';
 
-export type SetId = 'shared' | 'dark' | 'grey' | 'wheel' | 'studio' | 'one' | 'own' | 'house' | 'bank' | 'office' | 'choyxona' | 'cabin';
+export type SetId = 'shared' | 'dark' | 'grey' | 'wheel' | 'studio' | 'one' | 'own' | 'house' | 'bank' | 'office' | 'police' | 'choyxona' | 'cabin';
 const PI = Math.PI;
 const IKAT = [['#7a1f4d', '#e8b53a', '#1f7a5c', '#f3ead2', '#b8262e'], ['#1d3f8c', '#e9d27a', '#c22f3a', '#f6f0dd', '#2d8f86'], ['#b5262b', '#f0d9a0', '#1d6d57', '#e9a13b', '#2a2350']];
 
@@ -115,6 +115,68 @@ const grey: SetOf = (k) => {
   let bad = 0, on = 1;
   k.moving.push((_t, dt) => { bad -= dt; if (bad <= 0) { on = on < 1 ? 1 : 0.35 + Math.random() * 0.3; bad = on < 1 ? 0.03 + Math.random() * 0.08 : Math.random() < 0.6 ? 0.05 + Math.random() * 0.1 : 0.8 + Math.random() * 2.2; } a.intensity = 7 * on; b.intensity = 7 * (0.75 + 0.25 * on); tube.color.setScalar(0.72 + 0.28 * on); });
   return { cam: [0.3, 1.9, 5.4, 0.1, 1.05, -0.8], env: 0.2, hemi: 0.2, sun: [-1.2, 4, 3.0, 0.7, 0xdfe8f4], floor: [-W / 2, -D / 2, W / 2, D / 2], back: 0x15171a };
+};
+
+/** The station of the district: a desk, a safe, a window with bars and a great many folders. Tea, but no sugar. */
+const police: SetOf = (k) => {
+  const W = 7.4, D = 5.6, H = 2.8, z = -D / 2, OIL = 0x7d9bb5, LINE = 0x35516f;
+  F.shell(k, W, D, H, { floor: k.paint(512, 512, PAINT.boards(0x9a7148)), per: 2.2, rough: 0.5, wall: 0xe4e8ea, skirt: LINE, holes: [[1.5, 1.0, 2.9, 2.2]] });
+  // oil paint up to the elbow, as in every office of this kind
+  k.box('satin', -W / 2, 0.08, z, W / 2, 0.97, z + 0.012, OIL); k.box('satin', -W / 2, 0.97, z, W / 2, 0.995, z + 0.016, LINE);
+  for (const s of [-1, 1]) { const x = (s * W) / 2; k.box('satin', Math.min(x, x - s * 0.012), 0.08, z, Math.max(x, x - s * 0.012), 0.97, -z + 5, OIL); k.box('satin', Math.min(x, x - s * 0.016), 0.97, z, Math.max(x, x - s * 0.016), 0.995, -z + 5, LINE); }
+  F.window(k, 1.5, 1.0, 2.9, 2.2, z, k.paint(512, 440, PAINT.town(0), false), { frame: 0xdfe2e3, dim: 0.9 });
+  for (let i = 1; i < 9; i++) k.rod('metal', 1.5 + i * 0.1556, 1.0, z + 0.03, 1.5 + i * 0.1556, 2.2, z + 0.03, 0.009, 0x3c4248);
+  for (const y of [1.36, 1.82]) k.rod('metal', 1.5, y, z + 0.03, 2.9, y, z + 0.03, 0.009, 0x3c4248);
+  k.at(2.2, z, 0, () => F.radiator(k, 1.25));
+  // the captain's desk: a heap of reports, a telephone with a cord, tea, and a bowl with one lonely lump of sugar
+  k.at(0, -0.92, 0, () => {
+    F.desk(k, 2.05, 0x6b4426, false); F.tea(k, 0.52, 0.762, 0.06, 2); F.bowl(k, 0.24, 0.762, 0.22, 0.05, 0xf4f1e8); k.soft('gloss', 0.24, 0.782, 0.22, 0.016, 0.014, 0.02, 0.003, 0xffffff, 0, 0.6);
+    for (let i = 0; i < 8; i++) k.soft('matt', -0.72 + (i % 3) * 0.012, 0.778 + i * 0.03, 0.02, 0.24, 0.028, 0.32, 0.004, [0xd8b98a, 0x9fb4c4, 0xc98f7a, 0xe4dfd0][i % 4], 0, ((i * 37) % 10) * 0.03 - 0.14);
+    k.soft('satin', -0.18, 0.766, 0.02, 0.22, 0.008, 0.3, 0.002, 0xfdfcf8, 0, 0.08); k.rod('gloss', -0.12, 0.777, 0.1, -0.02, 0.777, -0.03, 0.005, 0x1d3f8c);
+    k.soft('gloss', 0.84, 0.795, -0.05, 0.22, 0.06, 0.18, 0.02, 0x8c1f1f); k.soft('gloss', 0.84, 0.845, -0.05, 0.24, 0.035, 0.05, 0.016, 0x8c1f1f); for (const s of [-1, 1]) k.ball('gloss', 0.84 + s * 0.1, 0.835, -0.05, 0.03, 0x8c1f1f, 0.8);
+    for (let i = 0; i < 9; i++) k.rod('gloss', 0.95 + Math.cos(i * 1.6) * 0.012, 0.78, 0.03 + i * 0.012, 0.95 + Math.cos(i * 1.6 + 1.6) * 0.012, 0.78, 0.042 + i * 0.012, 0.004, 0x5c1414);
+    k.soft('gloss', -0.28, 0.785, 0.28, 0.3, 0.05, 0.07, 0.008, 0x2b1a10); k.pic(k.paint(300, 60, (g, w, h) => { g.fillStyle = '#c9a24a'; g.fillRect(0, 0, w, h); words(g, 'KAPITAN', w / 2, h / 2 + 2, 38, '#2b1a10', 900); }, false), -0.28, 0.786, 0.3165, 0.28, 0.04, { rough: 0.4 });
+  });
+  k.at(0, -1.76, 0, () => { k.soft('cloth', 0, 0.5, 0, 0.56, 0.1, 0.52, 0.04, 0x2a2622); k.soft('cloth', 0, 0.98, -0.27, 0.54, 0.82, 0.1, 0.045, 0x2a2622, -0.1); k.rod('metal', 0, 0.08, 0, 0, 0.46, 0, 0.028, 0x9a9da1); for (let i = 0; i < 5; i++) { const a = i * 1.257; k.rod('metal', 0, 0.09, 0, Math.sin(a) * 0.28, 0.05, Math.cos(a) * 0.28, 0.016, 0x9a9da1); } });
+  k.at(0.05, 0.66, PI, () => F.chair(k, 0x6b4a2c, 0x7a5a3a)); k.at(-1.25, 0.95, PI - 0.3, () => F.chair(k, 0x6b4a2c, 0x7a5a3a));
+  // the safe, and on it the mugs: one for everybody who comes often
+  k.at(-3.15, z + 0.36, 0, () => {
+    k.soft('satin', 0, 0.62, 0, 0.72, 1.22, 0.6, 0.02, 0x56665c); k.soft('satin', 0, 0.62, 0.305, 0.6, 1.08, 0.02, 0.01, 0x617268); k.at(0.16, 0.32, 0, () => { k.rod('chrome', 0, 0.72, 0, 0, 0.72, 0.03, 0.045, 0xc9ccce, 0.045, 24); k.rod('chrome', -0.2, 0.62, 0.02, -0.2, 0.78, 0.02, 0.012, 0xc9ccce); });
+    for (const [x, c] of [[-0.22, 0x2f5f9c], [-0.05, 0xf2efe6]]) { k.turned('gloss', x, 1.23, 0.02, [[0, 0], [0.036, 0], [0.04, 0.09], [0.036, 0.09], [0.033, 0.01], [0, 0.01]], c, 18); }
+    const mug = new THREE.Group(); mug.name = 'mug';
+    const was = k.root.children.length;
+    k.pic(k.paint(256, 128, (g, w, h) => { g.fillStyle = '#e52a2f'; g.fillRect(0, 0, w, h); words(g, 'KURYER', w / 2, h / 2 + 3, 58, '#fff', 900); }, false), 0.19, 1.285, 0.075, 0.13, 0.065, { rough: 0.3 });
+    const label = k.root.children[was]; const at = k.spot(0.19, 1.285, 0.03), cup = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.062, 0.12, 22), new THREE.MeshStandardMaterial({ color: 0xe52a2f, roughness: 0.2 }));
+    cup.position.copy(at); cup.castShadow = true; mug.add(cup, label); label.position.z += 0.004; k.root.add(mug);
+  });
+  // folders up to the ceiling
+  k.at(-1.75, z + 0.2, 0, () => {
+    k.box('wood', -0.82, 0, -0.18, 0.82, 0.04, 0.18, 0x7a5230); for (const x of [-0.82, 0.79]) k.box('wood', x, 0, -0.18, x + 0.03, 2.25, 0.18, 0x7a5230);
+    for (let r = 0; r < 5; r++) { const y = 0.04 + r * 0.44; k.box('wood', -0.82, y + 0.4, -0.18, 0.82, y + 0.43, 0.18, 0x7a5230); let x = -0.76; for (let i = 0; x < 0.7; i++) { const w = 0.045 + ((i * 7 + r * 3) % 5) * 0.012, hh = 0.3 + ((i * 5 + r) % 4) * 0.02; if ((i * 13 + r * 5) % 11 !== 0) k.soft('matt', x + w / 2, y + 0.005 + hh / 2, 0.02, w - 0.004, hh, 0.26, 0.004, [0x2f4f7a, 0x7a2f2f, 0x3f6b4a, 0xb08a4a, 0x4a4d55][(i + r * 2) % 5]); x += w; } }
+  });
+  // wanted: sugar, a pen, and a courier in a hurry
+  k.at(-W / 2 + 0.02, 0.05, PI / 2, () => framed(k, 0, 1.62, 0, 1.9, 1.05, (g, w, h) => {
+    g.fillStyle = '#b98b5a'; g.fillRect(0, 0, w, h); g.fillStyle = '#8c1f1f'; g.fillRect(0, 0, w, h * 0.17); words(g, 'QIDIRILMOQDA', w / 2, h * 0.095, h * 0.11, '#fff', 900);
+    const card = (i: number, name: string, note: string, draw: (x: number, y: number, s: number) => void): void => { const x = w * (0.04 + i * 0.32), y = h * 0.24, cw = w * 0.28, ch = h * 0.7; g.save(); g.translate(x + cw / 2, y + ch / 2); g.rotate((i - 1) * 0.03); g.translate(-cw / 2, -ch / 2); g.fillStyle = '#f6f1e4'; g.fillRect(0, 0, cw, ch); g.fillStyle = '#d8d2c2'; g.fillRect(cw * 0.1, ch * 0.08, cw * 0.8, ch * 0.52); draw(cw / 2, ch * 0.34, cw * 0.26); words(g, name, cw / 2, ch * 0.72, ch * 0.12, '#2a2622', 900); words(g, note, cw / 2, ch * 0.87, ch * 0.075, '#6b6458', 700); g.fillStyle = '#c22f2f'; g.beginPath(); g.arc(cw / 2, ch * 0.03, ch * 0.03, 0, 7); g.fill(); g.restore(); };
+    card(0, 'QAND', 'Kechadan beri yo‘q', (x, y, s) => { g.fillStyle = '#fff'; for (const [a, b] of [[-0.6, 0.3], [0.45, 0.35], [-0.05, -0.45]]) { g.fillRect(x + a * s - s * 0.42, y + b * s - s * 0.36, s * 0.84, s * 0.72); g.strokeStyle = '#a8a396'; g.lineWidth = 3; g.strokeRect(x + a * s - s * 0.42, y + b * s - s * 0.36, s * 0.84, s * 0.72); } });
+    card(1, 'RUCHKA', 'Kim oldi, qaytarsin', (x, y, s) => { g.save(); g.translate(x, y); g.rotate(-0.6); g.fillStyle = '#1d3f8c'; g.fillRect(-s * 1.1, -s * 0.13, s * 1.8, s * 0.26); g.beginPath(); g.moveTo(s * 0.7, -s * 0.13); g.lineTo(s * 1.15, 0); g.lineTo(s * 0.7, s * 0.13); g.fill(); g.restore(); });
+    card(2, 'KURYER', 'Doim shoshadi', (x, y, s) => { g.fillStyle = '#e52a2f'; g.beginPath(); g.arc(x, y - s * 0.1, s * 0.86, PI, 0); g.lineTo(x + s * 0.86, y + s * 0.62); g.lineTo(x - s * 0.86, y + s * 0.62); g.fill(); g.fillStyle = '#23262c'; g.fillRect(x - s * 0.66, y - s * 0.22, s * 1.32, s * 0.44); });
+  }, 0x6b4426));
+  // what a driver ought to know
+  k.at(W / 2 - 0.02, -0.7, -PI / 2, () => framed(k, 0, 1.65, 0, 1.5, 1.0, (g, w, h) => {
+    g.fillStyle = '#f7f7f4'; g.fillRect(0, 0, w, h); words(g, 'YO‘L QOIDALARI', w / 2, h * 0.11, h * 0.11, '#1d3f6e', 900);
+    const c = (i: number, j: number): [number, number] => [w * (0.17 + i * 0.22), h * (0.38 + j * 0.37)], r = h * 0.13;
+    for (const [i, j, s] of [[0, 0, '60'], [1, 0, '40'], [2, 0, '']] as [number, number, string][]) { const [x, y] = c(i, j); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.strokeStyle = '#d32f2f'; g.lineWidth = r * 0.24; g.stroke(); if (s) words(g, s, x, y + 3, r * 0.95, '#1c1d20', 900); }
+    for (const [i, j] of [[3, 0], [0, 1]]) { const [x, y] = c(i, j); g.fillStyle = '#fff'; g.strokeStyle = '#d32f2f'; g.lineWidth = r * 0.22; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r * 1.05, y + r * 0.8); g.lineTo(x - r * 1.05, y + r * 0.8); g.closePath(); g.fill(); g.stroke(); words(g, '!', x, y + r * 0.22, r * 1.1, '#1c1d20', 900); }
+    { const [x, y] = c(1, 1); g.fillStyle = '#d32f2f'; g.beginPath(); for (let q = 0; q < 8; q++) g.lineTo(x + Math.cos(PI / 8 + (q * PI) / 4) * r * 1.1, y + Math.sin(PI / 8 + (q * PI) / 4) * r * 1.1); g.fill(); words(g, 'STOP', x, y + 3, r * 0.62, '#fff', 900); }
+    for (const [i, s] of [[2, 'P'], [3, 'H']] as [number, string][]) { const [x, y] = c(i, 1); g.fillStyle = '#1f5fb0'; g.fillRect(x - r, y - r, r * 2, r * 2); words(g, s, x, y + 4, r * 1.4, '#fff', 900); }
+  }));
+  // 102, the number everybody knows
+  k.pic(k.paint(520, 200, (g, w, h) => { g.fillStyle = '#1d3f6e'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(8, 8, w - 16, h - 16); g.fillStyle = '#1d3f6e'; g.fillRect(14, 14, w - 28, h - 28); words(g, '102', w / 2, h / 2 + 6, 128, '#fff', 900); }, false), 0.25, 2.2, z + 0.02, 1.0, 0.385, { rough: 0.5 });
+  k.at(3.3, z + 0.35, 0, () => F.plant(k, 1.0, 0x7a5a44));
+  k.lamp(-1.4, 2.5, 0.1, 0xfff1dc, 7, 6.5); k.lamp(1.5, 2.5, 0.1, 0xfff1dc, 7, 6.5); k.lamp(0.9, 1.9, -1.5, 0xe8f0ff, 2.2, 4);
+  for (const x of [-1.4, 1.5]) { k.rod('satin', x, H - 0.05, 0.1, x, H, 0.1, 0.19, 0xf2f2ee, 0.19, 24); k.rod('glow', x, H - 0.09, 0.1, x, H - 0.05, 0.1, 0.17, 0xfff6e2, 0.17, 24); }
+  return { cam: [1.7, 1.95, 4.3, -0.1, 0.98, -0.7], env: 0.26, hemi: 0.26, sun: [1.6, 4, 3.2, 1.1, 0xfff0dc], floor: [-W / 2, -D / 2, W / 2, D / 2], back: 0x191c20 };
 };
 
 const studio: SetOf = (k) => {
@@ -405,7 +467,7 @@ function wetGlass(g: CanvasRenderingContext2D, w: number, h: number): void {
   for (let i = 0; i < 420; i++) { const x = rnd(i + 200) * w, y = rnd(i + 700) * h, r = 0.7 + rnd(i + 300) * 2.2; g.fillStyle = 'rgba(8,10,16,0.55)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = 'rgba(230,238,255,0.65)'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.35, r * 0.36, 0, 7); g.fill(); }
 }
 
-export const ROOMS: Record<SetId, SetOf> = { shared, dark, grey, wheel, studio, one, own, house, bank, office, choyxona, cabin };
+export const ROOMS: Record<SetId, SetOf> = { shared, dark, grey, wheel, studio, one, own, house, bank, office, police, choyxona, cabin };
 /** A car on a set. */
 export function carOn(id: string, x: number, z: number, heading: number, color?: number): THREE.Group {
   const c = buildCar(MODEL_DIMS[id as keyof typeof MODEL_DIMS], { color: color ?? 0x15171b });

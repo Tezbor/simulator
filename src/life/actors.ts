@@ -15,9 +15,12 @@ export interface Place {
 
 const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
+/** Whoever sits with his feet on the floor is lifted by this much: the seats of all chairs and sofas are half a metre high. */
+export const SEAT = 0.02;
+
 export class Actor {
   p: Person;
-  /** standing on something else than the ground */
+  /** standing or sitting on something else than the ground: `SEAT` on a chair or a sofa */
   lift = 0;
   pose: Pose = 'idle';
   private way: { x: number; z: number }[] = [];

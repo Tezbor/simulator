@@ -10,13 +10,13 @@ import { FIRST_CARS, MORE_CARS } from '../engine/cars';
 import { holdIn, type PersonLook } from '../engine/people';
 import { hasKeys } from '../engine/input';
 import { preload } from '../engine/preload';
-import { Game, type Cause, type Lead } from '../courier/game';
+import { Game, type Lead } from '../courier/game';
 import type { Action } from '../courier/hud';
 import type { Errand } from '../courier/street';
 import { planRoute } from '../courier/nav';
 import { carById } from '../courier/config';
 import { Market } from '../depo/market';
-import type { Actor } from '../life/actors';
+import { SEAT, type Actor } from '../life/actors';
 import { LOOKS } from '../life/cast';
 import { homeOf, homeRank, type HomeId } from '../life/data';
 import { held } from '../life/held';
@@ -25,7 +25,7 @@ import type { SetId } from '../life/rooms';
 import type { Stage } from '../life/stage';
 import { openLife, short, showMonth } from '../life/ui';
 import { DOOR, SET_OF, restAt, thingsAt, visit } from '../life/visit';
-import { caption, confetti, endCard, lostCard, memory, morningCard, shopCard, sumCard, titleCard } from './cards';
+import { caption, confetti, endCard, memory, morningCard, shopCard, sumCard, titleCard } from './cards';
 import { Corner, kerbSide } from './corner';
 import { Film } from './film';
 import { signPapers } from './sign';
@@ -78,8 +78,8 @@ export class Story implements Lead {
   private dead = false;
   private end!: () => void;
   private cut = new Promise<never>((_, no) => { this.end = () => no(new Cut()); });
-  /** ends the day that is being played: what it brought, or null when it went wrong */
-  private dayDone: ((net: number | null) => void) | null = null;
+  /** ends the day that is being played: what it brought */
+  private dayDone: ((net: number) => void) | null = null;
   private skip: (() => void) | null = null;
   private onWay: { x: number; z: number; far: number; hint: number; there: () => void } | null = null;
   private bar: HTMLElement;
@@ -237,7 +237,7 @@ export class Story implements Lead {
   }
   /** The four one shares the room with. */
   private mates(s: Stage): Record<string, ReturnType<Stage['add']>> {
-    const doston = s.add('doston', LOOKS.doston, -1.88, -0.9, PI / 2, 'sit', -0.36), bek = s.add('bek', LOOKS.bek, 2.12, -1.2, -PI / 2, 'play', 0.5);
+    const doston = s.add('doston', LOOKS.doston, -1.88, -0.9, PI / 2, 'sit', SEAT + 0.05), bek = s.add('bek', LOOKS.bek, 2.12, -1.2, -PI / 2, 'play', 0.5);
     const otash = s.add('otash', LOOKS.otash, 0.42, -0.95, PI, 'stir'), ilhom = s.add('ilhom', LOOKS.ilhom, 2.24, -0.3, 0, 'lie', 1.62);
     holdIn(bek.p, 'R', held('phone')); holdIn(otash.p, 'R', held('ladle'));
     doston.shot = [-0.6, 1.35, 0.1, -1.9, 0.95, -0.9]; bek.shot = innerWidth < innerHeight ? [1.0, 1.12, -0.6, 2.12, 1.0, -1.2] : [0.7, 1.3, -0.42, 2.12, 1.14, -1.2, 1]; otash.shot = [0.85, 1.55, 0.5, 0.42, 1.32, -0.95]; ilhom.shot = [0.95, 2.4, -0.62, 2.24, 1.76, -1.5, 1.15];
@@ -351,7 +351,7 @@ export class Story implements Lead {
     const g = await this.city();
     g.dress = LOOKS.student;
     await this.fade();
-    const s = this.open('office'), sit = -0.31;
+    const s = this.open('office'), sit = SEAT;
     const me = s.add('me', LOOKS.student, 2.9, 2.6, PI), azamat = s.add('azamat', LOOKS.azamat, -0.3, -2.2, 0, 'sit', sit);
     const sodiq = s.add('sodiq', LOOKS.sodiq, -3.1, 0.55, 1.2, 'fold'), ramil = s.add('ramil', LOOKS.ramil, 1.95, -2.1, 0.1, 'phone'), dev = s.add('shukurillo', LOOKS.shukurillo, 2.42, -0.5, PI / 2, 'sit', sit);
     holdIn(ramil.p, 'R', held('call'));
@@ -436,12 +436,8 @@ export class Story implements Lead {
       const m = await this.shop();
       this.barOn(false); this.skipping(null);
       void m;
-      net = (await this.untilOver()) ?? 0;
-    } else {
-      const got = await this.courierDay(n);
-      if (got === null) return;
-      net = got;
-    }
+      net = await this.untilOver();
+    } else net = await this.courierDay(n);
     st.fast = what === 'fast';
     await this.evening(net, what);
   }
@@ -460,8 +456,8 @@ export class Story implements Lead {
     return this._(morningCard(this.host, { month: n, title: shop ? t('st.ds') : t(day ? 'st.d' + day : 'st.dn'), text: shop ? t('st.ds.s') : t(day ? `st.d${day}.s` : 'st.dn.s'), goal, money: st.money, need, options }));
   }
 
-  /** A day on the road. Null: it ended badly and is played again. */
-  private async courierDay(n: number): Promise<number | null> {
+  /** A day on the road. */
+  private async courierDay(n: number): Promise<number> {
     const g = await this.city(), day = n <= DAYS.length ? DAYS[n - 1] : anyDay(), s = save().courier;
     this.barOn(false); this.skipping(null);
     g.dress = null;
@@ -473,21 +469,13 @@ export class Story implements Lead {
     g.calls.plan = day.calls.map((x) => ({ ...x }));
     g.calls.table = !!day.table;
     if (n === 1) this.garageHow();
-    const got = await this.untilOver();
-    if (got !== null) {
-      this.st.net = got;
-      const x = g.st, income = x.jobs + x.tips + x.bonus;
-      await this._(sumCard(g.el, { parcels: x.delivered, income, costs: income - got, net: got }));
-    }
+    const got = (this.st.net = await this.untilOver()), x = g.st, income = x.jobs + x.tips + x.bonus;
+    await this._(sumCard(g.el, { parcels: x.delivered, income, costs: income - got, net: got }));
     return got;
   }
   private garageHow(): void { this.g!.garage.how(['c.how.1', 'c.how.2', 'c.how.3', 'st.how']); }
-  private untilOver(): Promise<number | null> { return this._(new Promise<number | null>((r) => { this.dayDone = r; })); }
+  private untilOver(): Promise<number> { return this._(new Promise<number>((r) => { this.dayDone = r; })); }
   dayOver(): void { this.dayDone?.(this.g!.net()); }
-  lost(cause: Cause, lost: number): void {
-    const g = this.g!;
-    void lostCard(g.el, cause, lost).then(() => { if (this.dead) return; g.setMode('menu'); g.hud.show('menu'); this.dayDone?.(null); });
-  }
 
   /** Home, the bills, a phone call, and what to do with the money. */
   private async evening(net: number, what: 'work' | 'shop' | 'fast'): Promise<void> {
@@ -632,7 +620,7 @@ export class Story implements Lead {
     this.mark('praise');
     await this.fade();
     const s = this.open('office'), me = s.add('me', this.look, 0.9, 2.3, PI), so = s.add('sodiq', LOOKS.sodiq, -2.2, 0.6, 1.2, 'fold');
-    s.add('azamat', LOOKS.azamat, -0.3, -2.2, 0, 'sit', -0.31); s.add('shukurillo', LOOKS.shukurillo, 2.42, -0.5, PI / 2, 'sit', -0.31);
+    s.add('azamat', LOOKS.azamat, -0.3, -2.2, 0, 'sit', SEAT); s.add('shukurillo', LOOKS.shukurillo, 2.42, -0.5, PI / 2, 'sit', SEAT);
     this.barOn(true); this.skipping(() => s.rush());
     caption(this.host, 'st.cap.praise');
     s.whole();

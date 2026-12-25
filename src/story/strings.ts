@@ -127,7 +127,6 @@ addTable({
   'st.sum.costs': ['Benzin, ovqat, jarima', 'Бензин, еда, штрафы', 'Fuel, food, fines'],
   'st.sum.net': ['Sof daromad', 'Чистый доход', 'Net income'],
   'st.sum.home': ['Uyga', 'Домой', 'Go home'],
-  'st.lost': ['Kunni qaytadan boshlash', 'Начать день заново', 'Start the day again'],
 
   'st.shop.title': ['Depo+ sherigi bo‘lasizmi?', 'Станете партнёром Depo+?', 'Become a Depo+ partner?'],
   'st.shop.text': ['Depo+ do‘konni jihozlaydi va birinchi molni beradi. Sizdan {0} ulush va halol mehnat kerak. Yaxshi do‘kon kuniga 10 million so‘mgacha foyda qiladi.', 'Depo+ оборудует магазин и даёт первый товар. От вас доля {0} и честный труд. Хороший магазин приносит до 10 миллионов в день.', 'Depo+ fits out the shop and supplies the first goods. You bring a share of {0} and honest work. A good shop makes up to 10 million a day.'],

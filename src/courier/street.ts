@@ -28,15 +28,27 @@ export type Errand = 'check' | 'ride' | 'wc' | 'lunch';
 class Cut extends Error {}
 
 /** What a scene may do; every step first makes sure that the scene is still on. */
-interface Scene {
+export interface Scene {
   say(...ids: string[]): Promise<void>;
   pick(...ids: string[]): Promise<number>;
   wait(sec: number): Promise<void>;
   walk(a: Actor, to: { x: number; z: number } | { x: number; z: number }[], speed?: number, gait?: Person['pose']): Promise<void>;
 }
 
+/** What stands around the car in a scene that somebody else has written. */
+export interface Stand {
+  /** a point next to the car: metres to its right and to its front */
+  at(right: number, ahead: number): { x: number; z: number };
+  add(id: string, look: PersonLook, x: number, z: number, heading?: number): Actor;
+  /** the driver gets out */
+  out(): Actor;
+  /** the same place for the camera, or a few steps round the thing it looks at, so that no trunk or lamp post is in the way */
+  sight(eye: { x: number; z: number }, to: { x: number; z: number }): { x: number; z: number };
+  shots: Shots;
+}
+
 /** A free stretch at the right-hand kerb, with the traffic along (tx, tz) and the pavement towards (nx, nz). */
-interface Kerb { seg: Segment; s: number; dir: 1 | -1; x: number; z: number; tx: number; tz: number; nx: number; nz: number }
+export interface Kerb { seg: Segment; s: number; dir: 1 | -1; x: number; z: number; tx: number; tz: number; nx: number; nz: number }
 
 interface Post { at: Kerb; mesh: CarMesh; cop: Actor; phase: 'wait' | 'called' | 'talk' | 'over'; n: number }
 interface Fare { n: number; at: Kerb; who: string; a: Actor | null; phase: 'waiting' | 'riding' | 'talk' | 'over'; hailed: boolean; drop: { x: number; z: number } | null; fresh: number }
@@ -192,7 +204,7 @@ export class Street {
     return null;
   }
 
-  private kerb(x: number, z: number, hx: number, hz: number, room: number): Kerb | null {
+  kerb(x: number, z: number, hx: number, hz: number, room: number): Kerb | null {
     const city = this.g.city, loc = city.locate(x, z), seg = loc.seg;
     if (!seg || !seg.open || seg.road.cls > 2 || loc.s === undefined || loc.s < room + 8 || loc.s > seg.len - room - 8) return null;
     const p = city.pose(seg, loc.s, this.along), k = p.tx * hx + p.tz * hz, dir: 1 | -1 = k >= 0 ? 1 : -1;
@@ -272,6 +284,49 @@ export class Street {
       wait: async (sec) => ok(await this.g.wait(sec)),
       walk: async (a, to, speed, gait) => ok(await a.walk(to, speed, gait)),
     }).catch((e) => { if (!(e instanceof Cut)) throw e; });
+  }
+
+  /** A short scene next to the car, written elsewhere: a mechanic, a knock on the window. Ends when it has been played, never when it was cut. */
+  show(lead: string, f: (s: Scene, on: Stand) => Promise<void>): Promise<void> {
+    return new Promise((done) => this.play(async (s) => {
+      const extra: string[] = [], w = this.g.car.spec.wid / 2 + 1.4, l = this.g.car.spec.len / 2 + 1;
+      this.begin(lead);
+      await f(s, { at: (r, a) => this.beside(r, a), out: () => this.stepOut(), shots: this.shots, sight: (e, o) => this.sight(e, o), add: (id, look, x, z, heading = 0) => { extra.push(id); return (this.cast[id] = this.actor(look, x, z, heading)); } });
+      this.end();
+      for (const id of extra) {
+        const a = this.cast[id];
+        delete this.cast[id];
+        if (a) { a.pose = 'idle'; a.eye = null; void a.walk([this.beside(w, l), this.beside(w + 1.2, l + 34)], 1.5); }
+      }
+      done();
+    }));
+  }
+
+  private sight(eye: { x: number; z: number }, to: { x: number; z: number }): { x: number; z: number } {
+    const dx = eye.x - to.x, dz = eye.z - to.z, len = Math.hypot(dx, dz), boxes = this.g.mesh.posts(eye.x, eye.z, []);
+    for (const a of [0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95, 1.35, -1.35]) {
+      const q = { x: to.x + dx * Math.cos(a) - dz * Math.sin(a), z: to.z + dx * Math.sin(a) + dz * Math.cos(a) }, ux = (to.x - q.x) / len, uz = (to.z - q.z) / len;
+      if (!boxes.some((b) => { const x = (b.x0 + b.x1) / 2 - q.x, z = (b.z0 + b.z1) / 2 - q.z, r = Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2, al = x * ux + z * uz; return al > -r - 0.3 && al < len && Math.abs(x * uz - z * ux) < r + 0.25 + al * 0.12; })) return q;
+    }
+    return eye;
+  }
+
+  /** Whatever was going on in the car ends here. `out`: the passenger would rather walk. */
+  stop(out = false): void {
+    const g = this.g, f = this.fare, c = g.car;
+    if (this.scene) return;
+    this.epoch++;
+    this.small.stop();
+    if (f?.phase === 'riding' && out) {
+      const at = this.beside(c.spec.wid / 2 + 0.8, 0.3), a = this.actor(LOOKS[f.who], at.x, at.z, c.heading);
+      sfx.door();
+      g.hud.bubble(a.x, 2.4, a.z, t('c.wr.fare'), 3200, 'b-angry', a);
+      void a.walk([this.beside(c.spec.wid / 2 + 3.2, 3), this.beside(c.spec.wid / 2 + 3.4, 46)], 4.2);
+    }
+    if (f?.a) f.a.pose = 'idle';
+    if (f) delete this.cast[f.who];
+    if (f || this.rush) { g.jobs.setDetour(null); g.hud.setAlert(null); }
+    this.fare = null; this.rush = null; this.runner = null; this.tea = null; this.left = null;
   }
 
   private get look(): PersonLook { return this.g.me; }

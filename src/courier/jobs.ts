@@ -540,7 +540,6 @@ export class Jobs {
         await g.wait(1.1);
         g.foot.pose('idle');
         g.services.report('c.v.assault', 'assault');
-        if (g.mode === 'over') return;
         g.reliability(RELIABILITY.failed);
         g.st.failed++;
         p.state = 'failed';
@@ -696,6 +695,19 @@ export class Jobs {
     if (j.idx < j.offer.parcels.length) { j.phase = 'toDrop'; this.sync(); return; }
     this.endJob(true);
   }
+
+  /** What was in the car is in good hands: a colleague takes the rest round. Returns what that is worth. */
+  rescue(): number {
+    const g = this.g, j = this.job, s = save().courier, had = !!j && j.phase !== 'toPickup' && j.phase !== 'walkPickup';
+    const left = had ? j!.offer.parcels.filter((p) => p.state === 'todo') : [], n = left.reduce((a, p) => a + p.n, 0), sum = round500(left.reduce((a, p) => a + p.pay, 0) * PAY.rescued);
+    for (const p of left) p.state = 'depo';
+    if (n) { g.pay(sum, 'jobs', true); g.st.delivered += n; s.delivered += n; g.prog.bump('delivered', n); }
+    this.flow = false;
+    this.endJob(false);
+    return sum;
+  }
+  /** Work again, and quickly: everybody is waiting. */
+  soon(): void { this.nextT = Math.min(this.nextT, 6); }
 
   private endJob(done: boolean): void {
     const g = this.g;

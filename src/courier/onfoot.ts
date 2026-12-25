@@ -1,6 +1,7 @@
 // Out of the car: walking, running and jumping, over kerbs and over cars, to a door or wherever he likes,
 // and the people met on the way. A courier is judged by how he treats people, so greeting, a handshake,
 // an apology and keeping the peace all count.
+import * as THREE from 'three';
 import { pick } from '../shared/dom';
 import { num, t } from '../shared/i18n';
 import { save } from '../shared/store';
@@ -104,7 +105,19 @@ export class Foot {
     g.jobs.onEnterCar();
   }
 
-  carry(on: boolean): void { this.carrying = on; if (on) this.g.brawl.empty(); }
+  /** `n`: how high the pile is. */
+  carry(on: boolean, n = 1): void { this.carrying = on; if (on) { this.g.brawl.empty(); this.pile(n); } }
+  private pile(n: number): void {
+    const box = this.person?.parcel;
+    if (!box) return;
+    if (n > 1 && !box.children.length) for (let i = 1; i < 3; i++) {
+      const m = new THREE.Mesh(box.geometry, box.material);
+      m.position.set(i % 2 ? 0.03 : -0.02, 0.285 * i, i % 2 ? 0.02 : -0.01); m.rotation.y = i % 2 ? 0.22 : -0.14; m.scale.setScalar(1 - i * 0.07);
+      m.castShadow = box.castShadow;
+      box.add(m);
+    }
+    box.children.forEach((m, i) => { m.visible = i < n - 1; });
+  }
   /** A parcel in both arms. */
   get loaded(): boolean { return this.carrying; }
   pose(p: Pose): void { this.forced = p === 'idle' ? null : p; }
@@ -173,7 +186,7 @@ export class Foot {
     if (this.talking) return;
     this.talking = true;
     this.down = 99;
-    sfx.gameOver();
+    sfx.faint();
     vibrate([90, 60, 200]);
     await g.wait(0.7);
     g.curtain(2.6);
@@ -341,7 +354,7 @@ export class Foot {
       else if (ped.role === 'none' && (ped.state === 'walk' || ped.state === 'idle')) out.push({ id: 'hi', label: t('c.act.hello'), cls: 'btn-dark', run: () => this.greet(ped) });
     }
     const c = g.car;
-    if (Math.hypot(this.x - c.x, this.z - c.z) < c.spec.len / 2 + 1.6) out.push({ id: 'in', label: t('c.act.in'), cls: out.length ? 'btn-dark' : 'btn-go', run: () => { if (g.brawl.lost) toast(t('c.fr.left'), 'bad', 3200); else this.leave(); } });
+    if (!g.wreck.dead && Math.hypot(this.x - c.x, this.z - c.z) < c.spec.len / 2 + 1.6) out.push({ id: 'in', label: t('c.act.in'), cls: out.length ? 'btn-dark' : 'btn-go', run: () => { if (g.brawl.lost) toast(t('c.fr.left'), 'bad', 3200); else this.leave(); } });
   }
 
   private face(ped: Ped): void {

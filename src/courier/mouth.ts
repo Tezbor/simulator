@@ -15,7 +15,7 @@ export class Mouth {
 
   /** Somebody is talking, or a scene has the word. */
   get busy(): boolean { return this.shut || this.g.time < this.till; }
-  private get shut(): boolean { const g = this.g; return g.street.talks || g.calls.on || g.blocking > 0 || g.mode === 'stage' || g.mode === 'menu' || g.mode === 'over'; }
+  private get shut(): boolean { const g = this.g; return g.street.talks || g.calls.on || g.blocking > 0 || g.mode === 'stage' || g.mode === 'menu'; }
 
   /** A recorded line, with its words over the head. `now` cuts off whoever is talking. False if there was no room for it. */
   say(id: string, who: Speaker, cls = '', now = false): boolean {
@@ -28,8 +28,26 @@ export class Mouth {
     return true;
   }
 
+  /** The same, but not again within a minute. */
+  once(id: string, who: Speaker, cls = '', sec = 60): void {
+    if ((this.said.get(id) ?? -1) > this.g.time) return;
+    if (this.say(id, who, cls)) this.said.set(id, this.g.time + sec);
+  }
+  private said = new Map<string, number>();
+  /** Somebody else is being listened to. */
+  mute(sec: number): void { this.till = Math.max(this.till, this.g.time + sec); }
+  /** One line of a few, none twice before all have had their turn. */
+  next(...ids: string[]): string {
+    const key = ids.join(), left = this.used.get(key) ?? [];
+    if (!left.length) left.push(...ids.slice().sort(() => Math.random() - 0.5));
+    const id = left.pop()!;
+    this.used.set(key, left);
+    return id;
+  }
+  private used = new Map<string, string[]>();
+
   /** Only the words. */
   text(key: string, who: Speaker, cls = ''): void { this.g.hud.bubble(who.x, 2.3, who.z, t(key), 2700, cls, who); }
 
-  clear(): void { this.till = 0; this.n++; }
+  clear(): void { this.till = 0; this.n++; this.said.clear(); }
 }

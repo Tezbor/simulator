@@ -73,6 +73,11 @@ export class Chase {
   private lookT = 0;
   private boxes: Solid[] = [];
   private held = 0;
+  /** seconds until somebody shouts again, and whose turn it is */
+  private shoutT = 5;
+  private mine = false;
+  /** he has saved the parcels: even an officer has a heart */
+  mercy = false;
 
   constructor(private g: Game, private s: Services) {}
 
@@ -94,7 +99,7 @@ export class Chase {
   /** A patrol saw it: pull over, papers, protocol. */
   pullOver(key: string, fine: number, strike: boolean, crash = false): void {
     const g = this.g, w = this.w;
-    if (g.mode === 'over' || g.mode === 'menu') return;
+    if (g.mode === 'menu') return;
     if (w) { this.add(key, fine); w.strike = w.strike || strike; if (w.phase === 'hunt') this.star(); return; }
     const c = g.car, tr = g.trail, i0 = Math.max(0, tr.length - 26), from = tr.length > 6 ? tr[i0] : { x: c.x - c.fx * 40, z: c.z - c.fz * 40 };
     const u = this.s.spawn('police', from.x, from.z, c.heading, null, 8.5);
@@ -106,7 +111,7 @@ export class Chase {
   /** Somebody complains about him. `now`: the police saw it with their own eyes. */
   report(key: string, kind: keyof typeof FINES, now = false): void {
     const g = this.g, me = this.s.me;
-    if (g.mode === 'over' || g.mode === 'menu') return;
+    if (g.mode === 'menu' || g.wreck.away) return;
     if (this.w) { this.add(key, FINES[kind]); if (this.w.phase === 'hunt') this.star(); return; }
     if (this.call) { this.add(key, FINES[kind]); this.call.t = Math.min(this.call.t, now ? 1 : 4); return; }
     this.call = { t: now ? 1 : CHASE.callSec[0] + Math.random() * (CHASE.callSec[1] - CHASE.callSec[0]), items: [{ key, fine: FINES[kind], n: 1 }], x: me.x, z: me.z, wait: 0 };
@@ -133,7 +138,7 @@ export class Chase {
     w.unseen = 0; w.still = 0; w.moreT = 1.5;
     if (first) {
       this.add('c.v.flee', FINES.fleeing);
-      w.stars = Math.min(5, Math.max(2, w.stars + 1));
+      w.stars = Math.min(5, Math.max(w.items.some((i) => i.key === 'c.v.ped') ? 3 : 2, w.stars + 1));
       w.starT = 6;
       sfx.raise();
       police('stop3');
@@ -194,6 +199,7 @@ export class Chase {
       g.pay(-l.fine, 'fines', true);
       toast(t(plateFame() > 0 ? 'c.po.letterVip' : 'c.po.letter', som(l.fine)), 'bad', 6200);
     }
+    if (g.wreck.away) return;
     const q = this.call;
     if (q && !this.w && (g.mode === 'drive' || g.mode === 'foot')) {
       q.t -= dt;
@@ -207,7 +213,6 @@ export class Chase {
     const w = this.w;
     if (!w) return;
     w.starT -= dt;
-    if (g.mode === 'over') return;
     if (w.phase === 'follow') this.follow(dt, w); else if (w.phase === 'window') this.window(dt, w); else if (w.phase === 'hunt') this.hunt(dt, w);
     if (this.w) g.hud.setStars(this.w.stars, this.w.phase === 'hunt' && this.w.unseen > 0.6);
   }
@@ -341,7 +346,7 @@ export class Chase {
       return;
     }
     const al = (me.x - b.x) * b.tx + (me.z - b.z) * b.tz, d = Math.hypot(me.x - b.x, me.z - b.z);
-    if (!b.told && d < 100 && al < 0 && this.sees(b.x, b.z)) { b.told = true; sfx.nav(); toast(t(b.strip ? (b.units.length ? 'c.po.both' : 'c.po.nails') : 'c.po.block'), 'bad', 3600); }
+    if (!b.told && d < 100 && al < 0 && this.sees(b.x, b.z)) { b.told = true; sfx.nav(); if (b.units[0]) g.mouth.say('cq.6', b.units[0].crew[0] ?? b.units[0], 'b-angry', true); toast(t(b.strip ? (b.units.length ? 'c.po.both' : 'c.po.nails') : 'c.po.block'), 'bad', 3600); }
     if (d > 210 || (al > 34 && d > 40)) this.dropBlock(d < 90 && this.pack().length < CHASE.cars[w.stars]);
   }
   private nailed(): void {
@@ -403,10 +408,12 @@ export class Chase {
     for (const u of units) {
       const d = Math.hypot(u.x - me.x, u.z - me.z);
       if (!u.crew.length && !u.boarding && w.still > 0.8 && d < (me.foot ? 28 : 17) && u.v < 3) {
-        this.s.crew(u, 1, me.x, me.z);
-        const o = u.crew[0];
-        o.after = () => (g.foot.active ? { x: g.foot.x, z: g.foot.z } : this.beside(o));
-        o.speed = CHASE.copRun;
+        this.s.crew(u, me.foot && w.stars > 2 && g.quality !== 'low' ? 2 : 1, me.x, me.z);
+        u.crew.forEach((o, i) => {
+          // the second one comes round the other side
+          o.after = () => (g.foot.active ? { x: g.foot.x + (i ? 0.7 : 0), z: g.foot.z + (i ? 0.7 : 0) } : this.beside(o));
+          o.speed = CHASE.copRun - i * 0.35;
+        });
       } else if (u.crew.length && !u.boarding && !me.foot && (g.car.kmh > 9 || d > 26)) this.s.board(u, 2.6);
       else if (u.crew.length && me.foot && Math.hypot(u.crew[0].x - me.x, u.crew[0].z - me.z) > 44) this.s.board(u, 2.6);
     }
@@ -418,13 +425,42 @@ export class Chase {
       if (d < (me.foot ? 1.25 : 0.8) && (!me.foot || g.foot.y < 0.55)) near = true;
     }
     this.held = near ? this.held + dt : 0;
+    this.shout(dt, w);
     if (this.held > (me.foot ? 0.28 : 0.5) && g.blocking === 0 && (g.mode === 'drive' || g.mode === 'foot')) { this.held = 0; void this.talk(true); }
+  }
+
+  /** Words fly to and fro: from the loudspeaker to a car, and out of breath between two runners. */
+  private shout(dt: number, w: Wanted): void {
+    const g = this.g, me = this.s.me, near = <T extends { x: number; z: number }>(l: T[]): T | undefined => l.sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
+    this.shoutT -= dt;
+    if (this.shoutT > 0 || w.unseen > 1.2 || g.mouth.busy) return;
+    const rnd = Math.random();
+    if (me.foot) {
+      const o = near(this.s.crewSpots().filter((q) => q.puff <= 0)), far = o ? Math.hypot(o.x - me.x, o.z - me.z) : 99;
+      this.mine = !this.mine || far > 32;
+      if (this.mine) g.mouth.say(g.foot.loaded ? g.mouth.next('q.1', 'q.2', 'q.3', 'q.4', 'q.5') : g.mouth.next('q.3', 'q.4'), g.foot.at, 'b-me');
+      else if (o) g.mouth.say(g.foot.loaded ? g.mouth.next('cq.1', 'cq.2', 'cq.5') : g.mouth.next('cq.2', 'cq.5'), o, 'b-angry');
+      this.shoutT = 3.6 + rnd * 2.6;
+      return;
+    }
+    const u = near(this.pack());
+    if (u && Math.hypot(u.x - me.x, u.z - me.z) < 42) { g.mouth.say(g.mouth.next('cq.4', 'cq.7'), u, 'b-angry'); this.shoutT = 11 + rnd * 7; } else this.shoutT = 2;
+  }
+  /** That was the plov. */
+  panting(o: Walker): void { this.g.mouth.once('cq.3', o, 'b-angry', 25); this.shoutT = Math.max(this.shoutT, 3.4); }
+
+  /** The car is dead: for a moment nobody believes it. */
+  gape(sec: number): void {
+    for (const u of this.pack()) u.stun = Math.max(u.stun, sec * (0.8 + Math.random() * 0.4));
+    if (this.w) this.w.still = -sec;
+    this.held = -sec * 0.6;
   }
 
   // ---- how it ends -------------------------------------------------------------------------------------------------
 
   private leave(): void {
     this.dropBlock(false);
+    this.mercy = false;
     for (const u of [...this.s.units]) if (u.kind === 'police' && !u.leaving) { if (u.run.out) u.leaving = 25; else { u.run.post = false; this.s.sendOff(u); } }
     this.w = null;
     this.held = 0;
@@ -434,31 +470,39 @@ export class Chase {
     this.s.quiet();
   }
 
+  /** What he owes for all of it; the chase is over. */
+  bill(): number { const n = this.w?.items.reduce((a, b) => a + b.fine, 0) ?? 0; if (this.w) this.leave(); return n; }
+  /** Gone in somebody else's car. Returns what they would still like to have. */
+  slip(): number { const n = this.w?.items.filter((i) => i.key !== 'c.v.flee').reduce((a, i) => a + i.fine, 0) ?? 0; if (this.w) this.leave(); sfx.fanfare(); return n; }
+  /** Perhaps a letter comes after all. */
+  post(fine: number): void { if (fine && Math.random() < CHASE.letter + plateFame() * 0.5) this.letters.push({ t: 45 + Math.random() * 60, fine }); }
+
   /** Nobody has seen him for long enough. */
   private away(w: Wanted): void {
-    const g = this.g, fame = plateFame(), fine = w.items.filter((i) => i.key !== 'c.v.flee').reduce((a, i) => a + i.fine, 0);
+    const fine = w.items.filter((i) => i.key !== 'c.v.flee').reduce((a, i) => a + i.fine, 0);
     this.leave();
     sfx.fanfare();
     toast(t('c.po.away'), 'good', 4600);
     // a number like 777 UZZ is not forgotten so easily
-    if (fine && Math.random() < CHASE.letter + fame * 0.5) this.letters.push({ t: 45 + Math.random() * 60, fine });
+    this.post(fine);
   }
 
   private async talk(caught: boolean): Promise<void> {
     const w = this.w!, g = this.g, foot = g.foot.active, o = this.s.units.filter((u) => u.kind === 'police').flatMap((u) => u.crew).sort((a, b) => Math.hypot(a.x - this.s.me.x, a.z - this.s.me.z) - Math.hypot(b.x - this.s.me.x, b.z - this.s.me.z))[0];
     w.phase = 'talk';
-    if (caught && w.stars >= 5) { g.hud.setStars(0, false); this.w = null; g.gameOver('arrest'); return; }
+    const kind = this.mercy, all = w.items.reduce((a, b) => a + b.fine, 0), total = kind ? Math.round(all / 2000) * 1000 : all, strike = (w.strike || caught) && !kind;
+    // this one has a story to tell, and not at the roadside
+    if (caught && w.stars >= CHASE.station && !kind) { this.leave(); void g.station.take(all); return; }
     if (foot) g.foot.hold(true); else { g.car.v = 0; g.setMode('scene'); }
-    const total = w.items.reduce((a, b) => a + b.fine, 0), strike = w.strike || caught;
     const words: PoliceLine[] = caught ? ['papers'] : ['hello', 'papers'];
     if (w.items.some((it) => it.key === 'c.v.red')) words.push('red');
-    police(...words);
+    if (kind && o) { o.puff = 0; g.mouth.say('m.1', o, '', true); } else police(...words);
     if (o) { o.after = null; o.p.pose = caught ? 'hips' : 'wave'; o.p.group.rotation.y = Math.atan2(this.s.me.x - o.x, this.s.me.z - o.z); }
     const list = h('div', { class: 'proto' },
-      h('p', { class: 'proto-say' }, words.map((l) => t('c.vp.' + l)).join(' ')),
-      h('p', { class: 'sheet-text' }, t(caught ? 'c.po.caught' : plateFame() > 0.4 ? 'c.po.introVip' : 'c.police.intro')),
+      h('p', { class: 'proto-say' }, kind ? t('v.m.1') : words.map((l) => t('c.vp.' + l)).join(' ')),
+      h('p', { class: 'sheet-text' }, t(kind ? 'c.po.kind' : caught ? 'c.po.caught' : plateFame() > 0.4 ? 'c.po.introVip' : 'c.police.intro')),
       h('ul', { class: 'proto-list' }, w.items.map((it) => h('li', null, h('span', null, t(it.key), it.n > 1 ? ' ×' + it.n : ''), h('b', null, som(it.fine))))),
-      h('div', { class: 'proto-total' }, h('span', null, t('c.police.total')), h('b', null, som(total))),
+      h('div', { class: 'proto-total' }, h('span', null, t(kind ? 'c.po.half' : 'c.police.total')), h('b', null, som(total))),
       strike ? h('p', { class: 'proto-strike' }, t('c.police.strike')) : null,
     );
     const r = await g.choose(t('c.police.title'), list, [
@@ -466,7 +510,7 @@ export class Chase {
       { label: t('c.police.argue'), cls: 'btn' },
       ...(w.stars < 4 ? [{ label: t(foot ? 'c.po.run' : 'c.po.gas'), cls: 'btn btn-danger' }] : []),
     ]);
-    if (this.w !== w || g.mode === 'over' || g.mode === 'menu') return;
+    if (this.w !== w || g.mode === 'menu') return;
     hush();
     if (foot) g.foot.hold(false); else if (g.mode === 'scene') g.setMode('drive');
     if (r === 2) {
@@ -486,7 +530,7 @@ export class Chase {
 
   clear(): void {
     this.dropBlock(false);
-    this.w = null; this.call = null; this.held = 0; this.blockT = 8;
+    this.w = null; this.call = null; this.held = 0; this.blockT = 8; this.mercy = false; this.shoutT = 5;
     this.letters.length = 0;
     this.g.hud.setStars(0, false);
     stopSiren();

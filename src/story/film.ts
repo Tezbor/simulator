@@ -13,7 +13,7 @@ import { Mirror, Rain } from '../engine/rain';
 import { SURF } from '../engine/surface';
 import type { Segment } from '../courier/city';
 import type { Game } from '../courier/game';
-import { Actor } from '../life/actors';
+import { Actor, SEAT } from '../life/actors';
 import { LOOKS } from '../life/cast';
 import { held } from '../life/held';
 import { ROOMS, type SetId } from '../life/rooms';
@@ -399,7 +399,7 @@ export class Film {
       this.boss.p.full = true;
       holdIn(this.boss.p, 'R', held('cash'));
       this.hero(s, 1.5, -0.3, PI, 'idle');
-      s.add('', LOOKS.talaba, -0.35, 2.1, PI, 'sit', -0.31);
+      s.add('', LOOKS.talaba, -0.35, 2.1, PI, 'sit', SEAT);
       this.face.boshliq = this.boss.p;
     });
     await this.wait(1.9);
@@ -426,7 +426,7 @@ export class Film {
   /** What a salary does on the day it comes. */
   private async gone(): Promise<void> {
     const s = this.here!, me = s.me!, sc = this.score;
-    me.x = -2.3; me.z = 1.02; me.face(-1.7, 0.22, true); me.lift = -0.31; me.pose = 'sit';
+    me.x = -2.3; me.z = 1.02; me.face(-1.7, 0.22, true); me.lift = SEAT; me.pose = 'sit';
     me.eye = { x: -1.8, z: 0.4, h: 0.95 };
     const near = (d: number, zoom: number, side = 0): void => this.cut((q, v) => { const k = d - 0.05 * q; v.at.set(-2.26, 1.03, 1.0); v.eye.set(-2.26 + 0.95 * k, 1.05 + 0.12 * k, 1.0 - (0.34 + side) * k); v.zoom = zoom; });
     near(1.75, 1);

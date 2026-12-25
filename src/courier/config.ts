@@ -158,6 +158,8 @@ export const FINES = {
   /** running into a patrol car; a fist or a tomato for an officer */
   police: 120_000,
   cop: 200_000,
+  /** somebody was knocked down */
+  ped: 500_000,
 };
 
 /** The traffic police and somebody who does not stop. Lists go by the number of stars, 0 to 5. */
@@ -186,7 +188,34 @@ export const CHASE = {
   noThanks: 45,
   /** top speed of a patrol car, m/s */
   top: [18, 22, 27, 32, 37, 42],
+  /** an officer on foot after lunch: seconds he runs, and seconds he stands there and pants */
+  wind: [6.5, 9.5],
+  puff: [2.8, 4],
+  /** from this many stars on the talk goes on at the station */
+  station: 4,
 };
+
+/** The car has had it, and he runs on with what he can carry. */
+export const WRECK = {
+  /** parcels in two arms */
+  stack: 3,
+  /** seconds the patrols need to take it in */
+  gape: 2.8,
+  /** a Depo+ point this near by road is where he runs; otherwise a colleague waits with his Damas, this far away */
+  near: 270,
+  van: [80, 170],
+  /** what Fargo pays for parcels that were saved */
+  reward: 40_000,
+  /** minutes of the day for the ride, the hospital and a nap at the wheel */
+  ride: 40,
+  hospital: 150,
+  nap: 60,
+};
+
+/** Mending: on the spot is dearer, the workshop takes longer, and a neighbour with sticky tape wants nothing at all. */
+export const REPAIR = { spot: 1.8, call: 50_000, tow: 80_000, tyres: 160_000, min: { spot: 25, tow: 60, tape: 90 }, /** damage from which it is offered after a hard knock */ knock: 45, /** what tape leaves of it */ taped: 65 };
+/** So deep in debt a courier may be; after that nobody lends him any more. */
+export const DEBT = 5_000_000;
 
 /** Life between two parcels: how often, how long, how much. */
 export const STREET = {
@@ -257,6 +286,8 @@ export const PAY = {
   routeStops: { S: 4, M: 6, L: 8 } as Record<SizeClass, number>,
   routeBundle: [5, 8],
   routePerParcel: 23_000,
+  /** what is left of the pay when a colleague brings the parcels after a wreck */
+  rescued: 0.6,
   /** metres from the sorting centre within which the round lies */
   routeWithin: 1_000,
   routeOnTimeBonus: 0.15,
@@ -275,6 +306,8 @@ export const RELIABILITY = {
   crash: -4,
   rude: -4,
   kind: 1,
+  /** somebody was knocked down */
+  ped: -8,
   hit: -25,
   release: -6,
   threshold: 80,

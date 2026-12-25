@@ -12,11 +12,12 @@ import { CURB_H } from './citymesh';
 import { CHASE, PRICES, RELIABILITY } from './config';
 import { Chase, nailStrip } from './chase';
 import { insideSolid, pushOut, type Push, type Solid } from '../engine/solid';
-import type { Cause, Game } from './game';
+import type { Game } from './game';
 import type { Action } from './hud';
 import { LANE_W, type Pose } from './city';
 import { planRoute } from './nav';
 import { freshRun, hurtCar, pursue, type Run } from './patrol';
+import type { Ped } from './peds';
 import type { AiCar, Obstacle } from './traffic';
 import type { Bang, Car } from '../engine/dynamics';
 
@@ -36,6 +37,9 @@ export interface Walker {
   /** seconds he is out of action, lying down or only jumping back */
   down: number;
   dodge: boolean;
+  /** seconds he can still run, and seconds he has to catch his breath */
+  wind: number;
+  puff: number;
 }
 
 interface Pt { x: number; z: number }
@@ -69,6 +73,8 @@ export interface Unit {
   body: AiCar;
   /** what it is up to in a chase */
   run: Run;
+  /** it comes for somebody else, not for the courier */
+  to: Pt | null;
 }
 
 const LOOKS = { police: POLICE_LOOK, ambulance: MEDIC_LOOK, fire: FIREMAN_LOOK };
@@ -80,10 +86,6 @@ export class Services {
   private treating = false;
   private boxes: Solid[] = [];
   private wall: Push = { nx: 0, nz: 0, pen: 0 };
-  private smoke: THREE.Sprite[] = [];
-  private smokeMat: THREE.SpriteMaterial | null = null;
-  private fireMat: THREE.SpriteMaterial | null = null;
-  private burning = false;
   private siren: Kind | null = null;
   private sirenD = 150;
   private sirenV = 0;
@@ -109,7 +111,7 @@ export class Services {
     mesh.mend?.();
     mesh.chassis.rotation.z = 0;
     this.g.world.scene.add(mesh.group);
-    const u: Unit = { kind, mesh, x, z, heading, v: 0, roll: 0, path, pi: 0, stopAt, arrived: false, crew: [], leaving: 0, boarding: 0, off: false, replan: 0, bend: 0, stun: 0, search: false, run: freshRun(),
+    const u: Unit = { kind, mesh, x, z, heading, v: 0, roll: 0, path, pi: 0, stopAt, arrived: false, crew: [], leaving: 0, boarding: 0, off: false, replan: 0, bend: 0, stun: 0, search: false, to: null, run: freshRun(),
       body: { mesh, len: s.dims.len, wid: s.dims.wid, mass: 1900, x, z, heading, v: 0, vx: 0, vz: 0, w: 0, loose: false, bus: true, hold: 0 } as unknown as AiCar };
     mesh.group.position.set(x, 0, z);
     mesh.group.rotation.y = heading;
@@ -119,9 +121,9 @@ export class Services {
   }
 
   /** A unit that comes by road from a few streets away. */
-  dispatch(kind: Kind, side: number, stopAt = 9): Unit {
+  dispatch(kind: Kind, side: number, stopAt = 9, to: Pt | null = null): Unit {
     const g = this.g;
-    const c = this.me;
+    const c = to ? { x: to.x, z: to.z, heading: this.me.heading } : this.me;
     // start at a crossing roughly 150 m off, in a different direction for each unit
     const ang = c.heading + side;
     const wx = c.x + Math.sin(ang) * 150, wz = c.z + Math.cos(ang) * 150;
@@ -148,7 +150,9 @@ export class Services {
     pts = this.keepRight(pts);
     if (!pts.length) pts = [best];
     const p0 = pts[0], p1 = pts[1] ?? p0;
-    return this.spawn(kind, p0.x, p0.z, Math.atan2(p1.x - p0.x, p1.z - p0.z), pts, stopAt);
+    const u = this.spawn(kind, p0.x, p0.z, Math.atan2(p1.x - p0.x, p1.z - p0.z), pts, stopAt);
+    u.to = to;
+    return u;
   }
 
   /** Moves a line along the middle of the street into the lane on the right. */
@@ -252,7 +256,7 @@ export class Services {
     for (let k = 0; k < n; k++) {
       const p = buildPerson(LOOKS[u.kind]);
       const lx = Math.cos(u.heading), lz = -Math.sin(u.heading); // the car's left
-      const w: Walker = { p, x: u.x + lx * (1.5 + k * 0.7), z: u.z + lz * (1.5 + k * 0.7), tx: tx + k * 0.8, tz: tz + k * 0.5, done: false, speed: 2.1, after: null, down: 0, dodge: false };
+      const w: Walker = { p, x: u.x + lx * (1.5 + k * 0.7), z: u.z + lz * (1.5 + k * 0.7), tx: tx + k * 0.8, tz: tz + k * 0.5, done: false, speed: 2.1, after: null, down: 0, dodge: false, wind: CHASE.wind[0] + Math.random() * (CHASE.wind[1] - CHASE.wind[0]), puff: 0 };
       p.group.position.set(w.x, 0, w.z);
       this.g.world.scene.add(p.group);
       u.crew.push(w);
@@ -262,7 +266,7 @@ export class Services {
 
   private moveUnit(u: Unit, dt: number): void {
     const g = this.g;
-    const c = this.me, hunt = u.kind === 'police' && this.chase.hunted && !u.off && !u.leaving;
+    const c = u.to ? { x: u.to.x, z: u.to.z, heading: 0, v: 0, foot: true } : this.me, hunt = u.kind === 'police' && this.chase.hunted && !u.off && !u.leaving;
     if (c.foot && !u.path) u.path = [];
     const dCar = Math.hypot(c.x - u.x, c.z - u.z);
     const path = u.path ?? g.trail;
@@ -320,10 +324,14 @@ export class Services {
 
   /** The people who came in it. */
   private walk(u: Unit, dt: number): void {
-    const g = this.g, c = this.me;
+    const g = this.g, c = u.to ?? this.me, me = this.me;
     for (const w of u.crew) {
       let sp = 0;
-      if (w.down > 0) {
+      if (w.puff > 0 && w.down <= 0) {
+        // hands on the knees would be better, but he has his pride
+        w.puff -= dt;
+        if (w.puff <= 0) { w.p.pose = 'idle'; w.wind = CHASE.wind[0] + Math.random() * (CHASE.wind[1] - CHASE.wind[0]); }
+      } else if (w.down > 0) {
         w.down -= dt;
         if (w.down <= 0) { w.p.pose = 'idle'; w.dodge = false; }
       } else {
@@ -333,6 +341,8 @@ export class Services {
         if (d > (to ? 0.3 : 0.15)) {
           sp = w.speed;
           w.done = false;
+          // running after somebody straight after lunch
+          if (to && me.foot && sp > 4.4 && this.chase.hunted && d > 2.2 && (w.wind -= dt) <= 0) { w.puff = CHASE.puff[0] + Math.random() * (CHASE.puff[1] - CHASE.puff[0]); w.p.pose = 'hips'; this.chase.panting(w); }
           w.x += (dx / d) * sp * dt; w.z += (dz / d) * sp * dt;
           w.p.group.rotation.y = Math.atan2(dx, dz);
           if (to) for (const b of g.city.collidersNear(w.x, w.z, this.boxes)) if (pushOut(b, w.x, w.z, 0.32, this.wall)) { w.x += this.wall.nx * this.wall.pen; w.z += this.wall.nz * this.wall.pen; }
@@ -391,7 +401,7 @@ export class Services {
 
   /** A hard knock: the ambulance comes, has a look at the driver, and the clinic sends a bill. He may also say no, or be gone. */
   treat(): void {
-    if (this.treating || this.g.mode === 'over') return;
+    if (this.treating) return;
     this.treating = true;
     const g = this.g, at = this.me;
     toast(t('c.amb.called'), 'bad', 3600);
@@ -406,7 +416,7 @@ export class Services {
       while (!(u.arrived && stands()) && waited < 22 && !gone()) { await g.wait(0.25); waited += 0.25; }
       // the traffic police finish with the driver first
       while (this.chase.on && !gone()) await g.wait(0.5);
-      if (g.mode === 'over' || g.mode === 'menu') { this.treating = false; return; }
+      if (g.mode === 'menu') { this.treating = false; return; }
       if (gone() || !on()) { no(); return; }
       if (!u.arrived || Math.hypot(u.x - this.me.x, u.z - this.me.z) > 20) this.bring(u, 11);
       const c = g.car, m = this.me;
@@ -424,25 +434,24 @@ export class Services {
     })();
   }
 
-  /** The end of the shift, with whoever has to come. */
-  sceneFor(cause: Cause): void {
-    const g = this.g;
-    g.hud.setAlert(null);
-    this.chase.clear();
-    const c = g.car;
-    const send = (kind: Kind, side: number, crew: number, stopAt: number) => {
-      const u = this.dispatch(kind, side, stopAt);
-      const wait = () => {
-        if (g.mode !== 'over') return;
-        if (!u.arrived && Math.hypot(u.x - c.x, u.z - c.z) > stopAt + 6) { window.setTimeout(wait, 300); return; }
-        this.crew(u, crew, c.x + (Math.random() - 0.5) * 3, c.z + (Math.random() - 0.5) * 3);
-      };
-      window.setTimeout(wait, 300);
-    };
-    if (cause === 'pedestrian') { send('ambulance', 0.8, 2, 11); send('police', -2.2, 1, 9); }
-    else if (cause === 'injured' || cause === 'asleep') { send('ambulance', 0.8, 2, 10); send('police', -2.2, 1, 12); }
-    else if (cause === 'wreck') { this.burn(); send('fire', 2.6, 2, 12); send('police', -1.2, 1, 14); }
-    else if (!this.units.some((u) => u.kind === 'police')) send('police', 3.0, 1, 9);
+  /** Help for somebody who lies in the road. The day does not stop for it, but nobody leaves him there. */
+  async aid(ped: Ped): Promise<void> {
+    const g = this.g, u = this.dispatch('ambulance', 2.4, 7.5, ped), here = (): boolean => this.units.includes(u);
+    for (let i = 0; i < 80 && !u.arrived && here(); i++) await g.wait(0.3);
+    if (!here()) return;
+    if (!u.arrived) { const n = g.city.nearestSeg(ped.x, ped.z), q = g.city.pose(n.seg, Math.max(4, Math.min(n.seg.len - 4, n.s + (n.s > n.seg.len / 2 ? -8 : 8))), { x: 0, z: 0, tx: 0, tz: 0 }); u.x = q.x; u.z = q.z; u.v = 0; u.heading = Math.atan2(ped.x - q.x, ped.z - q.z); u.arrived = true; }
+    this.crew(u, 2, ped.x + 0.75, ped.z + 0.2);
+    for (let i = 0; i < 30 && here() && !u.crew.every((w) => w.done); i++) await g.wait(0.25);
+    if (!here()) return;
+    for (const w of u.crew) w.p.pose = 'give';
+    await g.wait(3.4);
+    if (!here()) return;
+    ped.t = Math.min(ped.t, 0.2);
+    toast(t('c.pd.ok'), 'good', 4600);
+    await g.wait(1.2);
+    if (!here()) return;
+    this.sendOff(u);
+    this.quiet();
   }
 
   /** What is seen only now and then: a fire engine, a cloud. Drawn once before the first drive, or the card would first have to learn how in the middle of it. */
@@ -452,20 +461,6 @@ export class Services {
     o.add(nailStrip(2));
     o.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: blobTexture(), color: 0x2a2a2a, transparent: true, opacity: 0.02, depthWrite: false })));
     return o;
-  }
-
-  private burn(): void {
-    if (this.burning) return;
-    this.burning = true;
-    const tex = blobTexture();
-    this.smokeMat = new THREE.SpriteMaterial({ map: tex, color: 0x2a2a2a, transparent: true, opacity: 0.7, depthWrite: false });
-    this.fireMat = new THREE.SpriteMaterial({ map: tex, color: 0xff7a1a, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
-    for (let i = 0; i < 9; i++) {
-      const s = new THREE.Sprite(i < 7 ? this.smokeMat : this.fireMat);
-      s.userData.k = i / 7;
-      this.g.world.scene.add(s);
-      this.smoke.push(s);
-    }
   }
 
   // ---- every frame ---------------------------------------------------------------------------
@@ -490,18 +485,6 @@ export class Services {
       this.sirenV += (Math.max(-40, Math.min(40, closing)) - this.sirenV) * Math.min(1, dt * 3);
       this.sirenD = near;
       setSirenVolume(0.135 / (1 + near / 34) + 0.012, loud ? g.pan(loud.x, loud.z) : 0, this.sirenV, near);
-    }
-    if (this.burning) {
-      const c = g.car;
-      const hx = c.x + c.fx * c.spec.len * 0.3, hz = c.z + c.fz * c.spec.len * 0.3;
-      for (const s of this.smoke) {
-        const fire = s.material === this.fireMat;
-        let k = (s.userData.k as number) + dt * (fire ? 1.6 : 0.42);
-        if (k > 1) k -= 1;
-        s.userData.k = k;
-        if (fire) { const f = 1.1 + Math.sin(g.time * 23 + k * 9) * 0.25; s.position.set(hx, 1.1 + k * 0.3, hz); s.scale.set(f * 1.5, f * 1.7, 1); }
-        else { s.position.set(hx + Math.sin(k * 5 + s.id) * 0.5 * k, 1.1 + k * 6, hz + Math.cos(k * 4 + s.id) * 0.5 * k); const sc = 1 + k * 4; s.scale.set(sc, sc, 1); (s.material as THREE.SpriteMaterial).opacity = 0.62; }
-      }
     }
   }
 
@@ -528,12 +511,6 @@ export class Services {
     for (const u of [...this.units]) this.remove(u);
     this.chase.clear();
     this.treating = false;
-    for (const s of this.smoke) this.g.world.scene.remove(s);
-    this.smoke.length = 0;
-    this.smokeMat?.dispose();
-    this.fireMat?.dispose();
-    this.smokeMat = this.fireMat = null;
-    this.burning = false;
     if (this.siren) { stopSiren(); this.siren = null; }
     this.g.hud.setAlert(null);
   }

@@ -2,10 +2,12 @@
 // and the developer, whom the courier phones when the app hangs.
 import { animatePerson } from '../engine/people';
 import { sfx } from '../shared/audio';
+import { h, vibrate } from '../shared/dom';
 import { addTable, som, t } from '../shared/i18n';
 import { save } from '../shared/store';
 import { toast } from '../shared/ui';
 import { CALLS, Line, type Near } from '../talk/call';
+import { lineOf, voice, whoOf } from '../talk/talk';
 import type { Game } from './game';
 import type { Action } from './hud';
 
@@ -17,6 +19,7 @@ addTable({
   'c.call.map2': ['Manzil: Registon', 'Адрес: Регистан', 'Address: Registan'],
   'c.call.again': ['Sodiq aka baribir yana telefon qiladi…', 'Содик ака всё равно перезвонит…', 'Sodiq will call again anyway…'],
   'c.call.late': ['Va’da berdingiz: mijoz kutyapti!', 'Вы пообещали: клиент ждёт!', 'You promised: the customer is waiting!'],
+  'c.call.onWay': ['Yo‘ldaman!', 'Уже еду!', 'On my way!'],
   'c.call.star': ['Besh yulduz! +{0}', 'Пять звёзд! +{0}', 'Five stars! +{0}'],
 });
 
@@ -126,6 +129,47 @@ export class Calls {
     return true;
   }
 
-  clear(): void { this.plan.length = 0; this.frozen = null; this.g.hud.freeze(null); }
+  // ---- everybody has been trying to reach him ----------------------------------------------------------
+
+  /** Nobody rings for so many seconds. */
+  quiet(sec: number): void { this.gap = Math.max(this.gap, sec); }
+  private epoch = 0;
+  /** Back from the station or the hospital: first Fargo (`id`), then one customer after another. */
+  async flood(id: string): Promise<void> {
+    const g = this.g, mine = ++this.epoch, gone = (): boolean => mine !== this.epoch || g.mode === 'menu';
+    this.gap = 60;
+    await g.wait(1.4);
+    for (let i = 0; i < 20 && !gone() && (g.blocking > 0 || this.line.on || (g.mode !== 'drive' && g.mode !== 'foot')); i++) await g.wait(0.5);
+    if (gone()) return;
+    await this.take(id);
+    const list = ['fl.1', 'fl.2', 'fl.3', 'fl.4', 'fl.5'].sort(() => Math.random() - 0.5).slice(0, 4);
+    for (const k of list) {
+      await g.wait(0.5);
+      for (let i = 0; i < 12 && !gone() && (this.line.on || g.street.talks || g.blocking > 0); i++) await g.wait(0.6);
+      if (gone() || g.services.hunted) return;
+      await this.buzz(k);
+    }
+    if (!gone()) toast(t('c.st.go'), 'info', 4200);
+  }
+
+  /** A small card that rings, says one thing and is gone. A tap: I am on my way. */
+  private async buzz(id: string): Promise<void> {
+    const g = this.g, who = t('who.' + whoOf(id)).split(' · ')[0];
+    let off = (): void => undefined;
+    const tapped = new Promise<void>((r) => { off = r; });
+    const el = h('button', { type: 'button', class: 'call-card buzz', onclick: () => { sfx.tap(); g.hud.bubble(g.wreck.me.x, 2.3, g.wreck.me.z, t('c.call.onWay'), 1800, 'b-me', g.wreck.me); off(); } },
+      h('div', { class: 'call-face' }, h('span', null, who[0])), h('div', { class: 'call-name' }, h('b', null, who), h('small', null, lineOf(id))));
+    g.el.appendChild(el);
+    sfx.buzz();
+    vibrate([90, 60, 90]);
+    await Promise.race([g.wait(0.55), tapped]);
+    g.mouth.mute(3);
+    const sec = await voice(id, { phone: true, volume: 0.9 });
+    await Promise.race([g.wait(Math.max(2, sec + 0.5)), tapped]);
+    el.classList.add('out-now');
+    window.setTimeout(() => el.remove(), 200);
+  }
+
+  clear(): void { this.epoch++; this.plan.length = 0; this.frozen = null; this.g.hud.freeze(null); this.g.el.querySelectorAll('.buzz').forEach((e) => e.remove()); }
   dispose(): void { this.line.close(); }
 }

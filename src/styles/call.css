@@ -8,6 +8,10 @@
 .call-face.sodiq { background: #2b2d33; } .call-face.shukurillo { background: #b3222a; } .call-face.ramil { background: #3a5f8a; }
 .call-card.in .call-face { animation: call-ring 1.15s ease infinite; }
 @keyframes call-ring { 0%, 55%, 100% { transform: rotate(0); } 8%, 24%, 40% { transform: rotate(-9deg); } 16%, 32%, 48% { transform: rotate(9deg); } }
+.call-card.buzz { padding: 10px 14px 10px 10px; text-align: left; font: inherit; cursor: pointer; animation: call-in 0.28s cubic-bezier(0.2, 1.3, 0.4, 1) both, call-shake 0.5s 0.2s linear 2; }
+.call-card.buzz .call-face { background: #26b24b; }
+.call-card.buzz .call-name small { font-size: 15px; line-height: 1.3; color: #fff; }
+@keyframes call-shake { 20%, 60% { margin-left: -5px; } 40%, 80% { margin-left: 5px; } }
 .call-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .call-name b { font: 800 19px var(--display); }
 .call-name small { font-size: 13px; color: #b9b9c0; }

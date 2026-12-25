@@ -835,7 +835,7 @@ export function summaryScreen(app: App): HTMLElement {
 
 export function crashScreen(app: App): HTMLElement {
   const trip = app.trip;
-  sfx.gameOver();
+  sfx.faint();
   return h(
     'div',
     { class: 'tz-screen tz-crash' },

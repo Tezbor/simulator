@@ -325,18 +325,16 @@ export class Places {
   private async usta(): Promise<void> {
     const g = this.g;
     this.busy = true;
-    if (g.damage < 3) { await g.choose(t('c.usta.title'), t('c.usta.fine'), [{ label: t('ui.ok') }]); this.busy = false; return; }
-    const cost = round1k(g.damage * PRICES.repairPerPoint);
+    if (g.damage < 3 && !save().courier.flat) { await g.choose(t('c.usta.title'), t('c.usta.fine'), [{ label: t('ui.ok') }]); this.busy = false; return; }
+    const cost = g.repair.base;
+    if (!g.repair.can(cost)) { this.busy = false; void g.repair.offer(); return; }
     const r = await g.choose(t('c.usta.title'), t('c.usta.text', Math.round(g.damage), som(cost)), [{ label: t('c.usta.fix'), cls: 'btn btn-go' }, { label: t('c.later'), cls: 'btn' }]);
     if (r === 0) {
       g.pay(-cost, 'repair');
       g.addTime(15 + g.damage * 0.5);
-      g.damage = 0;
-      save().courier.damage = 0;
-      g.wear();
+      g.repair.mend();
       sfx.ok();
       toast(t('c.usta.done'), 'good');
-      g.refreshHud();
     }
     this.busy = false;
   }
@@ -418,7 +416,7 @@ export class Places {
   async dozeOff(): Promise<void> {
     const g = this.g;
     if (g.mode !== 'drive') return;
-    if (g.car.kmh > 30) { g.flash('hit'); g.gameOver('asleep'); return; }
+    if (g.car.kmh > 30) { void g.wreck.asleep(); return; }
     this.busy = true;
     g.car.v = 0;
     await g.choose(t('c.doze.title'), t('c.doze.text'), [{ label: t('ui.ok'), cls: 'btn btn-primary' }]);

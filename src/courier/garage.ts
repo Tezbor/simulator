@@ -9,7 +9,7 @@ import { links, openLink } from '../shared/links';
 import { CARS, FAMILY_GOAL, PAY, RANKS, REWARDS, SHIFT, rankFor } from './config';
 import { closeMonth } from '../life/life';
 import { carFeel, openLife, short, showMonth } from '../life/ui';
-import type { Cause, Game } from './game';
+import type { Game } from './game';
 import { FLAME, GOAL_ICON, MEDALS, TARGET, medalIcon, type Goal } from './progress';
 
 const FUEL_KEY = { petrol: 'c.car.petrol', methane: 'c.car.methane', electric: 'c.car.electric' } as const;
@@ -226,24 +226,6 @@ export class Garage {
     g.el.appendChild(this.el);
     countUp(big, 0, net, (n) => som(n), 1100);
     if (net > 0) sfx.fanfare();
-  }
-
-  gameOver(cause: Cause, lost: number): void {
-    const g = this.g;
-    if (g.mode !== 'over') return;
-    this.close();
-    this.el = h('div', { class: 'garage over' },
-      h('div', { class: 'sum-card over-card' },
-        h('small', { class: 'sum-kicker' }, t('c.over.kicker')),
-        h('h2', null, t('c.over.' + cause)),
-        h('p', { class: 'over-text' }, t('c.over.' + cause + '.text')),
-        lost > 0 ? h('p', { class: 'over-lost' }, t('c.over.lost', som(lost))) : null,
-        h('p', { class: 'over-real' }, t('c.over.real')),
-        h('div', { class: 'sheet-actions' },
-          btn(t('c.over.again'), () => { g.services.clear(); this.open(); }, 'btn btn-primary btn-lg'),
-          btn(t('ui.menu'), () => g.exit(), 'btn btn-ghost')),
-      ));
-    g.el.appendChild(this.el);
   }
 
   dispose(): void {

@@ -57,7 +57,8 @@ export function pursue(g: Game, s: Services, u: Unit, dt: number): void {
   if (!sit) {
     let ax = me.x, az = me.z, close = false;
     if (q.sees && d < 62) {
-      if (me.foot) { want = Math.min(12, Math.sqrt(12 * Math.max(0, d - 8.5))); if (d < 8.5) brake = 11; }
+      // near enough: the rest is a matter for the legs
+      if (me.foot) { want = Math.min(12, Math.sqrt(12 * Math.max(0, d - 14))); if (d < 15) { want = 0; brake = 10; } }
       else {
         close = true;
         const pv = Math.hypot(c.wx, c.wz), hx = pv > 3 ? c.wx / pv : c.fx, hz = pv > 3 ? c.wz / pv : c.fz;

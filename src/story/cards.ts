@@ -58,11 +58,6 @@ export const sumCard = (host: HTMLElement, d: { parcels: number; income: number;
     btn(t('st.sum.home'), () => pick(undefined), 'btn btn-primary btn-lg btn-block'))];
 });
 
-export const lostCard = (host: HTMLElement, cause: string, lost: number): Promise<void> => choice(host, 'st-sum', (pick) => [
-  h('div', { class: 'st-card' }, h('h2', null, t('c.over.' + cause)), h('p', null, t(`c.over.${cause}.text`)), lost ? h('p', null, t('c.over.lost', som(lost))) : null, h('p', { class: 'st-note' }, t('c.over.real')),
-    btn(t('st.lost'), () => pick(undefined), 'btn btn-primary btn-lg btn-block')),
-]);
-
 export const shopCard = (host: HTMLElement, share_: number, can: boolean): Promise<boolean> => choice(host, 'st-shop', (pick) => [
   h('div', { class: 'st-card' }, depoLogo(true), h('h2', null, t('st.shop.title')), h('p', null, t('st.shop.text', short(share_))),
     can ? btn(t('st.shop.open', short(share_)), () => pick(true), 'btn btn-primary btn-lg btn-block') : null, btn(t('st.shop.later'), () => pick(false), 'btn btn-ghost btn-block')),

@@ -35,6 +35,8 @@ export function bodiesNear(g: Game, x: number, z: number, r: number, out: Body[]
   for (const a of g.traffic.cars) put(a, a.x, a.z, a.heading, a.len, a.wid, a.mesh.dims.hgt, a.loose ? 0 : a.v, false, a, false);
   g.yards.bodies(yard);
   for (const a of yard) put(a, a.x, a.z, a.heading, a.len, a.wid, a.mesh.dims.hgt, 0, false, null, false);
+  const van = g.wreck?.van;
+  if (van) put(van, van.x, van.z, van.heading, van.mesh.dims.len, van.mesh.dims.wid, van.mesh.dims.hgt, 0, false, null, false);
   for (const u of g.services.units) put(u, u.x, u.z, u.heading, u.mesh.dims.len, u.mesh.dims.wid, u.mesh.dims.hgt, u.v, false, null, true);
   return out;
 }

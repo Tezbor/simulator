@@ -18,7 +18,7 @@ import type { DriveInput } from '../engine/vehicle';
 import { World, pickQuality, type Quality } from '../engine/world';
 import { City, type Located, type Node as Crossing, type Poi, type Pose, type Segment } from './city';
 import { CURB_H, buildCityMesh, type CityMesh } from './citymesh';
-import { FINES, RELIABILITY, RULES, SHIFT, SIGNALS, START_MONEY, STREET, carById, type CarSpec } from './config';
+import { DEBT, FINES, RELIABILITY, RULES, SHIFT, SIGNALS, START_MONEY, STREET, carById, type CarSpec } from './config';
 import { Hud, type Action } from './hud';
 import { planRoute, type NavTarget, type Route } from './nav';
 import { Traffic, type AiCar, type Obstacle } from './traffic';
@@ -40,11 +40,13 @@ import { Forecourts } from './forecourt';
 import { Foot } from './onfoot';
 import { Garage } from './garage';
 import { Progress, dayKey, type Sight } from './progress';
+import { Repair } from './repair';
+import { Station } from './station';
+import { Wreck } from './wreck';
 import './strings';
 import './strings.free';
 
-export type Mode = 'menu' | 'drive' | 'foot' | 'scene' | 'stage' | 'call' | 'over';
-export type Cause = 'pedestrian' | 'wreck' | 'injured' | 'licence' | 'arrest' | 'asleep';
+export type Mode = 'menu' | 'drive' | 'foot' | 'scene' | 'stage' | 'call';
 
 export interface Stats {
   jobs: number;
@@ -74,8 +76,6 @@ export type MoneyKind = 'jobs' | 'tips' | 'bonus' | 'fines' | 'fuel' | 'food' | 
 export interface Lead {
   /** a shift is over */
   dayOver: () => void;
-  /** the shift ended badly */
-  lost: (cause: Cause, lost: number) => void;
   /** the player wants to leave */
   leave: () => void;
   /** every moment behind the wheel or on foot */
@@ -123,6 +123,10 @@ export class Game {
   mouth: Mouth;
   street: Street;
   calls: Calls;
+  /** when the car or the driver has had enough */
+  wreck: Wreck;
+  repair: Repair;
+  station: Station;
   /** a room that is shown in place of the city */
   stage: Stage | null = null;
   /** the city as a stage for people with something to say */
@@ -170,7 +174,6 @@ export class Game {
   /** scenes (a filling station queue, a traffic stop) move the camera themselves */
   camScene: ((dt: number) => void) | null = null;
   camYaw = 0;
-  over: Cause | null = null;
   /** AI-80 knocks, AI-95 pulls a little better */
   octane = 1;
   /** the turn indicator: -1 left, 1 right, 0 off */
@@ -283,13 +286,16 @@ export class Game {
     this.calls = new Calls(this);
     this.mouth = new Mouth(this);
     this.brawl = new Brawl(this);
+    this.wreck = new Wreck(this);
+    this.repair = new Repair(this);
+    this.station = new Station(this);
     for (const l of this.city.landmarks) {
       this.sights.push({ id: l.id, x: l.x, z: l.z, get name() { return tr(l.name); } });
     }
     this.prog = new Progress(this);
     this.garage = new Garage(this);
 
-    this.offVis = () => { if (document.hidden) { stopEngine(); this.sound = null; stopSiren(); this.town?.stop(); this.town = null; } else { this.last = performance.now(); if (this.mode !== 'menu' && this.mode !== 'over') this.setMode(this.mode); } };
+    this.offVis = () => { if (document.hidden) { stopEngine(); this.sound = null; stopSiren(); this.town?.stop(); this.town = null; } else { this.last = performance.now(); if (this.mode !== 'menu') this.setMode(this.mode); } };
     document.addEventListener('visibilitychange', this.offVis);
     // Test hook: steps the game from the console. Not on the public address unless ?debug is in the link.
     if (location.hostname !== 'simulator.tezbor.uz' || location.search.includes('debug')) (window as unknown as { __sim?: unknown }).__sim = this.debug();
@@ -374,7 +380,9 @@ export class Game {
     this.energy = 100;
     this.health = 100;
     this.strikes = 0;
-    this.over = null;
+    this.wreck.clear(); this.repair.clear(); this.station.clear();
+    // whoever left a wreck in the yard last night has a good neighbour
+    if (s.damage > 80 || s.flat) { s.damage = Math.min(s.damage, 60); s.flat = false; this.wear(); toast(t('c.start.patched'), 'good', 5200); }
     this.fuel = s.fuel;
     this.damage = s.damage;
     this.emptyAsked = false;
@@ -408,7 +416,7 @@ export class Game {
   }
 
   endShift(): void {
-    if (this.mode === 'menu' || this.mode === 'over') return;
+    if (this.mode === 'menu') return;
     const s = save().courier;
     s.fuel = Math.max(0.08, this.fuel);
     s.damage = this.damage;
@@ -424,8 +432,10 @@ export class Game {
     this.mouth.clear();
     this.street.clear();
     this.calls.clear();
+    this.wreck.clear(); this.repair.clear(); this.station.clear();
     this.jobs.onShiftEnd();
     this.services.clear();
+    if (this.stage) { this.stage.close(this.world.scene); this.stage = null; }
     this.setMode('menu');
     stopEngine(); this.sound = null;
     this.hud.show('menu');
@@ -437,38 +447,13 @@ export class Game {
     return s.jobs + s.tips + s.bonus - s.fines - s.fuel - s.food - s.repair - s.other;
   }
 
-  gameOver(cause: Cause): void {
-    if (this.mode === 'over' || this.mode === 'menu') return;
-    this.over = cause;
-    this.waits.length = 0;
-    this.foot.leave(true);
-    this.brawl.clear();
-    this.mouth.clear();
-    this.street.clear();
-    this.calls.clear();
-    this.jobs.onShiftEnd();
-    this.setMode('over');
-    sfx.gameOver();
-    vibrate([120, 60, 240]);
-    this.hud.show('scene');
-    this.services.sceneFor(cause);
-    // what the day's mistake costs: half of what the shift had earned
-    const s = save().courier;
-    const lost = Math.max(0, Math.round(this.net() / 2));
-    if (lost > 0) { s.money -= lost; this.st.other += lost; }
-    s.fuel = Math.max(0.3, this.fuel);
-    s.damage = cause === 'wreck' || cause === 'injured' || cause === 'pedestrian' ? 0 : this.damage;
-    persist();
-    window.setTimeout(() => { if (this.gone) return; if (this.lead) this.lead.lost(cause, lost); else this.garage.gameOver(cause, lost); }, 2600);
-  }
-
   setMode(m: Mode): void {
     if (this.mode === 'menu' && m !== 'menu') this.traffic.hideNear(0, 0, 0);
     const was = this.mode;
     this.mode = m;
     this.el.dataset.mode = m;
     this.input.setMode(m === 'drive' ? 'drive' : m === 'foot' || (m === 'stage' && this.stage?.free) ? 'foot' : 'none');
-    if (m === 'drive' || m === 'scene') { if (!this.sound) { this.sound = startCar(this.spec.model); if (m === 'drive' && was !== 'call') this.sound?.starter(); } }
+    if ((m === 'drive' || m === 'scene') && !this.wreck?.dead) { if (!this.sound) { this.sound = startCar(this.spec.model); if (m === 'drive' && was !== 'call') this.sound?.starter(); } }
     else { stopEngine(); this.sound = null; }
     if (m === 'drive' || m === 'foot' || m === 'scene') { const a = audioOut(); if (a && !this.town) this.town = new StreetSound(a); }
     else { this.town?.stop(); this.town = null; }
@@ -480,8 +465,8 @@ export class Game {
 
   pay(amount: number, kind: MoneyKind, quiet = false): void {
     const s = save().courier;
-    // a fine never leaves a courier in debt
-    if (kind === 'fines') amount = -Math.min(-amount, Math.max(0, s.money));
+    // a courier may be in debt, but not without end
+    if (amount < 0) amount = -Math.min(-amount, Math.max(0, s.money + DEBT));
     s.money += amount;
     if (kind === 'jobs' || kind === 'tips' || kind === 'bonus') this.st[kind] += amount; else this.st[kind] -= amount;
     this.hud.setMoney(s.money);
@@ -553,7 +538,7 @@ export class Game {
 
   private async askLeave(): Promise<void> {
     if (this.lead) { if (!this.blocking) this.lead.leave(); return; }
-    if (this.mode === 'menu' || this.mode === 'over') { this.exit(); return; }
+    if (this.mode === 'menu') { this.exit(); return; }
     if (this.blocking) return;
     const r = await this.choose(t('c.leave.title'), t('c.leave.text'), [
       { label: t('c.leave.stay'), cls: 'btn btn-primary' },
@@ -594,6 +579,9 @@ export class Game {
     const tg = this.target;
     return !!tg && this.mode === 'drive' && this.car.kmh < 2 && Math.hypot(this.car.x - tg.x, this.car.z - tg.z) < tg.r;
   }
+
+  /** In front of a workshop, where the mechanic himself does the talking. */
+  nearUsta(): boolean { return this.city.poisOf('usta').some((p) => this.nearPoi(p)); }
 
   nearPoi(p: Poi, extra = 0): boolean {
     return this.car.kmh < 2 && Math.hypot(this.car.x - p.x, this.car.z - p.z) < p.r + extra;
@@ -638,9 +626,9 @@ export class Game {
     this.damage = Math.min(99, this.damage + k * 2);
   }
 
-  /** A dark moment: what happens behind the door stays behind the door. */
-  curtain(sec: number): void {
-    const el = h('div', { class: 'curtain', style: { animationDuration: sec + 's' } });
+  /** A dark moment: what happens behind the door stays behind the door. With words: where, and how much later. */
+  curtain(sec: number, title?: string, sub?: string): void {
+    const el = h('div', { class: 'curtain', style: { animationDuration: sec + 's' } }, title ? h('b', null, title) : null, sub ? h('span', null, sub) : null);
     el.addEventListener('animationend', () => el.remove());
     this.el.appendChild(el);
   }
@@ -658,7 +646,7 @@ export class Game {
   strike(): void {
     this.strikes++;
     this.refreshHud();
-    if (this.strikes >= RULES.strikesToLose) window.setTimeout(() => this.gameOver('licence'), 900);
+    if (this.strikes >= RULES.strikesToLose) this.station.due = 1.4;
   }
 
   private rules(dt: number, loc: Located): void {
@@ -820,15 +808,15 @@ export class Game {
     this.smash(b, other);
     if (this.time < this.crashMute) return;
     this.crashMute = this.time + 1.1;
-    const hard = Math.min(1, impact / 13);
+    const hard = Math.min(1, impact / 13), dead = this.wreck.dead;
     this.damage = Math.min(100, this.damage + impact * (cop ? 0.5 : other ? 0.72 : 0.62));
     this.flash(impact > 6 ? 'hit' : 'shake');
     if (save().settings.vibrate) vibrate(60 + hard * 160);
     if (impact > 13) this.health = Math.max(0, this.health - (impact - 13) * 5);
     this.jobs.onCrash(impact);
     if (other && this.cool('angry', 7)) this.traffic.scold(other, (x, z, key) => this.hud.bubble(x, 2.5, z, t(key), 3400, 'b-angry'));
-    if (this.health <= 0) { this.gameOver('injured'); return; }
-    if (this.damage >= 100) { this.gameOver('wreck'); return; }
+    if (this.health <= 0) { void this.wreck.hospital(); return; }
+    if (!dead) { if (this.wreck.dead) this.wreck.die(); else this.repair.knock(impact); }
     if (other && impact > RULES.crashReport) {
       this.st.violations++;
       this.reliability(RELIABILITY.crash);
@@ -855,11 +843,8 @@ export class Game {
   private hitPed(ped: Ped): void {
     const v = Math.abs(this.car.v);
     if (v > RULES.pedKill) {
-      this.peds.knock(ped, 99);
       kerbSound(1.3);
-      this.flash('hit');
-      this.car.v = 0;
-      this.gameOver('pedestrian');
+      this.wreck.knocked(ped, v);
     } else if (v > 0.6 && this.cool('pedbump', 3)) {
       this.car.v = 0;
       kerbSound(0.6);
@@ -964,7 +949,7 @@ export class Game {
     } else if (run) {
       this.time += dt;
       this.tickWaits(dt);
-      if (this.mode !== 'over' && !this.street.scene) {
+      if (!this.street.scene && !this.wreck.away) {
         const before = this.clock, day = this.street.aside ? STREET.aside : 1;
         this.clock += dt * this.pace * day;
         if (day < 1) this.jobs.give(dt * (1 - day));
@@ -977,15 +962,17 @@ export class Game {
       this.street.update(dt);
       this.calls.update(dt);
       this.brawl.update(dt);
+      this.wreck.update(dt);
+      this.repair.update(dt);
+      this.station.update(dt);
       this.jobs.update(dt);
-      if (this.mode !== 'over' && this.health < 100) this.health = Math.min(100, this.health + dt * 0.3);
+      if (this.health < 100) this.health = Math.min(100, this.health + dt * 0.3);
       this.hud.setHealth(this.health);
       this.lead?.tick?.(dt);
       this.places.update(dt);
       if (this.camScene) this.camScene(dt);
       else if (this.mode === 'drive' || this.mode === 'scene') this.camDrive(dt);
       else if (this.mode === 'foot') this.foot.camera(dt);
-      else if (this.mode === 'over') this.camOver(dt);
       if (this.mode === 'drive' || this.mode === 'foot') this.live(dt);
     }
 
@@ -1009,7 +996,7 @@ export class Game {
     this.world.focus.set(foc.x + Math.sin(this.camYaw) * ahead, 0, foc.z + Math.cos(this.camYaw) * ahead);
     const day = 0.5 * (1 - 0.86 * this.world.night);
     this.fume.update(dt, this.fumeSky.setScalar(day), this.fumeSun.copy(this.world.sun.color).multiplyScalar(day));
-    if (this.mode !== 'menu' && this.mode !== 'over') this.hear(dt);
+    if (this.mode !== 'menu') this.hear(dt);
     this.mesh.updateSignals(this.time);
     this.mesh.update(this.world.camera.position.x, this.world.camera.position.z, this.time);
     this.lamps(dt);
@@ -1021,6 +1008,7 @@ export class Game {
       this.blips.length = 0;
       this.services.blips(this.blips);
       this.street.blips(this.blips);
+      this.wreck.blips(this.blips);
       if (this.foot.active) this.blips.push({ x: this.car.x, z: this.car.z, col: '#ffffff' });
       this.hud.drawMini(px, pz, this.foot.active ? this.foot.heading : this.car.heading, this.route, this.blips);
     }
@@ -1039,6 +1027,7 @@ export class Game {
     if (this.foot.active) ob.push({ x: this.car.x, z: this.car.z, r: this.spec.len * 0.42, still: true });
     this.services.obstacles(ob);
     this.street.obstacles(ob);
+    this.wreck.obstacles(ob);
     this.yards.update(dt, this.car.x, this.car.z, this.traffic.cars);
     this.yards.obstacles(ob);
     this.peds.update(dt, this.time, px, pz, withPlayer && this.mode === 'drive' ? this.car : null, ob);
@@ -1054,6 +1043,8 @@ export class Game {
     d.throttle = this.fuel > 0 ? inp.throttle : 0;
     // a forced stop brakes the car but never puts it into reverse
     if (this.slow > 0) { this.slow -= dt; d.throttle = 0; d.brake = c.v > 0.4 ? Math.max(d.brake, 0.5) : 0; }
+    // a dead engine: the car rolls out, and the brakes still work
+    if (this.wreck.dead) { d.throttle = 0; if (c.v < 0.4) d.brake = 0; c.v -= c.v * Math.min(1, dt * 0.4); }
     // a tired driver reacts late
     if (this.energy < 12) { this.tired += dt; d.steer += Math.sin(this.tired * 1.3) * 0.12; }
     c.powerK = (1 - (this.damage / 100) * 0.4) * (this.energy < 12 ? 0.8 : 1) * this.octane;
@@ -1106,7 +1097,7 @@ export class Game {
       if (tr.length > 500) tr.splice(0, 100);
     }
 
-    if (this.fuel <= 0 && c.kmh < 1 && !this.emptyAsked) { this.emptyAsked = true; void this.places.outOfFuel(); }
+    if (this.fuel <= 0 && c.kmh < 1 && !this.emptyAsked && !this.wreck.dead) { this.emptyAsked = true; void this.places.outOfFuel(); }
     if (this.energy <= 0 && this.cool('sleep', 30)) void this.places.dozeOff();
   }
 
@@ -1214,13 +1205,6 @@ export class Game {
     cam.lookAt(c.x + bx * 5, c.y * 0.5 + 1.15, c.z + bz * 5);
   }
 
-  private camOver(dt: number): void {
-    this.menuAng += dt * 0.3;
-    const r = 13;
-    this.world.camera.position.set(this.car.x + Math.sin(this.menuAng) * r, 6.5, this.car.z + Math.cos(this.menuAng) * r);
-    this.world.camera.lookAt(this.car.x, 1, this.car.z);
-  }
-
   /** The parts of the screen that follow the player around. */
   private live(dt: number): void {
     const foot = this.foot.active;
@@ -1278,7 +1262,7 @@ export class Game {
       }
       if (this.energy < 18 && this.cool('tired', 40)) toast(t('c.hint.tired'), 'bad', 3600);
       if (this.fuel < 0.25 && this.fuel > 0 && !this.jobs.detour && this.cool('fuel', 45)) toast(t('c.hint.fuel'), 'bad', 3600);
-      if (this.damage > 70 && this.cool('dmg', 45)) toast(t('c.hint.damage'), 'bad', 3600);
+      if (this.damage > 70 && !this.wreck.dead && this.cool('dmg', 45)) toast(t('c.hint.damage'), 'bad', 3600);
     }
 
     this.actT -= dt;
@@ -1286,15 +1270,18 @@ export class Game {
       this.actT = 0.15;
       const a = this.acts;
       a.length = 0;
-      this.services.actions(a);
-      this.street.actions(a);
-      if (!a.length) this.calls.actions(a);
-      if (!a.length) this.lead?.actions?.(a);
+      this.wreck.actions(a);
+      if (!this.wreck.on) {
+        this.street.actions(a);
+        if (!a.length) this.calls.actions(a);
+        if (!a.length) this.lead?.actions?.(a);
+      }
       // while an offer is ringing, the offer card is the only thing to press
       if (!a.length && !(this.jobs.offer && this.mode === 'drive')) {
         this.jobs.actions(a);
         this.places.actions(a);
         this.foot.actions(a);
+        this.repair.actions(a);
       }
       this.hud.setActions(a.slice(0, 3));
     }
@@ -1330,6 +1317,7 @@ export class Game {
     stopEngine();
     stopSiren();
     this.garage.dispose();
+    this.wreck.clear();
     this.brawl.dispose();
     this.street.dispose();
     this.calls.dispose();
