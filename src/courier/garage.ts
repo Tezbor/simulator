@@ -313,8 +313,9 @@ export class Garage {
         won.length ? h('div', { class: 'sum-medals' }, h('small', { class: 'sum-kicker' }, t('c.md.new')), h('div', { class: 'sum-medal-row' }, ...won.map((m) => h('span', { class: 'medal-chip t' + m.tier }, svg(medalIcon(m), 'ico'), t('c.md.' + m.id))))) : null,
         h('div', { class: 'sum-goals' }, h('small', { class: 'sum-kicker' }, t('c.goal.title') + ' · ' + g.prog.doneToday() + ' / 3'), ...g.prog.goals().map(goalRow)),
         h('div', { class: 'sum-cta' }, h('p', null, t('c.cta.text')), btn(t('c.cta.courier'), () => openLink(links.courier()), 'btn btn-primary btn-block')),
+        // the page is longer than any screen: the next step stays in sight at its lower edge
+        h('div', { class: 'sum-next' }, btn(t('c.sum.month'), () => { sfx.tap(); void this.month(net); }, 'btn btn-go btn-block')),
         h('div', { class: 'sheet-actions' },
-          btn(t('c.sum.month'), () => { sfx.tap(); void this.month(net); }, 'btn btn-go'),
           btn([svg(ICON.share), t('ui.share')], () => void share(t('c.sum.share', som(net), st.delivered)), 'btn'),
           btn(t('ui.menu'), () => g.exit(), 'btn btn-ghost')),
       ));
