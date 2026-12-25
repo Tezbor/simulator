@@ -2,8 +2,9 @@
 import { donateLink } from '../shared/donate';
 import { btn, h, svg } from '../shared/dom';
 import { som, t, num } from '../shared/i18n';
-import { persist, resetProgress, save } from '../shared/store';
-import { ICON, ask, depoLogo, fargoLogo, langButton, soundButton, toast } from '../shared/ui';
+import { save } from '../shared/store';
+import { askReset, setupButton } from '../shared/setup';
+import { ICON, depoLogo, fargoLogo, langButton, soundButton } from '../shared/ui';
 import { links, openLink } from '../shared/links';
 import { sfx, unlockAudio } from '../shared/audio';
 import { packPicture } from '../shared/asset';
@@ -170,7 +171,7 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
       'header',
       { class: 'hub-top' },
       h('div', { class: 'hub-brand' }, h('b', null, 'Tezbor'), h('span', null, t('hub.brand'))),
-      h('div', { class: 'row' }, langButton(), soundButton()),
+      h('div', { class: 'row' }, langButton(), soundButton(), setupButton({ part: null, changed: () => go('hub') })),
     ),
     h(
       'section',
@@ -238,18 +239,7 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
       h('p', null, h('a', { href: links.tezbor(), target: '_blank', rel: 'noopener' }, t('hub.foot.family'))),
       donateLink(),
       h('p', { class: 'small' }, t('hub.foot.note')),
-      btn(t('hub.reset'), async () => {
-        const a = await ask(t('hub.reset'), t('hub.reset.ask'), [
-          { label: t('ui.cancel'), cls: 'btn' },
-          { label: t('hub.reset'), cls: 'btn btn-danger' },
-        ]);
-        if (a === 1) {
-          resetProgress();
-          persist();
-          toast(t('hub.reset.done'), 'good');
-          go('hub');
-        }
-      }, 'hub-reset'),
+      btn(t('reset.btn'), () => { sfx.tap(); void askReset(null); }, 'btn hub-reset'),
     ),
   );
   root.appendChild(page);

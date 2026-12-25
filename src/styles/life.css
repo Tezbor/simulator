@@ -73,6 +73,9 @@
 .pl-card p { font-size: 13px; color: #5d544b; }
 .pl-card .life-buy, .pl-card > .btn { width: 100%; }
 .life-count { font-weight: 700; }
+.life-tip { background: #e3f3e7; color: #14562a; border-radius: 14px; padding: 10px 13px; font-size: 14px; font-weight: 600; }
+.life-plus { align-self: flex-start; background: #e3f3e7; color: #14702f; border-radius: 9px; padding: 3px 9px; font-size: 13px; font-weight: 750; }
+.life-item.shut .life-car { filter: grayscale(0.75) brightness(0.94); opacity: 0.8; }
 .life-map { background: #dfe9ee; border-radius: 18px; padding: 6px; flex: none; }
 .life-map svg { width: 100%; display: block; }
 .life-map .land { fill: #fbf6ec; stroke: #b9a98d; stroke-width: 0.5; stroke-linejoin: round; }

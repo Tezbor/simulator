@@ -215,11 +215,14 @@
   color: var(--text-2);
 }
 
-.hub-reset {
-  color: var(--text-3);
-  font-size: 13px;
-  text-decoration: underline;
-  padding: 8px;
+.btn.hub-reset {
+  align-self: center;
+  min-height: 46px;
+  padding: 0 22px;
+  background: transparent;
+  border: 1px solid rgba(229, 72, 77, 0.6);
+  color: #ff9a9d;
+  font-size: 14.5px;
 }
 
 @media (min-width: 760px) {
@@ -273,4 +276,9 @@
   .hub-card-story .hub-art { flex: 1.45; aspect-ratio: auto; min-height: 380px; }
   .hub-card-story .hub-card-body { padding: 28px 28px 26px; gap: 14px; justify-content: center; }
   .hub-card-story .hub-card-body > .btn { margin-top: 10px; }
+}
+@media (max-width: 420px) {
+  .hub-top .row { gap: 6px; }
+  .hub-brand { gap: 5px; }
+  .hub-brand span { font-size: 11px; letter-spacing: 0.06em; }
 }

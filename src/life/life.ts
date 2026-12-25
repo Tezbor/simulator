@@ -1,5 +1,5 @@
 // The months of a life: what was earned, what the rent, the family and the bank take, and moving up.
-import { BANK, HOMES, MONTH, REGIONS, carPrice, carWorth, homeOf, homeRank, payment, type HomeId } from './data';
+import { BANK, HOMES, MONTH, REGIONS, carFee, carPrice, carWorth, homeOf, homeRank, payment, type HomeId } from './data';
 
 export interface Debt { left: number; pay: number }
 export interface LifeSave {
@@ -15,18 +15,20 @@ export interface LifeSave {
   /** the cars and the one in use, for the owner of the shops (the courier keeps his in the garage) */
   cars: string[];
   car: string;
+  /** the car that is paid for by the month, '' for none */
+  lease: string;
 }
-export const freshLife = (home: HomeId = 'room'): LifeSave => ({ home, month: 1, own: [], homeLoan: { left: 0, pay: 0 }, carLoan: { left: 0, pay: 0 }, shops: [], cars: ['spark'], car: 'spark' });
+export const freshLife = (home: HomeId = 'room'): LifeSave => ({ home, month: 1, own: [], homeLoan: { left: 0, pay: 0 }, carLoan: { left: 0, pay: 0 }, shops: [], cars: ['spark'], car: 'spark', lease: '' });
 
 /** The one purse a game pays from. `credit` in the functions below: how far below nothing it may go. */
 export interface Purse { money: number }
 
-export type LineId = 'work' | 'shops' | 'rent' | 'food' | 'family' | 'homeLoan' | 'carLoan' | 'uncle';
+export type LineId = 'work' | 'shops' | 'rent' | 'food' | 'family' | 'homeLoan' | 'carLoan' | 'lease' | 'uncle';
 export interface MonthReport { lines: { id: LineId; n: number }[]; total: number; month: number; /** the rent could not be paid: back to the shared room */ evicted: boolean }
 
 const monthly = (d: Debt): number => Math.min(d.left, d.pay);
 /** What a month costs before anything is earned. */
-export const outgoings = (l: LifeSave): number => homeOf(l.home).rent + MONTH.food + MONTH.family + monthly(l.homeLoan) + monthly(l.carLoan);
+export const outgoings = (l: LifeSave): number => homeOf(l.home).rent + MONTH.food + MONTH.family + monthly(l.homeLoan) + monthly(l.carLoan) + carFee(l.lease);
 export const shopsProfit = (l: LifeSave): number => REGIONS.filter((r) => l.shops.includes(r.id)).reduce((a, r) => a + r.profit, 0);
 
 /** The day that was just played counts for every working day of the month; then the bills come. */
@@ -39,6 +41,7 @@ export function closeMonth(l: LifeSave, p: Purse, dayNet: number, credit = 0): M
   add('family', -MONTH.family);
   add('homeLoan', -monthly(l.homeLoan));
   add('carLoan', -monthly(l.carLoan));
+  add('lease', -carFee(l.lease));
   // part of each payment is interest; what is left falls by the rest
   l.homeLoan.left = settle(l.homeLoan, BANK.homeRate);
   l.carLoan.left = settle(l.carLoan, BANK.carRate);
@@ -80,25 +83,37 @@ export const carDeposit = (price: number): number => Math.round(price * BANK.car
 export const carPayment = (price: number): number => payment(price * (1 - BANK.carShare), BANK.carRate, BANK.carMonths);
 /** The cars of the courier's garage or of the shop owner. */
 export interface Wheels { cars: string[]; car: string }
-/** Buys a car: the one in use goes to the dealer, and with a loan only a quarter is paid now. */
+/** The car that goes to the dealer in a deal: the one in use, or the best in the yard if that one is only hired. */
+const oldCar = (l: LifeSave, w: Wheels): string => (w.car !== l.lease ? w.car : w.cars.filter((c) => c !== l.lease).sort((a, b) => carWorth(b) - carWorth(a))[0] ?? '');
+/** What it brings: the dealer settles with the bank first. */
+export const tradeIn = (l: LifeSave, w: Wheels): number => Math.max(0, carWorth(oldCar(l, w)) - l.carLoan.left);
+/** Buys a car for good: the old one is handed in, and with a loan only a quarter of the rest is paid now. */
 export function buyCar(l: LifeSave, w: Wheels, p: Purse, id: string, loan: boolean, credit = 0): boolean {
   // a cheaper car leaves something over, and that is paid out
-  const diff = carPrice(id) - carWorth(w.car), cost = Math.max(0, diff), now = loan ? carDeposit(cost) : cost;
-  if (w.cars.includes(id) || p.money + credit < now || (loan && l.carLoan.left > 0)) return false;
+  const diff = carPrice(id) - tradeIn(l, w), cost = Math.max(0, diff), now = loan ? carDeposit(cost) : cost, old = oldCar(l, w), hired = l.lease;
+  if ((w.cars.includes(id) && hired !== id) || p.money + credit < now) return false;
   p.money -= now + Math.min(0, diff);
-  if (loan) l.carLoan = { left: cost - now, pay: carPayment(cost) };
-  w.cars = w.cars.filter((c) => c !== w.car);
-  w.cars.push(id);
+  l.carLoan = loan ? { left: cost - now, pay: carPayment(cost) } : { left: 0, pay: 0 };
+  l.lease = '';
+  w.cars = [...w.cars.filter((c) => c !== old && c !== hired), id];
   w.car = id;
   return true;
 }
-/** The first car: his uncle's for nothing, or a dealer's for a little now and the rest month by month. */
-export function firstCar(l: LifeSave, w: Wheels, p: Purse, id: string, now: number): void {
-  const left = Math.max(0, carPrice(id) - now);
-  p.money -= now;
-  l.carLoan = { left, pay: left ? payment(left, BANK.carRate, BANK.carMonths) : 0 };
-  w.cars = [id];
+/** Takes a car by the month: nothing to pay now, and it may be changed for a better one any day. A car the bank still
+ *  has a claim on goes back at once; what it is worth beyond the debt is paid out. */
+export function takeCar(l: LifeSave, w: Wheels, p: Purse, id: string): void {
+  const old = l.carLoan.left > 0 ? oldCar(l, w) : '';
+  if (old) { p.money += tradeIn(l, w); l.carLoan = { left: 0, pay: 0 }; }
+  w.cars = [...w.cars.filter((c) => c !== old && c !== l.lease && c !== id), id];
+  l.lease = id;
   w.car = id;
+}
+/** The hired car goes back; the uncle's old one is always there. */
+export function giveBack(l: LifeSave, w: Wheels): void {
+  w.cars = w.cars.filter((c) => c !== l.lease);
+  l.lease = '';
+  if (!w.cars.length) w.cars.push('spark');
+  if (!w.cars.includes(w.car)) w.car = w.cars[w.cars.length - 1];
 }
 export function openShop(l: LifeSave, p: Purse, id: string): boolean {
   const r = REGIONS.find((x) => x.id === id);

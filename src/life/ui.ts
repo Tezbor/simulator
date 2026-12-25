@@ -7,10 +7,10 @@ import { persist } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { donateHint, donateLink } from '../shared/donate';
 import { ICON, ask, countUp, toast } from '../shared/ui';
-import { BORDER, CAR_LADDER, HOMES, REGIONS, carPrice, carWorth, homeOf, homeRank, type HomeId } from './data';
+import { BORDER, CAR_LADDER, HOMES, REGIONS, carFee, carPrice, carRank, homeOf, homeRank, type HomeId } from './data';
 import { plateCanvas } from '../shared/plate';
 import { CODES, WINDOW, buyPlate, fameOf, parse, priceOf, rude, type Numbers } from './plates';
-import { buyCar, buyHome, carDeposit, carPayment, homeDeposit, homePayment, nextHome, openShop, outgoings, rentHome, shopsProfit, type LifeSave, type MonthReport, type Purse, type Wheels } from './life';
+import { buyCar, buyHome, carDeposit, carPayment, giveBack, homeDeposit, homePayment, nextHome, openShop, outgoings, rentHome, shopsProfit, takeCar, tradeIn, type LifeSave, type MonthReport, type Purse, type Wheels } from './life';
 import { carPicture } from './thumbs';
 
 /** Pictures of the homes, taken in our own rooms. */
@@ -30,7 +30,20 @@ export interface LifeCtx {
   look?: (id: HomeId) => Promise<void>;
   /** what the button at the bottom says; "Off to work" if left out */
   go?: string;
+  /** what is still missing before a car is given out by the month */
+  wait: (id: string) => Wait;
+  /** whoever drives parcels earns more with a better car */
+  plus?: boolean;
 }
+
+/** Why a car is not given out yet, and how far along the player is; null when it is his for the taking. */
+export type Wait = { text: string; k: number } | null;
+/** A courier opens the cars with the parcels he hands over … */
+export const byParcels = (delivered: number) => (id: string): Wait => { const at = CAR_LADDER[carRank(id)]?.at ?? 0; return delivered >= at ? null : { text: t('life.car.miss', num(at - delivered)), k: delivered / at }; };
+/** … and the owner of a shop with the months he has been in business: the first three at once, then one every month. */
+export const byMonths = (month: number) => (id: string): Wait => { const n = carRank(id) - 1 - month; return n <= 0 ? null : { text: t('life.car.months', n), k: month / (month + n) }; };
+/** The best car he could have today, if it is better than the one he drives. */
+export const betterCar = (now: string, wait: (id: string) => Wait): string | null => { const x = [...CAR_LADDER].reverse().find((c) => !wait(c.id)); return x && carRank(x.id) > carRank(now) ? x.id : null; };
 
 /** What a car can do, as three bars: how fast, how quick, how sideways. */
 export function carFeel(id: string): HTMLElement {
@@ -115,19 +128,23 @@ export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'sh
         h('div', { class: 'life-info' }, h('h3', null, t('life.home.' + x.id)), h('p', null, t('life.home.' + x.id + '.d')), h('div', { class: 'life-price' }, x.rent ? t('life.perMonth', som(x.rent)) : som(x.price)), ...acts));
     });
     const cars = (): HTMLElement[] => {
-      const worth = carWorth(c.cars.car), debt = c.life.carLoan.left > 0;
+      const worth = tradeIn(c.life, c.cars);
       return CAR_LADDER.map((x) => {
         const have = c.cars.cars.includes(x.id), on = c.cars.car === x.id, diff = carPrice(x.id) - worth, cost = Math.max(0, diff), pic = h('img', { alt: x.name, class: 'life-car', loading: 'lazy' });
         void carPicture(x.id).then((u) => { pic.src = u; });
-        const down = carDeposit(cost);
-        return h('article', { class: 'life-item' + (on ? ' on' : '') }, h('div', { class: 'life-pic car' }, pic),
-          h('div', { class: 'life-info' }, h('h3', null, x.name), h('div', { class: 'life-price' }, x.price ? som(x.price) : t('life.uncle')), carFeel(x.id),
-            ...(on ? [h('span', { class: 'life-here' }, t('life.driving'))] : have ? [btn(t('life.drive'), () => { c.cars.car = x.id; pay(true, x.name); }, 'btn btn-go')]
-              : x.price ? [
-                worth ? h('p', { class: 'life-note' }, t('life.tradeIn', short(worth))) : '',
-                buyBtn(diff < 0 ? t('life.swap', short(-diff)) : t('life.cash', short(cost)), cost, () => pay(buyCar(c.life, c.cars, c.purse, x.id, false, credit), t('life.carNew'))),
-                debt ? '' : cost > 0 && !can(cost) ? buyBtn(t('life.carLoan', short(down), short(carPayment(cost))), down, () => pay(buyCar(c.life, c.cars, c.purse, x.id, true, credit), t('life.carNew'))) : '',
-              ] : [])));
+        const down = carDeposit(cost), hired = c.life.lease === x.id, wait = have ? null : c.wait(x.id), rich = c.purse.money;
+        // for good: with what is in the wallet, or a quarter of it and the bank
+        const whole = diff < 0 || rich >= cost;
+        const buy = x.price && (whole || rich >= down * 1.2) ? buyBtn(diff < 0 ? t('life.swap', short(-diff)) : whole ? t('life.car.own', short(cost)) : t('life.carLoan', short(down), short(carPayment(cost))), whole ? cost : down, () => pay(buyCar(c.life, c.cars, c.purse, x.id, !whole, credit), t('life.carNew')), '') : '';
+        return h('article', { class: 'life-item' + (on ? ' on' : '') + (wait ? ' shut' : ''), 'data-car': x.id }, h('div', { class: 'life-pic car' }, pic),
+          h('div', { class: 'life-info' }, h('h3', null, x.name), h('div', { class: 'life-price' }, x.price ? som(x.price) : t('life.uncle')),
+            c.plus && x.plus ? h('span', { class: 'life-plus' }, t('life.car.plus', Math.round(x.plus * 100))) : '', carFeel(x.id),
+            on ? h('span', { class: 'life-here' }, t('life.driving')) : have ? btn(t('life.drive'), () => { c.cars.car = x.id; pay(true, x.name); }, 'btn btn-go')
+              : wait ? h('div', { class: 'life-buy' }, h('p', { class: 'life-note' }, wait.text), h('div', { class: 'life-prog' }, h('i', { style: { width: Math.round(wait.k * 100) + '%' } })))
+                : btn(t('life.car.take', short(x.fee)), () => { takeCar(c.life, c.cars, c.purse, x.id); pay(true, t('life.carNew')); }, 'btn btn-go'),
+            hired ? h('p', { class: 'life-note' }, t('life.car.fee', short(carFee(x.id)))) : '',
+            have && !hired ? '' : buy, buy && !hired && worth ? h('p', { class: 'life-note' }, t('life.tradeIn', short(worth))) : '',
+            hired ? btn(t('life.car.back'), () => { giveBack(c.life, c.cars); pay(true, t('life.car.backed')); }, 'btn btn-off') : ''));
       });
     };
     const shops = (): HTMLElement[] => {
@@ -182,15 +199,18 @@ export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'sh
       const names: [Tab, string][] = [['home', t('life.tab.home')], ['car', t('life.tab.car')]];
       if (c.plates) names.push(['plate', t('life.tab.plate')]);
       if (c.shops) names.unshift(['shops', t('life.tab.shops')]);
-      for (const [id, label] of names) tabs.append(btn(label, () => { cur = id; sfx.tap(); draw(); body.scrollTop = 0; }, cur === id ? 'on' : ''));
+      for (const [id, label] of names) tabs.append(btn(label, () => { cur = id; sfx.tap(); draw(); top(); }, cur === id ? 'on' : ''));
       goalBox.append(goal());
       const y = body.scrollTop;
       clear(body);
       const debts = [c.life.homeLoan, c.life.carLoan].filter((d) => d.left > 0).map((d) => h('p', { class: 'life-note' }, t('life.debt', short(d.left), short(Math.min(d.left, d.pay)))));
-      body.append(...(credit && c.purse.money < 0 ? [h('p', { class: 'life-warn' }, t('life.red', short(-c.purse.money), short(credit)))] : []), ...(cur === 'plate' ? [] : debts.slice(cur === 'car' ? -1 : 0)), ...(cur === 'home' ? homes() : cur === 'car' ? cars() : cur === 'plate' ? numbers() : shops()));
+      body.append(...(credit && c.purse.money < 0 ? [h('p', { class: 'life-warn' }, t('life.red', short(-c.purse.money), short(credit)))] : []), ...(cur === 'plate' ? [] : cur === 'car' ? [h('p', { class: 'life-tip' }, t('life.car.top'))] : debts), ...(cur === 'home' ? homes() : cur === 'car' ? cars() : cur === 'plate' ? numbers() : shops()));
       body.scrollTop = y;
     };
+    // the list of cars opens at the one in use: what comes after it is what there is to win
+    const top = (): void => { const it = cur === 'car' ? body.querySelector<HTMLElement>('.life-item.on') : null; body.scrollTop = it && carRank(c.cars.car) > 0 ? it.offsetTop - body.offsetTop - 8 : 0; };
     draw();
+    requestAnimationFrame(top);
     el.append(h('div', { class: 'life-top' }, h('div', null, h('h2', null, t('life.title')), costs), h('div', { class: 'life-purse' }, h('small', null, t('life.purse')), money)), goalBox, tabs, body,
       h('div', { class: 'life-foot' }, btn([svg(ICON.play), c.go ?? t('life.go')], () => { sfx.ok(); close(); }, 'btn btn-primary btn-lg btn-block'), donateLink()));
   });

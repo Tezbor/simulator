@@ -28,6 +28,8 @@ const IC = {
   left: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 28V15a4 4 0 0 0-4-4H7M13 4l-7 7 7 7"/></svg>',
   straight: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 28V5M8 12l8-8 8 8"/></svg>',
   uturn: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M23 28V12a7 7 0 0 0-14 0v10M3 16l6 7 6-7"/></svg>',
+  horn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4h4l9 4.500V5.500L7 10zM19.500 9.500v5"/><circle cx="6.500" cy="17.200" r="1.600"/></svg>',
+  hazard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M12 3.200 21.800 20H2.200z"/><path d="M12 9.400 16.400 17H7.600z"/></svg>',
   blink: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.2 4.3a1 1 0 0 1 1.7.7v3.5H20a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-7.1V19a1 1 0 0 1-1.7.7l-7.5-7a1 1 0 0 1 0-1.4z"/></svg>',
   arrive: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 29s9-8.6 9-16a9 9 0 0 0-18 0c0 7.4 9 16 9 16z"/><circle cx="16" cy="13" r="3.2"/></svg>',
 };
@@ -61,6 +63,10 @@ export class Hud {
   private indL: HTMLElement;
   private indR: HTMLElement;
   private indKey = '';
+  /** the horn and the four blinkers */
+  private hornEl: HTMLElement;
+  private hazEl: HTMLElement;
+  private toots: HTMLElement;
   private sigT = h('span', null, '');
   private navBox: HTMLElement;
   private navIco = h('span', { class: 'nav-icoBox' });
@@ -103,7 +109,7 @@ export class Hud {
   /** time left on the job, shown at the end of the turn prompt */
   timer = '';
 
-  constructor(host: HTMLElement, private city: City, on: { menu: () => void; phone: () => void; map: () => void; view: () => void; signal: (side: -1 | 1) => void }) {
+  constructor(host: HTMLElement, private city: City, on: { menu: () => void; phone: () => void; map: () => void; view: () => void; signal: (side: -1 | 1) => void; horn: () => void; hazard: () => void }) {
     const ind = (side: -1 | 1) => {
       const b = h('button', { type: 'button', class: 'ind ' + (side < 0 ? 'ind-l' : 'ind-r'), 'aria-label': t(side < 0 ? 'c.ind.left' : 'c.ind.right') }, svg(IC.blink, side > 0 ? 'ico flip' : 'ico'));
       // on the press itself, not on release: the thumb is busy steering
@@ -112,6 +118,15 @@ export class Hud {
     };
     this.indL = ind(-1);
     this.indR = ind(1);
+    const quick = (cls: string, icon: string, name: string, run: () => void): HTMLElement => {
+      const b = h('button', { type: 'button', class: 'toot ' + cls, title: name, 'aria-label': name }, svg(icon));
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('on'); run(); });
+      for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => b.classList.remove('on'));
+      return b;
+    };
+    this.hornEl = quick('toot-horn', IC.horn, t('c.horn'), on.horn);
+    this.hazEl = quick('toot-haz', IC.hazard, t('c.hazard'), on.hazard);
+    this.toots = h('div', { class: 'hud-toots' });
     const gauge = (key: string, icon: string, label: string) => {
       const fill = h('i');
       this.bars[key] = fill;
@@ -146,6 +161,7 @@ export class Hud {
       h('small', { class: 'map-credit' }, CREDIT.replace(/ contributors$/, ''), h('span', null, ' contributors')),
       this.place,
       h('button', { type: 'button', class: 'icon-btn hud-btn hud-view', title: t('c.view'), 'aria-label': t('c.view'), onclick: on.view }, svg(IC.cam)),
+      this.toots,
       this.bubbleHost,
       (this.foot = h('div', { class: 'hud-bottom' }, this.hint, this.tip, this.actionsEl, (this.row = h('div', { class: 'hud-speed' }, this.indL, h('div', { class: 'hud-mid' }, this.sig, this.speedBox), this.indR)))),
     );
@@ -159,6 +175,8 @@ export class Hud {
   private arrange(): void {
     this.small = tidy();
     if (this.small) this.el.append(this.hint, this.tip, this.row); else { this.foot.prepend(this.hint, this.tip); this.foot.append(this.row); }
+    // the horn and the blinkers lie above the speed on a phone, and beside it on a wide screen
+    if (this.small) this.toots.append(this.hornEl, this.hazEl); else { this.row.prepend(this.hornEl); this.row.append(this.hazEl); }
   }
 
   /** Money that came or went, next to the purse. False on a wide screen, where a message says it. */
@@ -349,12 +367,16 @@ export class Hud {
   }
 
   /** The arrows beside the speedometer: which one is on, whether it is lit now, and which one the next turn asks for. */
-  setBlink(side: number, lit: boolean, hint: number): void {
-    const key = side + (lit ? 'L' : '-') + hint;
+  setBlink(side: number, lit: boolean, hint: number, all = false): void {
+    const key = side + (lit ? 'L' : '-') + hint + (all ? 'A' : '');
     if (key === this.indKey) return;
     this.indKey = key;
-    this.indL.className = 'ind ind-l' + (side < 0 ? ' on' : '') + (side < 0 && lit ? ' lit' : '') + (hint < 0 ? ' want' : '');
-    this.indR.className = 'ind ind-r' + (side > 0 ? ' on' : '') + (side > 0 && lit ? ' lit' : '') + (hint > 0 ? ' want' : '');
+    const four = all ? ' all' + (lit ? ' lit' : '') : '';
+    this.indL.className = 'ind ind-l' + (four || (side < 0 ? ' on' : '') + (side < 0 && lit ? ' lit' : '')) + (hint < 0 ? ' want' : '');
+    this.indR.className = 'ind ind-r' + (four || (side > 0 ? ' on' : '') + (side > 0 && lit ? ' lit' : '')) + (hint > 0 ? ' want' : '');
+    this.hazEl.classList.toggle('hot', all);
+    this.hazEl.classList.toggle('lit', all && lit);
+    this.hazEl.setAttribute('aria-pressed', String(all));
   }
 
   /** A turn made with the indicator on: the arrow nods. */

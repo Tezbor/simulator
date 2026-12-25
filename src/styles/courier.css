@@ -309,6 +309,17 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
 .g-stats > div, .sum-facts > div { background: var(--surface-2); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .g-stats b, .sum-facts b { font-family: var(--display); font-weight: 800; font-size: 15px; }
 .g-stats small, .sum-facts small { font-size: 11px; color: var(--text-2); }
+.g-chips .g-plus { background: rgba(31, 174, 75, 0.28); color: #9af0b4; }
+.g-up { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; padding: 0 14px; border-radius: 14px; background: rgba(31, 174, 75, 0.2); border: 1px solid rgba(31, 174, 75, 0.6); font-size: 14px; font-weight: 650; text-align: left; }
+.g-up b { color: #9af0b4; white-space: nowrap; }
+.g-shut { display: flex; flex-direction: column; gap: 7px; align-items: stretch; min-height: 58px; padding: 10px 14px; border-radius: 18px; background: var(--surface-2); border: 1px solid var(--line); text-align: center; font-weight: 700; font-size: 15px; }
+.g-shut small { color: var(--text-2); font-weight: 600; font-size: 12.5px; }
+.sum-car { background: rgba(31, 174, 75, 0.14); border: 1px solid rgba(31, 174, 75, 0.5); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.sum-car-row { display: flex; align-items: center; gap: 12px; }
+.sum-car-row img { width: 46%; max-width: 170px; min-height: 60px; border-radius: 12px; background: linear-gradient(#e9eef2, #cfd6da); }
+.sum-car-row b { font-family: var(--display); font-weight: 800; font-size: 19px; display: block; }
+.sum-car-row span { color: #9af0b4; font-weight: 700; font-size: 14px; }
+.sum-got { text-align: center; color: #6fe08a; }
 .g-links { display: flex; gap: 6px; }
 .g-links .btn { flex: 1; min-height: 40px; font-size: 13.5px; padding: 0 8px; border-color: rgba(255, 255, 255, 0.16); }
 @media (max-aspect-ratio: 1/1) { .g-blurb, .g-stats { display: none; } .g-wallet small { display: block; } }
@@ -375,6 +386,16 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
 }
 .ind .ico { width: 24px; height: 24px; }
 .ind.on { border-color: #2fd866; color: #2b8f4c; }
+/* the horn and the four blinkers */
+.toot { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: rgba(20, 18, 16, 0.72); border: 2px solid rgba(255, 255, 255, 0.34); color: #fff; touch-action: none; }
+.toot .ico { width: 24px; height: 24px; }
+.toot.on { transform: scale(0.93); background: rgba(255, 255, 255, 0.3); }
+.toot-haz { color: #ff8f87; border-color: rgba(255, 120, 110, 0.6); }
+.toot-haz.hot { border-color: #ff4b4b; }
+.toot-haz.lit { background: #d3202a; color: #fff; box-shadow: 0 0 16px rgba(255, 60, 50, 0.75); }
+.hud-toots { display: none; }
+.courier[data-mode='foot'] .hud-toots { visibility: hidden; }
+.ind.all { border-color: #ffb03a; }
 .ind.lit { color: #5dff96; background: rgba(12, 74, 34, 0.94); box-shadow: 0 0 14px rgba(60, 255, 130, 0.6); }
 .ind.want:not(.on) { border-color: #ffd23f; color: #ffd23f; animation: ind-want 0.9s ease-in-out infinite; }
 .ind.ok { animation: ind-ok 0.7s ease-out; }
@@ -541,6 +562,9 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
 /* the speed over the steering, what can be done here over the pedals */
 .tidy .hud-speed { position: absolute; left: calc(12px + var(--safe-l)); bottom: calc(105px + var(--safe-b)); gap: 6px; }
 .tidy .hud-mid { min-width: 0; gap: 6px; flex-direction: row-reverse; }
+.tidy .hud-toots { position: absolute; left: calc(12px + var(--safe-l)); bottom: calc(152px + var(--safe-b)); display: flex; gap: 8px; }
+.tidy .toot { width: 44px; height: 44px; background: rgba(20, 18, 16, 0.5); border-width: 1.5px; }
+.tidy .toot-haz.lit { background: #d3202a; }
 .tidy .speedo { padding: 3px 37px 3px 12px; background: rgba(20, 18, 16, 0.64); }
 .tidy .speedo b { font-size: 21px; }
 .tidy .speedo .limit { right: 4px; width: 28px; height: 28px; border-width: 3px; font: 800 11px/22px var(--display); }
@@ -559,7 +583,7 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
 @keyframes offer-up { from { transform: translateY(30px) scale(0.96); opacity: 0; } }
 .tidy .offer-price { font-size: 26px; }
 .tidy .offer-actions .btn { min-height: 48px; }
-.tidy .courier:has(.offer-card) .hud-speed, .tidy .courier:has(.offer-card) .hud-view { visibility: hidden; }
+.tidy .courier:has(.offer-card) .hud-speed, .tidy .courier:has(.offer-card) .hud-toots, .tidy .courier:has(.offer-card) .hud-view { visibility: hidden; }
 .tidy .bubble { max-width: 190px; padding: 5px 9px; font-size: 12px; }
 
 /* held sideways: the turn arrow goes up between purse and phone, the speed down between the thumbs */
@@ -583,6 +607,12 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
   .tidy .offer-actions .btn-go { font-size: 16px; }
   html.tidy:has(.offer-card) .toasts, .tidy .courier:has(.offer-card) .hud :is(.hud-alert, .hud-hint) { left: calc(316px + var(--safe-l)); }
   .tidy .hud-speed { left: 50%; bottom: calc(12px + var(--safe-b)); transform: translateX(-50%); }
+  .tidy .hud-toots { left: 50%; bottom: calc(60px + var(--safe-b)); transform: translateX(-50%); }
   .tidy .hud-bottom, .tidy .courier[data-mode='foot'] .hud-bottom { bottom: calc(122px + var(--safe-b)); flex-direction: column; justify-content: flex-end; align-items: flex-end; max-width: 40vw; }
   .tidy .courier[data-mode='foot'] .hud-bottom { right: calc(180px + var(--safe-r)); bottom: calc(16px + var(--safe-b)); }
+}
+@media (max-width: 420px) {
+  .g-top { gap: 7px; }
+  .g-top > .icon-btn, .g-top > .chip-btn { flex: none; }
+  .g-title { display: none; }
 }

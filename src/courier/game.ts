@@ -5,11 +5,13 @@ import { h, vibrate } from '../shared/dom';
 import { som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { audioOut, sfx, speak, startCar, stopEngine, stopSiren } from '../shared/audio';
+import { openSetup } from '../shared/setup';
+import type { CheatId } from '../shared/cheats';
 import { StreetSound, crashSound, hornSound, kerbSound, prepareCrashes, type CarSound, type CarState } from '../shared/carsound';
 import { ask, sheet, toast, type Sheet, type SheetOpts } from '../shared/ui';
 import { getLang } from '../shared/i18n';
 import { buildCar, type CarMesh } from '../engine/cars';
-import { Input } from '../engine/input';
+import { Input, hasKeys } from '../engine/input';
 import { Car, type Bang } from '../engine/dynamics';
 import { Fx } from '../engine/fx';
 import { NightLights } from '../engine/nightlights';
@@ -27,6 +29,8 @@ import { Services } from './services';
 import { Brawl } from './brawl';
 import { pauseText } from '../shared/donate';
 import { Temper } from './temper';
+import { Horn } from './horn';
+import { KEYS } from './strings.play';
 import { Mouth } from './mouth';
 import type { Place } from '../life/actors';
 import type { HomeId } from '../life/data';
@@ -122,6 +126,7 @@ export class Game {
   /** fists, feet and things that fly */
   brawl: Brawl;
   temper: Temper;
+  horn: Horn;
   /** who has the word in the street */
   mouth: Mouth;
   street: Street;
@@ -231,7 +236,10 @@ export class Game {
   private persistT = 0;
   private emptyAsked = false;
   private tired = 0;
-  private hornT = 0;
+  /** all four blinkers, until he switches them off himself */
+  private haz = false;
+  /** what a secret word has done to this shift */
+  lucky = { lion: false, friend: false, turbo: false };
   private indT = 0;
   private indLit = false;
   private indHead = 0;
@@ -263,7 +271,7 @@ export class Game {
     this.ring.renderOrder = 4;
     this.world.scene.add(this.beacon, this.ring);
 
-    this.hud = new Hud(this.el, this.city, { menu: () => this.askLeave(), phone: () => this.jobs.openPhone(), map: () => this.jobs.openPhone('places'), view: () => this.nextView(), signal: (side) => this.signal(side) });
+    this.hud = new Hud(this.el, this.city, { menu: () => this.askLeave(), phone: () => this.jobs.openPhone(), map: () => this.jobs.openPhone('places'), view: () => this.nextView(), signal: (side) => this.signal(side), horn: () => this.horn.toot(), hazard: () => this.hazard() });
     this.input = new Input(this.el, {
       onKey: (k) => this.key(k), labels: { gas: t('c.gas'), brake: t('c.brake') }, hand: t('c.hand'),
       onTap: (k) => this.brawl.tap(k), taps: { jump: t('c.tap.jump'), hit: t('c.tap.hit'), grab: t('c.tap.grab'), throw: t('c.tap.throw'), shout: t('c.tap.shout') },
@@ -290,6 +298,7 @@ export class Game {
     this.mouth = new Mouth(this);
     this.brawl = new Brawl(this);
     this.temper = new Temper(this);
+    this.horn = new Horn(this);
     this.wreck = new Wreck(this);
     this.repair = new Repair(this);
     this.station = new Station(this);
@@ -396,7 +405,9 @@ export class Game {
     this.energy = 100;
     this.health = 100;
     this.strikes = 0;
-    this.wreck.clear(); this.repair.clear(); this.station.clear(); this.temper.clear();
+    this.wreck.clear(); this.repair.clear(); this.station.clear(); this.temper.clear(); this.horn.clear();
+    this.haz = false;
+    this.lucky = { lion: false, friend: false, turbo: false };
     // whoever left a wreck in the yard last night has a good neighbour
     if (s.damage > 80 || s.flat) { s.damage = Math.min(s.damage, 60); s.flat = false; this.wear(); toast(t('c.start.patched'), 'good', 5200); }
     this.fuel = s.fuel;
@@ -553,6 +564,25 @@ export class Game {
     else if (this.mode === 'foot') this.input.setMode('foot');
   }
 
+  /** Name, codes, switches, a fresh start. */
+  setup(): void {
+    openSetup({
+      part: this.lead ? 'story' : 'courier', open: (c, o) => this.modal(c, o), live: (id) => this.cheat(id), keys: () => (hasKeys() ? KEYS.map(([k, what]): [string, string] => [k, t(what)]) : []),
+      changed: () => { if (this.mode === 'menu') this.garage.refresh(); else this.refreshHud(); },
+    });
+  }
+  /** What a secret word does to the shift that is being driven. False when there is none. */
+  private cheat(id: CheatId): boolean {
+    const on = this.mode === 'drive' || this.mode === 'foot';
+    if (id === 'fix') { this.damage = 0; this.fuel = 1; this.wear(); this.emptyReset(); this.persistT = 1; return true; }
+    if (!on) return false;
+    if (id === 'lion') { this.lucky.lion = true; this.energy = this.health = 100; }
+    if (id === 'turbo') this.lucky.turbo = true;
+    if (id === 'police') { this.lucky.friend = true; if (this.services.hunted) this.services.chase.slip(); }
+    this.refreshHud();
+    return true;
+  }
+
   private async askLeave(): Promise<void> {
     if (this.lead) { if (!this.blocking) this.lead.leave(); return; }
     if (this.mode === 'menu') { this.exit(); return; }
@@ -560,17 +590,20 @@ export class Game {
     const r = await this.choose(t('c.leave.title'), pauseText(t('c.leave.text')), [
       { label: t('c.leave.stay'), cls: 'btn btn-primary' },
       { label: t('c.leave.end'), cls: 'btn' },
+      { label: t('ui.settings'), cls: 'btn' },
       { label: t('ui.menu'), cls: 'btn btn-ghost' },
     ]);
     if (r === 1) this.endShift();
-    else if (r === 2) { const s = save().courier; s.fuel = Math.max(0.08, this.fuel); s.damage = this.damage; persist(); this.exit(); }
+    else if (r === 2) this.setup();
+    else if (r === 3) { const s = save().courier; s.fuel = Math.max(0.08, this.fuel); s.damage = this.damage; persist(); this.exit(); }
   }
 
   private key(k: string): void {
     if (this.blocking) return;
     if (k === 'e' || k === 'enter') this.hud.runFirst();
     else if (k === 'p' || k === 'tab') this.jobs.openPhone();
-    else if (k === 'h' && this.mode === 'drive' && this.time - this.hornT > 0.4) { this.hornT = this.time; hornSound(1, 0.34, 0.27); this.traffic.hoot(this.car.x, this.car.z, this.car.heading); }
+    else if (k === 'h') this.horn.toot();
+    else if (k === 'j') this.hazard();
     else if (k === 'q' && this.mode === 'drive') this.temper.shout();
     else if (k === 'c' || k === 'v') this.nextView();
     else if (k === 'z' || k === ',') this.signal(-1);
@@ -632,6 +665,7 @@ export class Game {
 
   /** Pain. On foot he passes out in the end, and wakes up next to his car. */
   hurt(n: number): void {
+    if (this.lucky.lion) return;
     this.health = Math.max(0, this.health - n);
     if (save().settings.vibrate) vibrate(40 + n * 4);
     if (this.health <= 0 && this.foot.active) void this.foot.faint();
@@ -767,6 +801,14 @@ export class Game {
     if (this.ind === 0) sfx.blink(false);
   }
 
+  /** All four at once: on, and off again only by the same button. */
+  hazard(): void {
+    if ((this.mode !== 'drive' && this.mode !== 'foot') || this.blocking) return;
+    this.haz = !this.haz;
+    this.indT = 0;
+    sfx.blink(this.haz);
+  }
+
   /** The car has just turned into another street. */
   private turned(dir: -1 | 1): void {
     if (this.nodeSig === dir) {
@@ -792,15 +834,15 @@ export class Game {
       }
     }
     // a courier leaves the car at the kerb with the hazard lights on
-    const hazard = this.foot.active && this.mode === 'foot';
+    const hazard = this.haz || (this.foot.active && this.mode === 'foot');
     const on = this.ind !== 0 || hazard;
     this.indT = on ? this.indT + dt : 0;
     const lit = on && (this.indT * SIGNALS.hz) % 1 < 0.5;
     if (lit !== this.indLit) {
       this.indLit = lit;
-      if (this.ind !== 0) sfx.blink(lit);
+      if (this.ind !== 0 || (this.haz && driving)) sfx.blink(lit);
     }
-    this.hud.setBlink(this.ind, lit, this.ind === 0 ? this.hintSide : 0);
+    this.hud.setBlink(this.ind, lit, this.ind === 0 ? this.hintSide : 0, this.haz);
     const m = this.carMesh as CarMesh & Lamps;
     if (m.indL) m.indL.visible = lit && (hazard || this.ind < 0);
     if (m.indR) m.indR.visible = lit && (hazard || this.ind > 0);
@@ -833,7 +875,7 @@ export class Game {
     this.damage = Math.min(100, this.damage + impact * (cop ? 0.5 : other ? 0.72 : 0.62));
     this.flash(impact > 6 ? 'hit' : 'shake');
     if (save().settings.vibrate) vibrate(60 + hard * 160);
-    if (impact > 13) this.health = Math.max(0, this.health - (impact - 13) * 5);
+    if (impact > 13 && !this.lucky.lion) this.health = Math.max(0, this.health - (impact - 13) * 5);
     this.jobs.onCrash(impact);
     if (other && this.cool('angry', 7)) this.traffic.scold(other, (x, z, key) => this.hud.bubble(x, 2.5, z, t(key), 3400, 'b-angry'));
     this.temper.hit(other, impact);
@@ -982,7 +1024,7 @@ export class Game {
         const before = this.clock, day = this.street.aside ? STREET.aside : 1;
         this.clock += dt * this.pace * day;
         if (day < 1) this.jobs.give(dt * (1 - day));
-        this.energy = Math.max(0, this.energy - (this.clock - before) * SHIFT.energyPerMin);
+        if (!this.lucky.lion) this.energy = Math.max(0, this.energy - (this.clock - before) * SHIFT.energyPerMin);
       }
       if (this.mode === 'drive') this.drive(dt);
       else if (this.mode === 'foot') this.foot.update(dt);
@@ -992,6 +1034,7 @@ export class Game {
       this.calls.update(dt);
       this.brawl.update(dt);
       this.temper.update(dt);
+      this.horn.update(dt);
       this.wreck.update(dt);
       this.repair.update(dt);
       this.station.update(dt);
@@ -1053,7 +1096,8 @@ export class Game {
     // first in the list is always the player: the other drivers honk at it
     // a car left standing for a few seconds is something the others drive round
     this.stillT = Math.abs(this.car.v) < 0.4 ? this.stillT + dt : 0;
-    const parked = this.foot.active || this.mode === 'scene' || this.stillT > 2.5;
+    // with the blinkers on they understand it at once
+    const parked = this.foot.active || this.mode === 'scene' || this.stillT > (this.haz ? 0.3 : 2.5);
     if (this.foot.active) ob.push({ x: this.foot.x, z: this.foot.z, r: 0.5 });
     else ob.push({ x: this.car.x, z: this.car.z, r: this.spec.len * 0.42, still: parked });
     if (this.foot.active) ob.push({ x: this.car.x, z: this.car.z, r: this.spec.len * 0.42, still: true });
@@ -1064,7 +1108,7 @@ export class Game {
     this.yards.obstacles(ob);
     this.peds.update(dt, this.time, px, pz, withPlayer && this.mode === 'drive' ? this.car : null, ob);
     this.traffic.update(dt, this.time, px, pz, ob);
-    if (this.traffic.honked) this.temper.hooted(this.traffic.honkAt.x, this.traffic.honkAt.z, this.time - this.hornT < 4);
+    if (this.traffic.honked) this.temper.hooted(this.traffic.honkAt.x, this.traffic.honkAt.z, this.time - this.horn.at < 4);
     if (this.traffic.honked && (this.mode === 'drive' || this.mode === 'foot')) hornSound(this.traffic.honkPitch, 0.25 + Math.random() * 0.5, 0.12, this.pan(this.traffic.honkAt.x, this.traffic.honkAt.z), Math.random() < 0.45 ? 2 : 1);
   }
 
@@ -1080,7 +1124,7 @@ export class Game {
     if (this.wreck.dead) { d.throttle = 0; if (c.v < 0.4) d.brake = 0; c.v -= c.v * Math.min(1, dt * 0.4); }
     // a tired driver reacts late
     if (this.energy < 12) { this.tired += dt; d.steer += Math.sin(this.tired * 1.3) * 0.12; }
-    c.powerK = (1 - (this.damage / 100) * 0.4) * (this.energy < 12 ? 0.8 : 1) * this.octane;
+    c.powerK = (1 - (this.damage / 100) * 0.4) * (this.energy < 12 ? 0.8 : 1) * this.octane * (this.lucky.turbo ? 1.9 : 1);
     // on the rims: slow, loose and noisy
     c.flat = save().courier.flat;
     if (c.flat && c.kmh > 6) { d.steer += Math.sin(this.time * 8.3) * 0.07; if (Math.random() < dt * c.kmh * 0.4) { const k = Math.random() < 0.5 ? 1 : -1, r = Math.random() < 0.5 ? 1.2 : -1.2; this.fume.sparks(c.x + c.fx * r + c.fz * k * 0.7, 0.06, c.z + c.fz * r - c.fx * k * 0.7, 0, 0, c.wx, c.wz, 2); } }
@@ -1315,6 +1359,7 @@ export class Game {
         this.places.actions(a);
         this.foot.actions(a);
         this.repair.actions(a);
+        this.horn.actions(a);
         this.temper.actions(a);
       }
       this.hud.setActions(a.slice(0, 3));

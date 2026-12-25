@@ -5,7 +5,9 @@ import { btn, h, pick, svg } from '../shared/dom';
 import { t } from '../shared/i18n';
 import { sfx, stopClips } from '../shared/audio';
 import { persist, restartStory, save, type StorySave } from '../shared/store';
-import { ICON, ask, toast } from '../shared/ui';
+import { ICON, ask, sheet, toast } from '../shared/ui';
+import { askName } from '../shared/name';
+import { openSetup } from '../shared/setup';
 import { FIRST_CARS, MORE_CARS } from '../engine/cars';
 import { holdIn, type PersonLook } from '../engine/people';
 import { hasKeys } from '../engine/input';
@@ -24,7 +26,7 @@ import { held } from '../life/held';
 import { closeMonth, homeDeposit, nextHome } from '../life/life';
 import type { SetId } from '../life/rooms';
 import type { Stage } from '../life/stage';
-import { openLife, short, showMonth } from '../life/ui';
+import { byMonths, byParcels, openLife, short, showMonth } from '../life/ui';
 import { DOOR, SET_OF, restAt, thingsAt, visit } from '../life/visit';
 import { caption, confetti, endCard, memory, morningCard, shopCard, sumCard, titleCard } from './cards';
 import { Corner, kerbSide } from './corner';
@@ -113,6 +115,7 @@ export class Story implements Lead {
         const what = await this._(titleCard(this.host, { month: this.st.home.month, begun: !!this.st.at, film: this.st.film, leave: () => this.quit() }));
         if (what === 'film') { await this.film(); this.shut(); continue; }
         if (what === 'again') { restartStory(); this.g!.setCar(save().courier.car); }
+        if (!save().named) await this._(askName((c, o) => this.g!.modal(c, o)));
         break;
       }
       if (!this.st.at) this.to('film');
@@ -493,7 +496,7 @@ export class Story implements Lead {
     await this._(showMonth(r, st.money, this.host));
     if (r.evicted) s = this.atHome();
     if (!this.saw('d1') && this.g && what === 'work') { this.mark('d1'); await this._(s.wait(0.6)); await this._(this.g.calls.line.call('d1')); }
-    await this._(openLife({ life: l, purse, shops: this.owner, cars, plates: cars, credit: DEBT, look: async (id) => { await visit(this.open(SET_OF[id]), id, this.look); s = this.atHome(); }, go: t('st.on') }, this.host, this.owner ? 'shops' : 'home'));
+    await this._(openLife({ life: l, purse, shops: this.owner, cars, plates: cars, credit: DEBT, plus: true, wait: (id) => { const a = byParcels(cars.delivered)(id), b = byMonths(l.month)(id); return a && b && (this.owner ? b : a); }, look: async (id) => { await visit(this.open(SET_OF[id]), id, this.look); s = this.atHome(); }, go: t('st.on') }, this.host, this.owner ? 'shops' : 'home'));
     persist();
     if (l.home !== was.home) await this.moved(l.home, was.home);
     if (cars.car !== was.car) await this.newCar();
@@ -680,11 +683,12 @@ export class Story implements Lead {
   leave(): void {
     if (this.dead || document.querySelector('.sheet-wrap')) return;
     const g = this.g, working = !!this.dayDone && !!g && (g.mode === 'drive' || g.mode === 'foot') && !this.onWay && g.st.delivered > 0;
-    const o = [{ label: t('st.go'), cls: 'btn btn-primary' }, ...(working ? [{ label: t('st.leave.end'), cls: 'btn' }] : []), { label: t('ui.menu'), cls: 'btn btn-ghost' }];
+    const o = [{ label: t('st.go'), cls: 'btn btn-primary' }, ...(working ? [{ label: t('st.leave.end'), cls: 'btn' }] : []), { label: t('ui.settings'), cls: 'btn' }, { label: t('ui.menu'), cls: 'btn btn-ghost' }];
     if (g) g.blocking++;
     void ask(t('st.leave.title'), pauseText(t('st.leave.text')), o, this.host).then((r) => {
       if (g) g.blocking--;
-      if (working && r === 1) g!.endShift(); else if (r === o.length - 1 && r > 0) this.quit();
+      if (working && r === 1) g!.endShift(); else if (r === o.length - 1) this.quit();
+      else if (r === o.length - 2) { if (g) g.setup(); else openSetup({ part: 'story', open: (c, q) => { this.mk!.sheetOpen = true; return sheet(c, { ...q, host: this.host, onClose: () => { this.mk!.sheetOpen = false; q.onClose?.(); } }); } }); }
     });
   }
   private quit(): void { persist(); this.exit(); }

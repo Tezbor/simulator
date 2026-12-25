@@ -8,6 +8,7 @@ import { sfx } from '../shared/audio';
 import { toast } from '../shared/ui';
 import { customer, type CustomerLine, heardFrom } from './voice';
 import { links, openLink } from '../shared/links';
+import { carPlus } from '../life/data';
 import { buildPerson, animatePerson, randomLook, type Person } from '../engine/people';
 import type { Address, Poi } from './city';
 import { hasKeys } from '../engine/input';
@@ -129,8 +130,10 @@ export class Jobs {
 
   private fits = false;
 
+  /** What the orders pay besides the tariff: less for whom nobody trusts, more for whoever comes in a better car. */
   private relK(): number {
-    return save().courier.reliability < RELIABILITY.threshold ? 0.7 : 1;
+    const s = save().courier;
+    return (s.reliability < RELIABILITY.threshold ? 0.7 : 1) * (1 + carPlus(s.car));
   }
 
   private makeExpress(): Offer | null {

@@ -56,6 +56,8 @@ export interface Ped {
   /** the car he got out of, and whether he is on his way back to it */
   home: AiCar | null;
   back: boolean;
+  /** seconds he stands still in the middle of the crossing and looks at a driver */
+  halt: number;
 }
 
 /** From the end of one pavement to the end of another at the same crossing. */
@@ -136,7 +138,7 @@ export class Peds {
       const ped: Ped = {
         p, x: 0, z: 0, y: CURB_H, heading: 0, speed: 1.15 + this.rnd() * 0.5, seg: city.segs[0], side: 1, s: 0, dir: 1, jit: this.rnd() * 1.8 - 0.9, link: null, state: 'walk', t: 0,
         tx: 0, tz: 0, role: 'none', partner: null, mark: null, done: false, fx: 0, fz: 0, dash: 0, next: null,
-        rush: 0, hp: 2, atk: 0, hitT: 0, blows: 0, home: null, back: false,
+        rush: 0, hp: 2, atk: 0, hitT: 0, blows: 0, home: null, back: false, halt: 0,
       };
       this.list.push(ped);
       this.respawn(ped, px, pz, 12, 150);
@@ -413,11 +415,17 @@ export class Peds {
             this.arrive(ped); ped.y = CURB_H;
             break;
           }
+          if (dp < 70) obstacles.push({ x: ped.x, z: ped.z, r: 0.45 });
+          if (ped.halt > 0) {
+            ped.halt -= dt;
+            ped.p.pose = ped.halt > 0 ? 'angry' : 'idle';
+            if (car) ped.heading = Math.atan2(car.x - ped.x, car.z - ped.z);
+            break;
+          }
           ped.heading = Math.atan2(dx, dz);
           ped.x += (dx / d) * sp * dt; ped.z += (dz / d) * sp * dt;
           moving = sp;
           ped.y = this.city.heightAt(ped.x, ped.z, CURB_H);
-          if (dp < 70) obstacles.push({ x: ped.x, z: ped.z, r: 0.45 });
           break;
         }
         case 'dart': {

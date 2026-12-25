@@ -19,8 +19,8 @@ export const homeRank = (id: HomeId): number => HOMES.findIndex((h) => h.id === 
 export const MONTH = { days: 26, food: 2_400_000, family: 1_500_000 };
 /** Yearly rates and the share the buyer brings. */
 export const BANK = { homeShare: 0.2, homeRate: 0.19, homeMonths: 180, carShare: 0.25, carRate: 0.24, carMonths: 36 };
-/** What a dealer gives for the old car. */
-export const TRADE_IN = 0.65;
+/** What a dealer gives for the old car: all of it, so that moving up never means paying twice. */
+export const TRADE_IN = 1;
 
 /** The same payment every month until the debt is gone. */
 export function payment(debt: number, rate: number, months: number): number {
@@ -58,19 +58,27 @@ export interface CarPrice {
   worth?: number;
   /** how it drives, measured on the game's own road: top speed in km/h, seconds from 0 to 100, and 0–1 how well it drifts */
   feel: readonly [number, number, number];
+  /** parcels to hand over before it is given out by the month, and so‘m a month for it with nothing to pay at once */
+  at: number;
+  fee: number;
+  /** a better car gets the better-paid orders: the share on top of the pay */
+  plus: number;
 }
 export const CAR_LADDER: readonly CarPrice[] = [
-  { id: 'spark', name: 'Chevrolet Spark', price: 0, worth: 45_000_000, feel: [185, 11.4, 0] },
-  { id: 'nexia', name: 'Chevrolet Nexia', price: 78_000_000, feel: [195, 10.2, 0] },
-  { id: 'damas', name: 'Chevrolet Damas', price: 95_000_000, feel: [135, 14.2, 0] },
-  { id: 'cobalt', name: 'Chevrolet Cobalt', price: 152_000_000, feel: [195, 9.4, 0.15] },
-  { id: 'lacetti', name: 'Chevrolet Lacetti', price: 190_000_000, feel: [215, 8.2, 0.3] },
-  { id: 'song', name: 'BYD Song Plus', price: 420_000_000, feel: [220, 6.3, 0.42] },
-  { id: 'han', name: 'BYD Han', price: 560_000_000, feel: [240, 4.0, 0.6] },
-  { id: 'li', name: 'Li L9', price: 850_000_000, feel: [260, 3.6, 0.72] },
-  { id: 'm5', name: 'BMW M5', price: 1_900_000_000, feel: [350, 3.0, 1] },
-  { id: 'g63', name: 'Mercedes G63', price: 3_200_000_000, feel: [325, 3.3, 0.9] },
+  { id: 'spark', name: 'Chevrolet Spark', price: 0, worth: 45_000_000, feel: [185, 11.4, 0], at: 0, fee: 0, plus: 0 },
+  { id: 'nexia', name: 'Chevrolet Nexia', price: 78_000_000, feel: [195, 10.2, 0], at: 0, fee: 800_000, plus: 0.05 },
+  { id: 'damas', name: 'Chevrolet Damas', price: 95_000_000, feel: [135, 14.2, 0], at: 0, fee: 1_000_000, plus: 0.1 },
+  { id: 'cobalt', name: 'Chevrolet Cobalt', price: 152_000_000, feel: [195, 9.4, 0.15], at: 40, fee: 1_500_000, plus: 0.15 },
+  { id: 'lacetti', name: 'Chevrolet Lacetti', price: 190_000_000, feel: [215, 8.2, 0.3], at: 80, fee: 1_900_000, plus: 0.25 },
+  { id: 'song', name: 'BYD Song Plus', price: 420_000_000, feel: [220, 6.3, 0.42], at: 130, fee: 4_200_000, plus: 0.4 },
+  { id: 'han', name: 'BYD Han', price: 560_000_000, feel: [240, 4.0, 0.6], at: 190, fee: 5_600_000, plus: 0.55 },
+  { id: 'li', name: 'Li L9', price: 850_000_000, feel: [260, 3.6, 0.72], at: 260, fee: 8_500_000, plus: 0.75 },
+  { id: 'm5', name: 'BMW M5', price: 1_900_000_000, feel: [350, 3.0, 1], at: 340, fee: 19_000_000, plus: 1.2 },
+  { id: 'g63', name: 'Mercedes G63', price: 3_200_000_000, feel: [325, 3.3, 0.9], at: 430, fee: 32_000_000, plus: 1.6 },
 ];
+export const carRank = (id: string): number => CAR_LADDER.findIndex((c) => c.id === id);
+export const carPlus = (id: string): number => CAR_LADDER.find((c) => c.id === id)?.plus ?? 0;
+export const carFee = (id: string): number => CAR_LADDER.find((c) => c.id === id)?.fee ?? 0;
 export const carPrice = (id: string): number => CAR_LADDER.find((c) => c.id === id)?.price ?? 0;
 export function carWorth(id: string): number {
   const c = CAR_LADDER.find((x) => x.id === id);

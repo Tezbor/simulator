@@ -42,6 +42,8 @@ export interface CourierSave {
   walks: number;
   /** how many mornings he ate osh at somebody's wedding */
   weddings: number;
+  /** thrown parcels that were caught */
+  caught: number;
   /** the number on the car, and all he owns */
   plate: string;
   plates: string[];
@@ -90,7 +92,12 @@ export interface DepoSave {
 export interface Save {
   v: number;
   lang: string | null;
+  /** what the player is called, '' for nothing; and whether he has been asked */
   nick: string;
+  named: boolean;
+  /** the secret words he has found, and the moves a code gave him */
+  codes: string[];
+  emotes: string[];
   settings: Settings;
   courier: CourierSave;
   depo: DepoSave;
@@ -160,7 +167,7 @@ function freshCourier(money = 150_000): CourierSave {
     kind: 0,
     daily: { date: '', paid: [], bonus: false, delivered: 0, onTime: 0, earned: 0, signals: 0, kind: 0, family: 0, km: 0, clean: 0, sight: 0 },
     life: { km: 0, onTime: 0, signals: 0, clean: 0, calmed: 0, goalDays: 0, earned: 0, sticker: 0, rescued: 0 },
-    walks: 0, weddings: 0,
+    walks: 0, weddings: 0, caught: 0,
     plate: '01 K 482 HB',
     plates: ['01 K 482 HB'],
     bestDrift: 0,
@@ -191,7 +198,7 @@ function fresh(): Save {
   return {
     v: 3,
     lang: null,
-    nick: '',
+    nick: '', named: false, codes: [], emotes: [],
     settings: { sound: true, quality: 'auto', slow: 0, steer: 'buttons', vibrate: true, voice: true, subs: false },
     courier: freshCourier(),
     depo: freshDepo(),
@@ -299,8 +306,15 @@ export function persist(): void {
   }
 }
 
+/** Everything from the beginning: only who he is and how he likes his screen are kept. */
 export function resetProgress(): void {
-  const keep = { lang: data.lang, settings: data.settings, nick: data.nick };
+  const keep = { lang: data.lang, settings: data.settings, nick: data.nick, named: data.named, codes: data.codes };
   data = link({ ...fresh(), ...keep });
+  persist();
+}
+/** One game from the beginning; the others go on as they are. */
+export function resetGame(part: 'courier' | 'depo' | 'tezride' | 'story'): void {
+  if (part === 'story') { restartStory(); return; }
+  Object.assign(data, { [part]: fresh()[part] });
   persist();
 }

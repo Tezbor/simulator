@@ -8,6 +8,7 @@ import { clock, dec, num, som, t } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx, unlockAudio } from '../shared/audio';
 import { ICON, countUp, sheet, soundButton, toast } from '../shared/ui';
+import { setupButton } from '../shared/setup';
 import { Input } from '../engine/input';
 import { pickQuality } from '../engine/world';
 import { COURIER_FARGO_LOOK, animatePerson, buildPerson, lookTo, randomLook, speak, type Person, type PersonLook } from '../engine/people';
@@ -16,7 +17,7 @@ import { closeMonth } from '../life/life';
 import type { HomeId } from '../life/data';
 import { ROOMS, type SetId } from '../life/rooms';
 import { Stage } from '../life/stage';
-import { openLife, showMonth } from '../life/ui';
+import { byMonths, openLife, showMonth } from '../life/ui';
 import { SET_OF, visit } from '../life/visit';
 import { DEPTH, FEES3D, GOODS, ON_RACK, RACK_WEIGHT, SERVICE, TRADE, goodName, starsOf } from './marketData';
 import { SHELVES, STANDS, blocked, buildShop, slotPos, wayBetween, type Pt, type ShopScene } from './marketScene';
@@ -134,7 +135,8 @@ export class Market {
         btn(svg(ICON.back), () => { sfx.tap(); if (this.lead) this.lead.leave(); else this.nav.role(); }, 'dp-round', { 'aria-label': t('ui.back') }),
         h('div', { class: 'mk-pill' }, this.moneyEl, this.profitEl),
         h('div', { class: 'mk-pill' }, this.clockEl, this.starEl),
-        soundButton()),
+        soundButton(),
+        this.lead ? null : setupButton({ part: 'depo', changed: () => this.hud(), open: (c, o) => { this.sheetOpen = true; return sheet(c, { ...o, host: this.el, onClose: () => { this.sheetOpen = !!this.el.querySelector('.sheet-wrap:not(.out)'); o.onClose?.(); } }); } })),
       this.hintEl, this.actEl);
     stage.appendChild(this.el);
     this.input = new Input(this.el, { onKey: (k) => { if ((k === 'e' || k === 'enter') && !this.sheetOpen) this.actions[0]?.run(); } });
@@ -708,7 +710,7 @@ export class Market {
     const r = closeMonth(l, purse, profit);
     persist();
     await showMonth(r, purse.money, this.el);
-    await openLife({ life: l, purse, shops: true, cars: l, look: (id) => this.visit(id) }, this.el);
+    await openLife({ life: l, purse, shops: true, cars: l, look: (id) => this.visit(id), wait: byMonths(l.month) }, this.el);
     this.nav.market();
   }
 
