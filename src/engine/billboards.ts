@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { ADS, adSheet, type Sheet } from './ads';
 import { Builder } from './geo';
+import { melt } from './melt';
 
 export interface BoardSpot {
   x: number;
@@ -99,11 +100,11 @@ function posterMaterial(sheet: Sheet, time: { value: number }, night: { value: n
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 ad; varying vec2 vBoard; varying vec4 vAd;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBoard = uv; vAd = ad;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\n' + GLSL)
-      .replace('#include <map_fragment>', 'vec3 shown = uReady > 0.5 ? board() : vec3(0.72); diffuseColor.rgb = shown * (vAd.w > 0.5 ? 0.3 : 1.0);')
+      .replace('#include <map_fragment>', melt(3.6, 6.4) + 'vec3 shown = uReady > 0.5 ? board() : vec3(0.72); diffuseColor.rgb = shown * (vAd.w > 0.5 ? 0.3 : 1.0);')
       // lit from above by its lamps at night; a screen shines by itself all day
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = shown * (vAd.w > 0.5 ? mix(0.72, 0.8, uNight) : uNight * (0.32 + 0.5 * vBoard.y));');
   };
-  m.customProgramCacheKey = () => 'poster-2';
+  m.customProgramCacheKey = () => 'poster-3';
   return m;
 }
 
@@ -135,6 +136,8 @@ export class Billboards {
     this.ad = new THREE.InstancedBufferAttribute(new Float32Array(spots.length * 8), 4);
     face.setAttribute('ad', this.ad);
     const paint = posterMaterial(sheet, this.time, this.night), steel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 });
+    steel.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', melt(3.6, 6.4)); };
+    steel.customProgramCacheKey = () => 'stand-1';
     this.faces = new THREE.InstancedMesh(face, paint, spots.length * 2);
     this.faces.frustumCulled = false;
     this.group.add(this.faces);

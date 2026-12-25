@@ -116,4 +116,11 @@ screen and play the part you touched.
 
 `src/depo/market.ts` (the game), `marketScene.ts` (room, racks, where people may walk), `marketData.ts`
 (goods, prices, the fee) and `marketVoice.ts`. The older counter game is still `shift.ts`.
-`src/lab/shopbot.ts` plays it by itself. `tools/video/record.mjs` records demo videos with the robots.
+`src/lab/shopbot.ts` plays it by itself.
+
+## Filming the games
+
+`node tools/video/record.mjs <out dir> <scene…>` films scenes of the games in a hidden Chrome, picture by
+picture with the game's own sound, so a slow computer films as smoothly as a fast one. The scenes are in
+`tools/video/scenes.mjs`; the same scene with the same `SEED` comes out the same. Do not change the code
+while it films: every scene loads the page from the dev server anew.

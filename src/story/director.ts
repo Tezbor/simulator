@@ -374,7 +374,7 @@ export class Story implements Lead {
     await this._(s.say('c.4', 'c.5'));
     // and now the people one is going to hear from every day
     me.lift = 0; me.pose = 'idle'; me.x = -0.75; me.z = 0.35; me.shot = null;
-    sodiq.shot = [-0.95, 1.62, 1.0, -2.4, 1.52, 0.45, 1.1]; ramil.shot = [0.15, 1.6, 0.5, 1.2, 1.5, -0.35, 1.15]; dev.shot = [0.75, 1.42, 0.35, 2.42, 1.12, -0.5, 1.15];
+    sodiq.shot = [-0.95, 1.62, 1.0, -2.4, 1.52, 0.45, 1.1]; ramil.shot = [0.15, 1.6, 0.5, 1.2, 1.5, -0.35, 1.15]; dev.shot = [1.36, 1.44, 0.56, 2.42, 1.12, -0.5, 1.12];
     await this._(Promise.race([sodiq.walk({ x: -2.35, z: 0.45 }, 1.6), s.wait(1.4)]));
     sodiq.arrive(); sodiq.pose = 'hips'; me.face(sodiq.x, sodiq.z, true); me.eye = { x: sodiq.x, z: sodiq.z }; sodiq.eye = { x: me.x, z: me.z };
     me.shot = [-2.55, 1.7, -0.35, -0.75, 1.5, 0.35, 1.1];

@@ -1,112 +1,397 @@
-// What each demo video shows. `cap(id, text)`: the caption, read out from say/<id>.mp3.
-const shopTick = '(dt)=>{window.__bot.tick(dt,0.8);return false}';
-
-export const SAY = {
-  k1: 'Fargo Kuryer: Toshkent ko‘chalarida kuryer bo‘ling.',
-  k2: 'Buyurtma taklifi keladi. Qabul qiling.',
-  k3: 'Navigator yo‘lni ko‘rsatadi. Do‘konga haydang.',
-  k4: 'Mashinadan tushib, posilkani oling.',
-  k5: 'Endi mijozga boramiz. Qoidalarga rioya qiling.',
-  k6: 'Eshikni taqillating va posilkani topshiring.',
-  k7: 'Posilka yetkazildi, pul ishladingiz!',
-  d1: 'Depo plyus: o‘z do‘koningizni boshqaring.',
-  d2: 'Do‘konga kiring va uni oching.',
-  d3: 'Kuryer yangi posilkalar olib keladi. Qabul qiling.',
-  d4: 'Posilkalarni javonga joylang.',
-  d5: 'Mijoz kodini aytadi. Kerakli javondan posilkani toping.',
-  d6: 'Har bir posilka uchun haq olasiz.',
-  d7: 'Mijozlar non, suv va gazak ham oladi. Hisoblang va qaytim bering.',
-  d8: 'Tugagan mahsulotni to‘ldiring va foyda qiling!',
+// The scenes of the highlights video. `setup` runs in the page before filming, `play` films.
+const SEC = process.env.SEC ? +process.env.SEC : 0;
+/** Goes on with the story at the step the save says. */
+const goOn = async () => {
+  const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 300 && !document.querySelector('.st-title .btn-primary'); i++) await nap(200);
+  await nap(800);
+  document.querySelector('.st-title .btn-primary').click();
 };
-const show = { d1: SAY.d1.replace('Depo plyus', 'Depo+') };
-const say = (r, id) => r.cap(id, show[id] ?? SAY[id]);
+const story = (at, more = {}) => ({ route: 'story', save: { story: { at, film: true, seen: ['roam'], ...more } }, setup: goOn, calm: 0 });
+const arrows = [[null], ['ArrowUp', '↑'], [null], ['ArrowLeft', '←'], ['ArrowDown', '↓'], ['ArrowRight', '→'], [' ', 'Space', 'w']];
 
 export const SCENES = {
-  depo: {
-    file: 'depo-plus-demo', color: '#ff6501', bottom: 118,
-    async play(r) {
-      await r.card('Depo+', 'Do‘kon egasi o‘yini');
-      say(r, 'd1');
-      await r.frames(3.4);
-      await r.page.evaluate(async () => {
-        document.querySelector('.role-market .btn-primary').click();
-        window.__bot = (await import('/src/lab/shopbot.ts')).shopBot(window.__mk);
-      });
-      await r.card('');
-      await say(r, 'd2');
-      const done = new Set();
-      const once = async (id, js) => { if (!done.has(id) && (await r.page.evaluate(js))) { done.add(id); return true; } return false; };
-      let free = r.t + 3.2;
-      const steps = [
-        ['d3', '__mk.visitors.some(v=>v.kind==="courier"&&v.ready)'], ['d4', '!!__mk.held&&!__mk.held.wanted'],
-        ['d5', '__mk.queue[0]?.ready&&__mk.queue[0].kind==="pickup"'], ['d6', '__mk.st.parcels>0'],
-        ['d7', '__mk.queue[0]?.ready&&__mk.queue[0].kind==="buy"&&!!__mk.queue[0].cart.length'], ['d8', '__mk.actions.some(a=>a.id.startsWith("fill"))&&__mk.time>20'],
-      ];
-      while (r.t < 95 && !(done.size === steps.length && r.t > free + 4)) {
-        await r.frames(0.25, shopTick);
-        if (r.t < free) continue;
-        await r.cap('', '');
-        for (const [id, js] of steps) if (await once(id, js)) { await say(r, id); free = r.t + 4.2; break; }
-      }
-      await r.cap('', '');
-      await r.card('Depo+', 'simulator.tezbor.uz');
-      await r.frames(2.5);
+  /** The film before the story: a wet night, a debt, a car that nearly does not stop. */
+  film: { route: 'story', setup: goOn, calm: 0, max: 220, play: (r) => r.frames(SEC || 44) },
+  /** Five people in one room. */
+  room: { ...story('room'), play: (r) => r.frames(SEC || 24) },
+  /** The Li outside, and the one who drives it. */
+  street: { ...story('street'), play: (r) => r.frames(SEC || 34) },
+  /** Azamat, the contract, Sodiq, the red shirt. */
+  office: {
+    ...story('office'), max: 220,
+    play: (r) => r.frames(SEC || 78, () => {
+      const b = document.querySelector('.st-desk button'), t = performance.now();
+      if (b && t - (window.__sig ?? 0) > 1300) { if (window.__sig) b.click(); window.__sig = t; }
+      return false;
+    }),
+  },
+  /** With the keyboard: gas, change of lane, a slide, the horn. */
+  keys: {
+    car: 'lacetti',
+    setup: async (rows) => { const H = await import('/tools/video/help.js'); const g = await H.shift(9 * 60 + 40); H.keys(rows); window.H = H; g.car.v = 3; },
+    arg: arrows,
+    play: async (r) => {
+      const k = r.page.keyboard, tap = async (key, sec) => { await k.down(key); await r.frames(sec); await k.up(key); };
+      await r.frames(0.5);
+      await k.down('ArrowUp'); await r.frames(2.4);
+      await tap('ArrowLeft', 0.34); await r.frames(0.55); await tap('ArrowRight', 0.36); await r.frames(1.2);
+      await tap('h', 0.3); await r.frames(1.0);
+      await k.up('ArrowUp'); await k.down(' '); await k.down('ArrowLeft'); await r.frames(1.5);
+      await k.up(' '); await k.up('ArrowLeft'); await k.down('ArrowUp'); await r.frames(2.2); await k.up('ArrowUp');
+      await tap('ArrowDown', 1.0);
     },
   },
-  kuryer: {
-    file: 'fargo-kuryer-demo', color: '#b3121d', bottom: 205,
-    state: '(()=>{const g=__sim.g,j=g.jobs.job,t=g.target;return [j?.phase,g.mode,"car",g.car.x|0,g.car.z|0,g.car.kmh|0,"to",t?.x|0,t?.z|0,"r",t?.r,"foot",g.foot.x|0,g.foot.z|0,[...document.querySelectorAll(".hud-actions button")].map(b=>b.textContent).join("/")].join(" ")})()',
-    async play(r) {
-      const ev = (f, a) => r.page.evaluate(f, a);
-      await r.card('Fargo Kuryer', 'Toshkent ko‘chalarida');
-      say(r, 'k1');
-      await r.frames(3.6);
-      await ev(async () => {
-        (await import('/src/shared/store.ts')).save().courier.tutorialDone = true;
-        [...document.querySelectorAll('button')].find((b) => /Smenani boshlash/.test(b.textContent))?.click();
-        const g = window.__sim.g;
-        g.gameOver = () => {}; g.places.outOfFuel = async () => {}; g.crash = () => {}; g.traffic.collide = () => null; g.peds.hitBy = () => null; g.cameraFine = () => {}; g.services.pullOver = () => {};
-        g.car.kmhLimit = 0;
-        window.__offer = () => { const J = g.jobs; let best = null; for (let i = 0; i < 60; i++) { const o = J.makeExpress(); if (!o || o.locked || o.parcels.length !== 1 || o.parcels[0].depo) continue; const f = o.from.front, p = o.parcels[0]; p.home = true; p.mood = 'nice'; const near = Math.hypot(f.cx - g.car.x, f.cz - g.car.z); if (!best || near < best[0]) best = [near, o]; } return best[1]; };
-        window.__pilot = (await import('/src/lab/bot.ts')).pilot;
-      });
-      await r.card('');
-      await r.frames(1.5);
-      await ev(() => { window.__o = window.__offer(); window.__sim.g.jobs.ring(window.__o); });
-      await say(r, 'k2');
-      await r.frames(3.4);
-      await ev(() => { const g = window.__sim.g; if (!g.jobs.job) g.jobs.accept(window.__o); window.__pilot(g); });
-      await say(r, 'k3');
-      const drive = async (sec, id) => {
-        const arrived = '()=>{const g=__sim.g;g.fuel=Math.max(g.fuel,.5);g.energy=90;return g.atTarget()}';
-        const stop = () => ev(() => { const g = window.__sim.g; g.input.update = () => { g.input.drive.throttle = 0; g.input.drive.brake = g.car.v > 0.4 ? 1 : 0; g.input.drive.steer = 0; }; });
-        const got = await r.frames(sec, '()=>{const g=__sim.g;g.fuel=Math.max(g.fuel,.5);g.energy=90;return Math.hypot(g.car.x-g.target.x,g.car.z-g.target.z)<g.target.r-2}');
-        await r.cap('', '');
-        if (!got) { // the way is long: cut to the last stretch
-          await ev(() => { window.__sim.toTarget(); window.__sim.g.car.v = 0; });
-        }
-        await stop();
-        await r.frames(5, arrived);
-        void id;
-      };
-      const walk = '()=>{const g=__sim.g,J=g.jobs,m=g.input.move;g.input.update=()=>{};const w=g.input.drive;w.throttle=w.brake=w.steer=0;m.x=m.y=0;if(g.mode!=="foot"||J.flow||g.blocking)return false;const to=J.door??g.car,f=g.foot;const dx=to.x-f.x,dz=to.z-f.z,d=Math.hypot(dx,dz)||1;const s=Math.min(d,2.3/24);if(d>(J.door?1.1:2.4)){f.x+=dx/d*s;f.z+=dz/d*s;}return false}';
-      const press = () => ev(() => { const g = window.__sim.g; const w = [...document.querySelectorAll('.sheet-wrap:not(.out) .btn')].filter((b) => !b.disabled); if (w.length) { (w.find((b) => /btn-go|btn-primary/.test(b.className)) ?? w[0]).click(); return true; } const b = !g.jobs.flow && document.querySelector('.hud-actions .btn:not(:disabled), .hud-actions button:not(:disabled)'); if (b) { b.click(); return true; } return false; });
-      const until = async (cond, sec) => { const end = r.t + sec; let next = r.t + 1; while (r.t < end && !(await ev(cond))) { await r.frames(0.25, walk); if (r.t > next && (await press())) next = r.t + 1.1; } };
-      await drive(16);
-      await say(r, 'k4');
-      await until('__sim.g.jobs.job?.phase==="toDrop"', 26);
-      if (!(await ev('__sim.g.jobs.job?.phase==="toDrop"&&!!__sim.g.target'))) throw new Error('not back in the car: ' + (await ev('__sim.g.jobs.job?.phase+" "+__sim.g.mode+" "+Math.hypot(__sim.g.car.x-__sim.g.foot.x,__sim.g.car.z-__sim.g.foot.z)')));
-      await ev(() => window.__pilot(window.__sim.g));
-      await say(r, 'k5');
-      await drive(18);
-      await say(r, 'k6');
-      await until('!__sim.g.jobs.job||__sim.g.jobs.job.phase==="walkBack"', 34);
-      if (!(await ev('!__sim.g.jobs.job||__sim.g.jobs.job.phase==="walkBack"'))) throw new Error('not delivered');
-      await say(r, 'k7');
-      await r.frames(4, walk);
-      await r.cap('', '');
-      await r.card('Fargo Kuryer', 'simulator.tezbor.uz');
-      await r.frames(2.5);
+  /** With two thumbs, and then on foot. */
+  phone: {
+    view: 'phone', car: 'lacetti', subs: false,
+    setup: async () => { const H = await import('/tools/video/help.js'); const g = await H.shift(17 * 60 + 10); H.fingers(); window.H = H; Element.prototype.setPointerCapture = () => {}; setInterval(() => { const c = g.car; H.free(c.x - c.fx * 16, c.z - c.fz * 16, 15); }, 150); },
+    play: async (r) => {
+      // the fingers are made in the page itself: from outside, some land beside their mark while a picture is taken
+      const box = (sel) => r.ev((s) => { const b = [...document.querySelectorAll(s)].find((e) => e.getClientRects().length).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }, sel), at = new Map();
+      const send = (type, id) => r.ev(([type, id, [x, y]]) => {
+        const held = (window.__held ??= {}), el = held[id] ?? document.elementFromPoint(x, y);
+        held[id] = el;
+        el.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: true, buttons: type === 'pointerup' ? 0 : 1 }));
+        if (type === 'pointerup') { delete held[id]; el.click?.(); }
+      }, [type, id, at.get(id)]);
+      const down = async (id, p) => { at.set(id, typeof p === 'string' ? await box(p) : p); await send('pointerdown', id); };
+      const move = async (id, x, y) => { at.set(id, [x, y]); await send('pointermove', id); };
+      const up = (id) => send('pointerup', id);
+      const tap = async (id, sel, sec = 0.2) => { await down(id, sel); await r.frames(sec); await up(id); };
+      await r.frames(0.5);
+      await down(1, '.ctl-gas'); await r.frames(1.8);
+      await tap(2, '.ctl-left', 0.3); await r.frames(0.7);
+      await tap(2, '.ctl-right', 0.2); await r.frames(1.3);
+      r.mark('brake'); await up(1); await down(1, '.ctl-brake'); await r.frames(4, () => window.__sim.g.car.kmh < 0.7); await up(1);
+      await r.frames(0.4);
+      r.mark('out');
+      const b = await r.ev(() => { const e = [...document.querySelectorAll('.hud-actions button')].find((x) => /tushish/.test(x.textContent)), q = e?.getBoundingClientRect(); return q && [q.x + q.width / 2, q.y + q.height / 2]; });
+      if (b) { await down(1, b); await r.frames(0.15); await up(1); }
+      await r.frames(1.3);
+      r.mark('foot');
+      await down(1, [100, 690]);
+      for (let i = 1; i <= 8; i++) { await move(1, 100 + i * 1.2, 690 - i * 10); await r.frames(0.05); }
+      await r.frames(1.3); await tap(2, '.tap-jump', 0.2); await r.frames(1.1); await tap(2, '.tap-jump', 0.2); await r.frames(0.9);
+      await up(1); await r.frames(0.5);
     },
+  },
+  /** An offer, the way, the parcel, the door, the money. */
+  job: {
+    car: 'spark', max: 240,
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      const g = await H.shift(10 * 60 + 5);
+      const J = g.jobs; let best = null, bd = 1e9;
+      for (let i = 0; i < 160; i++) {
+        const o = J.makeExpress(); if (!o || o.locked || o.parcels.length !== 1 || o.parcels[0].depo) continue;
+        const f = o.from.front, d = Math.hypot(f.cx - g.car.x, f.cz - g.car.z), p = o.parcels[0]; p.home = true; p.mood = 'nice';
+        if (d > 120 && d < bd) { bd = d; best = o; }
+      }
+      window.__o = best;
+      H.script([[1.2, { throttle: 0.7 }], [99, { throttle: 0.25 }]]);
+    },
+    play: async (r) => {
+      await r.frames(0.6);
+      await r.ev(() => { const g = window.__sim.g; g.jobs.rest = false; g.jobs.ring(window.__o); g.jobs.rest = true; });
+      r.mark('card'); await r.frames(2.6);
+      await r.ev(() => { document.querySelector('.offer-card .btn-go').click(); return window.H.pilot(1.15); });
+      r.mark('way'); await r.frames(7);
+      await r.off(async () => { const g = window.__sim.g; window.__sim.toTarget(); g.car.v = 0; window.H.hold(); await window.H.nap(700); });
+      r.mark('pickup'); await r.frames(1);
+      const step = () => {
+        const g = window.__sim.g, J = g.jobs, all = [...document.querySelectorAll('.sheet-wrap:not(.out) .sheet button')].filter((x) => !x.disabled), code = J.job?.parcels?.map((p) => p.code) ?? [];
+        const b = all.find((x) => code.some((c) => x.textContent.replace(/\D/g, '') === c)) ?? all.find((x) => /btn-primary|btn-go/.test(x.className)) ?? all.find((x) => /btn/.test(x.className));
+        window.__t = (window.__t ?? 0) + 1;
+        if (b && window.__t > 26) { window.__t = 0; b.click(); return false; }
+        if (g.blocking || J.flow) return J.job?.phase === window.__want;
+        const a = []; J.actions(a);
+        if (a.length && window.__t > 14) { window.__t = 0; a[0].run(); return false; }
+        if (g.mode === 'foot') { const to = J.door ?? g.car; window.H.walk(to.x, to.z, false, 1.5); if (!J.door && Math.hypot(g.foot.x - g.car.x, g.foot.z - g.car.z) < 3) window.H.press?.('in'); }
+        return J.job?.phase === window.__want || (window.__want === 'done' && !J.job);
+      };
+      await r.ev(() => { window.__want = 'toDrop'; }); await r.frames(26, step);
+      r.mark('drop'); await r.frames(1.2);
+      await r.off(async () => { const g = window.__sim.g; window.__sim.toTarget(); g.car.v = 0; window.H.hold(); await window.H.nap(700); });
+      r.mark('door'); await r.ev(() => { window.__want = 'done'; }); await r.frames(40, step);
+      r.mark('paid'); await r.frames(3);
+      r.log = await r.ev(() => ({ phase: window.__sim.g.jobs.job?.phase, mode: window.__sim.g.mode, toast: document.querySelector('.toasts')?.textContent }));
+    },
+  },
+  /** Out of the car: run, jump, pick up, throw, tell off. */
+  foot: {
+    car: 'cobalt',
+    setup: async (rows) => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      const g = await H.shift(11 * 60); H.hold(); await H.nap(400); H.keys(rows);
+      [...document.querySelectorAll('.hud-actions button')].find((b) => /tushish/.test(b.textContent))?.click();
+      await H.nap(1600);
+      const f = g.foot, w = Math.atan2(g.car.fx, g.car.fz); f.x += -g.car.fz * 2.2; f.z += g.car.fx * 2.2; f.yaw = f.heading = w;
+      g.input.update = Object.getPrototypeOf(g.input).update;
+      // a tomato on the way, and somebody who will not like it
+      const at = (l, q = 0) => [f.x + Math.sin(w) * l - Math.cos(w) * q, f.z + Math.cos(w) * l + Math.sin(w) * q];
+      const T = g.brawl.things; for (const o of [...T.list]) T.remove(o);
+      const [tx, tz] = at(23.5, 0.1); window.__tom = T.add('tomato', tx, 0.17, tz);
+      window.__near = () => g.peds.list.filter((p) => p.mesh?.group?.visible !== false).map((p) => [Math.round((p.x - f.x) * Math.sin(w) + (p.z - f.z) * Math.cos(w)), Math.round((p.x - f.x) * -Math.cos(w) + (p.z - f.z) * Math.sin(w)), p.role, p.state]).filter((q) => Math.hypot(q[0], q[1]) < 45);
+      const man = g.peds.list.find((p) => p.role === 'none' && !p.p.look.female && p.p.look.age !== 'child' && p.p.look.age !== 'elder' && p.state === 'walk');
+      const [mx, mz] = at(30.5, 0.25);
+      if (man) { man.link = null; man.next = null; man.x = mx; man.z = mz; man.heading = w; g.peds.watch(man, 'phone', 60); man.heading = w; }
+      window.__man = man;
+      await H.nap(400);
+    },
+    arg: [['q', 'Q'], ['w', 'W'], ['g', 'G'], ['a', 'A'], ['s', 'S'], ['d', 'D'], ['Shift', 'Shift', 'w'], [' ', 'Space', 'w']],
+    play: async (r) => {
+      const k = r.page.keyboard, tap = async (key, sec = 0.16) => { await k.down(key); await r.frames(sec); await k.up(key); };
+      const gone = () => r.ev(() => { const g = window.__sim.g, o = window.__tom; return Math.hypot(o.x - g.foot.x, o.z - g.foot.z); });
+      await r.frames(0.4);
+      await k.down('w'); await r.frames(0.9); await k.down('Shift'); await r.frames(1.0);
+      await tap(' '); await r.frames(1.1);
+      for (let i = 0; i < 60 && (await gone()) > 1.2; i++) await r.frames(0.1);
+      await k.up('Shift'); await k.up('w'); await r.frames(0.15);
+      r.mark('grab'); await tap('g'); await r.frames(0.9);
+      r.log = await r.ev(() => ({ near: window.__near(), tom: window.__tom.state, acts: window.H.acts() }));
+      r.mark('throw'); await tap('g'); await r.frames(1.4);
+      r.mark('shout'); await tap('q'); await r.frames(3);
+    },
+  },
+  /** An inspector without a camera. */
+  check: {
+    car: 'cobalt', max: 200,
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      const g = await H.shift(10 * 60 + 40), st = await H.scene('check', 1);
+      H.beside(st.post.at, 42, 8); H.replies([0, 0, 0, 0]); await H.pilot(0.8);
+      window.__post = st.post.at;
+    },
+    play: async (r) => {
+      await r.frames(9, () => { const g = window.__sim.g, p = window.__post; if (g.street.scene) return true; if (Math.hypot(p.x - g.car.x, p.z - g.car.z) < 19) window.H.hold(); return false; });
+      r.mark('talk'); await r.frames(SEC || 46, () => !window.__sim.g.street.scene && window.__sim.g.mode === 'drive');
+    },
+  },
+  /** The rush to a toilet. */
+  wc: {
+    car: 'nexia', max: 200,
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      const g = await H.shift(13 * 60); g.street.start('wc'); await H.nap(1500);
+    },
+    play: async (r) => {
+      r.mark('alarm'); await r.frames(8, () => { const b = document.querySelector('.hojat-row'); if (b && !window.__b) window.__b = performance.now(); return b && performance.now() - window.__b > 1700; });
+      await r.ev(() => { document.querySelector('.hojat-row')?.click(); return window.H.pilot(1.5); });
+      r.mark('drive'); await r.frames(5);
+      await r.off(async () => { const g = window.__sim.g; if (g.target) window.__sim.toTarget(); g.car.v = 0; window.H.hold(); window.H.replies([0, 0, 0]); await window.H.nap(200); });
+      r.mark('there'); await r.frames(SEC || 24, () => window.__sim.g.mode === 'drive' && !window.__sim.g.street.scene && !window.__sim.g.street.rush && window.__sim.g.time - (window.__t0 ??= window.__sim.g.time) > 4);
+      r.log = await r.ev(() => [window.__sim.g.mode, [...document.querySelectorAll('.hud-actions button')].map((e) => e.textContent), window.__sim.g.street.rush && Object.keys(window.__sim.g.street.rush)]);
+    },
+  },
+  /** The chess genius on the back seat; FARE=6: the footballer, 7: the blogger. */
+  ride: {
+    car: 'cobalt', max: 240,
+    setup: async (n) => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      const g = await H.shift(15 * 60 + 20); await H.hush(); const st = await H.scene('ride', n), at = st.fare.at;
+      window.__fare = at; H.beside(at, 34, 9); await H.pilot(0.9); H.replies([0, 0, 0]);
+    },
+    arg: +(process.env.FARE ?? 5),
+    play: async (r) => {
+      await r.frames(8, () => { const g = window.__sim.g, p = window.__fare; if (Math.hypot(p.x - g.car.x, p.z - g.car.z) < 11) window.H.hold(); return g.car.v < 0.2 && Math.hypot(p.x - g.car.x, p.z - g.car.z) < 18; });
+      await r.frames(0.8);
+      r.mark('in'); await r.ev(() => [...document.querySelectorAll('.hud-actions button')][0]?.click());
+      await r.frames(4); await r.ev(() => window.H.pilot(1.05));
+      r.mark('ride'); await r.frames(SEC || 40, () => !window.__sim.g.street.fare);
+    },
+  },
+  /** Osh at a wedding, early in the morning. */
+  toy: {
+    car: 'lacetti', max: 220,
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      const g = await H.shift(9 * 60 + 20); await H.scene('toy'); await H.nap(1500);
+      const T = g.street.toy, p = T.spot(-34, -1.9); H.put(p.x, p.z, Math.atan2(T.at.tx, T.at.tz), 6, 0); await H.pilot(0.7); H.replies([0, 0, 0, 0]);
+      window.__gate = T.spot(-3, -1.9);
+    },
+    play: async (r) => {
+      await r.frames(9, () => { const g = window.__sim.g, p = window.__gate; if (Math.hypot(p.x - g.car.x, p.z - g.car.z) < 8) window.H.hold(); return g.car.v < 0.2; });
+      await r.frames(1);
+      r.mark('enter'); r.log = await r.ev(() => { const b = [...document.querySelectorAll('.hud-actions button')]; b[0]?.click(); return b.map((x) => x.textContent); });
+      await r.frames(SEC || 66, () => window.__sim.g.mode === 'drive' && window.__sim.g.time - (window.__t0 ??= window.__sim.g.time) > 6);
+      await r.frames(1);
+    },
+  },
+  /** Everybody at once round one ladle. */
+  lunch: {
+    car: 'cobalt', max: 220,
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      const g = await H.shift(12 * 60 + 30); H.hold(); H.replies([0, 0, 0, 0, 0]); await H.hush(); const { lunch } = await import('/src/courier/lunch.ts'); void lunch(g); await H.nap(250);
+    },
+    // the marker is stopped in the green
+    play: (r) => r.frames(SEC || 58, () => {
+      const m = document.querySelector('.tm-mark'), z = document.querySelector('.tm-zone'), t = performance.now();
+      if (m && z && !document.querySelector('.sheet-wrap.out')) { window.__g0 ??= t; const a = m.getBoundingClientRect(), b = z.getBoundingClientRect(); if (t - window.__g0 > 1500 && a.x > b.x + 12 && a.x < b.right - 12) { document.querySelector('.sheet-wrap:not(.out) .btn')?.click(); window.__g0 = t; } }
+      return window.__sim.g.mode === 'drive' && window.__sim.g.time - (window.__t0 ??= window.__sim.g.time) > 6;
+    }),
+  },
+  /** He does not stop: more and more of them, rams, blocks, nails. */
+  chase: {
+    car: 'm5', max: 260, courier: { cars: ['spark', 'm5'] },
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      const g = await H.shift(18 * 60 + 48), bot = await import('/src/lab/chasebot.ts'), S = g.services, C = S.chase;
+      (await import('/src/lab/bot.ts')).tame(g);
+      setInterval(() => { g.clock = Math.min(g.clock, 1150); g.fuel = 0.8; g.energy = 90; g.damage = Math.min(g.damage, 34); g.health = 100; }, 100);
+      S.pullOver('c.v.red', 40_000, true); C.w.t = 0.01; await H.nap(200);
+      C.w.stars = 4; if (C.w.phase !== 'hunt') C.flee(); C.w.stars = 4; C.blockT = 5;
+      g.input.update = bot.runner(g, 0.78, true); window.__bot = bot;
+      setInterval(() => { if (C.w) { C.w.stars = 5; C.w.unseen = 0; C.w.moreT = Math.min(C.w.moreT, 1.2); } }, 200);
+      await H.nap(9000);
+    },
+    play: async (r) => {
+      r.mark('hunt'); await r.frames(SEC || 24);
+      // the same from ahead: he in front, all of them behind
+      r.mark('ahead'); await r.ev(() => window.H.camera((t, g) => { const c = g.car, d = 8.5 + t * 0.35, s = Math.sin(t * 0.5) * 3; return [c.x + c.fx * d + c.fz * s, 1.5 + t * 0.12, c.z + c.fz * d - c.fx * s, c.x - c.fx * 6, 0.9, c.z - c.fz * 6]; }));
+      await r.frames(SEC ? 1 : 10);
+      await r.ev(() => window.H.camera(null));
+      r.log = await r.ev(() => { const C = window.__sim.g.services.chase; return { stars: C.stars, units: window.__sim.g.services.units.length, block: !!C.block, strip: !!C.block?.strip, on: C.on }; });
+    },
+  },
+  /** The nails across the road, seen from behind them: he swings round at the last moment. */
+  nails: {
+    car: 'm5', max: 260, courier: { cars: ['spark', 'm5'] },
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      const g = await H.shift(18 * 60 + 44), bot = await import('/src/lab/chasebot.ts'), S = g.services, C = S.chase, c = g.car;
+      (await import('/src/lab/bot.ts')).tame(g);
+      setInterval(() => { g.clock = Math.min(g.clock, 1138); g.fuel = 0.8; g.energy = 90; g.damage = Math.min(g.damage, 12); g.health = 100; }, 100);
+      S.pullOver('c.v.red', 40_000, true); C.w.t = 0.01; await H.nap(200);
+      C.w.stars = 4; if (C.w.phase !== 'hunt') C.flee();
+      setInterval(() => { if (C.w) { C.w.stars = 5; C.w.unseen = 0; C.w.moreT = Math.min(C.w.moreT, 1.2); } }, 100);
+      g.input.update = bot.runner(g, 0.78, true);
+      await H.nap(7000); C.blockT = 0.1;
+      await H.until(() => C.block?.strip, 60000);
+      const s = C.block.strip, m = (s.l0 + s.l1) / 2, at = (far, lat) => ({ x: s.x + s.tx * far + s.tz * lat, z: s.z + s.tz * far - s.tx * lat }), h = Math.atan2(s.tx, s.tz), a = at(-58, m);
+      window.__nails = [s.l0, s.l1, s.side];
+      H.free(s.x, s.z, 70); H.free(a.x, a.z, 60);
+      c.place(a.x, a.z, h); c.v = 20; g.refreshCar(); g.damage = 8;
+      S.units.filter((u) => !u.run.post).forEach((u, i) => { const q = at(-68 - Math.floor(i / 2) * 7.5, m + (i % 2 ? 2.1 : -1.4)); Object.assign(u, { x: q.x, z: q.z, heading: h, v: 20, path: null, pi: g.trail.length - 1 }); });
+      g.input.update = bot.runner(g, 0.95, true);
+      const e = at(5.2, m * 0.75); let lx = a.x, lz = a.z;
+      H.camera((t, q) => { const k = Math.min(1, 0.06 + t * 0.05); lx += (q.car.x - lx) * k * 3; lz += (q.car.z - lz) * k * 3; return [e.x, 0.6 + t * 0.03, e.z, lx, 0.75, lz, 52]; });
+    },
+    play: async (r) => { r.log = await r.ev(() => window.__nails); await r.frames(SEC || 6); },
+  },
+  /** Afterwards, at the police station. */
+  station: {
+    car: 'm5', courier: { cars: ['spark', 'm5'] }, max: 200,
+    setup: async () => { const H = await import('/tools/video/help.js'); window.H = H; const g = await H.shift(16 * 60); H.replies([0, 0, 0, 0]); void g.station.take(300_000); await H.nap(1500); },
+    play: (r) => r.frames(SEC || 46, () => window.__sim.g.mode === 'drive' && window.__sim.g.time - (window.__t0 ??= window.__sim.g.time) > 12),
+  },
+  /** Ten cars, three logos, a number everybody looks at. */
+  garage: {
+    car: 'spark', courier: { cars: ['spark', 'nexia', 'damas', 'cobalt', 'lacetti', 'song', 'han', 'li', 'm5', 'g63'], money: 86_400_000 },
+    setup: async () => { const H = await import('/tools/video/help.js'); window.H = H; await H.until(() => window.__sim?.g, 90000); const g = window.__sim.g; await g.warm; await H.nap(1200); },
+    play: async (r) => {
+      await r.frames(0.8);
+      for (let i = 0; i < 9; i++) { await r.ev(() => document.querySelector('.g-car [aria-label=next]').click()); await r.frames(i < 8 ? 0.62 : 1.3); }
+      r.mark('logo');
+      for (const n of [1, 2, 0]) { await r.ev((k) => document.querySelectorAll('.g-marks button')[k].click(), n); await r.frames(0.75); }
+      r.mark('plate'); await r.ev(() => document.querySelector('.g-plate').click()); await r.frames(3.4);
+    },
+  },
+  /** Round a wide junction, sideways. */
+  drift: {
+    car: 'm5', courier: { cars: ['spark', 'm5'] },
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      const g = await H.shift(18 * 60 + 20), boxes = [];
+      const room = (x, z) => { for (let q = 8; q < 60; q += 3) for (let k = 0; k < 16; k++) { const a = (k / 16) * 6.283; if (g.city.collidersNear(x + Math.sin(a) * q, z + Math.cos(a) * q, boxes).some((b) => Math.hypot(b.x - x - Math.sin(a) * q, b.z - z - Math.cos(a) * q) < 3 + Math.max(b.hw ?? 0, b.hd ?? 0))) return q; } return 60; };
+      const best = g.city.nodes.filter((n) => n.arms.length > 3 && n.core).map((n) => ({ n, r: n.r, q: room(n.x, n.z) })).sort((a, b) => b.r + b.q - a.r - a.q);
+      window.__best = best.slice(0, 6).map((b) => [b.n.x | 0, b.n.z | 0, b.r | 0, b.q]);
+      const n = best[+(window.__N ?? 0)].n, c = g.car, R = 10.5;
+      setInterval(() => H.free(n.x, n.z, 60), 300); H.free(n.x, n.z, 90);
+      // round the middle, always to the left, the tail hanging out
+      H.put(n.x + R, n.z - 5, 0, 11, 0);
+      let T = 0;
+      g.input.update = (dt) => {
+        const d = g.input.drive, q = Math.hypot(c.x - n.x, c.z - n.z), v = Math.hypot(c.v, c.vy); T += dt;
+        if (T < dt * 1.5) { c.vy = -4.5; c.v = 9.5; c.last = c.v; c.yawRate = 1.15; c.flow = 1; }
+        d.brake = 0; d.handbrake = false; d.steer = -Math.max(0.32, Math.min(1, 0.62 + (q - R) * 0.11));
+        d.throttle = v > 12.5 + (q - R) * -0.35 ? 0.4 : 1;
+      };
+      // low, inside the circle and a step ahead: the nose, the smoke and the city flying past
+      let px, pz;
+      H.camera((t, q) => {
+        let dx = n.x - q.car.x, dz = n.z - q.car.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+        const far = 5.4 + Math.sin(t * 0.7) * 0.7, on = 3.4 - t * 0.35, x = dx * far + dz * on, z = dz * far - dx * on;
+        px = px === undefined ? x : px + (x - px) * 0.12; pz = pz === undefined ? z : pz + (z - pz) * 0.12;
+        return [q.car.x + px, 0.95 + t * 0.07, q.car.z + pz, q.car.x - dz * 0.7, 0.8, q.car.z + dx * 0.7, 56];
+      });
+    },
+    play: async (r) => { r.log = await r.ev(() => window.__best); await r.frames(SEC || 9); },
+  },
+  /** From a mattress on the floor to a house of his own. */
+  homes: {
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H; const g = await H.shift(11 * 60);
+      const { LOOKS } = await import('/src/life/cast.ts'), { restAt } = await import('/src/life/visit.ts');
+      window.__home = (id, key, look, pose) => { const s = g.openStage(id), a = restAt(key)?.at; s.add('me', LOOKS[look], a?.[0] ?? 0.4, a?.[1] ?? 0.4, a?.[2] ?? 0, pose, a?.[3] ?? 0); s.whole(); };
+      window.__home('shared', 'room', 'student', 'lie');
+    },
+    play: async (r) => {
+      await r.frames(1.7);
+      for (const a of [['studio', 'studio', 'student', 'sit'], ['one', 'one', 'student', 'sit'], ['own', 'flat', 'rich', 'sit'], ['house', 'house', 'rich', 'sit']]) { r.mark(a[0]); await r.ev((q) => window.__home(...q), a); await r.frames(1.7); }
+    },
+  },
+  /** A day in the Depo+ shop. */
+  shop: {
+    route: 'depo', max: 200, save: { depo: { tutorialDone: true, shopShifts: 6, market: { day: 14, money: 12_400_000, best: 9_800_000, service: 1.15 }, home: { shops: ['tas', 'sam', 'bux', 'and', 'far', 'nam', 'qas'] } } },
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      await H.until(() => document.querySelector('.role-market .btn-primary'), 60000);
+      document.querySelector('.role-market .btn-primary').click();
+      await H.until(() => window.__mk, 60000); await H.nap(2500);
+      const b = (await import('/src/lab/shopbot.ts')).shopBot(window.__mk), tick = () => { b.tick(1 / 30, 0.7); requestAnimationFrame(tick); };
+      tick(); await H.nap(16000);
+    },
+    play: async (r) => {
+      r.mark('shop'); await r.frames(SEC || 26);
+    },
+  },
+  /** The shops all over the country. */
+  map: {
+    route: 'depo', save: { depo: { tutorialDone: true, shopShifts: 6, market: { day: 14, money: 12_400_000, best: 9_800_000, service: 1.15 }, home: { shops: ['tas'] } } },
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      await H.until(() => document.querySelector('.role-market'), 60000); await H.nap(600);
+      const { openLife } = await import('/src/life/ui.ts'), { save } = await import('/src/shared/store.ts'), d = save().depo;
+      void openLife({ life: d.home, purse: { money: 412_000_000 }, shops: true, cars: d.home }, document.querySelector('.role-market').closest('[class]').parentElement, 'shops'); await H.nap(900); const see = () => document.querySelector('.life-map').scrollIntoView({ block: 'center', behavior: 'instant' }); see();
+      window.__open = (id) => { d.home.shops.push(id); document.querySelector(`.dot[data-id="${id}"] .hit`).dispatchEvent(new MouseEvent('click', { bubbles: true })); see(); };
+    },
+    // one shop more every moment
+    play: async (r) => { await r.frames(0.6); for (const id of ['sam', 'and', 'bux', 'far', 'nam', 'qas', 'xor', 'nav', 'jiz', 'sur', 'sir', 'tvl', 'qqr']) { await r.ev((i) => window.__open(i), id); await r.frames(0.2); } await r.frames(2); },
+  },
+  /** Over the mountains with three passengers. */
+  tezride: {
+    route: 'tezride', max: 200, save: { tezride: { coins: 5200, trips: 9, cars: ['nexia', 'cobalt', 'lacetti'], car: 'lacetti', routes: ['nam-and', 'nam-far', 'tosh-nam', 'nam-tosh'], tutorialDone: true, storyDone: true } },
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      await H.until(() => window.__tz, 60000); await H.nap(1500);
+      const car = (await import('/src/tezride/config.ts')).CARS.map((c) => c.id); window.__cars = car;
+      window.__tz.quick('tosh-nam', 3, 'malibu', true); await H.nap(1200);
+      await window.__tz.skip(); window.__tz.auto(true, 0); window.__tz.teleport(window.__AT ?? 0.5); await H.nap(5000);
+    },
+    play: async (r) => { await r.frames(SEC || 14); r.log = await r.ev(() => ({ cars: window.__cars, st: window.__tz.state().drive })); },
+  },
+  /** Over the avenue in the evening light, for the title. */
+  city: {
+    css: '.hud,.bubbles,.toasts{display:none!important}',
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      // low over the square, past the rider, with the hotel ahead
+      const g = await H.shift(16 * 60 + 30); H.put(120, 4, Math.PI / 2, 0, 0); H.hold(); await H.nap(2500);
+      g.world.camera.fov = 44; g.world.camera.updateProjectionMatrix();
+      H.camera((t) => { const k = Math.min(1, t / 9), e = k * k * (3 - 2 * k) * 0.45 + k * 0.55; return [-34 + 86 * e, 6.5 + 9 * e, 34 - 22 * e, 252, 21 + 5 * e, -8]; });
+    },
+    play: (r) => r.frames(SEC || 9),
   },
 };

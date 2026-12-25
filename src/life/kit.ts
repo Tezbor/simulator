@@ -292,7 +292,7 @@ const LINEN = 0xf0ede6;
 
 export const FURN = {
   /** Four walls, a floor and a ceiling, each seen from inside only. */
-  shell(k: Kit, w: number, d: number, h: number, o: { floor: THREE.Texture; per: number; rough?: number; paper?: THREE.Texture; paperPer?: number; wall?: number; skirt?: number; holes?: [number, number, number, number][]; /** how bright the ceiling is by itself */ glow?: number }): void {
+  shell(k: Kit, w: number, d: number, h: number, o: { floor: THREE.Texture; per: number; rough?: number; paper?: THREE.Texture; paperPer?: number; wall?: number; skirt?: number; holes?: [number, number, number, number][]; /** how bright the ceiling is by itself */ glow?: number; /** a door in the wall behind the viewer */ door?: number }): void {
     // floor, ceiling and side walls go on past the missing wall, to where the camera stands
     const x = w / 2, z = d / 2, e = z + 5, wall = new THREE.MeshStandardMaterial({ map: o.paper ?? null, color: o.wall ?? 0xffffff, roughness: 0.94, vertexColors: true });
     k.stuff('floor', new THREE.MeshStandardMaterial({ map: o.floor, roughness: o.rough ?? 0.45, vertexColors: true }), o.per, false);
@@ -307,12 +307,22 @@ export const FURN = {
     b.quad(at, 0, -z, x, 0, -z, x, h, -z, at, h, -z, W);
     b.quad(-x, 0, e, -x, 0, -z, -x, h, -z, -x, h, e, W);
     b.quad(x, 0, -z, x, 0, e, x, h, e, x, h, -z, W);
-    b.quad(x, 0, e, -x, 0, e, -x, h, e, x, h, e, W);
+    // the wall behind the viewer gets no light from the sun, which comes from there: it has a little of its own
+    const own = wall.clone(), n = new Builder();
+    own.emissive.copy(own.color); own.emissiveMap = own.map; own.emissiveIntensity = (o.glow ?? 0.3) * 1.1;
+    k.stuff('front', own, o.paperPer ?? 1.2, false);
+    n.quad(x, 0, e, -x, 0, e, -x, h, e, x, h, e, W);
     c.quad(-x, h, -z, x, h, -z, x, h, e, -x, h, e, 0xf4f2ec);
     const id = new THREE.Matrix4();
-    for (const [key, q] of [['paper', b], ['floor', f], ['ceiling', c]] as const) { const g = q.build(); (k as unknown as { lot(n: string): Builder }).lot(key).add(g, id, 0xffffff); g.dispose(); }
+    for (const [key, q] of [['paper', b], ['front', n], ['floor', f], ['ceiling', c]] as const) { const g = q.build(); (k as unknown as { lot(n: string): Builder }).lot(key).add(g, id, 0xffffff); g.dispose(); }
     const s = o.skirt ?? 0xe9e4da;
-    k.box('satin', -x, 0, -z, x, 0.08, -z + 0.018, s); k.box('satin', -x, 0, -z, -x + 0.018, 0.08, e, s); k.box('satin', x - 0.018, 0, -z, x, 0.08, e, s);
+    k.box('satin', -x, 0, -z, x, 0.08, -z + 0.018, s); k.box('satin', -x, 0, -z, -x + 0.018, 0.08, e, s); k.box('satin', x - 0.018, 0, -z, x, 0.08, e, s); k.box('satin', -x, 0, e - 0.018, x, 0.08, e, s);
+    if (o.door !== undefined) {
+      const d0 = -x + w * 0.62, d1 = d0 + 0.96;
+      k.box('satin', d0 - 0.09, 0, e - 0.05, d1 + 0.09, 2.2, e - 0.01, 0xf2efe8); k.box('satin', d0, 0.01, e - 0.075, d1, 2.11, e - 0.045, o.door);
+      k.box('satin', d0 + 0.14, 1.15, e - 0.085, d1 - 0.14, 1.95, e - 0.07, o.door); k.box('satin', d0 + 0.14, 0.2, e - 0.085, d1 - 0.14, 0.95, e - 0.07, o.door);
+      k.rod('chrome', d1 - 0.12, 1.04, e - 0.11, d1 - 0.26, 1.04, e - 0.11, 0.011, 0xc9ccce);
+    }
     k.solid(-x - 1, -z - 1, x + 1, -z + 0.05); k.solid(-x - 1, -z, -x + 0.05, z); k.solid(x - 0.05, -z, x + 1, z); k.solid(-x - 1, z - 0.05, x + 1, z + 1);
   },
 

@@ -87,7 +87,7 @@ const shared = five(false), dark = five(true);
 /** Where a salary is earned: grey walls, a tube that flickers, and the boss at the far end. */
 const grey: SetOf = (k) => {
   const W = 7.6, D = 5.6, H = 2.7, z = -D / 2, tube = new THREE.MeshBasicMaterial({ color: 0xeaf2ff, toneMapped: false });
-  F.shell(k, W, D, H, { floor: k.paint(512, 512, PAINT.tiles(0x8d8d86, 0x82827c, 4, '#6d6d66')), per: 2.4, rough: 0.5, wall: 0x9ba09a, skirt: 0x565a56, holes: [[-3.3, 1.0, -1.9, 2.15]], glow: 0.12 });
+  F.shell(k, W, D, H, { floor: k.paint(512, 512, PAINT.tiles(0x8d8d86, 0x82827c, 4, '#6d6d66')), per: 2.4, rough: 0.5, wall: 0x9ba09a, skirt: 0x565a56, holes: [[-3.3, 1.0, -1.9, 2.15]], glow: 0.12, door: 0x747b76 });
   F.window(k, -3.3, 1.0, -1.9, 2.15, z, k.paint(512, 340, (g, w, h) => { PAINT.town(0)(g, w, h); g.fillStyle = 'rgba(120,128,136,0.72)'; g.fillRect(0, 0, w, h); }, false), { frame: 0xbdbdb4, dim: 0.75 });
   k.at(-2.6, z, 0, () => F.radiator(k, 1.2));
   // a computer from the last century, papers, a mug
@@ -121,7 +121,7 @@ const grey: SetOf = (k) => {
 /** The station of the district: a desk, a safe, a window with bars and a great many folders. Tea, but no sugar. */
 const police: SetOf = (k) => {
   const W = 7.4, D = 5.6, H = 2.8, z = -D / 2, OIL = 0x7d9bb5, LINE = 0x35516f;
-  F.shell(k, W, D, H, { floor: k.paint(512, 512, PAINT.boards(0x9a7148)), per: 2.2, rough: 0.5, wall: 0xe4e8ea, skirt: LINE, holes: [[1.5, 1.0, 2.9, 2.2]] });
+  F.shell(k, W, D, H, { floor: k.paint(512, 512, PAINT.boards(0x9a7148)), per: 2.2, rough: 0.5, wall: 0xe4e8ea, skirt: LINE, holes: [[1.5, 1.0, 2.9, 2.2]], door: 0x55708a });
   // oil paint up to the elbow, as in every office of this kind
   k.box('satin', -W / 2, 0.08, z, W / 2, 0.97, z + 0.012, OIL); k.box('satin', -W / 2, 0.97, z, W / 2, 0.995, z + 0.016, LINE);
   for (const s of [-1, 1]) { const x = (s * W) / 2; k.box('satin', Math.min(x, x - s * 0.012), 0.08, z, Math.max(x, x - s * 0.012), 0.97, -z + 5, OIL); k.box('satin', Math.min(x, x - s * 0.016), 0.97, z, Math.max(x, x - s * 0.016), 0.995, -z + 5, LINE); }
@@ -265,7 +265,7 @@ const house: SetOf = (k) => {
 
 const bank: SetOf = (k) => {
   const W = 8, D = 6, H = 3.2, z = -D / 2;
-  F.shell(k, W, D, H, { floor: k.paint(512, 512, PAINT.tiles(0xe2e0da, 0xd6d3cb, 3, '#b9b5ac')), per: 2.4, rough: 0.16, wall: 0xf3f4f2, skirt: 0x20695c, holes: [] });
+  F.shell(k, W, D, H, { floor: k.paint(512, 512, PAINT.tiles(0xe2e0da, 0xd6d3cb, 3, '#b9b5ac')), per: 2.4, rough: 0.16, wall: 0xf3f4f2, skirt: 0x20695c, holes: [], door: 0x2b7a6c });
   k.box('satin', -4, 0, z, 4, 3.2, z + 0.03, 0x1f6b5d); k.box('satin', -4, 2.2, z + 0.03, 4, 2.24, z + 0.05, 0xd9b56a);
   k.pic(k.paint(1024, 200, (g, w, h) => { words(g, 'BANK', w / 2, h / 2, 170, '#f6f1e2', 900); }, false), -1.5, 2.66, z + 0.04, 2.7, 0.53, { clear: true });
   k.pic(k.paint(700, 460, (g, w, h) => { const q = g.createLinearGradient(0, 0, w, h); q.addColorStop(0, '#1b8a72'); q.addColorStop(1, '#0f4f45'); g.fillStyle = q; g.fillRect(0, 0, w, h); words(g, 'IPOTEKA', w / 2, h * 0.24, 92, '#fff', 900); words(g, '15 yil', w / 2, h * 0.52, 110, '#ffd873', 900); words(g, 'boshlang‘ich to‘lov 20%', w / 2, h * 0.8, 46, '#e6fff6', 700); }, false), 2.35, 1.7, z + 0.05, 1.75, 1.15, { glow: true, dim: 0.95 });
@@ -294,7 +294,7 @@ const bank: SetOf = (k) => {
 
 const office: SetOf = (k) => {
   const W = 9.4, D = 6.4, H = 3.1, z = -D / 2;
-  F.shell(k, W, D, H, { floor: k.paint(512, 512, PAINT.tiles(0xcfcdc8, 0xc6c4bf, 2, '#a8a6a0')), per: 2, rough: 0.25, wall: 0xf6f5f2, skirt: 0xe52a2f, holes: [[2.2, 0.9, 4.3, 2.4]] });
+  F.shell(k, W, D, H, { floor: k.paint(512, 512, PAINT.tiles(0xcfcdc8, 0xc6c4bf, 2, '#a8a6a0')), per: 2, rough: 0.25, wall: 0xf6f5f2, skirt: 0xe52a2f, holes: [[2.2, 0.9, 4.3, 2.4]], door: 0xd9322f });
   F.window(k, 2.2, 0.9, 4.3, 2.4, z, k.paint(1024, 720, PAINT.town(0), false), { bars: 3 });
   k.box('satin', -2.35, 0, z, 1.75, H, z + 0.03, 0xffffff); k.box('satin', -2.35, 0.32, z + 0.03, 1.75, 0.4, z + 0.045, 0xe52a2f);
   k.pic(k.paint(1400, 250, PAINT.fargo(), false), -0.3, 2.28, z + 0.05, 2.9, 0.52, { clear: true, rough: 0.4 });

@@ -2,6 +2,7 @@
 // drawn here on a canvas, with normals that point up and out so the light rolls over it as over a real crown.
 import * as THREE from 'three';
 import { mulberry32 } from '../shared/dom';
+import { THIN } from './melt';
 
 /** 0 plane tree, 1 poplar, 2 juniper: one picture each, side by side in the texture. */
 const KINDS = 3;
@@ -76,6 +77,7 @@ export function crownGeometry(kind: number): THREE.BufferGeometry {
 export function leafMaterial(tex: THREE.Texture): THREE.Material {
   const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8, envMapIntensity: 0.8 });
   // both sides of a card take the light of its outward normal
-  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;'); };
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= ' + THIN + ';'); };
+  m.customProgramCacheKey = () => 'leaf-2';
   return m;
 }
