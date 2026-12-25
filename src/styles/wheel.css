@@ -31,3 +31,5 @@
 .karaoke span { font-size: 13px; opacity: 0.86; }
 @media (hover: hover) and (pointer: fine) { .karaoke, .courier[data-mode='foot'] .karaoke { bottom: 96px; } }
 @media (max-height: 460px) { .karaoke, .courier[data-mode='foot'] .karaoke { bottom: 18px; } }
+/* while the wheel is open, the buttons under it are out of the way */
+:has(> .whl) .hud-actions, :has(> .whl) .tap-pads { opacity: 0; pointer-events: none; }

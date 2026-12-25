@@ -496,7 +496,7 @@ export class Story implements Lead {
     await this._(showMonth(r, st.money, this.host));
     if (r.evicted) s = this.atHome();
     if (!this.saw('d1') && this.g && what === 'work') { this.mark('d1'); await this._(s.wait(0.6)); await this._(this.g.calls.line.call('d1')); }
-    await this._(openLife({ life: l, purse, shops: this.owner, cars, plates: cars, credit: DEBT, plus: true, wait: (id) => { const a = byParcels(cars.delivered)(id), b = byMonths(l.month)(id); return a && b && (this.owner ? b : a); }, look: async (id) => { await visit(this.open(SET_OF[id]), id, this.look); s = this.atHome(); }, go: t('st.on') }, this.host, this.owner ? 'shops' : 'home'));
+    await this._(openLife({ life: l, purse, shops: this.owner, cars, plates: cars, credit: DEBT, plus: true, part: 'story', wait: (id) => { const a = byParcels(cars.delivered)(id), b = byMonths(l.month)(id); return a && b && (this.owner ? b : a); }, look: async (id) => { await visit(this.open(SET_OF[id]), id, this.look); s = this.atHome(); }, go: t('st.on') }, this.host, this.owner ? 'shops' : 'home'));
     persist();
     if (l.home !== was.home) await this.moved(l.home, was.home);
     if (cars.car !== was.car) await this.newCar();

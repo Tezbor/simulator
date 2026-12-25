@@ -19,6 +19,7 @@ addTable({
   'set.on': ['Yoniq', 'Вкл.', 'On'],
   'set.off': ['O‘chiq', 'Выкл.', 'Off'],
   'reset.btn': ['O‘yinni noldan boshlash', 'Начать игру с нуля', 'Start the game from zero'],
+  'reset.short': ['Noldan boshlash', 'Начать с нуля', 'Start from zero'],
   'reset.title': ['Noldan boshlaymizmi?', 'Начать с нуля?', 'Start from zero?'],
   'reset.text': ['Pul, qarzlar, mashinalar, uy va yutuqlar o‘chadi. Ism, til va sozlamalar qoladi. Ortga qaytarib bo‘lmaydi.', 'Деньги, долги, машины, жильё и достижения удалятся. Имя, язык и настройки останутся. Вернуть будет нельзя.', 'Money, debts, cars, home and achievements are erased. Your name, language and settings stay. This cannot be undone.'],
   'reset.this': ['Faqat shu o‘yin', 'Только эта игра', 'Only this game'],

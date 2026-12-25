@@ -710,7 +710,7 @@ export class Market {
     const r = closeMonth(l, purse, profit);
     persist();
     await showMonth(r, purse.money, this.el);
-    await openLife({ life: l, purse, shops: true, cars: l, look: (id) => this.visit(id), wait: byMonths(l.month) }, this.el);
+    await openLife({ life: l, purse, shops: true, cars: l, look: (id) => this.visit(id), wait: byMonths(l.month), part: 'depo' }, this.el);
     this.nav.market();
   }
 

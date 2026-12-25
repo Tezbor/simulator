@@ -50,6 +50,7 @@ addTable({
   'life.pl.put': ['Taqish', 'Поставить', 'Put it on'],
   'life.pl.on': ['Mashinada', 'На машине', 'On the car'],
   'life.pl.new': ['Yangi raqam joyida: {0}', 'Новый номер на месте: {0}', 'The new number is on: {0}'],
+  'life.again': ['Qarzdan charchadingizmi? Noldan boshlash', 'Устали от долгов? Начать с нуля', 'Tired of debts? Start from zero'],
   'life.red': ['Hisobingiz {0} minusda. {1} minusdan keyin hech narsa sotib ololmaysiz.', 'Ваш счёт в минусе на {0}. После минуса в {1} купить ничего нельзя.', 'Your account is {0} in the red. Beyond {1} you cannot buy anything.'],
   'life.limit': ['Qarz chegarasi: yana {0} kerak', 'Предел долга: не хватает {0}', 'The debt limit: {0} short'],
   'life.tab.shops': ['Do‘konlar', 'Магазины', 'Shops'],

@@ -300,6 +300,7 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
 .g-blurb { text-align: center; color: var(--text-2); font-size: 14px; }
 .g-wallet small { display: none; font-size: 12px; opacity: 0.75; }
 .g-wallet.neg b { color: #ff8d8d; }
+.g-again { min-height: 44px; margin: 4px -6px -4px; padding: 0 6px; border: 0; background: none; color: #ffd9a8; font: inherit; font-size: 14px; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .g-plate { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 10px; margin: -4px 0 -6px; border-radius: 12px; }
 .g-plate canvas { width: 116px; height: auto; border-radius: 3px; }
 .g-plate i { font-style: normal; font-size: 13px; font-weight: 750; color: #ffb3a8; text-decoration: underline; text-underline-offset: 3px; }

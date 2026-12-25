@@ -13,6 +13,7 @@ import { CARS, DEBT, FAMILY_GOAL, PAY, RANKS, REWARDS, SHIFT, STARTERS, rankFor,
 import { CAR_LADDER, carFee, carPlus, carRank } from '../life/data';
 import { closeMonth, takeCar } from '../life/life';
 import { carPicture } from '../life/thumbs';
+import { askReset } from '../shared/setup';
 import { betterCar, byParcels, carFeel, openLife, short, showMonth, type LifeCtx, type Tab } from '../life/ui';
 import type { Game } from './game';
 import { FLAME, GOAL_ICON, MEDALS, TARGET, medalIcon, type Goal } from './progress';
@@ -155,7 +156,8 @@ export class Garage {
         fargoLogo('g-logo'), h('span', { class: 'g-title' }, 'Kuryer'),
         h('span', { class: 'grow' }), langButton(), soundButton(), btn(svg(ICON.gear), () => g.setup(), 'icon-btn', { 'aria-label': t('ui.settings') })),
       h('div', { class: 'g-row' },
-        h('div', { class: 'g-wallet' + (s.money < 0 ? ' neg' : '') }, h('span', null, t('c.g.wallet')), h('b', null, som(s.money)), h('small', null, `${tr(RANKS[rank].name)} · ${num(s.delivered)} · ${Math.round(s.reliability)}%`)),
+        h('div', { class: 'g-wallet' + (s.money < 0 ? ' neg' : '') }, h('span', null, t('c.g.wallet')), h('b', null, som(s.money)), h('small', null, `${tr(RANKS[rank].name)} · ${num(s.delivered)} · ${Math.round(s.reliability)}%`),
+          s.money < 0 ? h('button', { type: 'button', class: 'g-again', onclick: () => { sfx.tap(); void askReset('courier', (c, o) => g.modal(c, o)); } }, t('reset.short')) : null),
         h('div', { class: 'g-side' },
           h('button', { type: 'button', class: 'g-pill' + (doneToday === 3 ? ' full' : ''), onclick: () => this.goals() }, svg(TARGET), h('small', null, t('c.goal.short')), h('b', null, doneToday + ' / 3')),
           h('button', { type: 'button', class: 'g-pill gold', onclick: () => this.medals() }, svg(MEDAL_STAR), h('small', null, t('c.md.title')), h('b', null, s.achievements.length + ' / ' + MEDALS.length)))),
@@ -203,7 +205,7 @@ export class Garage {
   /** The pages of his life, with his purse, his cars and his numbers. */
   private ctx(): LifeCtx {
     const s = save().courier;
-    return { life: s.home, purse: s, cars: s, shops: false, plates: s, credit: DEBT, look: (id) => this.g.visit(id), wait: byParcels(s.delivered), plus: true };
+    return { life: s.home, purse: s, cars: s, shops: false, plates: s, credit: DEBT, look: (id) => this.g.visit(id), wait: byParcels(s.delivered), plus: true, part: 'courier' };
   }
 
   /** Homes and cars: what the money is for. */

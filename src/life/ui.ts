@@ -6,7 +6,9 @@ import { dec, num, som, t, tr } from '../shared/i18n';
 import { persist } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { donateHint, donateLink } from '../shared/donate';
-import { ICON, ask, countUp, toast } from '../shared/ui';
+import { ICON, ask, countUp, sheet, toast } from '../shared/ui';
+import type { Part } from '../shared/cheats';
+import { askReset } from '../shared/setup';
 import { BORDER, CAR_LADDER, HOMES, REGIONS, carFee, carPrice, carRank, homeOf, homeRank, type HomeId } from './data';
 import { plateCanvas } from '../shared/plate';
 import { CODES, WINDOW, buyPlate, fameOf, parse, priceOf, rude, type Numbers } from './plates';
@@ -34,6 +36,8 @@ export interface LifeCtx {
   wait: (id: string) => Wait;
   /** whoever drives parcels earns more with a better car */
   plus?: boolean;
+  /** the game that begins anew when somebody has had enough of his debts */
+  part: Part;
 }
 
 /** Why a car is not given out yet, and how far along the player is; null when it is his for the taking. */
@@ -204,7 +208,7 @@ export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'sh
       const y = body.scrollTop;
       clear(body);
       const debts = [c.life.homeLoan, c.life.carLoan].filter((d) => d.left > 0).map((d) => h('p', { class: 'life-note' }, t('life.debt', short(d.left), short(Math.min(d.left, d.pay)))));
-      body.append(...(credit && c.purse.money < 0 ? [h('p', { class: 'life-warn' }, t('life.red', short(-c.purse.money), short(credit)))] : []), ...(cur === 'plate' ? [] : cur === 'car' ? [h('p', { class: 'life-tip' }, t('life.car.top'))] : debts), ...(cur === 'home' ? homes() : cur === 'car' ? cars() : cur === 'plate' ? numbers() : shops()));
+      body.append(...(credit && c.purse.money < 0 ? [h('p', { class: 'life-warn' }, t('life.red', short(-c.purse.money), short(credit)))] : []), ...(c.purse.money < 0 || debts.length ? [btn(t('life.again'), () => { sfx.tap(); void askReset(c.part, (n, o) => sheet(n, { ...o, host })); }, 'btn btn-sm life-again')] : []), ...(cur === 'plate' ? [] : cur === 'car' ? [h('p', { class: 'life-tip' }, t('life.car.top'))] : debts), ...(cur === 'home' ? homes() : cur === 'car' ? cars() : cur === 'plate' ? numbers() : shops()));
       body.scrollTop = y;
     };
     // the list of cars opens at the one in use: what comes after it is what there is to win
