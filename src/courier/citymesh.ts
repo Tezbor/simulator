@@ -3,7 +3,10 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../shared/dom';
 import { Builder, canvasTexture } from '../engine/geo';
-import { crownGeometry, leafMaterial, leafTexture, roughen } from '../engine/foliage';
+import { crownGeometry, leafMaterial, leafTexture } from '../engine/foliage';
+import { KIND, groundMaterial, kinds } from '../engine/surface';
+import { CROWN, TREE_KINDS, hasTrees, treeGeometry, treeMaterial } from '../engine/trees';
+import { SHADOW_R } from '../engine/world';
 import { insideSolid, type Solid } from '../engine/solid';
 import { PaintAtlas, horizonTexture, makeWallAtlas } from '../engine/atlas';
 import { SIGNS, shopSign, type SignStyle } from '../engine/textures';
@@ -32,6 +35,7 @@ const C = {
 const ROOFS = [0x8a867e, 0x77756f, 0x6c6862, 0x7e868e, 0x94897a];
 const ROOFS_LOW = [0x8c4b38, 0x7e868e, 0x9a5a42, 0x6f7b86, 0x8a867e];
 const TINTS = [0xffffff, 0xf3e9d2, 0xe9ecee, 0xf2ddd0, 0xeae6d2, 0xf7efc9, 0xe6dccb];
+const LAND = new Map<number, number>([[C.land, KIND.soil], [C.plaza, KIND.plaza], [C.grass, KIND.grass], [C.pitch, KIND.pitch], [C.water, KIND.water]]);
 const PATCH = 380;
 const SEE = 640;
 
@@ -77,8 +81,9 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
     }
   }
   const layer = (b: Builder, offset: number) => {
-    const m = roughen(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset }));
-    const mesh = new THREE.Mesh(b.build(), m);
+    const m = groundMaterial({ polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset });
+    const mesh = new THREE.Mesh(kinds(b.build(), LAND), m);
+    mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     group.add(mesh);
     disposables.push(m, mesh.geometry);
@@ -331,7 +336,8 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
   const poles: { x: number; z: number; ry: number }[] = [];
   for (const seg of city.segs) for (const side of [1, -1]) {
     if (!(side > 0 ? seg.walkR : seg.walkL)) continue;
-    const type = seg.id % 5 === 0 ? 1 : 0;
+    // one street, one kind of tree
+    const type = [0, 3, 0, 4, 1][seg.id % 5];
     for (let s = 9; s < seg.len - 8; s += step) {
       besideLine(city, seg, s + rnd() * 2, side * (seg.road.half + SIDEWALK + 1.3), p0);
       if (clear(p0.x, p0.z, 1.6) && !onModel(p0.x, p0.z)) trees.push({ x: p0.x, z: p0.z, s: 0.85 + rnd() * 0.5, type });
@@ -348,10 +354,10 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
     for (let i = 0; i < count; i++) {
       const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0);
       if (x < B.x0 - 60 || x > B.x1 + 60 || z < B.z0 - 60 || z > B.z1 + 60) continue;
-      if (insideSolid(a.poly, x, z) && !onModel(x, z) && clear(x, z, 2)) trees.push({ x, z, s: 0.8 + rnd() * 0.7, type: rnd() < 0.66 ? 0 : 2 });
+      if (insideSolid(a.poly, x, z) && !onModel(x, z) && clear(x, z, 2)) trees.push({ x, z, s: 0.8 + rnd() * 0.7, type: [0, 0, 3, 4, 2, 2][Math.floor(rnd() * 6)] });
     }
   }
-  if (!low) for (const t of trees) kitAt(t.x, t.z).shade.blob(t.x, t.z, (t.type === 1 ? 1.2 : 2.6) * t.s, 4.6 * t.s);
+  if (!low) for (const t of trees) kitAt(t.x, t.z).shade.blob(t.x, t.z, CROWN[t.type][0] * t.s, CROWN[t.type][1] * t.s);
 
   const patches: { mesh: THREE.Object3D; x: number; z: number }[] = [];
   const scatter = <T extends { x: number; z: number }>(items: T[], geos: [THREE.BufferGeometry, THREE.Material][], place: (t: T) => THREE.Matrix4, tint?: (t: T) => number): THREE.InstancedMesh[] => {
@@ -363,6 +369,7 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
       const mesh = new THREE.InstancedMesh(g, m, l.length);
       l.forEach((t, n) => { mesh.setMatrixAt(n, place(t)); if (tint && i === 0) mesh.setColorAt(n, col.setHex(tint(t))); });
       mesh.computeBoundingSphere();
+      mesh.castShadow = !(m as THREE.Material).transparent;
       group.add(mesh);
       out.push(mesh);
       const [px, pz] = key.split(',').map(Number);
@@ -370,18 +377,28 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
     }
     return out;
   };
-  const trunkGeo = new THREE.CylinderGeometry(0.17, 0.25, 3.2, 5).translate(0, 1.6, 0);
-  const crowns = [0, 1, 2].map(crownGeometry);
-  const leaves = leafTexture(low);
-  const treeMat = leafMaterial(leaves), trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b5138 });
-  const GREENS = [[0x9fc46a, 0xaccd78, 0x8fb85e, 0xb9cf7c], [0x93bb62, 0x9fc46e], [0x7fa777, 0x74a070]];
-  for (let type = 0; type < 3; type++) {
-    scatter(trees.filter((t) => t.type === type), [[crowns[type], treeMat], [trunkGeo, trunkMat]],
-      (t) => m4.compose(v3.set(t.x, 0, t.z), q4.setFromAxisAngle(UP, t.x * 12.9898 + t.z), s3.set(t.s, t.s, t.s)),
-      (t) => GREENS[type][Math.floor(Math.abs(Math.sin(t.x * 3.1 + t.z * 1.7)) * GREENS[type].length) % GREENS[type].length]);
+  const upTree = (t: { x: number; z: number; s: number }) => m4.compose(v3.set(t.x, 0, t.z), q4.setFromAxisAngle(UP, t.x * 12.9898 + t.z), s3.set(t.s, t.s * (0.92 + Math.abs(Math.sin(t.x * 7.7 + t.z)) * 0.2), t.s));
+  const pickOf = (list: number[]) => (t: { x: number; z: number }) => list[Math.floor(Math.abs(Math.sin(t.x * 3.1 + t.z * 1.7)) * list.length) % list.length];
+  if (hasTrees()) {
+    const mat = treeMaterial(quality === 'high');
+    disposables.push(mat);
+    const LEAF = [0xffffff, 0xf0f2e0, 0xe2ead0, 0xfff6dc, 0xd8e2c8];
+    for (let type = 0; type < TREE_KINDS; type++) {
+      const g = treeGeometry(type, low);
+      disposables.push(g);
+      scatter(trees.filter((t) => t.type === type), [[g, mat]], upTree, pickOf(LEAF));
+    }
+  } else {
+    const trunkGeo = new THREE.CylinderGeometry(0.17, 0.25, 3.2, 5).translate(0, 1.6, 0);
+    const crowns = [0, 1, 2].map(crownGeometry);
+    const leaves = leafTexture(low);
+    const treeMat = leafMaterial(leaves), trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b5138, roughness: 0.95 });
+    const GREENS = [[0x9fc46a, 0xaccd78, 0x8fb85e, 0xb9cf7c], [0x93bb62, 0x9fc46e], [0x7fa777, 0x74a070]];
+    for (let type = 0; type < 3; type++) scatter(trees.filter((t) => (t.type > 2 ? 0 : t.type) === type), [[crowns[type], treeMat], [trunkGeo, trunkMat]], upTree, pickOf(GREENS[type]));
+    disposables.push(trunkGeo, ...crowns, leaves, treeMat, trunkMat);
   }
   const poleGeo = new THREE.BoxGeometry(0.16, 7.6, 0.16).translate(0, 3.8, 0), headGeo = new THREE.BoxGeometry(0.42, 0.14, 1.5).translate(0, 7.55, 0.9);
-  const poleMat = new THREE.MeshLambertMaterial({ color: C.pole }), headMat = new THREE.MeshBasicMaterial({ color: 0x9aa0a6 });
+  const poleMat = new THREE.MeshStandardMaterial({ color: C.pole, roughness: 0.5, metalness: 0.4 }), headMat = new THREE.MeshBasicMaterial({ color: 0x9aa0a6 });
   const poolGeo = new THREE.CircleGeometry(7.5, 14).rotateX(-Math.PI / 2).translate(0, 0.2, 2.4);
   const poolMat = new THREE.MeshBasicMaterial({
     map: canvasTexture(64, 64, (g) => {
@@ -399,10 +416,10 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
   for (const m of scatter(poles, [[poolGeo, poolMat]], upright)) { m.renderOrder = 2; pools.add(m); }
   pools.visible = false;
   group.add(pools);
-  disposables.push(trunkGeo, ...crowns, leaves, treeMat, trunkMat, poleGeo, headGeo, poleMat, headMat, poolGeo, poolMat, poolMat.map!);
+  disposables.push(poleGeo, headGeo, poleMat, headMat, poolGeo, poolMat, poolMat.map!);
 
   // ---- the merged patches ----
-  const merged = kitMeshes([...kits.values()], { shadows: !low });
+  const merged = kitMeshes([...kits.values()], { shadows: !low, far: SHADOW_R[quality] });
   group.add(merged.group);
   for (const o of merged.group.children as THREE.Mesh[]) {
     if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();

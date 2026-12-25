@@ -9,6 +9,7 @@ import { ATLAS_H, ATLAS_W, PLATE_COLS, PLATE_DU, PLATE_DV, PLATE_H, PLATE_ROWS, 
 import { modelFor } from './carmodels';
 import { canvasTexture } from './geo';
 import { blobTexture } from './textures';
+import { buildPackCar, disposePackCars, usePlates } from './packcar';
 
 export type BodyType = 'hatch' | 'sedan' | 'van' | 'suv';
 
@@ -34,6 +35,8 @@ export interface CarLook {
   taxi?: boolean;
   /** separate wheel meshes that can spin and steer (the player's car) */
   liveWheels?: boolean;
+  /** picks another number plate */
+  plate?: number;
 }
 
 export interface CarMesh {
@@ -52,6 +55,15 @@ export interface CarMesh {
   brake: THREE.Mesh;
   dims: CarDims;
   wheelbase: number;
+  // only the detailed cars of the picture pack have these
+  /** turn and steer the wheels: steering angle, how far the front and the rear wheels have rolled (radians) */
+  pose?(steer: number, front: number, rear: number): void;
+  /** how far each wheel hangs above or below its place, metres */
+  drops?: number[];
+  /** push the metal in at a point of the car, towards (dx, dz) in the car's axes, `k` 0–1 hard */
+  dent?(x: number, y: number, z: number, dx: number, dz: number, k: number): void;
+  mend?(): void;
+  free?(): void;
 }
 
 let bodyMat: THREE.MeshPhongMaterial | null = null;
@@ -254,8 +266,19 @@ function fargoDecal(): THREE.CanvasTexture {
   return fargoTex!;
 }
 
+function blobMesh(): THREE.Mesh {
+  const s = shared();
+  return new THREE.Mesh(s.shadowGeo, s.shadowMat);
+}
+
 export function buildCar(d: CarDims, look: CarLook): CarMesh {
   const s = shared();
+  usePlates({ tex: atlas(), count: PLATES, uv: (n) => {
+    const x = (n % PLATE_COLS) * PLATE_W + 2, y = Math.floor(n / PLATE_COLS) * PLATE_H + 3;
+    return [x / ATLAS_W, 1 - (y + PLATE_H - 6) / ATLAS_H, (x + PLATE_W - 4) / ATLAS_W, 1 - y / ATLAS_H];
+  } });
+  const detailed = buildPackCar(d, look, blobMesh);
+  if (detailed) return detailed;
   const { key, tpl } = template(d, look);
   const group = new THREE.Group();
   const chassis = new THREE.Group();
@@ -362,6 +385,22 @@ export const MODEL_DIMS = {
   song: { body: 'suv', len: 4.705, wid: 1.89, hgt: 1.68, wheelR: 0.36, model: 'song' },
   han: { body: 'sedan', len: 4.995, wid: 1.91, hgt: 1.495, wheelR: 0.355, model: 'han' },
   chazor: { body: 'sedan', len: 4.78, wid: 1.837, hgt: 1.495, wheelR: 0.335, model: 'chazor' },
+  // these need the detailed bodies; without them the nearest drawn car stands in
+  tico: { body: 'hatch', len: 3.34, wid: 1.42, hgt: 1.396, wheelR: 0.27, model: 'tico' },
+  gentra: { body: 'sedan', len: 4.515, wid: 1.725, hgt: 1.445, wheelR: 0.31, model: 'gentra' },
+  monjaro: { body: 'suv', len: 4.74, wid: 1.895, hgt: 1.67, wheelR: 0.37, model: 'monjaro' },
+  jolion: { body: 'suv', len: 4.45, wid: 1.87, hgt: 1.61, wheelR: 0.355, model: 'jolion' },
+  tiggo7: { body: 'suv', len: 4.54, wid: 1.84, hgt: 1.715, wheelR: 0.36, model: 'tiggo7' },
+  yuanup: { body: 'suv', len: 4.31, wid: 1.8, hgt: 1.67, wheelR: 0.35, model: 'yuanup' },
+  univ: { body: 'sedan', len: 4.69, wid: 1.846, hgt: 1.43, wheelR: 0.34, model: 'univ' },
+  seagull: { body: 'hatch', len: 3.78, wid: 1.68, hgt: 1.54, wheelR: 0.29, model: 'seagull' },
+  camry: { body: 'sedan', len: 4.875, wid: 1.86, hgt: 1.495, wheelR: 0.335, model: 'camry' },
+  zeekr001: { body: 'sedan', len: 4.935, wid: 2.02, hgt: 1.534, wheelR: 0.38, model: 'zeekr001' },
+  gv80: { body: 'suv', len: 4.92, wid: 1.99, hgt: 1.72, wheelR: 0.39, model: 'gv80' },
+  li: { body: 'suv', len: 5.21, wid: 1.998, hgt: 1.8, wheelR: 0.39, model: 'li' },
+  g63: { body: 'suv', len: 4.87, wid: 1.976, hgt: 1.966, wheelR: 0.415, model: 'g63' },
+  m5: { body: 'sedan', len: 4.945, wid: 1.9, hgt: 1.485, wheelR: 0.35, model: 'm5' },
+  p911: { body: 'sedan', len: 4.505, wid: 1.84, hgt: 1.294, wheelR: 0.34, model: 'p911' },
 } satisfies Record<string, CarDims>;
 
 export const SERVICE = {
@@ -379,27 +418,39 @@ export const TRAFFIC_COLORS = [
   0xe9e7e0, 0xc6c9cd, 0xc6c9cd, 0x8b929a, 0x2b2f36, 0x1f2226, 0x1f2226, 0x7a1420, 0x2d4a7a, 0xcab98f,
 ];
 
-/** What drives in the city, by share: mostly Cobalt, Nexia, Spark, Damas and Lacetti. The weights add up to 1. */
+/** What drives in the city, by share: mostly Cobalt, Nexia, Gentra, Spark and Damas. The weights add up to about 1. */
 export const TRAFFIC_MIX: { w: number; d: CarDims; taxi?: boolean }[] = [
-  { w: 0.2, d: MODEL_DIMS.cobalt },
-  { w: 0.14, d: MODEL_DIMS.nexia },
-  { w: 0.12, d: MODEL_DIMS.spark },
-  { w: 0.11, d: MODEL_DIMS.damas },
-  { w: 0.1, d: MODEL_DIMS.lacetti },
+  { w: 0.19, d: MODEL_DIMS.cobalt },
+  { w: 0.11, d: MODEL_DIMS.nexia },
+  { w: 0.1, d: MODEL_DIMS.gentra },
+  { w: 0.1, d: MODEL_DIMS.spark },
+  { w: 0.08, d: MODEL_DIMS.damas },
   { w: 0.05, d: MODEL_DIMS.matiz },
+  { w: 0.05, d: MODEL_DIMS.onix },
+  { w: 0.045, d: MODEL_DIMS.tracker },
   { w: 0.04, d: MODEL_DIMS.malibu },
-  { w: 0.04, d: MODEL_DIMS.tracker },
-  { w: 0.03, d: MODEL_DIMS.onix },
-  { w: 0.02, d: MODEL_DIMS.labo },
-  { w: 0.02, d: MODEL_DIMS.song },
-  { w: 0.01, d: MODEL_DIMS.han },
-  { w: 0.01, d: MODEL_DIMS.chazor },
+  { w: 0.03, d: MODEL_DIMS.song },
+  { w: 0.02, d: MODEL_DIMS.chazor },
+  { w: 0.02, d: MODEL_DIMS.tico },
+  { w: 0.015, d: MODEL_DIMS.monjaro },
+  { w: 0.012, d: MODEL_DIMS.tiggo7 },
+  { w: 0.012, d: MODEL_DIMS.yuanup },
+  { w: 0.01, d: MODEL_DIMS.jolion },
+  { w: 0.01, d: MODEL_DIMS.li },
+  { w: 0.008, d: MODEL_DIMS.camry },
+  { w: 0.008, d: MODEL_DIMS.zeekr001 },
+  { w: 0.007, d: MODEL_DIMS.g63 },
+  { w: 0.007, d: MODEL_DIMS.m5 },
   { w: 0.04, d: MODEL_DIMS.cobalt, taxi: true },
-  { w: 0.03, d: MODEL_DIMS.nexia, taxi: true },
-  { w: 0.04, d: SERVICE.bus.dims },
+  { w: 0.02, d: MODEL_DIMS.nexia, taxi: true },
+  { w: 0.016, d: SERVICE.bus.dims },
 ];
+/** Bodies fetched before a game starts, and those that follow. */
+export const FIRST_CARS = ['cobalt', 'nexia', 'gentra', 'spark', 'damas', 'onix', 'tracker', 'malibu', 'bus', 'ambulance'];
+export const MORE_CARS = ['matiz', 'song', 'chazor', 'tico', 'monjaro', 'tiggo7', 'yuanup', 'jolion', 'camry', 'zeekr001', 'g63', 'm5'];
 
 export function disposeCarCaches(): void {
+  disposePackCars();
   for (const g of geoCache.values()) g.dispose();
   geoCache.clear();
   for (const g of partCache.values()) g.dispose();

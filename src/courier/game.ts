@@ -4,13 +4,16 @@ import * as THREE from 'three';
 import { h, vibrate } from '../shared/dom';
 import { som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
-import { setEngine, sfx, speak, startEngine, stopEngine, stopSiren } from '../shared/audio';
+import { audioOut, sfx, speak, startCar, stopEngine, stopSiren } from '../shared/audio';
+import { StreetSound, crashSound, hornSound, kerbSound, type CarSound } from '../shared/carsound';
 import { ask, sheet, toast, type Sheet, type SheetOpts } from '../shared/ui';
 import { getLang } from '../shared/i18n';
 import { addBeams, buildCar, type CarMesh } from '../engine/cars';
 import { Input } from '../engine/input';
+import { Car, type Bang } from '../engine/dynamics';
+import { Fx } from '../engine/fx';
 import { insideSolid, type Solid } from '../engine/solid';
-import { Vehicle, type DriveInput } from '../engine/vehicle';
+import type { DriveInput } from '../engine/vehicle';
 import { World, pickQuality, type Quality } from '../engine/world';
 import { City, type Located, type Node as Crossing, type Poi, type Pose, type Segment } from './city';
 import { CURB_H, buildCityMesh, type CityMesh } from './citymesh';
@@ -27,6 +30,7 @@ import { Foot } from './onfoot';
 import { Garage } from './garage';
 import { Progress, dayKey, type Sight } from './progress';
 import './strings';
+import './strings.street';
 
 export type Mode = 'menu' | 'drive' | 'foot' | 'scene' | 'over';
 export type Cause = 'pedestrian' | 'wreck' | 'injured' | 'licence' | 'arrest' | 'asleep';
@@ -96,7 +100,7 @@ export class Game {
   quality: Quality;
 
   spec!: CarSpec;
-  car!: Vehicle;
+  car!: Car;
   carMesh!: CarMesh;
 
   mode: Mode = 'menu';
@@ -125,6 +129,21 @@ export class Game {
   /** the turn indicator: -1 left, 1 right, 0 off */
   ind: -1 | 0 | 1 = 0;
   private waits: { t: number; r: () => void }[] = [];
+  /** smoke, sparks, broken glass and rubber on the road */
+  fume: Fx;
+  sound: CarSound | null = null;
+  private street: StreetSound | null = null;
+  private passing: Parameters<StreetSound['update']>[1] = [];
+  /** the picture shakes after a hit */
+  private shake = 0;
+  private scrapeT = 0;
+  private bangT = 0;
+  private wasSoft = false;
+  /** 0 behind the car, 1 further back, 2 from the bonnet */
+  camView = 0;
+  private camKmh = 0;
+  private fumeSky = new THREE.Color();
+  private fumeSun = new THREE.Color();
 
   private raf = 0;
   private last = 0;
@@ -176,6 +195,8 @@ export class Game {
     this.world = new World(this.view, this.quality, this.quality === 'low' ? 120 : 170, this.quality === 'low' ? 420 : 620);
     this.mesh = buildCityMesh(this.city, this.quality);
     this.world.scene.add(this.mesh.group);
+    this.fume = new Fx(this.world.scene, this.quality === 'low');
+    this.world.followFocus = true;
 
     const bm = new THREE.MeshBasicMaterial({ color: 0xed1f2b, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide, fog: false });
     this.beacon = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 60, 14, 1, true), bm);
@@ -193,6 +214,11 @@ export class Game {
     this.setCar(save().courier.car);
     this.parkAt(home);
     this.traffic = new Traffic(this.world.scene, this.city, this.quality, this.car.x, this.car.z);
+    this.traffic.onSmash = (x, z, k) => {
+      const d = Math.hypot(x - this.car.x, z - this.car.z);
+      if (d < 60) crashSound((k / 15) * (12 / (12 + d)), this.pan(x, z));
+      this.fume.sparks(x, 0.5, z, 0, 0, 0, 0, 8);
+    };
     this.peds = new Peds(this.world.scene, this.city, this.quality, this.car.x, this.car.z);
     this.services = new Services(this);
     this.jobs = new Jobs(this);
@@ -205,7 +231,7 @@ export class Game {
     this.prog = new Progress(this);
     this.garage = new Garage(this);
 
-    this.offVis = () => { if (document.hidden) { stopEngine(); stopSiren(); } else this.last = performance.now(); };
+    this.offVis = () => { if (document.hidden) { stopEngine(); this.sound = null; stopSiren(); this.street?.stop(); this.street = null; } else { this.last = performance.now(); if (this.mode !== 'menu' && this.mode !== 'over') this.setMode(this.mode); } };
     document.addEventListener('visibilitychange', this.offVis);
     // Test hook: steps the game from the console. Not on the public address unless ?debug is in the link.
     if (location.hostname !== 'simulator.tezbor.uz' || location.search.includes('debug')) (window as unknown as { __sim?: unknown }).__sim = this.debug();
@@ -220,19 +246,35 @@ export class Game {
     const s = save().courier;
     const spec = carById(id);
     const old = this.car;
-    if (this.carMesh) this.world.scene.remove(this.carMesh.group);
+    if (this.carMesh) { this.world.scene.remove(this.carMesh.group); this.carMesh.free?.(); }
     this.spec = spec;
     this.carMesh = buildCar({ body: spec.body, model: spec.model, len: spec.len, wid: spec.wid, hgt: spec.hgt, wheelR: spec.wheelR }, { color: spec.color, fargo: s.sticker, liveWheels: true });
     addBeams(this.carMesh);
     this.world.scene.add(this.carMesh.group);
-    this.car = new Vehicle({ len: spec.len, wid: spec.wid, wheelbase: this.carMesh.wheelbase, top: spec.top / 3.6, accel: spec.accel, grip: spec.grip });
-    if (old) { this.car.place(old.x, old.z, old.heading); this.car.y = old.y; }
+    this.car = new Car({ len: spec.len, wid: spec.wid, wheelbase: this.carMesh.wheelbase, top: spec.top / 3.6, accel: spec.accel, grip: spec.grip }, spec.model);
+    if (old) { this.car.place(old.x, old.z, old.heading); this.car.yf = this.car.yr = old.y; }
     this.car.apply(this.carMesh, 0.016);
+    this.wear();
+  }
+
+  /** The marks of earlier days: a damaged car looks it until the workshop has seen it. */
+  wear(): void {
+    const m = this.carMesh, k = save().courier.damage / 100, len = this.spec.len / 2, wid = this.spec.wid / 2;
+    m.mend?.();
+    if (!m.dent || k < 0.06) return;
+    const at: [number, number, number, number][] = [[0.5 * wid, len, 0, -1], [-wid, 0.3 * len, 1, 0], [-0.4 * wid, -len, 0, 1], [wid, -0.35 * len, -1, 0], [-0.7 * wid, len, 0.4, -0.9], [wid, 0.55 * len, -1, 0]];
+    for (let i = 0; i < Math.ceil(k * 6); i++) { const [x, z, dx, dz] = at[i % at.length]; m.dent(x, 0.55, z, dx, dz, 0.25 + k * 0.4); }
+  }
+
+  /** −1 far left … 1 far right, as the driver hears it. */
+  pan(x: number, z: number): number {
+    const cam = this.world.camera.position, dx = x - cam.x, dz = z - cam.z, d = Math.hypot(dx, dz) || 1, b = this.camYaw;
+    return ((-dx * Math.cos(b) + dz * Math.sin(b)) / d) * 0.85;
   }
 
   parkAt(p: Poi): void {
     this.car.place(p.front.cx, p.front.cz, Math.atan2(p.front.dx, p.front.dz));
-    this.car.y = 0;
+    this.car.y = this.car.yf = this.car.yr = 0;
     this.camYaw = this.car.heading;
     this.car.apply(this.carMesh, 0.016);
   }
@@ -297,7 +339,7 @@ export class Game {
     this.jobs.onShiftEnd();
     this.services.clear();
     this.setMode('menu');
-    stopEngine();
+    stopEngine(); this.sound = null;
     this.hud.show('menu');
     this.garage.summary();
   }
@@ -314,7 +356,6 @@ export class Game {
     this.foot.leave(true);
     this.jobs.onShiftEnd();
     this.setMode('over');
-    stopEngine();
     sfx.gameOver();
     vibrate([120, 60, 240]);
     this.hud.show('scene');
@@ -334,7 +375,10 @@ export class Game {
     this.mode = m;
     this.el.dataset.mode = m;
     this.input.setMode(m === 'drive' ? 'drive' : m === 'foot' ? 'foot' : 'none');
-    if (m === 'drive') startEngine(this.spec.fuel === 'electric'); else stopEngine();
+    if (m === 'drive' || m === 'scene') { if (!this.sound) { this.sound = startCar(this.spec.model); if (m === 'drive') this.sound?.starter(); } }
+    else { stopEngine(); this.sound = null; }
+    if (m === 'drive' || m === 'foot' || m === 'scene') { const a = audioOut(); if (a && !this.street) this.street = new StreetSound(a); }
+    else { this.street?.stop(); this.street = null; }
     this.actT = 0;
     if (m !== 'drive' && m !== 'foot') this.hud.setActions([]);
   }
@@ -430,7 +474,8 @@ export class Game {
     if (this.blocking) return;
     if (k === 'e' || k === 'enter') this.hud.runFirst();
     else if (k === 'p' || k === 'tab') this.jobs.openPhone();
-    else if (k === 'h' && this.mode === 'drive' && this.time - this.hornT > 0.4) { this.hornT = this.time; sfx.horn(); }
+    else if (k === 'h' && this.mode === 'drive' && this.time - this.hornT > 0.4) { this.hornT = this.time; hornSound(1, 0.34, 0.15); this.traffic.hoot(this.car.x, this.car.z, this.car.heading); }
+    else if (k === 'c' || k === 'v') this.nextView();
     else if (k === 'z' || k === ',') this.signal(-1);
     else if (k === 'x' || k === '.') this.signal(1);
     else if (k === 'escape') void this.askLeave();
@@ -624,19 +669,37 @@ export class Game {
     const m = this.carMesh as CarMesh & Lamps;
     if (m.indL) m.indL.visible = lit && (hazard || this.ind < 0);
     if (m.indR) m.indR.visible = lit && (hazard || this.ind > 0);
-    if (m.brake) m.brake.visible = driving && (this.drv.brake > 0.1 || this.slow > 0);
+    if (m.brake) m.brake.visible = driving && (c.braking || this.slow > 0);
   }
 
-  private crash(impact: number, other: AiCar | null): void {
+  /** What a hit looks and sounds like, however small. */
+  private smash(b: Bang, other: AiCar | null): void {
+    const c = this.car, k = Math.min(1, b.impact / 14), y = c.y + 0.5;
+    if (b.impact > 1.1) this.carMesh.dent?.(b.lx, 0.42 + Math.random() * 0.3, b.lz, b.dx, b.dz, k);
+    if (this.time < this.bangT) return;
+    this.bangT = this.time + 0.14;
+    this.shake = Math.max(this.shake, Math.min(1, b.impact / 11));
+    crashSound(k * (other ? 1 : 0.95), this.pan(b.px, b.pz) * 0.5);
+    this.fume.sparks(b.px, y, b.pz, b.nx, b.nz, c.wx, c.wz, Math.round(4 + k * 26));
+    if (b.impact > 4) {
+      this.fume.shards(b.px, y, b.pz, b.nx, b.nz, c.wx, c.wz, k, this.spec.color);
+      if (other) this.fume.shards(b.px, y, b.pz, -b.nx, -b.nz, other.vx, other.vz, k * 0.7, 0xdadada);
+      for (let i = 0; i < 3 + k * 6; i++) this.fume.dust(b.px, y - 0.2, b.pz, b.nx * 3, b.nz * 3, 0.5 + k * 0.5);
+    }
+  }
+
+  private crash(b: Bang, other: AiCar | null): void {
+    const impact = b.impact;
+    this.smash(b, other);
     if (this.time < this.crashMute) return;
     this.crashMute = this.time + 1.1;
     const hard = Math.min(1, impact / 13);
-    this.damage = Math.min(100, this.damage + impact * (other ? 0.9 : 0.75));
-    sfx.crash(0.4 + hard * 0.6);
+    this.damage = Math.min(100, this.damage + impact * (other ? 0.72 : 0.62));
     this.flash(impact > 6 ? 'hit' : 'shake');
     if (save().settings.vibrate) vibrate(60 + hard * 160);
-    if (impact > 12) this.health = Math.max(0, this.health - (impact - 12) * 5);
+    if (impact > 13) this.health = Math.max(0, this.health - (impact - 13) * 5);
     this.jobs.onCrash(impact);
+    if (other && this.cool('angry', 7)) this.traffic.scold(other, (x, z, key) => this.hud.bubble(x, 2.5, z, t(key), 3400, 'b-angry'));
     if (this.health <= 0) { this.gameOver('injured'); return; }
     if (this.damage >= 100) { this.gameOver('wreck'); return; }
     if (other && impact > RULES.crashReport) {
@@ -652,7 +715,7 @@ export class Game {
     const v = Math.abs(this.car.v);
     if (v > 7) {
       this.peds.knock(ped, 99);
-      sfx.crash(0.7);
+      kerbSound(1.3);
       this.flash('hit');
       this.car.v = 0;
       this.gameOver('pedestrian');
@@ -737,6 +800,11 @@ export class Game {
       this.mesh.setNight(this.world.night);
       if (this.carMesh.beams) (this.carMesh.beams.material as THREE.MeshBasicMaterial).opacity = this.world.night * 0.85;
     }
+    const foc = this.foot.active ? { x: this.foot.x, z: this.foot.z } : this.car, ahead = this.mode === 'menu' ? 0 : 22;
+    this.world.focus.set(foc.x + Math.sin(this.camYaw) * ahead, 0, foc.z + Math.cos(this.camYaw) * ahead);
+    const day = 0.5 * (1 - 0.86 * this.world.night);
+    this.fume.update(dt, this.fumeSky.setScalar(day), this.fumeSun.copy(this.world.sun.color).multiplyScalar(day));
+    if (this.mode !== 'menu' && this.mode !== 'over') this.hear(dt);
     this.mesh.updateSignals(this.time);
     this.mesh.update(this.world.camera.position.x, this.world.camera.position.z);
     this.lamps(dt);
@@ -768,7 +836,7 @@ export class Game {
     this.yards.obstacles(ob);
     this.peds.update(dt, this.time, px, pz, withPlayer && this.mode === 'drive' ? this.car : null, ob);
     this.traffic.update(dt, this.time, px, pz, ob);
-    if (this.traffic.honked && this.mode === 'drive') sfx.horn();
+    if (this.traffic.honked && (this.mode === 'drive' || this.mode === 'foot')) hornSound(this.traffic.honkPitch, 0.25 + Math.random() * 0.5, 0.075, this.pan(this.traffic.honkAt.x, this.traffic.honkAt.z), Math.random() < 0.45 ? 2 : 1);
   }
 
   private drive(dt: number): void {
@@ -781,8 +849,9 @@ export class Game {
     if (this.slow > 0) { this.slow -= dt; d.throttle = 0; d.brake = c.v > 0.4 ? Math.max(d.brake, 0.5) : 0; }
     // a tired driver reacts late
     if (this.energy < 12) { this.tired += dt; d.steer += Math.sin(this.tired * 1.3) * 0.12; }
-    c.powerK = (1 - (this.damage / 100) * 0.5) * (this.energy < 12 ? 0.8 : 1) * this.octane;
-    c.gripK = this.energy < 12 ? 0.86 : 1;
+    c.powerK = (1 - (this.damage / 100) * 0.4) * (this.energy < 12 ? 0.8 : 1) * this.octane;
+    // a badly bent car pulls to one side
+    if (this.damage > 45 && c.v > 3) d.steer += (this.damage - 45) * 0.0016;
     const x0 = c.x, z0 = c.z;
     const v0 = Math.abs(c.v);
     c.step(dt, d);
@@ -803,14 +872,15 @@ export class Game {
     this.fuel = Math.max(0, this.fuel - moved / (this.spec.range * 1000) - (d.throttle > 0 ? dt * 0.00004 : 0));
 
     const loc = this.city.locate(c.x, c.z);
-    c.y += ((loc.block?.kind === 'walk' ? CURB_H : 0) - c.y) * Math.min(1, dt * 14);
+    this.wheels(dt, loc);
     c.apply(this.carMesh, dt);
 
-    if (hb && hb.impact > 2.4) this.crash(hb.impact, null);
-    else if (hb && hb.impact > 0.8 && this.cool('scrape', 0.7)) sfx.bump();
+    if (hb && hb.impact > 2.2) this.crash(hb, null);
+    else if (hb && hb.impact > 0.7) this.smash(hb, null);
+    if (hb && v0 > 2.5) { this.scrapeT = 0.12; if (Math.random() < dt * 24) this.fume.sparks(hb.px, c.y + 0.45, hb.pz, hb.nx, hb.nz, c.wx, c.wz, 2); }
     if (hc) {
-      if (hc.impact > 2.2 && v0 > 1.2) this.crash(hc.impact, hc.car);
-      else if (hc.impact > 0.6 && this.cool('scrape', 0.7)) sfx.bump();
+      if (hc.hit.impact > 2.2 && v0 > 1.2) this.crash(hc.hit, hc.car);
+      else if (hc.hit.impact > 0.6) this.smash(hc.hit, hc.car);
     }
     const ped = this.peds.hitBy(c);
     if (ped) this.hitPed(ped);
@@ -823,11 +893,53 @@ export class Game {
       tr.push({ x: c.x, z: c.z });
       if (tr.length > 500) tr.splice(0, 100);
     }
-    setEngine(Math.min(1, c.kmh / 110), d.throttle, this.spec.fuel === 'electric');
 
     if (this.fuel <= 0 && c.kmh < 1 && !this.emptyAsked) { this.emptyAsked = true; void this.places.outOfFuel(); }
     if (this.energy <= 0 && this.cool('sleep', 30)) void this.places.dozeOff();
   }
+
+  /** Kerbs under each axle, rubber on the road, smoke and dust. */
+  private wheels(dt: number, loc: Located): void {
+    const c = this.car, L = c.spec.wheelbase, a = L * (1 - c.d.front), b = L * c.d.front, w = c.spec.wid / 2 - 0.13;
+    const high = (o: number) => this.city.heightAt(c.x + c.fx * o, c.z + c.fz * o, CURB_H);
+    const hf = high(a), hr = high(-b), v = Math.hypot(c.v, c.vy);
+    // a wheel going up a kerb kicks the car
+    for (const [now, was] of [[hf, c.yf], [hr, c.yr]]) if (Math.abs(now - was) > CURB_H * 0.8 && v > 2.4 && this.cool('kerb', 0.16)) {
+      const k = Math.min(1, v / 14);
+      c.jolt((now > was ? 0.5 : 0.25) * k + 0.12); kerbSound(0.35 + k * 0.7); this.shake = Math.max(this.shake, 0.16 * k);
+    }
+    c.yf += (hf - c.yf) * Math.min(1, dt * 18); c.yr += (hr - c.yr) * Math.min(1, dt * 18);
+    const kind = loc.block?.kind, soft = !!kind && kind !== 'station';
+    c.surf = kind === 'land' ? 0.84 : kind === 'walk' ? 0.93 : 1;
+    this.wasSoft = soft && kind === 'land';
+    const wx = c.wx, wz = c.wz;
+    for (let i = 0; i < 4; i++) {
+      const slip = i < 2 ? c.slipF : c.slipR, f = i < 2 ? a : -b, l = i % 2 ? -w : w;
+      const x = c.x + c.fx * f + c.fz * l, z = c.z + c.fz * f - c.fx * l, y = i < 2 ? c.yf : c.yr;
+      this.fume.skid(i, x, y, z, wx, wz, 0.17, this.wasSoft ? slip * 0.35 : slip);
+      if (this.wasSoft) { if (v > 4 && Math.random() < dt * (3 + v * 0.5 + slip * 18)) this.fume.dust(x, y, z, wx, wz, Math.min(1, v / 16)); }
+      else if (slip > 0.22 && Math.random() < dt * 34 * slip) this.fume.tyre(x, y, z, wx, wz, slip);
+    }
+    if (this.damage > 48 && Math.random() < dt * (this.damage - 40) * 0.32) {
+      const o = c.spec.len * 0.34;
+      this.fume.engine(c.x + c.fx * o, c.y + 0.95, c.z + c.fz * o, wx, wz, Math.max(0, (this.damage - 62) / 38));
+    }
+  }
+
+  /** Feed the ear: the car, the traffic around it, the sirens. */
+  private hear(dt: number): void {
+    const c = this.car, d = this.drv, driving = this.mode === 'drive' && this.blocking === 0;
+    this.scrapeT -= dt;
+    this.sound?.update({
+      rpm: driving ? c.rpm : c.d.idle, redline: c.d.redline, load: driving ? c.load : 0, speed: driving ? c.v : 0, gas: driving && d.throttle > 0.05, gear: c.gear, shifting: c.shiftT > 0,
+      slipF: driving ? c.slipF : 0, slipR: driving ? c.slipR : 0, hand: d.handbrake, soft: this.wasSoft && driving, scrape: this.scrapeT > 0 && c.kmh > 9 ? 0.5 : 0, inside: this.camView === 2 ? 0.6 : 0,
+    }, dt);
+    const cam = this.world.camera.position, foot = this.foot.active;
+    this.traffic.heard(cam.x, cam.z, foot ? 0 : c.wx, foot ? 0 : c.wz, this.passing);
+    this.street?.update(dt, this.passing, -Math.cos(this.camYaw), Math.sin(this.camYaw), this.world.night, 0.5);
+  }
+
+  nextView(): void { this.camView = (this.camView + 1) % 3; sfx.tap(); }
 
   /** Slide the picture left and up by a share of the screen, without changing the perspective. */
   private shiftView(fx: number, fy: number): void {
@@ -841,14 +953,27 @@ export class Game {
   }
 
   private camDrive(dt: number): void {
-    const c = this.car;
-    let dy = c.heading - this.camYaw;
-    while (dy > Math.PI) dy -= Math.PI * 2;
-    while (dy < -Math.PI) dy += Math.PI * 2;
-    this.camYaw += dy * Math.min(1, dt * 3.4);
-    const portrait = this.world.camera.aspect < 1;
-    let back = (portrait ? 9.2 : 7.6) + c.kmh * 0.016;
-    const up = portrait ? 4.6 : 3.3;
+    const c = this.car, cam = this.world.camera, portrait = cam.aspect < 1, sp = Math.hypot(c.v, c.vy);
+    this.camKmh += (c.kmh - this.camKmh) * Math.min(1, dt * 2.2);
+    this.shake = Math.max(0, this.shake - dt * 1.9);
+    const q = this.shake * this.shake, T = this.time * 37;
+    const jx = Math.sin(T) * q * 0.3, jy = Math.sin(T * 1.31 + 1) * q * 0.24;
+    this.world.zoom(1 - Math.min(0.13, this.camKmh * 0.0013));
+    if (this.camView === 2 && this.mode === 'drive') {
+      this.camYaw = c.heading;
+      const o = this.spec.len * 0.16, y = this.spec.hgt * 0.86;
+      cam.position.set(c.x + c.fx * o + jx, c.y + y + jy, c.z + c.fz * o);
+      cam.lookAt(c.x + c.fx * 14, c.y + y * 0.62, c.z + c.fz * 14);
+      return;
+    }
+    // look where the car is going, not only where it points: that is what makes a slide readable
+    const drift = c.v > 3 ? Math.atan2(c.vy, c.v) * 0.6 : 0;
+    this.camYaw += angle(c.heading + drift - this.camYaw) * (1 - Math.exp(-dt * (2.4 + Math.min(2.6, sp * 0.16))));
+    this.camYaw = angle(this.camYaw);
+    const far = this.camView === 1 ? 1.5 : 1, big = this.spec.len - 4.2 + (this.spec.hgt - 1.5) * 1.6;
+    // pulling away the car runs ahead a little, braking it comes back
+    let back = ((portrait ? 7.7 : 6.1) + big * 0.8 + this.camKmh * 0.013 + Math.max(-0.5, Math.min(0.7, c.accelNow * 0.07))) * far;
+    const up = ((portrait ? 3.5 : 2.35) + big * 0.35) * (far > 1 ? 1.75 : 1);
     const bx = Math.sin(this.camYaw), bz = Math.cos(this.camYaw);
     for (let i = 0; i < 4; i++) {
       const cx = c.x - bx * back, cz = c.z - bz * back;
@@ -856,8 +981,8 @@ export class Game {
       if (!bs.some((b) => insideSolid(b, cx, cz, 0.8))) break;
       back *= 0.68;
     }
-    this.world.camera.position.set(c.x - bx * back, c.y + up, c.z - bz * back);
-    this.world.camera.lookAt(c.x + bx * 5, c.y + 1.2, c.z + bz * 5);
+    cam.position.set(c.x - bx * back + jx, c.y * 0.5 + up + jy, c.z - bz * back);
+    cam.lookAt(c.x + bx * 5, c.y * 0.5 + 1.15, c.z + bz * 5);
   }
 
   private camOver(dt: number): void {
@@ -976,6 +1101,9 @@ export class Game {
     this.services.dispose();
     this.peds.dispose();
     this.traffic.dispose();
+    this.fume.dispose();
+    this.street?.stop();
+    this.carMesh.free?.();
     this.input.dispose();
     this.hud.dispose();
     this.mesh.dispose();

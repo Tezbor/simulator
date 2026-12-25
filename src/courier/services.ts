@@ -74,6 +74,8 @@ export class Services {
   private fireMat: THREE.SpriteMaterial | null = null;
   private burning = false;
   private siren: Kind | null = null;
+  private sirenD = 150;
+  private sirenV = 0;
   private assaults = 0;
 
   constructor(private g: Game) {}
@@ -461,17 +463,23 @@ export class Services {
   update(dt: number): void {
     const g = this.g;
     if (this.stop && this.stop.phase !== 'done' && this.stop.phase !== 'talk') this.updateStop(dt);
-    let near = 999;
+    let near = 999, loud: Unit | null = null;
     for (let i = this.units.length - 1; i >= 0; i--) {
       const u = this.units[i];
       this.moveUnit(u, dt);
-      near = Math.min(near, Math.hypot(u.x - g.car.x, u.z - g.car.z));
+      const du = Math.hypot(u.x - g.car.x, u.z - g.car.z);
+      if (du < near) { near = du; loud = u; }
       if (u.leaving > 0) {
         u.leaving -= dt;
         if (u.leaving <= 0) { if (this.stop && this.stop.unit === u) this.stop = null; this.remove(u); }
       }
     }
-    if (this.siren) setSirenVolume(Math.max(0.15, Math.min(1, 1 - near / 160)));
+    if (this.siren) {
+      const closing = (this.sirenD - near) / Math.max(dt, 0.001);
+      this.sirenV += (Math.max(-40, Math.min(40, closing)) - this.sirenV) * Math.min(1, dt * 3);
+      this.sirenD = near;
+      setSirenVolume(0.135 / (1 + near / 34) + 0.012, loud ? g.pan(loud.x, loud.z) : 0, this.sirenV, near);
+    }
     if (this.burning) {
       const c = g.car;
       const hx = c.x + c.fx * c.spec.len * 0.3, hz = c.z + c.fz * c.spec.len * 0.3;

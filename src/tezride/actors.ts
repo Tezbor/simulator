@@ -203,7 +203,7 @@ export class Flock {
   time = -1;
   readonly duration = 9.5;
   private geo: THREE.BufferGeometry;
-  private mat: THREE.MeshLambertMaterial;
+  private mat: THREE.MeshStandardMaterial;
   private off: { a: number; l: number; ph: number }[] = [];
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
@@ -218,7 +218,7 @@ export class Flock {
     b.box(-0.15, 0.55, 0.42, 0.15, 0.9, 0.72, 0x2b2622, { bottom: true });
     for (const [x, z] of [[-0.2, -0.36], [0.2, -0.36], [-0.2, 0.3], [0.2, 0.3]]) b.box(x - 0.06, 0, z - 0.06, x + 0.06, 0.34, z + 0.06, 0x2b2622);
     this.geo = b.build();
-    this.mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.mat = new THREE.MeshStandardMaterial({ roughness: 0.88, vertexColors: true });
     this.mesh = new THREE.InstancedMesh(this.geo, this.mat, count);
     this.mesh.frustumCulled = false;
     for (let i = 0; i < count; i++) this.off.push({ a: (rnd() - 0.5) * 9, l: (rnd() - 0.5) * 10, ph: rnd() * 6 });

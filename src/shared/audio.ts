@@ -1,6 +1,7 @@
 // Every sound is synthesised in the browser: nothing to download and nothing to license.
 // The one exception is recorded speech: playClip at the end.
 import { save } from './store';
+import { CarSound, Siren, crashSound, hornSound, voiceOf } from './carsound';
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -18,14 +19,23 @@ function ac(): AudioContext | null {
     }
     master = ctx.createGain();
     master.gain.value = 0.55;
-    master.connect(ctx.destination);
-    const len = ctx.sampleRate;
+    // loud moments are held down together instead of crackling
+    const limit = ctx.createDynamicsCompressor();
+    limit.threshold.value = -10; limit.ratio.value = 7; limit.knee.value = 9; limit.attack.value = 0.004; limit.release.value = 0.16;
+    master.connect(limit).connect(ctx.destination);
+    const len = ctx.sampleRate * 3;
     noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   }
   if (ctx.state === 'suspended') void ctx.resume();
   return ctx;
+}
+
+/** Where sounds are made and mixed, or null while the sound is off. */
+export function audioOut(): { ctx: AudioContext; out: AudioNode; noise: AudioBuffer } | null {
+  const c = ac();
+  return c && master && noiseBuf ? { ctx: c, out: master, noise: noiseBuf } : null;
 }
 
 /** Browsers only allow sound after a tap. Call from the first user gesture. */
@@ -115,14 +125,8 @@ export const sfx = {
     noise(0.04, 0.3, 4000, 1, 0, 'highpass');
     noise(0.06, 0.25, 2500, 1, 0.07, 'highpass');
   },
-  horn: () => {
-    tone(415, 0.35, 'square', 0.14);
-    tone(523, 0.35, 'square', 0.14);
-  },
-  crash: (hard = 1) => {
-    noise(0.45, 0.5 * hard, 900, 0.6);
-    tone(90, 0.3, 'sawtooth', 0.25 * hard, 0, 45);
-  },
+  horn: () => hornSound(1, 0.38, 0.13),
+  crash: (hard = 1) => crashSound(hard),
   bump: () => noise(0.12, 0.25, 500, 0.8),
   flash: () => {
     noise(0.03, 0.2, 6000, 1, 0, 'highpass');
@@ -154,103 +158,55 @@ export const sfx = {
   paper: () => noise(0.18, 0.12, 3000, 0.8, 0, 'highpass'),
 };
 
-// ---- Engine: a saw and a square through a low-pass, pitched by revs ---------------------------
+// ---- Engine and sirens ---------------------------------------------------------------------------
 
-let eng: { o1: OscillatorNode; o2: OscillatorNode; f: BiquadFilterNode; g: GainNode } | null = null;
+let eng: CarSound | null = null;
+let engEl = false;
+let engAt = 0;
 
-export function startEngine(electric = false): void {
-  const c = ac();
-  if (!c || !master || eng) return;
-  const o1 = c.createOscillator();
-  const o2 = c.createOscillator();
-  o1.type = electric ? 'sine' : 'sawtooth';
-  o2.type = electric ? 'triangle' : 'square';
-  const f = c.createBiquadFilter();
-  f.type = 'lowpass';
-  f.frequency.value = 400;
-  const g = c.createGain();
-  g.gain.value = 0.0001;
-  o1.connect(f);
-  o2.connect(f);
-  f.connect(g).connect(master);
-  o1.start();
-  o2.start();
-  eng = { o1, o2, f, g };
+/** The player's car, by model name. Returns it so that a game can feed it the full state of the car. */
+export function startCar(model: string | undefined): CarSound | null {
+  const a = audioOut();
+  eng?.stop();
+  eng = a ? new CarSound(voiceOf(model), a) : null;
+  return eng;
 }
 
-/** revs 0..1, load 0..1 (how hard the pedal is pressed). */
+export function startEngine(electric = false): void {
+  engEl = electric;
+  if (!eng) startCar(electric ? 'song' : 'cobalt');
+}
+
+/** For a game without gears of its own: revs 0..1 of the top speed, load 0..1. */
 export function setEngine(revs: number, load: number, electric = false): void {
+  if (electric !== engEl) { engEl = electric; if (eng) startCar(electric ? 'song' : 'cobalt'); }
   if (!eng || !ctx) return;
-  const t0 = ctx.currentTime;
-  const base = electric ? 180 + revs * 900 : 48 + revs * 150;
-  eng.o1.frequency.setTargetAtTime(base, t0, 0.05);
-  eng.o2.frequency.setTargetAtTime(base * (electric ? 1.5 : 0.502), t0, 0.05);
-  eng.f.frequency.setTargetAtTime(300 + revs * 1400 + load * 500, t0, 0.08);
-  eng.g.gain.setTargetAtTime(electric ? 0.012 + revs * 0.03 : 0.05 + load * 0.05 + revs * 0.03, t0, 0.08);
+  const now = performance.now(), dt = Math.min(0.1, (now - engAt) / 1000), kmh = revs * 110;
+  engAt = now;
+  const g = kmh < 28 ? 1 : kmh < 48 ? 2 : kmh < 72 ? 3 : kmh < 100 ? 4 : 5, top = [32, 54, 80, 112, 160][g - 1];
+  eng.update({ rpm: Math.max(820, (kmh / top) * 5200), redline: 6200, load, speed: kmh / 3.6, gas: load > 0.05, gear: g, shifting: false, slipF: 0, slipR: 0, hand: false, soft: false, scrape: 0, inside: 0 }, dt);
 }
 
 export function stopEngine(): void {
-  if (!eng) return;
-  try {
-    eng.o1.stop();
-    eng.o2.stop();
-  } catch {
-    /* already stopped */
-  }
-  eng.g.disconnect();
+  eng?.stop();
   eng = null;
 }
 
-// ---- Sirens: each service has its own pattern ------------------------------------------------
-
-let siren: { o: OscillatorNode; lfo: OscillatorNode; g: GainNode } | null = null;
+let siren: Siren | null = null;
 
 export function startSiren(kind: 'police' | 'ambulance' | 'fire'): void {
-  const c = ac();
-  if (!c || !master) return;
   stopSiren();
-  const o = c.createOscillator();
-  const lfo = c.createOscillator();
-  const lg = c.createGain();
-  const g = c.createGain();
-  o.type = kind === 'fire' ? 'sawtooth' : 'square';
-  if (kind === 'police') {
-    o.frequency.value = 900;
-    lfo.type = 'sawtooth';
-    lfo.frequency.value = 3.2;
-    lg.gain.value = 320;
-  } else if (kind === 'ambulance') {
-    o.frequency.value = 760;
-    lfo.type = 'square';
-    lfo.frequency.value = 1.1;
-    lg.gain.value = 180;
-  } else {
-    o.frequency.value = 520;
-    lfo.type = 'sine';
-    lfo.frequency.value = 0.35;
-    lg.gain.value = 220;
-  }
-  lfo.connect(lg).connect(o.frequency);
-  g.gain.value = 0.05;
-  o.connect(g).connect(master);
-  o.start();
-  lfo.start();
-  siren = { o, lfo, g };
+  const a = audioOut();
+  if (a) { siren = new Siren(a, kind); siren.place(0.09, 0, 0, 30); }
 }
 
-export function setSirenVolume(v: number): void {
-  if (siren && ctx) siren.g.gain.setTargetAtTime(Math.max(0, Math.min(0.09, v)), ctx.currentTime, 0.1);
+/** `v` as loud as before (up to 0.09); where it is and how fast it nears are optional. */
+export function setSirenVolume(v: number, pan = 0, closing = 0, d = 30): void {
+  siren?.place(v * 1.5, pan, closing, d);
 }
 
 export function stopSiren(): void {
-  if (!siren) return;
-  try {
-    siren.o.stop();
-    siren.lfo.stop();
-  } catch {
-    /* already stopped */
-  }
-  siren.g.disconnect();
+  siren?.stop();
   siren = null;
 }
 

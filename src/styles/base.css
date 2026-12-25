@@ -505,3 +505,10 @@ a:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---- loading a 3D game ---- */
+.boot-load { position: fixed; inset: 0; z-index: 60; background: #10141c; color: #fff; transition: opacity .4s; }
+.boot-load .boot-bar { width: min(280px, 70vw); height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+.boot-load .boot-bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: #ed1f2b; transition: width .25s; }
+.boot-load .boot-tip { max-width: 34ch; text-align: center; opacity: .75; font-size: 14px; }
+.boot-out { opacity: 0; pointer-events: none; }

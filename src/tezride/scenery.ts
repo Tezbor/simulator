@@ -511,15 +511,15 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
   }
 
   // ---- materials and meshes ----
-  const flatMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const decalMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const flatMat = new THREE.MeshStandardMaterial({ roughness: 0.88, vertexColors: true });
+  const decalMat = new THREE.MeshStandardMaterial({ roughness: 0.88, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true });
   const signMat = new THREE.MeshBasicMaterial({ map: atlas.texture, alphaTest: 0.5, color: 0xe6e6e6 });
   disposables.push(flatMat, decalMat, glowMat, signMat, atlas.texture);
-  const wallMats: Record<string, THREE.MeshLambertMaterial> = {};
+  const wallMats: Record<string, THREE.MeshStandardMaterial> = {};
   for (const key of ['apart', 'shops', 'mahalla'] as const) {
     const f: Facade = facades[key];
-    wallMats[key] = new THREE.MeshLambertMaterial({ map: f.map, emissiveMap: f.glow, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true });
+    wallMats[key] = new THREE.MeshStandardMaterial({ roughness: 0.88, map: f.map, emissiveMap: f.glow, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true });
     disposables.push(wallMats[key]);
   }
   for (const f of Object.values(facades)) disposables.push(f.map, f.glow);
@@ -544,7 +544,7 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
   atlas.texture.needsUpdate = true;
 
   // tree shapes
-  const treeMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const treeMat = new THREE.MeshStandardMaterial({ roughness: 0.88, vertexColors: true, flatShading: true });
   disposables.push(treeMat);
   const shapes: Record<TreeKind, THREE.BufferGeometry> = {
     poplar: (() => {
@@ -657,7 +657,7 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
       for (let q = i; q < Math.min(n, i + 4); q++) baseY[q] = mn;
     }
   }
-  const baseMat = new THREE.MeshLambertMaterial({ color: 0x9aa070 });
+  const baseMat = new THREE.MeshStandardMaterial({ roughness: 0.88, color: 0x9aa070 });
   const baseGeo = new THREE.CircleGeometry(2300, 28).rotateX(-Math.PI / 2);
   const base = new THREE.Mesh(baseGeo, baseMat);
   base.frustumCulled = false;

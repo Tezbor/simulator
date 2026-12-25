@@ -214,4 +214,4 @@ export function districtAt(x: number, z: number): string {
 
 export const SIGNAL = { yellow: 2.6, allRed: 1.2 };
 
-export const TRAFFIC = { cars: { low: 16, medium: 26, high: 34 }, peds: { low: 12, medium: 22, high: 30 }, radius: 260 };
+export const TRAFFIC = { cars: { low: 18, medium: 32, high: 52 }, peds: { low: 14, medium: 26, high: 40 }, radius: 260 };

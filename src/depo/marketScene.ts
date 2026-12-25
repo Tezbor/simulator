@@ -91,8 +91,8 @@ export function buildShop(host: HTMLElement): ShopScene {
   sun.shadow.normalBias = 0.03;
   scene.add(sun);
 
-  const mats = new Map<number, THREE.MeshLambertMaterial>();
-  const mat = (c: number) => { let m = mats.get(c); if (!m) { m = new THREE.MeshLambertMaterial({ color: c }); mats.set(c, m); } return m; };
+  const mats = new Map<number, THREE.MeshStandardMaterial>();
+  const mat = (c: number) => { let m = mats.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ roughness: 0.88, color: c }); mats.set(c, m); } return m; };
   const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, m: THREE.Material | THREE.Material[] | number, to: THREE.Object3D = scene) => {
     const o = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), typeof m === 'number' ? mat(m) : m);
     o.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
@@ -115,7 +115,7 @@ export function buildShop(host: HTMLElement): ShopScene {
   });
   tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping;
   tiles.repeat.set(8, 6.4);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 8).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: tiles }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 8).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.88, map: tiles }));
   floor.position.y = 0.005;
   floor.receiveShadow = true;
   scene.add(floor);
@@ -133,7 +133,7 @@ export function buildShop(host: HTMLElement): ShopScene {
   box(3.8, 0, 3.9, 5, 0.45, 4.1, 0xd9cdb8);
   const front = new THREE.Group();
   scene.add(front);
-  const glass = new THREE.MeshLambertMaterial({ color: 0xa8cbdc, transparent: true, opacity: 0.45 });
+  const glass = new THREE.MeshStandardMaterial({ roughness: 0.88, color: 0xa8cbdc, transparent: true, opacity: 0.45 });
   for (const [a, b] of [[-5, 2.2], [3.8, 5]]) { box(a, 0.45, 3.98, b, 2.2, 4.02, glass, front).castShadow = false; box(a, 0.45, 3.93, a + 0.1, 2.2, 4.07, 0x6b5a48, front); box(b - 0.1, 0.45, 3.93, b, 2.2, 4.07, 0x6b5a48, front); }
   box(-5.2, 2.2, 3.85, 5.2, 3, 4.15, trim, front);
   plate(6.4, 0.8, 0, 2.6, 4.16, canvasTex(1024, 128, (c) => {
@@ -192,7 +192,7 @@ export function buildShop(host: HTMLElement): ShopScene {
     jar: lathe([[0, 0], [0.07, 0], [0.07, 0.14], [0.055, 0.16], [0.06, 0.19], [0, 0.19]], 10),
     round: lathe([[0, 0], [0.09, 0], [0.105, 0.05], [0.07, 0.085], [0, 0.05]], 12),
   };
-  const hidden = new THREE.Matrix4().makeScale(0, 0, 0), white = new THREE.MeshLambertMaterial();
+  const hidden = new THREE.Matrix4().makeScale(0, 0, 0), white = new THREE.MeshStandardMaterial();
   const units: { mesh: THREE.InstancedMesh; first: number; at: THREE.Matrix4[] }[] = [];
   for (const shape of Object.keys(shapes) as Shape[]) {
     const list = GOODS.flatMap((g, i) => (g.shape === shape ? [i] : []));
@@ -224,7 +224,7 @@ export function buildShop(host: HTMLElement): ShopScene {
 
   // ---- parcels and the marker on the floor
   const pGeo = new THREE.BoxGeometry(0.38, 0.26, 0.32);
-  const label = (out: boolean) => new THREE.MeshLambertMaterial({ map: canvasTex(96, 64, (c) => {
+  const label = (out: boolean) => new THREE.MeshStandardMaterial({ roughness: 0.88, map: canvasTex(96, 64, (c) => {
     c.fillStyle = out ? '#b98a50' : '#c99a5b'; c.fillRect(0, 0, 96, 64);
     c.fillStyle = out ? '#2f6fff' : '#ed1f2b'; c.fillRect(0, 26, 96, 12);
     c.fillStyle = '#fff'; c.fillRect(56, 6, 32, 22); c.fillStyle = '#222'; for (let i = 0; i < 6; i++) c.fillRect(60 + i * 4, 10, 2, 12);

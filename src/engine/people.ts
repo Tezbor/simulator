@@ -3,6 +3,7 @@
 // file is what the games use: looks, building a person, and moving one.
 import * as THREE from 'three';
 import { Builder } from './geo';
+import { Folk, hasFolk, type FolkExtras } from './folk';
 import { blobTexture } from './textures';
 import { CHOPON_COUNT, FLORAL_COUNT, IKAT_COUNT, makePeopleAtlas } from './peopleAtlas';
 import { BONE_PARENT, buildPersonGeometry, type Age, type Beard, type Build, type HairStyle, type Hat, type Outfit, type RigDef, type Spec } from './peopleGeo';
@@ -36,6 +37,8 @@ export interface PersonLook {
   shoes?: number;
   /** a reflective band round a vest */
   vestStripe?: number;
+  /** more about the person, used only when the real people of the picture pack are there */
+  real?: FolkExtras;
 }
 
 export type Pose = 'idle' | 'walk' | 'wave' | 'shake' | 'give' | 'punch' | 'angry' | 'fallen' | 'phone' | 'carry' | 'sit';
@@ -70,6 +73,8 @@ export interface Person {
   /** triangles in the body */
   tris: number;
   anim: Anim;
+  /** the body from the picture pack, when there is one: it can talk and look about */
+  folk: Folk | null;
 }
 
 // ---- looks ----------------------------------------------------------------------------------------
@@ -223,8 +228,8 @@ function resolve(l: PersonLook): Spec {
 
 interface Entry { geo: THREE.BufferGeometry; rig: RigDef; tris: number; inv: THREE.Matrix4[]; long: boolean }
 
-let mat: THREE.MeshLambertMaterial | null = null;
-let parcelMat: THREE.MeshLambertMaterial | null = null;
+let mat: THREE.MeshStandardMaterial | null = null;
+let parcelMat: THREE.MeshStandardMaterial | null = null;
 let shadowMat: THREE.MeshBasicMaterial | null = null;
 let shadowGeo: THREE.BufferGeometry | null = null;
 let parcelGeo: THREE.BufferGeometry | null = null;
@@ -240,8 +245,8 @@ const LLX = 19, LLZ = 20, SLX = 21, LRX = 22, LRZ = 23, SRX = 24, PY = 25, PZ = 
 
 export function buildPerson(look: PersonLook): Person {
   if (!mat) {
-    mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: makePeopleAtlas() });
-    parcelMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: makePeopleAtlas(), roughness: 0.85 });
+    parcelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     shadowMat = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.7 });
     shadowGeo = new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2);
     const pb = new Builder();
@@ -249,6 +254,7 @@ export function buildPerson(look: PersonLook): Person {
     pb.box(-0.205, -0.03, -0.155, 0.205, 0.03, 0.155, 0xed1f2b);
     parcelGeo = pb.build();
   }
+  if (hasFolk()) return realPerson(look);
   const sp = resolve(look);
   const key = JSON.stringify(sp);
   let e = cache.get(key);
@@ -289,7 +295,7 @@ export function buildPerson(look: PersonLook): Person {
     cur: new Float32Array(N), tgt: new Float32Array(N), started: false, t: Math.random() * 20,
     thigh: e.rig.thigh, shin: e.rig.shin, hipY: J[0][1], stride: e.long ? 0.72 : 1, stoop: sp.age === 'elder' ? 1 : 0, seed: Math.random() * 6,
   };
-  const p: Person = { group, body, legL: bones[7], legR: bones[9], armL: bones[3], armR: bones[5], parcel, phase: Math.random() * 6, pose: 'idle', look, mesh, bones, tris: e.tris, anim };
+  const p: Person = { group, body, legL: bones[7], legR: bones[9], armL: bones[3], armR: bones[5], parcel, phase: Math.random() * 6, pose: 'idle', look, mesh, bones, tris: e.tris, anim, folk: null };
   // a person nobody animates still takes the pose they were given, the first time they are drawn
   mesh.onBeforeRender = () => {
     if (!anim.started) { animatePerson(p, 0); group.updateMatrixWorld(true); skeleton.update(); }
@@ -299,6 +305,37 @@ export function buildPerson(look: PersonLook): Person {
   group.addEventListener('added', () => skeletons.add(skeleton));
   return p;
 }
+
+/** Joints of the pack's body, in the order of BONE_PARENT, looking along +z. */
+const REAL_J: [number, number, number][] = [[0, 0.95, 0], [0, 1.22, 0], [0, 1.45, 0], [0.16, 1.41, 0], [0.16, 1.1, 0], [-0.16, 1.41, 0], [-0.16, 1.1, 0], [0.1, 0.95, 0], [0.1, 0.515, 0], [-0.1, 0.95, 0], [-0.1, 0.515, 0]];
+const LONG = /^(atlas|dress|chapan)$/;
+
+function realPerson(look: PersonLook): Person {
+  const folk = new Folk(look), J = REAL_J, bones = J.map(() => new THREE.Bone());
+  bones.forEach((b, i) => {
+    const p = BONE_PARENT[i], o = p < 0 ? [0, 0, 0] : J[p];
+    b.position.set(J[i][0] - o[0], J[i][1] - o[1], J[i][2] - o[2]);
+    if (p >= 0) bones[p].add(b);
+  });
+  const group = new THREE.Group(), body = new THREE.Group(), child = look.age === 'child';
+  group.add(body); body.add(bones[0], folk.group);
+  if (child) folk.big = 1.2;
+  body.scale.setScalar((look.height ?? (child ? 1.3 : (look.female ? 1.63 : 1.75) - (look.age === 'elder' ? 0.04 : 0))) / (folk.tall + (child ? 0.05 : 0)));
+  const parcel = new THREE.Mesh(parcelGeo!, parcelMat!);
+  parcel.position.set(0, -0.01, 0.36); parcel.visible = false; parcel.castShadow = true;
+  bones[1].add(parcel);
+  const sh = new THREE.Mesh(shadowGeo!, shadowMat!);
+  sh.position.y = 0.02; sh.renderOrder = 1;
+  group.add(sh);
+  const anim: Anim = { cur: new Float32Array(N), tgt: new Float32Array(N), started: false, t: Math.random() * 20, thigh: folk.thigh, shin: folk.shin, hipY: folk.hipY, stride: LONG.test(folk.spec.wear) ? 0.72 : 1, stoop: look.age === 'elder' ? 1 : 0, seed: Math.random() * 6 };
+  const p: Person = { group, body, legL: bones[7], legR: bones[9], armL: bones[3], armR: bones[5], parcel, phase: Math.random() * 6, pose: 'idle', look, mesh: folk.meshes[0], bones, tris: 0, anim, folk };
+  group.addEventListener('removed', () => folk.sleep());
+  animatePerson(p, 0);
+  return p;
+}
+
+/** Hands of the real people: how far they are closed in each pose, left and right. */
+const FIST: Partial<Record<Pose, [number, number]>> = { phone: [0.22, 0.62], punch: [0.95, 1], angry: [0.1, 0.1], carry: [0.42, 0.42], give: [0.36, 0.36], shake: [0.2, 0.4], wave: [0.2, 0.02], walk: [0.3, 0.3], sit: [0.3, 0.3] };
 
 const sm = (a: number, b: number, x: number): number => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -318,7 +355,10 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
   const ph = p.phase;
   const s = Math.sin(ph), c = Math.cos(ph);
   // at rest: arms a little off the body, elbows not locked
-  T[ALZ] = 0.07; T[ARZ] = -0.07; T[FLX] = -0.14; T[FRX] = -0.14;
+  // (the pack's bodies are made with the arms further out)
+  const off = p.folk ? 0.19 : 0.07;
+  T[ALZ] = off; T[ARZ] = -off; T[FLX] = -0.14; T[FRX] = -0.14;
+  if (p.folk) { T[FLZ] = -0.09; T[FRZ] = 0.09; T[ALX] = 0.05; T[ARX] = 0.05; T[FLX] = T[FRX] = -0.2; }
   T[CRX] = 0.02 + a.stoop * 0.13;
   T[NRX] = -a.stoop * 0.07;
   T[PY] = -0.01; T[PZ] = 0.36;
@@ -414,6 +454,23 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
   p.body.position.y = cur[BY];
   p.parcel.position.set(0, cur[PY], cur[PZ]);
   p.parcel.visible = pose === 'carry' || pose === 'give';
+  if (p.folk) {
+    const f = FIST[pose] ?? [0.24, 0.24], k = 1 - Math.exp(-dt * 10);
+    p.folk.fist[0] += (f[0] - p.folk.fist[0]) * k; p.folk.fist[1] += (f[1] - p.folk.fist[1]) * k;
+    p.folk.follow(B, dt, pose !== 'fallen');
+  }
+}
+
+/** Let somebody say something for `sec` seconds: the mouth moves (drawn people only nod). */
+export function speak(p: Person, sec: number): void {
+  if (p.folk) p.folk.talk = Math.max(p.folk.talk, sec);
+}
+/** Eyes and head turn to a point in the world for `sec` seconds. */
+export function lookTo(p: Person, x: number, y: number, z: number, sec = 1): void {
+  const f = p.folk;
+  if (!f) return;
+  const g = p.group.position, dx = x - g.x, dz = z - g.z, a = Math.atan2(dx, dz) - p.group.rotation.y, s = p.body.scale.y;
+  f.lookX = Math.atan2(Math.sin(a), Math.cos(a)); f.lookY = Math.atan2(y - g.y - 1.62 * s, Math.hypot(dx, dz)); f.heed = sec;
 }
 
 /** How much of the graphics card one person costs: for the lab and for reports. */
