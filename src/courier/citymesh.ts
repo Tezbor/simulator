@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../shared/dom';
 import { Builder, canvasTexture } from '../engine/geo';
 import { crownGeometry, leafMaterial, leafTexture } from '../engine/foliage';
+import { glowMaterial, glowPoints } from '../engine/nightlights';
 import { KIND, groundMaterial, kinds } from '../engine/surface';
 import { CROWN, TREE_KINDS, hasTrees, treeGeometry, treeMaterial } from '../engine/trees';
 import { SHADOW_R } from '../engine/world';
@@ -416,6 +417,20 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
   for (const m of scatter(poles, [[poolGeo, poolMat]], upright)) { m.renderOrder = 2; pools.add(m); }
   pools.visible = false;
   group.add(pools);
+  // the glow around every lamp head
+  const glowMat = glowMaterial(), glows = new THREE.Group();
+  const byPatch = new Map<string, typeof poles>();
+  for (const q of poles) { const k = patch(q.x, q.z), l = byPatch.get(k); if (l) l.push(q); else byPatch.set(k, [q]); }
+  for (const [key, l] of byPatch) {
+    const pts = glowPoints(l.map((q) => ({ x: q.x + Math.sin(q.ry) * 1.2, y: 7.45, z: q.z + Math.cos(q.ry) * 1.2, size: 3.4, color: 0xffcf8a })), glowMat);
+    const [px, pz] = key.split(',').map(Number);
+    glows.add(pts);
+    disposables.push(pts.geometry);
+    patches.push({ mesh: pts, x: (px + 0.5) * PATCH, z: (pz + 0.5) * PATCH });
+  }
+  glows.visible = false;
+  group.add(glows);
+  disposables.push(glowMat);
   disposables.push(poleGeo, headGeo, poleMat, headMat, poolGeo, poolMat, poolMat.map!);
 
   // ---- the merged patches ----
@@ -448,7 +463,7 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
       night = k;
       merged.setNight(k);
       headMat.color.copy(dayHead).lerp(nightHead, k);
-      pools.visible = k > 0.05;
+      pools.visible = glows.visible = k > 0.05;
       poolMat.opacity = k * 0.9;
       mtMat.color.setScalar(1 - k * 0.72);
     },

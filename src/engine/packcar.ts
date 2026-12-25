@@ -28,7 +28,7 @@ const bodyId = (d: CarDims): string | null => {
 };
 /** Until a body has arrived, one of the same shape that has stands in for it. */
 const STAND_IN: Record<string, string[]> = { hatch: ['spark', 'matiz', 'cobalt'], sedan: ['cobalt', 'gentra', 'nexia', 'malibu', 'onix'], suv: ['tracker', 'song', 'malibu', 'cobalt'], van: ['damas', 'spark'] };
-const coachId = (d: CarDims): CoachId | null => COACH[d.model ?? ''] ?? COACH[d.body as string] ?? null;
+const coachId = (d: CarDims): CoachId | null => COACH[d.model ?? ''] ?? (d.model && BODY[d.model] ? null : COACH[d.body as string] ?? null);
 
 /** Fetch the bodies a game is going to need. Resolves when the first level of every one is there. */
 export async function loadCars(models: string[], lod: Lod, onStep?: (k: number) => void): Promise<void> {

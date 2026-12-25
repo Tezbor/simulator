@@ -2,6 +2,7 @@
 // test hook `window.__tz`.
 import { disposeCarCaches } from '../engine/cars';
 import { disposePeopleCaches } from '../engine/people';
+import { preload } from '../engine/preload';
 import { stopEngine } from '../shared/audio';
 import { clear, h, mulberry32 } from '../shared/dom';
 import { onLang, t } from '../shared/i18n';
@@ -11,7 +12,6 @@ import { DriveSession } from './drive';
 import { crashScreen, homeScreen, postScreen, requestsScreen, setupScreen, showHow, summaryScreen, type RequestState } from './screens';
 import { storyScreen, type StoryState } from './story';
 import { accept, makeRequests, suggestFor, summarise, toPassenger, type DriveResult, type Summary, type Trip, type TripPlan } from './trip';
-import { tzMark } from './ui';
 
 export type ScreenName = 'home' | 'setup' | 'post' | 'requests' | 'summary' | 'crash' | 'story' | 'drive';
 
@@ -127,8 +127,6 @@ export class App {
       this.clearScreen();
       this.screen = 'drive';
       this.el.dataset.screen = 'drive';
-      const loading = h('div', { class: 'tz-loading' }, tzMark(), h('p', null, t('tz.load')));
-      this.body.appendChild(loading);
       const build = (): void => {
         if (this.disposed || this.screen !== 'drive' || this.session) return;
         for (const p of trip.passengers) p.talk = 0;
@@ -143,12 +141,10 @@ export class App {
           onQuit: () => this.go('home'),
           onHelp: (host, done) => showHow(host, done),
         });
-        loading.remove();
         this.session.start();
       };
-      // let the words paint before the road is built
-      const timer = window.setTimeout(build, 50);
-      this.onLeave(() => window.clearTimeout(timer));
+      // cars, people and trees come first; the road is built when they are there
+      this.onLeave(preload(this.body, { cars: [...new Set([trip.car.model ?? 'nexia', 'cobalt', 'nexia', 'lacetti', 'spark', 'damas'])], later: ['malibu', 'matiz', 'tracker', 'bus'], people: true, trees: true }, build));
       this.buildNow = build;
     };
     run();

@@ -138,6 +138,7 @@ export class DriveSession {
   private skyAt = -10;
   private baseSun = 1;
   private baseHemi = 1;
+  private baseEnv = 1;
   private tun = 0;
   private hudAt = 0;
   private engineAt = 0;
@@ -546,6 +547,7 @@ export class DriveSession {
     this.world.setTime(this.minutes());
     this.baseSun = this.world.sun.intensity;
     this.baseHemi = this.world.hemi.intensity;
+    this.baseEnv = this.world.scene.environmentIntensity;
   }
 
   private runTimers(): void {
@@ -729,6 +731,7 @@ export class DriveSession {
     this.tun += (tun - this.tun) * Math.min(1, dt * 3);
     this.world.sun.intensity = this.baseSun * (1 - 0.9 * this.tun);
     this.world.hemi.intensity = this.baseHemi * (1 - 0.5 * this.tun);
+    this.world.scene.environmentIntensity = this.baseEnv * (1 - 0.82 * this.tun);
     const beams = this.mesh.beams;
     if (beams) {
       const on = Math.max(this.tun, this.world.night > 0.25 ? 1 : 0);

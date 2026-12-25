@@ -109,6 +109,11 @@ export const sfx = {
     tone(1568, 0.08, 'square', 0.09, 0.03);
     tone(2093, 0.25, 'square', 0.09, 0.1);
   },
+  /** the second till, a few steps away */
+  till: () => {
+    tone(1568, 0.06, 'square', 0.022, 0);
+    tone(2093, 0.16, 'square', 0.022, 0.06);
+  },
   offer: () => {
     tone(784, 0.12, 'sine', 0.22);
     tone(1046, 0.12, 'sine', 0.22, 0.13);

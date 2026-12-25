@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { Builder, mat } from '../engine/geo';
 import { SignAtlas, makeFacades, mountainTexture, type Facade } from '../engine/textures';
+import { KIND, groundMaterial, kinds } from '../engine/surface';
+import { hasTrees, treeGeometry, treeMaterial } from '../engine/trees';
 import type { Quality } from '../engine/world';
 import { mulberry32 } from '../shared/dom';
 import { ROAD, type FieldLook, type Region, type RouteDef } from './config';
@@ -67,6 +69,9 @@ function shade(c: number, k: number): number {
   const f = (v: number) => Math.max(0, Math.min(255, Math.round(v * k)));
   return (f((c >> 16) & 255) << 16) | (f((c >> 8) & 255) << 8) | f(c & 255);
 }
+
+/** what each painted colour is made of; land in every other colour is a field */
+const GROUND = new Map<number, number>([[COL.asphalt, KIND.asphalt], [COL.bay, KIND.asphalt], [COL.curb, KIND.curb], [PAL.city.verge, KIND.paving], ...[COL.rail, COL.post, COL.tunnel, COL.tunnel2, COL.ceil].map((c) => [c, KIND.plain] as [number, number])]);
 
 const _c = new THREE.Color();
 
@@ -511,7 +516,7 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
   }
 
   // ---- materials and meshes ----
-  const flatMat = new THREE.MeshStandardMaterial({ roughness: 0.88, vertexColors: true });
+  const flatMat = groundMaterial();
   const decalMat = new THREE.MeshStandardMaterial({ roughness: 0.88, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true });
   const signMat = new THREE.MeshBasicMaterial({ map: atlas.texture, alphaTest: 0.5, color: 0xe6e6e6 });
@@ -532,9 +537,11 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
       const b = c.layers[key];
       if (!b || b.vertexCount === 0) continue;
       const geo = b.build();
+      if (key === 'flat') kinds(geo, GROUND, KIND.field);
       disposables.push(geo);
       const mesh = new THREE.Mesh(geo, matOf(key));
       mesh.frustumCulled = true;
+      mesh.receiveShadow = true;
       if (key === 'decal') mesh.renderOrder = 1;
       c.meshes.push(mesh);
       group.add(mesh);
@@ -608,6 +615,16 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
       return b.build();
     })(),
   };
+  let leafMat: THREE.Material | null = null;
+  if (hasTrees()) {
+    // real trees out of the picture pack: poplars along the road, small round ones in the orchards
+    leafMat = treeMaterial(quality === 'high');
+    shapes.poplar.dispose(); shapes.round.dispose();
+    shapes.poplar = treeGeometry(1, true);
+    shapes.round = treeGeometry(4, true).scale(0.72, 0.68, 0.72);
+    disposables.push(leafMat);
+  }
+  const barkOnly = (kind: TreeKind): boolean => !!leafMat && (kind === 'poplar' || kind === 'round');
   for (const g of Object.values(shapes)) disposables.push(g);
 
   // one instanced mesh per kind per stretch of road, so far-away trees cost nothing
@@ -625,15 +642,16 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
       list.push(k);
     }
     for (const [b, list] of buckets) {
-      const mesh = new THREE.InstancedMesh(shapes[kind], treeMat, list.length);
+      const mesh = new THREE.InstancedMesh(shapes[kind], barkOnly(kind) ? leafMat! : treeMat, list.length);
+      mesh.castShadow = kind !== 'peak';
       const col = new Float32Array(list.length * 3);
       for (let q = 0; q < list.length; q++) {
         const k = list[q];
         tmpM.fromArray(t.m, k * 16);
         mesh.setMatrixAt(q, tmpM);
-        col[q * 3] = t.c[k * 3];
-        col[q * 3 + 1] = t.c[k * 3 + 1];
-        col[q * 3 + 2] = t.c[k * 3 + 2];
+        // a photographed leaf has its own green: keep only a little of the painted one
+        const w = barkOnly(kind) ? 0.82 : 0;
+        for (let e = 0; e < 3; e++) col[q * 3 + e] = t.c[k * 3 + e] + (1 - t.c[k * 3 + e]) * w;
       }
       mesh.instanceColor = new THREE.InstancedBufferAttribute(col, 3);
       mesh.instanceMatrix.needsUpdate = true;
@@ -657,7 +675,7 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
       for (let q = i; q < Math.min(n, i + 4); q++) baseY[q] = mn;
     }
   }
-  const baseMat = new THREE.MeshStandardMaterial({ roughness: 0.88, color: 0x9aa070 });
+  const baseMat = new THREE.MeshStandardMaterial({ roughness: 0.95, color: 0x9aa070 });
   const baseGeo = new THREE.CircleGeometry(2300, 28).rotateX(-Math.PI / 2);
   const base = new THREE.Mesh(baseGeo, baseMat);
   base.frustumCulled = false;

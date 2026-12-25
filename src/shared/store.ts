@@ -1,4 +1,5 @@
 // Progress is saved on the player's own device. No login, no server.
+import { freshLife, type LifeSave } from '../life/life';
 
 export interface Settings {
   sound: boolean;
@@ -33,6 +34,8 @@ export interface CourierSave {
   life: { km: number; onTime: number; signals: number; clean: number; calmed: number; goalDays: number; earned: number; sticker: number };
   /** the sights of Tashkent the courier has found */
   sights: string[];
+  /** home, months and debts */
+  home: LifeSave;
 }
 
 /** What a courier did today. One field per kind of daily goal. */
@@ -58,7 +61,9 @@ export interface DepoSave {
   customerDone: number;
   tutorialDone: boolean;
   /** the walk-in shop: the next day, the money in the till, the best day's profit */
-  market: { day: number; money: number; best: number };
+  market: { day: number; money: number; best: number; /** how well customers are served, about 0.5 to 1.25: it brings more or fewer of them */ service: number };
+  /** the owner's home, car and further shops */
+  home: LifeSave;
 }
 
 export interface Save {
@@ -69,6 +74,19 @@ export interface Save {
   courier: CourierSave;
   depo: DepoSave;
   tezride: TezrideSave;
+  story: StorySave;
+}
+
+/** The story of all three brands: one purse and one home for the courier's work and the shops. */
+export interface StorySave {
+  /** the step the story has reached; '' before it was started */
+  at: string;
+  money: number;
+  home: LifeSave;
+  courier: CourierSave;
+  depo: DepoSave;
+  /** things already seen or decided */
+  seen: string[];
 }
 
 export interface TezrideSave {
@@ -94,44 +112,54 @@ export interface TezrideSave {
 
 const KEY = 'tezbor.simulator.v1';
 
+function freshCourier(money = 150_000): CourierSave {
+  return {
+    money,
+    cars: ['spark'],
+    car: 'spark',
+    sticker: false,
+    delivered: 0,
+    reliability: 90,
+    family: 0,
+    bestShift: 0,
+    shifts: 0,
+    tutorialDone: false,
+    achievements: [],
+    lastPlayed: '',
+    streak: 0,
+    fuel: 0.42,
+    damage: 0,
+    kind: 0,
+    daily: { date: '', paid: [], bonus: false, delivered: 0, onTime: 0, earned: 0, signals: 0, kind: 0, family: 0, km: 0, clean: 0, sight: 0 },
+    life: { km: 0, onTime: 0, signals: 0, clean: 0, calmed: 0, goalDays: 0, earned: 0, sticker: 0 },
+    sights: [],
+    home: freshLife(),
+  };
+}
+
+function freshDepo(money = 300_000): DepoSave {
+  return {
+    shopXp: 0,
+    shopBest: 0,
+    shopShifts: 0,
+    shopStars: 0,
+    pointName: '',
+    collection: [],
+    customerDone: 0,
+    tutorialDone: false,
+    market: { day: 1, money, best: 0, service: 0.7 },
+    home: freshLife('studio'),
+  };
+}
+
 function fresh(): Save {
   return {
     v: 1,
     lang: null,
     nick: '',
     settings: { sound: true, quality: 'auto', steer: 'buttons', vibrate: true, voice: true },
-    courier: {
-      money: 150_000,
-      cars: ['spark'],
-      car: 'spark',
-      sticker: false,
-      delivered: 0,
-      reliability: 90,
-      family: 0,
-      bestShift: 0,
-      shifts: 0,
-      tutorialDone: false,
-      achievements: [],
-      lastPlayed: '',
-      streak: 0,
-      fuel: 0.42,
-      damage: 0,
-      kind: 0,
-      daily: { date: '', paid: [], bonus: false, delivered: 0, onTime: 0, earned: 0, signals: 0, kind: 0, family: 0, km: 0, clean: 0, sight: 0 },
-      life: { km: 0, onTime: 0, signals: 0, clean: 0, calmed: 0, goalDays: 0, earned: 0, sticker: 0 },
-      sights: [],
-    },
-    depo: {
-      shopXp: 0,
-      shopBest: 0,
-      shopShifts: 0,
-      shopStars: 0,
-      pointName: '',
-      collection: [],
-      customerDone: 0,
-      tutorialDone: false,
-      market: { day: 1, money: 300_000, best: 0 },
-    },
+    courier: freshCourier(),
+    depo: freshDepo(),
     tezride: {
       coins: 0,
       cars: ['nexia'],
@@ -147,7 +175,16 @@ function fresh(): Save {
       storyDone: false,
       tutorialDone: false,
     },
+    story: { at: '', money: 120_000, home: freshLife(), courier: freshCourier(0), depo: freshDepo(0), seen: [] },
   };
+}
+
+/** In the story the courier and the shop owner are one person: one purse, one home. */
+function link(d: Save): Save {
+  const st = d.story;
+  const share = (o: object, k: 'money' | 'home'): void => { Object.defineProperty(o, k, { get: () => st[k], set: (v) => { (st as unknown as Record<string, unknown>)[k] = v; }, enumerable: true, configurable: true }); };
+  share(st.courier, 'money'); share(st.courier, 'home'); share(st.depo.market, 'money'); share(st.depo, 'home');
+  return d;
 }
 
 function merge<T>(base: T, got: unknown): T {
@@ -163,20 +200,39 @@ function merge<T>(base: T, got: unknown): T {
   return out as T;
 }
 
-let data: Save = fresh();
+let data: Save = link(fresh());
+let slot: 'main' | 'story' = 'main';
+/** The games read the story's courier and shop through this, and know nothing about it. */
+const story = new Proxy({} as Save, {
+  get: (_, k) => (k === 'courier' ? data.story.courier : k === 'depo' ? data.story.depo : data[k as keyof Save]),
+  set: (_, k, v) => { (data as unknown as Record<PropertyKey, unknown>)[k] = v; return true; },
+});
 
 export function loadSave(): Save {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) data = merge(fresh(), JSON.parse(raw));
+    if (raw) data = link(merge(fresh(), JSON.parse(raw)));
   } catch {
-    data = fresh();
+    data = link(fresh());
   }
   return data;
 }
 
 export function save(): Save {
-  return data;
+  return slot === 'story' ? story : data;
+}
+
+/** Whose progress the games use: the player's own, or the story's. */
+export function useSlot(s: 'main' | 'story'): void {
+  slot = s;
+}
+export const inStory = (): boolean => slot === 'story';
+
+/** The story from the beginning. */
+export function restartStory(): void {
+  data.story = fresh().story;
+  link(data);
+  persist();
 }
 
 export function persist(): void {
@@ -189,6 +245,6 @@ export function persist(): void {
 
 export function resetProgress(): void {
   const keep = { lang: data.lang, settings: data.settings, nick: data.nick };
-  data = { ...fresh(), ...keep };
+  data = link({ ...fresh(), ...keep });
   persist();
 }

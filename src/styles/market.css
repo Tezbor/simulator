@@ -32,3 +32,8 @@ body:has(.mk) .toasts { top: calc(118px + env(safe-area-inset-top)); }
 .mk-list small { color: #6b6560; }
 .mk-list .none { opacity: 0.45; }
 .mk-list { max-height: 56vh; overflow-y: auto; }
+.mk-bubble.sale { background: #1f7a35; color: #fff; padding: 4px 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.mk-pill .mk-stars { color: #8a5a00; font-weight: 700; }
+.mk-sum { font-variant-numeric: tabular-nums; }
+.mk-sum b { white-space: nowrap; }
+.mk-sum.sub { border-top: 0; padding-top: 0; font-weight: 400; font-size: 14px; opacity: 0.75; }

@@ -8,10 +8,11 @@ import { audioOut, sfx, speak, startCar, stopEngine, stopSiren } from '../shared
 import { StreetSound, crashSound, hornSound, kerbSound, type CarSound } from '../shared/carsound';
 import { ask, sheet, toast, type Sheet, type SheetOpts } from '../shared/ui';
 import { getLang } from '../shared/i18n';
-import { addBeams, buildCar, type CarMesh } from '../engine/cars';
+import { buildCar, type CarMesh } from '../engine/cars';
 import { Input } from '../engine/input';
 import { Car, type Bang } from '../engine/dynamics';
 import { Fx } from '../engine/fx';
+import { NightLights } from '../engine/nightlights';
 import { insideSolid, type Solid } from '../engine/solid';
 import type { DriveInput } from '../engine/vehicle';
 import { World, pickQuality, type Quality } from '../engine/world';
@@ -131,6 +132,8 @@ export class Game {
   private waits: { t: number; r: () => void }[] = [];
   /** smoke, sparks, broken glass and rubber on the road */
   fume: Fx;
+  private lights: NightLights;
+  private mine = { x: 0, z: 0, heading: 0, len: 4, wid: 1.7 };
   sound: CarSound | null = null;
   private street: StreetSound | null = null;
   private passing: Parameters<StreetSound['update']>[1] = [];
@@ -196,6 +199,7 @@ export class Game {
     this.mesh = buildCityMesh(this.city, this.quality);
     this.world.scene.add(this.mesh.group);
     this.fume = new Fx(this.world.scene, this.quality === 'low');
+    this.lights = new NightLights(this.world.scene, this.quality === 'low');
     this.world.followFocus = true;
 
     const bm = new THREE.MeshBasicMaterial({ color: 0xed1f2b, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide, fog: false });
@@ -249,7 +253,6 @@ export class Game {
     if (this.carMesh) { this.world.scene.remove(this.carMesh.group); this.carMesh.free?.(); }
     this.spec = spec;
     this.carMesh = buildCar({ body: spec.body, model: spec.model, len: spec.len, wid: spec.wid, hgt: spec.hgt, wheelR: spec.wheelR }, { color: spec.color, fargo: s.sticker, liveWheels: true });
-    addBeams(this.carMesh);
     this.world.scene.add(this.carMesh.group);
     this.car = new Car({ len: spec.len, wid: spec.wid, wheelbase: this.carMesh.wheelbase, top: spec.top / 3.6, accel: spec.accel, grip: spec.grip }, spec.model);
     if (old) { this.car.place(old.x, old.z, old.heading); this.car.yf = this.car.yr = old.y; }
@@ -798,8 +801,10 @@ export class Game {
       this.dayT = 0.5;
       this.world.setTime(this.mode === 'menu' ? SHIFT.startMin : this.clock);
       this.mesh.setNight(this.world.night);
-      if (this.carMesh.beams) (this.carMesh.beams.material as THREE.MeshBasicMaterial).opacity = this.world.night * 0.85;
     }
+    const me = this.mine;
+    me.x = this.car.x; me.z = this.car.z; me.heading = this.car.heading; me.len = this.spec.len; me.wid = this.spec.wid;
+    this.lights.update(this.world.night, me, this.traffic.cars, this.world.camera, this.world.renderer.domElement.height);
     const foc = this.foot.active ? { x: this.foot.x, z: this.foot.z } : this.car, ahead = this.mode === 'menu' ? 0 : 22;
     this.world.focus.set(foc.x + Math.sin(this.camYaw) * ahead, 0, foc.z + Math.cos(this.camYaw) * ahead);
     const day = 0.5 * (1 - 0.86 * this.world.night);
@@ -1102,6 +1107,7 @@ export class Game {
     this.peds.dispose();
     this.traffic.dispose();
     this.fume.dispose();
+    this.lights.dispose();
     this.street?.stop();
     this.carMesh.free?.();
     this.input.dispose();

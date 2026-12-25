@@ -230,7 +230,8 @@ export class Vehicle {
     const c = mesh.chassis.rotation as THREE.Euler;
     c.z += (roll - c.z) * Math.min(1, dt * 7);
     c.x += (pitch - c.x) * Math.min(1, dt * 7);
-    if (mesh.wheels.length === 4) {
+    if (mesh.pose) mesh.pose(this.steerAngle, this.wheelSpin, this.wheelSpin);
+    else if (mesh.wheels.length === 4) {
       for (let i = 0; i < 4; i++) {
         const w = mesh.wheels[i];
         w.rotation.y = i < 2 ? this.steerAngle : 0;

@@ -129,4 +129,13 @@ export const ON_RACK: readonly number[][] = RACKS.map((_, r) => GOODS.flatMap((g
 export const goodName = (i: number): string => tr(GOODS[i].name);
 
 /** What Depo+ pays the shop for each parcel handed out or accepted. */
-export const FEES3D = { storage: 2000 };
+export const FEES3D = { storage: 3500 };
+
+/**
+ * A busy corner shop on a good day. The owner serves a few customers himself; the team serves the rest,
+ * and the till shows it all the time. `customers` and `parcels` are for a service of 1.
+ */
+export const TRADE = { customers: 700, basket: 64_000, margin: 0.215, parcels: 380, team: 3, wage: 190_000, rent: 420_000, bills: 130_000 };
+export const SERVICE = { min: 0.5, max: 1.25, served: 0.02, quick: 0.01, left: -0.05, wrong: -0.02, change: -0.03, soldout: -0.008 };
+/** How service reads as stars. */
+export const starsOf = (service: number): number => Math.min(5, 1.25 + service * 3);

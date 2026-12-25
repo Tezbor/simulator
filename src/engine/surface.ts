@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { packDetail, packTexture } from './pack';
 
 /** Kinds of flat surface, found from the colour a mesh was painted with. */
-export const KIND = { plain: 0, asphalt: 1, paving: 2, soil: 3, grass: 4, plaza: 5, pitch: 6, water: 7, roof: 8, slate: 9, curb: 10 } as const;
+export const KIND = { plain: 0, asphalt: 1, paving: 2, soil: 3, grass: 4, plaza: 5, pitch: 6, water: 7, roof: 8, slate: 9, curb: 10, field: 11 } as const;
 
 function one(r: number, g: number, b: number, srgb = false): THREE.DataTexture {
   const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1);
@@ -93,6 +93,10 @@ const GROUND = `
   }else if(k==7&&up){
     vec2 a=p*.35;float t=uClock;vec2 n=vec2(gn(a*3.+vec2(t*.5,t*.23))-gn(a*3.+vec2(.3+t*.5,t*.23)),gn(a*3.+vec2(t*.2,t*.55))-gn(a*3.+vec2(t*.2,.3+t*.55)));
     diffuseColor.rgb=mix(vec3(.018,.075,.072),vec3(.05,.13,.11),gn(p*.1));gRelief.xy=n*1.4;gRough=.05;
+  }else if(k==11&&up){
+    vec3 s=texture2D(uSoil,p/5.).rgb;float g=fbm(p*.11),f=fbm(p*.7+11.),bl=gn(p*vec2(26.,9.))*.6+gn(p*vec2(8.,31.))*.4;
+    diffuseColor.rgb=base*(.50+.42*f+.36*g)*(.66+.7*mix(.5,bl,near))*(.72+2.2*s.g);
+    gRelief.xy=tilt(layer(5.,p/2.4))*near*1.5;gRough=.97;
   }else if(k==8&&up){float d=fbm(p*.4);diffuseColor.rgb=base*(.62+.62*d);gRelief.xy=tilt(layer(3.,p/3.2))*near;gRough=.9;
   }else if(k==9){float w=sin((abs(vWn.x)>abs(vWn.z)?p.y:p.x)*24.);diffuseColor.rgb=base*(.72+.18*w+.35*(fbm(p*.5)-.3));gRelief.x=cos((abs(vWn.x)>abs(vWn.z)?p.y:p.x)*24.)*.45*near;gRough=.82;
   }else{
@@ -125,7 +129,7 @@ function patch(m: THREE.MeshStandardMaterial, key: string, vs: string, colour: s
 /** Streets, pavements, parks, roofs: anything flat-coloured. The mesh needs a `kind` attribute (see `kinds`). */
 export function groundMaterial(o: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, ...o });
-  patch(m, 'ground-4', 'attribute float kind;varying float vKind;\n', GROUND);
+  patch(m, 'ground-5', 'attribute float kind;varying float vKind;\n', GROUND);
   return m;
 }
 
@@ -181,13 +185,13 @@ export function wallMaterial(map: THREE.Texture, glow: THREE.Texture): THREE.Mes
   return m;
 }
 
-/** Work out what each vertex lies on from the colour it was painted. */
-export function kinds(g: THREE.BufferGeometry, table: Map<number, number>): THREE.BufferGeometry {
+/** Work out what each vertex lies on from the colour it was painted; `other` is for colours the table does not know. */
+export function kinds(g: THREE.BufferGeometry, table: Map<number, number>, other = 0): THREE.BufferGeometry {
   const c = g.getAttribute('color') as THREE.BufferAttribute, n = c.count, k = new Float32Array(n), col = new THREE.Color();
   let lastR = -1, lastG = -1, lastB = -1, last = 0;
   for (let i = 0; i < n; i++) {
     const r = c.getX(i), gg = c.getY(i), b = c.getZ(i);
-    if (r !== lastR || gg !== lastG || b !== lastB) { lastR = r; lastG = gg; lastB = b; last = table.get(col.setRGB(r, gg, b).getHex()) ?? 0; }
+    if (r !== lastR || gg !== lastG || b !== lastB) { lastR = r; lastG = gg; lastB = b; last = table.get(col.setRGB(r, gg, b).getHex()) ?? other; }
     k[i] = last;
   }
   g.setAttribute('kind', new THREE.BufferAttribute(k, 1));

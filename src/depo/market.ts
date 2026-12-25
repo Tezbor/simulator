@@ -4,18 +4,22 @@ import * as THREE from 'three';
 import '../styles/controls.css';
 import '../styles/market.css';
 import { btn, clear, h, pick, randInt, svg } from '../shared/dom';
-import { clock, som, t } from '../shared/i18n';
+import { clock, num, som, t } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx, unlockAudio } from '../shared/audio';
-import { ICON, sheet, soundButton, toast } from '../shared/ui';
+import { ICON, countUp, sheet, soundButton, toast } from '../shared/ui';
 import { Input } from '../engine/input';
-import { COURIER_FARGO_LOOK, animatePerson, buildPerson, randomLook, type Person, type PersonLook } from '../engine/people';
-import { DEPTH, FEES3D, GOODS, ON_RACK, RACK_WEIGHT, goodName } from './marketData';
+import { pickQuality } from '../engine/world';
+import { COURIER_FARGO_LOOK, animatePerson, buildPerson, lookTo, randomLook, speak, type Person, type PersonLook } from '../engine/people';
+import { preload } from '../engine/preload';
+import { closeMonth } from '../life/life';
+import { openLife, showMonth } from '../life/ui';
+import { DEPTH, FEES3D, GOODS, ON_RACK, RACK_WEIGHT, SERVICE, TRADE, goodName, starsOf } from './marketData';
 import { SHELVES, STANDS, blocked, buildShop, slotPos, wayBetween, type Pt, type ShopScene } from './marketScene';
 import { customerSays, ownerSays, type OwnerLine, type ShopLine, type Voice } from './marketVoice';
 import type { Nav } from './ui';
 
-type Kind = 'pickup' | 'send' | 'buy' | 'courier';
+type Kind = 'pickup' | 'send' | 'buy' | 'courier' | 'auto';
 interface Parcel { code: string; shelf: number; slot: number; out: boolean; cod: number; wanted: boolean; mesh: THREE.Mesh; at: 'counter' | 'held' | 'shelf' }
 interface Visitor {
   p: Person; kind: Kind; voice: Voice; path: Pt[]; then: (() => void) | null; ready: boolean; leaving: boolean;
@@ -26,11 +30,18 @@ interface Action { id: string; label: string; run: () => void }
 
 const DAY_SEC = 210;
 const COUNTER: Pt = { x: -2.2, z: -0.2 }, TILL: Pt = { x: -2.2, z: -1.95 }, DROP: Pt = { x: -3.9, z: -0.2 }, STACK: Pt = { x: -3.9, z: -1.95 };
+/** the second till, where the assistant works */
+const TILL2: Pt = { x: -3.05, z: -0.2 }, HER: Pt = { x: -3.05, z: -1.95 };
 const DOOR: Pt = { x: 3, z: 3.4 };
+/** 08:00 to 22:00 */
+const OPEN = 480, HOURS = 840;
+/** how busy the hours are: lunch and the evening after work */
+const rush = (k: number): number => 0.62 + 0.42 * Math.exp(-(((k - 0.36) / 0.11) ** 2)) + 0.85 * Math.exp(-(((k - 0.78) / 0.15) ** 2));
 const LETTER = ['A', 'B', 'C'];
 const SLOTS = 6;
 /** a do'ppi and a chopon: the owner of the shop */
-const OWNER_LOOK: PersonLook = { shirt: 0xf2f2ee, pants: 0x23262b, skin: 0xd6a47a, hair: 0x17120f, hat: 'doppi', outfit: 'chopon', pattern: 0, beard: 'moustache', shoes: 0x1b1c1f };
+const OWNER_LOOK: PersonLook = { shirt: 0xf2f2ee, pants: 0x23262b, skin: 0xd6a47a, hair: 0x17120f, hat: 'doppi', outfit: 'chopon', pattern: 0, beard: 'moustache', shoes: 0x1b1c1f, real: { years: 46 } };
+const HELPER_LOOK: PersonLook = { shirt: 0xff6501, pants: 0x23262b, skin: 0xe0b48c, hair: 0x1c1512, female: true, outfit: 'tshirt', sleeves: 'long', vest: 0xff6501, hairStyle: 'long', shoes: 0xe9e7e0, real: { wear: 'staff', cut: 'ponytail', years: 24 } };
 
 /** Mostly Uzbek dress: do'ppi and chopon, atlas and headscarves. */
 function customerLook(ru: boolean): PersonLook {
@@ -69,7 +80,9 @@ export class Market {
   over = false;
   time = 0;
   codCash = 0;
-  st = { goods: 0, fees: 0, parcels: 0, loss: 0, served: 0, left: 0 };
+  /** takings, the profit in them, fees, and people; `sales` is money through both tills */
+  st = { sales: 0, goods: 0, fees: 0, parcels: 0, loss: 0, served: 0, left: 0, crowd: 0 };
+  helper: Person;
   sheetOpen = false;
   private actions: Action[] = [];
   private bubbles: Bubble[] = [];
@@ -80,6 +93,14 @@ export class Market {
   private spawnT = 2;
   private courierT = 1;
   private couriers = 0;
+  private autoT = 1.5;
+  private autos: Visitor[] = [];
+  private autoServe = 0;
+  private crowd = 0;
+  private posts = 0;
+  private burst = 0;
+  private burstT = 0;
+  private few = pickQuality() === 'low';
   private stepT = 0;
   private busyT = 0;
   private timers: number[] = [];
@@ -88,6 +109,7 @@ export class Market {
   private moneyEl = h('b');
   private profitEl = h('span', { class: 'mk-profit' });
   private clockEl = h('b');
+  private starEl = h('span', { class: 'mk-stars' });
   private hintEl = h('div', { class: 'mk-hint', 'aria-live': 'polite' });
   private actEl = h('div', { class: 'mk-actions' });
 
@@ -95,12 +117,14 @@ export class Market {
     const d = save().depo.market;
     this.shop = buildShop(this.host);
     this.me = buildPerson(OWNER_LOOK);
-    this.shop.scene.add(this.me.group);
+    this.helper = buildPerson(HELPER_LOOK);
+    this.helper.group.position.set(HER.x, 0, HER.z);
+    this.shop.scene.add(this.me.group, this.helper.group);
     this.el = h('div', { class: 'mk' }, this.host, this.bubbleHost,
       h('div', { class: 'mk-top' },
         btn(svg(ICON.back), () => { sfx.tap(); this.nav.role(); }, 'dp-round', { 'aria-label': t('ui.back') }),
         h('div', { class: 'mk-pill' }, this.moneyEl, this.profitEl),
-        h('div', { class: 'mk-pill' }, this.clockEl, h('span', null, t('mk.day', d.day))),
+        h('div', { class: 'mk-pill' }, this.clockEl, this.starEl),
         soundButton()),
       this.hintEl, this.actEl);
     stage.appendChild(this.el);
@@ -200,12 +224,21 @@ export class Market {
 
   private say(v: Visitor, line: ShopLine, extra = '', sec = 3.4): void {
     this.bubble(v.p, t('mk.v.' + line) + extra, sec, line === 'wrong' || line === 'slow' ? 'bad' : '');
+    speak(v.p, 1.8);
+    lookTo(v.p, this.pos.x, 1.6, this.pos.z, 4);
     customerSays(line, v.voice);
   }
 
   private owner(line: OwnerLine): void {
     this.bubble(this.me, t('mk.v.' + line), 2, 'me');
+    speak(this.me, 1.2);
     ownerSays(line);
+  }
+
+  /** Good and bad service: it decides how many people come. */
+  private service(d: number): void {
+    const m = save().depo.market;
+    m.service = Math.max(SERVICE.min, Math.min(SERVICE.max, m.service + d));
   }
 
   private later(sec: number, fn: () => void): void {
@@ -247,14 +280,17 @@ export class Market {
   private shopRound(v: Visitor): void {
     const next = v.list.shift();
     if (next === undefined) {
-      if (v.cart.length) { v.kind = 'buy'; v.p.pose = 'carry'; this.join(v); } else this.leave(v);
+      if (v.kind === 'auto') { v.p.pose = 'carry'; this.autos.push(v); this.autoLine(); } else if (v.cart.length) { v.kind = 'buy'; v.p.pose = 'carry'; this.join(v); } else this.leave(v);
       return;
     }
     const rack = GOODS[next].rack;
-    this.walk(v, STANDS[rack], () => {
-      v.face = STANDS[rack].face;
-      if (this.stock[next] > 0) { this.shop.setStock(next, --this.stock[next]); v.cart.push(next); sfx.paper(); } else this.say(v, 'soldout');
-      v.path = [{ ...STANDS[rack] }];
+    // not everybody stands on the same tile
+    const s = STANDS[rack], off = (Math.random() - 0.5) * 0.9, at: Pt = rack === 2 || rack === 3 ? { x: s.x + off, z: s.z } : { x: s.x, z: s.z + off };
+    this.walk(v, at, () => {
+      v.face = s.face;
+      const n = Math.min(this.stock[next], v.kind === 'auto' ? 1 : randInt(1, 3));
+      if (n > 0) { this.stock[next] -= n; this.shop.setStock(next, this.stock[next]); for (let k = 0; k < n; k++) v.cart.push(next); sfx.paper(); } else if (v.kind !== 'auto') { this.say(v, 'soldout'); this.service(SERVICE.soldout); }
+      v.path = [at];
       v.then = () => this.shopRound(v);
       v.size = 0.9; // a moment at the rack
     });
@@ -263,13 +299,58 @@ export class Market {
   private shopping(v: Visitor): void {
     const w = RACK_WEIGHT.flatMap((n, i) => Array<number>(n).fill(i));
     v.list = [];
-    for (let k = randInt(1, 4); k > 0; k--) { const g = pick(ON_RACK[pick(w)]); if (!v.list.includes(g)) v.list.push(g); }
+    for (let k = v.kind === 'auto' ? randInt(1, 2) : randInt(2, 5); k > 0; k--) { const g = pick(ON_RACK[pick(w)]); if (!v.list.includes(g)) v.list.push(g); }
     v.list.sort((a, b) => STANDS[GOODS[b].rack].x - STANDS[GOODS[a].rack].x || GOODS[a].rack - GOODS[b].rack);
     this.shopRound(v);
   }
 
+  /** The line at the second till, and the assistant who serves it. */
+  private autoLine(): void {
+    this.autos.forEach((v, i) => this.walk(v, { x: TILL2.x, z: TILL2.z + i * 0.85 }, () => { v.face = Math.PI; if (this.autos[0] === v) v.ready = true; }));
+  }
+
+  private helperWork(dt: number): void {
+    const v = this.autos[0], p = this.helper, g = p.group;
+    this.turn(g, 0, dt);
+    if (v?.ready) {
+      if (!this.autoServe) { this.autoServe = 1.7 + Math.random() * 1.4; p.pose = 'give'; lookTo(p, v.p.group.position.x, 1.6, v.p.group.position.z, 3); if (Math.random() < 0.5) speak(p, 1.4); }
+      this.autoServe -= dt;
+      if (this.autoServe <= 0) { this.autoServe = 0; p.pose = 'idle'; this.autos.shift(); this.leave(v); this.autoLine(); }
+    } else p.pose = 'idle';
+    animatePerson(p, dt, 0);
+  }
+
+  /** Everybody the team serves, all day long: the shop earns while its owner carries a box. */
+  private trade(dt: number): void {
+    const k = this.time / DAY_SEC;
+    if (k >= 1) return;
+    const m = save().depo.market, full = 0.72 + 0.28 * (this.stock.reduce((a, b) => a + b, 0) / (GOODS.length * DEPTH));
+    const flow = (rush(k) * m.service * full * dt) / DAY_SEC;
+    this.crowd += TRADE.customers * flow;
+    this.posts += TRADE.parcels * flow;
+    let sale = 0, fee = 0;
+    while (this.crowd >= 1) {
+      this.crowd--;
+      sale += Math.round((TRADE.basket * (0.25 + Math.random() * 1.5)) / 500) * 500;
+      this.st.crowd++;
+      // a few of them empty the racks as well
+      if (Math.random() < 0.13) { const g = randInt(0, GOODS.length - 1); if (this.stock[g] > 0) this.shop.setStock(g, --this.stock[g]); }
+    }
+    while (this.posts >= 1) { this.posts--; fee += FEES3D.storage; this.st.parcels++; }
+    if (sale || fee) {
+      const gain = Math.round(sale * TRADE.margin);
+      this.st.sales += sale; this.st.goods += gain; this.st.fees += fee;
+      m.money += gain + fee;
+      this.burst += gain + fee;
+    }
+    this.burstT -= dt;
+    if (this.burstT <= 0 && this.burst) { this.burstT = 2.4; this.bubble(this.helper, '+' + num(this.burst), 1.5, 'sale'); this.burst = 0; sfx.till(); persist(); }
+  }
+
   private arrivals(dt: number): void {
     if (!this.open || this.over || this.time > DAY_SEC) return;
+    this.autoT -= dt;
+    if (this.autoT <= 0 && this.visitors.filter((v) => v.kind === 'auto').length < (this.few ? 2 : 5)) { this.autoT = (this.few ? 5 : 2.2) + Math.random() * 3; this.shopping(this.spawn('auto')); }
     this.courierT -= dt;
     this.spawnT -= dt;
     const free = SHELVES.length * SLOTS - this.parcels.length;
@@ -281,7 +362,7 @@ export class Market {
       v.p.pose = 'carry';
       this.walk(v, DROP, () => { v.face = Math.PI; v.ready = true; this.bubble(v.p, t('mk.v.bring'), 60); ownerSays('bring', 1.04); });
     }
-    if (this.spawnT <= 0 && this.visitors.length < 6) {
+    if (this.spawnT <= 0 && this.visitors.filter((v) => v.kind !== 'auto').length < 6) {
       this.spawnT = this.couriers === 1 && this.time < 25 ? 9 : 5 + Math.random() * 6;
       const stored = this.parcels.filter((p) => !p.out && !p.wanted && p.at !== 'counter');
       const r = Math.random();
@@ -316,6 +397,7 @@ export class Market {
 
   private served(v: Visitor): void {
     this.st.served++;
+    this.service(SERVICE.served + (v.patience > 34 ? SERVICE.quick : 0));
     this.later(1.5, () => this.say(v, 'thanks'));
   }
 
@@ -339,6 +421,7 @@ export class Market {
     const p = this.held!;
     if (p !== v.parcel) {
       this.say(v, 'wrong');
+      this.service(SERVICE.wrong);
       v.patience -= 12;
       sfx.bad();
       toast(t('mk.t.wrong', v.parcel!.code), 'bad');
@@ -379,18 +462,20 @@ export class Market {
     const done = (back: number) => {
       s.close();
       const cost = v.cart.reduce((a, g) => a + GOODS[g].cost, 0);
+      // the supplier is paid as the goods are sold, so what stays is the shop's own
+      this.st.sales += total;
       this.st.goods += total - cost;
       sfx.cash();
-      this.money(total);
-      toast('+' + som(total), 'money');
-      if (back > change) { this.st.loss += back - change; this.money(change - back); toast(t('mk.t.toomuch', som(back - change)), 'bad'); } else if (back < change) { toast(t('mk.t.toolittle'), 'bad'); this.st.left++; }
+      this.money(total - cost);
+      toast(t('mk.t.sale', som(total), som(total - cost)), 'money');
+      if (back > change) { this.st.loss += back - change; this.money(change - back); toast(t('mk.t.toomuch', som(back - change)), 'bad'); } else if (back < change) { toast(t('mk.t.toolittle'), 'bad'); this.service(SERVICE.change); }
       if (change) this.owner('change');
       this.served(v);
       this.leave(v);
     };
     const opts = change ? [change, change + pick([5000, 10_000]), Math.max(1000, change - pick([1000, 2000, 5000]))].filter((x, i, a) => a.indexOf(x) === i).sort(() => Math.random() - 0.5) : [];
     const s = sheet([
-      h('div', { class: 'mk-bill' }, v.cart.map((g) => h('div', null, h('span', null, goodName(g)), h('b', null, som(GOODS[g].price))))),
+      h('div', { class: 'mk-bill' }, [...new Set(v.cart)].map((g) => { const n = v.cart.filter((x) => x === g).length; return h('div', null, h('span', null, goodName(g) + (n > 1 ? ' × ' + n : '')), h('b', null, som(GOODS[g].price * n))); })),
       h('div', { class: 'mk-sum' }, h('span', null, t('mk.total')), h('b', null, som(total))),
       h('div', { class: 'mk-sum' }, h('span', null, t('mk.given')), h('b', null, som(given))),
       change ? h('p', { class: 'mk-q' }, t('mk.changeq')) : '',
@@ -400,6 +485,7 @@ export class Market {
 
   private angry(v: Visitor): void {
     this.st.left++;
+    this.service(SERVICE.left);
     toast(t('mk.t.left'), 'bad');
     for (const g of v.cart) this.shop.setStock(g, ++this.stock[g]);
     if (v.parcel) v.parcel.wanted = false;
@@ -437,7 +523,7 @@ export class Market {
     if (!this.held) STANDS.forEach((s, i) => {
       if (!this.near(s, 0.75)) return;
       const n = this.missing(i);
-      if (n) out.push({ id: 'fill' + i + '-' + n, label: t('mk.do.fill', n, som(ON_RACK[i].reduce((a, g) => a + (DEPTH - this.stock[g]) * GOODS[g].cost, 0))), run: () => this.fill(i) });
+      if (n) out.push({ id: 'fill' + i + '-' + n, label: t('mk.do.fill', n), run: () => this.fill(i) });
       out.push({ id: 'look' + i, label: t('mk.do.look'), run: () => this.look(i) });
     });
     return out;
@@ -452,15 +538,12 @@ export class Market {
       { title: t('mk.r.' + rack), dismissable: true, onClose: () => { this.sheetOpen = false; } });
   }
 
-  /** Buys in what is missing, as far as the money goes. */
+  /** Fresh goods from the store-room: full racks sell more. */
   private fill(rack: number): void {
-    let cost = 0;
-    for (const g of ON_RACK[rack]) while (this.stock[g] < DEPTH && save().depo.market.money >= cost + GOODS[g].cost) { cost += GOODS[g].cost; this.stock[g]++; }
-    if (!cost) { sfx.bad(); toast(t('mk.t.nomoney'), 'bad'); return; }
-    for (const g of ON_RACK[rack]) this.shop.setStock(g, this.stock[g]);
-    this.money(-cost);
+    for (const g of ON_RACK[rack]) { this.stock[g] = DEPTH; this.shop.setStock(g, DEPTH); }
+    this.service(0.006);
     sfx.paper();
-    toast('−' + som(cost), 'info');
+    toast(t('mk.t.filled'), 'good');
   }
 
   private openShop(): void {
@@ -497,7 +580,8 @@ export class Market {
     const profit = this.st.goods + this.st.fees - this.st.loss;
     this.moneyEl.textContent = som(save().depo.market.money);
     this.profitEl.textContent = t('mk.today') + ' ' + (profit < 0 ? '−' : '+') + som(Math.abs(profit));
-    this.clockEl.textContent = clock(540 + Math.min(1, this.time / DAY_SEC) * 540);
+    this.clockEl.textContent = clock(OPEN + Math.min(1, this.time / DAY_SEC) * HOURS);
+    this.starEl.textContent = '★ ' + starsOf(save().depo.market.service).toFixed(1).replace('.', ',') + ' · ' + t('mk.day', save().depo.market.day);
   }
 
   step(dt: number): void {
@@ -518,9 +602,12 @@ export class Market {
     this.me.group.position.set(this.pos.x, 0, this.pos.z);
     this.me.pose = this.held ? 'carry' : 'idle';
     animatePerson(this.me, dt, sp);
+    this.helperWork(still ? 0 : dt);
     if (this.open && !still) {
       this.time += dt;
       this.arrivals(dt);
+      this.trade(dt);
+      this.shop.daylight(Math.min(1, this.time / DAY_SEC));
     }
     for (const v of [...this.visitors]) this.moveVisitor(v, still ? 0 : dt);
     for (const b of this.bubbles) if (!still) b.left -= dt;
@@ -582,18 +669,34 @@ export class Market {
     this.input.setMode('none');
     clear(this.actEl);
     this.shop.mark(null);
-    const d = save().depo.market, s = this.st, profit = s.goods + s.fees - s.loss;
-    // money taken for the couriers was never the shop's own; what the customers were promised stays on the shelves
+    const d = save().depo.market, s = this.st, wages = TRADE.team * TRADE.wage, house = TRADE.rent + TRADE.bills;
+    const gross = s.goods + s.fees - s.loss, profit = gross - wages - house;
+    // money taken for the couriers was never the shop's own
+    d.money = Math.max(0, d.money - wages - house);
     d.day++;
     d.best = Math.max(d.best, profit);
     persist();
     sfx.fanfare();
     const row = (a: string, b: string, cls = '') => h('div', { class: 'mk-sum ' + cls }, h('span', null, a), h('b', null, b));
+    const total = h('b', null, som(0));
     const sh = sheet([
-      row(t('mk.end.goods'), som(s.goods)), row(t('mk.end.fees', s.parcels), som(s.fees)), s.loss ? row(t('mk.end.loss'), '−' + som(s.loss)) : '',
-      row(t('mk.end.profit'), som(profit), 'big'), h('p', { class: 'mk-q' }, t('mk.end.served', s.served, s.left)),
-      h('div', { class: 'mk-opts' }, btn(t('mk.end.next'), () => { sh.close(); this.nav.market(); }, 'btn btn-primary'), btn(t('ui.menu'), () => { sh.close(); this.nav.role(); }, 'btn')),
+      row(t('mk.end.sales', num(s.crowd + s.served)), som(s.sales)), row(t('mk.end.cost'), '−' + som(s.sales - s.goods), 'sub'),
+      row(t('mk.end.goods'), som(s.goods)), row(t('mk.end.fees', num(s.parcels)), som(s.fees)), s.loss ? row(t('mk.end.loss'), '−' + som(s.loss)) : '',
+      row(t('mk.end.wages', TRADE.team), '−' + som(wages)), row(t('mk.end.rent'), '−' + som(house)),
+      h('div', { class: 'mk-sum big' }, h('span', null, t('mk.end.profit')), total), h('p', { class: 'mk-q' }, t('mk.end.served', s.served, s.left), ' ★ ' + starsOf(d.service).toFixed(1).replace('.', ',')),
+      h('div', { class: 'mk-opts' }, btn(t('life.toMonth'), () => { sh.close(); void this.month(profit); }, 'btn btn-primary')),
     ], { title: t('mk.end'), host: this.el });
+    countUp(total, 0, profit, (n) => (n < 0 ? '−' : '') + som(Math.abs(n)), 1300);
+  }
+
+  /** The day counts for the whole month: other shops, home and bank are settled, and there is time to spend. */
+  private async month(profit: number): Promise<void> {
+    const l = save().depo.home, purse = save().depo.market;
+    const r = closeMonth(l, purse, profit);
+    persist();
+    await showMonth(r, purse.money, this.el);
+    await openLife({ life: l, purse, shops: true, cars: l }, this.el);
+    this.nav.market();
   }
 
   dispose(): void {
@@ -607,7 +710,10 @@ export class Market {
 }
 
 export function mountMarket(stage: HTMLElement, nav: Nav): () => void {
-  const m = new Market(stage, nav);
-  if (import.meta.env.DEV) (window as unknown as { __mk: Market }).__mk = m;
-  return () => m.dispose();
+  let m: Market | null = null;
+  const stop = preload(stage, { cars: ['cobalt', 'damas'], people: true, trees: true, tip: t('mk.tip') }, () => {
+    m = new Market(stage, nav);
+    if (import.meta.env.DEV) (window as unknown as { __mk: Market }).__mk = m;
+  });
+  return () => { stop(); m?.dispose(); };
 }
