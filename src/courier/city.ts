@@ -79,7 +79,7 @@ export interface Segment {
 }
 
 export type BuildingKind = 'apart' | 'modern' | 'mahalla' | 'shops' | 'industrial';
-export type PoiType = 'hub' | 'depo' | 'shop' | 'methane' | 'petrol' | 'charger' | 'usta' | 'choyxona' | 'home';
+export type PoiType = 'hub' | 'depo' | 'shop' | 'methane' | 'petrol' | 'charger' | 'usta' | 'choyxona' | 'home' | 'wc' | 'wash';
 
 export interface Frontage {
   seg: Segment;
@@ -647,6 +647,8 @@ export class City {
     this.poiFrom(this.take(low, 900, 900), 'usta', ['Usta: avto ta’mir', 'Мастер: авторемонт', 'Mechanic']);
     this.poiFrom(this.take(low, -1300, 950), 'usta', ['Usta: avto ta’mir', 'Мастер: авторемонт', 'Mechanic']);
     this.home = this.poiFrom(this.take((b) => b.kind === 'apart' && b.front.seg.road.cls <= 2 && b.front.seg.len > 60, 150, 560), 'home', ['Uyim', 'Мой дом', 'My home']);
+    for (const [x, z] of [[-950, 120], [-150, -350], [330, 330], [1000, 250], [-420, 980]]) this.poiFrom(this.take(low, x, z), 'wc', ['Hojatxona', 'Туалет', 'Toilet']);
+    for (const [x, z] of [[420, 1050], [-1050, -420]]) this.poiFrom(this.take(low, x, z), 'wash', ['Avtomoyka', 'Автомойка', 'Car wash']);
   }
 
   /** Two cameras on the longest avenues, far from home, from each other and from the stations. */

@@ -11,7 +11,7 @@ import { SIDEWALK, TRAFFIC } from './config';
 import type { Obstacle } from './traffic';
 
 export type Role = 'none' | 'fight' | 'friend' | 'rude';
-export type PedState = 'walk' | 'wait' | 'cross' | 'idle' | 'flee' | 'down' | 'busy';
+export type PedState = 'walk' | 'wait' | 'cross' | 'idle' | 'flee' | 'down' | 'busy' | 'dart';
 
 export interface Ped {
   p: Person;
@@ -39,6 +39,10 @@ export interface Ped {
   done: boolean;
   fx: number;
   fz: number;
+  /** m/s across the road, away from any crossing */
+  dash: number;
+  /** where a run over the road ends; `rest`: on the strip in the middle */
+  next: { seg: Segment; side: 1 | -1; s: number; rest: boolean } | null;
 }
 
 /** From the end of one pavement to the end of another at the same crossing. */
@@ -109,7 +113,7 @@ export class Peds {
       scene.add(p.group);
       const ped: Ped = {
         p, x: 0, z: 0, y: CURB_H, heading: 0, speed: 1.15 + this.rnd() * 0.5, seg: city.segs[0], side: 1, s: 0, dir: 1, jit: this.rnd() * 1.8 - 0.9, link: null, state: 'walk', t: 0,
-        tx: 0, tz: 0, role: 'none', partner: null, mark: null, done: false, fx: 0, fz: 0,
+        tx: 0, tz: 0, role: 'none', partner: null, mark: null, done: false, fx: 0, fz: 0, dash: 0, next: null,
       };
       this.list.push(ped);
       this.respawn(ped, px, pz, 12, 150);
@@ -221,6 +225,38 @@ export class Peds {
     if (l.over.length) { ped.state = 'wait'; ped.t = time; }
   }
 
+  /** Straight over the road from where he stands: no zebra, no light. */
+  dart(ped: Ped, speed: number): void {
+    const seg = ped.seg, far: 1 | -1 = ped.side > 0 ? -1 : 1, has = far > 0 ? seg.walkR : seg.walkL;
+    ped.dash = speed; ped.link = null;
+    // a road with a strip in the middle: that far first
+    this.head(ped, { seg, side: far, s: ped.s, rest: !has });
+  }
+  private head(ped: Ped, n: NonNullable<Ped['next']>): void {
+    const q = besideLine(this.city, n.seg, n.s, n.rest ? n.side * (n.seg.road.half + 0.9) : walkOff(n.seg, n.side, ped.jit), this.tmp);
+    ped.tx = q.x; ped.tz = q.z; ped.next = n; ped.state = 'dart'; ped.p.pose = 'idle';
+  }
+  /** From the strip in the middle on to the other carriageway, or back when there is none. */
+  private onward(ped: Ped): NonNullable<Ped['next']> {
+    const a = this.city.pose(ped.seg, ped.s, { x: 0, z: 0, tx: 0, tz: 0 }), far = ped.side > 0 ? -1 : 1, nx = -a.tz * far, nz = a.tx * far;
+    for (let d = 5; d < 46; d += 4) {
+      const l = this.city.locate(ped.x + nx * d, ped.z + nz * d);
+      if (!l.seg || l.seg === ped.seg || l.s === undefined || l.seg.road.cls > 3) continue;
+      const b = this.city.pose(l.seg, l.s, { x: 0, z: 0, tx: 0, tz: 0 }), side: 1 | -1 = -b.tz * nx + b.tx * nz > 0 ? 1 : -1;
+      if (Math.abs(a.tx * b.tx + a.tz * b.tz) > 0.9 && (side > 0 ? l.seg.walkR : l.seg.walkL)) return { seg: l.seg, side, s: l.s, rest: false };
+    }
+    return { seg: ped.seg, side: ped.side, s: ped.s, rest: false };
+  }
+
+  /** Brings somebody nobody is looking at to a pavement further up the street. */
+  bring(seg: Segment, side: 1 | -1, s: number, px: number, pz: number, fx: number, fz: number): Ped | null {
+    const free = this.list.find((p) => p.role === 'none' && p.state === 'walk' && (Math.hypot(p.x - px, p.z - pz) > 120 || (p.x - px) * fx + (p.z - pz) * fz < -12));
+    if (!free) return null;
+    const q = besideLine(this.city, seg, s, walkOff(seg, side, free.jit), this.tmp);
+    free.seg = seg; free.side = side; free.s = s; free.link = null; free.x = q.x; free.z = q.z; free.y = CURB_H;
+    return free;
+  }
+
   private arrive(ped: Ped): void {
     const l = ped.link!;
     ped.seg = l.seg; ped.side = l.side; ped.s = endS(l.seg, l.end); ped.dir = l.end ? -1 : 1; ped.link = null; ped.state = 'walk';
@@ -297,6 +333,29 @@ export class Peds {
           if (dp < 70) obstacles.push({ x: ped.x, z: ped.z, r: 0.45 });
           break;
         }
+        case 'dart': {
+          const dx = ped.tx - ped.x, dz = ped.tz - ped.z, d = Math.hypot(dx, dz);
+          if (d < 0.3) {
+            const n = ped.next;
+            ped.p.pose = 'idle';
+            if (n?.rest) { ped.state = 'idle'; ped.t = 1.2 + this.rnd() * 2; ped.next = this.onward(ped); break; }
+            if (n) { ped.seg = n.seg; ped.side = n.side; ped.s = n.s; }
+            ped.next = null; ped.state = 'walk'; ped.y = CURB_H;
+            break;
+          }
+          let sp = ped.dash;
+          // the car is nearly there and not stopping: run
+          if (car && Math.abs(car.v) > 3 && dp < 5 + Math.abs(car.v) * 0.55) {
+            const rx = ped.x - car.x, rz = ped.z - car.z;
+            if ((rx * cfx + rz * cfz) * Math.sign(car.v) > 0 && Math.abs(-rx * cfz + rz * cfx) < 2.4) sp = 4.4;
+          }
+          ped.heading = Math.atan2(dx, dz);
+          ped.x += (dx / d) * sp * dt; ped.z += (dz / d) * sp * dt;
+          moving = sp;
+          ped.y = this.city.heightAt(ped.x, ped.z, CURB_H);
+          if (dp < 90) obstacles.push({ x: ped.x, z: ped.z, r: 0.45 });
+          break;
+        }
         case 'down':
           ped.t -= dt;
           if (ped.t <= 0) { ped.p.pose = 'angry'; ped.state = 'idle'; ped.t = 3; }
@@ -304,7 +363,7 @@ export class Peds {
         case 'idle':
           if (ped.role === 'none') {
             ped.t -= dt;
-            if (ped.t <= 0) { ped.p.pose = 'idle'; ped.state = 'walk'; }
+            if (ped.t <= 0) { ped.p.pose = 'idle'; ped.state = 'walk'; if (ped.next) this.head(ped, ped.next); }
           } else if (ped.role === 'friend' && dp < 14 && !ped.done) {
             ped.heading = Math.atan2(px - ped.x, pz - ped.z);
             ped.p.pose = 'wave';

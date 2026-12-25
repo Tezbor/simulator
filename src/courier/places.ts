@@ -11,6 +11,7 @@ import type { Poi, Station } from './city';
 import { FAMILY_GOAL, FUEL, LOW_FUEL, PRICES, QUEUE, RESCUE, SHIFT, type Grade } from './config';
 import type { Game } from './game';
 import type { Action } from './hud';
+import { lunch } from './lunch';
 
 interface QCar {
   mesh: CarMesh;
@@ -41,6 +42,8 @@ const round1k = (n: number) => Math.round(n / 1000) * 1000;
 export class Places {
   private q: Queue | null = null;
   private busy = false;
+  /** the shift that has already had its lunch */
+  private fed: object | null = null;
 
   constructor(private g: Game) {}
 
@@ -340,6 +343,12 @@ export class Places {
   private async choyxona(p: Poi): Promise<void> {
     const g = this.g;
     this.busy = true;
+    // at noon there is more to it than a snack
+    if (g.clock > 11.4 * 60 && g.clock < 15.2 * 60 && this.fed !== g.st) {
+      const w = await g.choose(tr(p.name), t('c.lu.text'), [{ label: t('c.lu.in'), cls: 'btn btn-go' }, { label: t('c.lu.quick'), cls: 'btn' }, { label: t('c.later'), cls: 'btn btn-ghost' }]);
+      if (w === 0) { this.fed = g.st; try { await lunch(g); } finally { this.busy = false; } return; }
+      if (w === 2) { this.busy = false; return; }
+    }
     const r = await g.choose(tr(p.name), t('c.eat.text'), [
       { label: t('c.eat.osh', som(PRICES.osh)), cls: 'btn btn-go' },
       { label: t('c.eat.somsa', som(PRICES.somsa)), cls: 'btn' },

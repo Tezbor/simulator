@@ -131,7 +131,10 @@ export class RealSky {
   }
 
   private onEnv: ((t: THREE.Texture) => void) | null = null;
+  /** the scene that gets its light from this sky */
+  scene: THREE.Scene | null = null;
   bind(scene: THREE.Scene): void {
+    this.scene = scene;
     this.onEnv = (t) => { scene.environment = t; };
     this.stale = true;
   }

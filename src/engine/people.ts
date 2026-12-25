@@ -41,7 +41,11 @@ export interface PersonLook {
   real?: FolkExtras;
 }
 
-export type Pose = 'idle' | 'walk' | 'wave' | 'shake' | 'give' | 'punch' | 'angry' | 'fallen' | 'phone' | 'carry' | 'sit';
+export type Pose = 'idle' | 'walk' | 'wave' | 'shake' | 'give' | 'punch' | 'angry' | 'fallen' | 'phone' | 'carry' | 'sit'
+  /** a policeman's greeting, and his raised baton */
+  | 'salute' | 'halt'
+  /** at the wheel; on the heels at a low table; the same with food; on the back in bed; bent over a phone; at the kazan; arms folded; hands on the hips; a hand held out */
+  | 'drive' | 'floor' | 'eat' | 'lie' | 'play' | 'stir' | 'fold' | 'hips' | 'ask' | 'cheer' | 'hurry';
 
 interface Anim {
   cur: Float32Array;
@@ -75,6 +79,8 @@ export interface Person {
   anim: Anim;
   /** the body from the picture pack, when there is one: it can talk and look about */
   folk: Folk | null;
+  /** something in the hand: then that is what is handed over, and not a parcel */
+  full?: boolean;
 }
 
 // ---- looks ----------------------------------------------------------------------------------------
@@ -190,8 +196,8 @@ export function randomLook(rnd: () => number, want: { female?: boolean; age?: Ag
 
 // The courier: a vest in the service's colour with a pale band across it, and a cap, so the
 // player knows his own back in a crowd. No logo.
-export const COURIER_LOOK: PersonLook = { shirt: 0xe4e8ee, pants: 0x2a3550, skin: 0xd6a47a, hair: 0x17120f, hat: 'cap', hatColor: 0x2a3550, outfit: 'tshirt', sleeves: 'short', vest: 0x3d7ab8, vestStripe: 0xe8edf2, shoes: 0x23262b };
-export const COURIER_FARGO_LOOK: PersonLook = { shirt: 0x2a2624, pants: 0x17130f, skin: 0xd6a47a, hair: 0x17120f, hat: 'cap', hatColor: 0xed1f2b, outfit: 'tshirt', sleeves: 'long', vest: 0xed1f2b, vestStripe: 0xf2f2ee, shoes: 0x17130f };
+export const COURIER_LOOK: PersonLook = { shirt: 0xe4e8ee, pants: 0x2a3550, skin: 0xd6a47a, hair: 0x17120f, hat: 'cap', hatColor: 0x2a3550, outfit: 'tshirt', sleeves: 'short', vest: 0x3d7ab8, vestStripe: 0xe8edf2, shoes: 0x23262b, real: { years: 24, face: 2, smile: 1.1 } };
+export const COURIER_FARGO_LOOK: PersonLook = { shirt: 0x2a2624, pants: 0x17130f, skin: 0xd6a47a, hair: 0x17120f, hat: 'cap', hatColor: 0xed1f2b, outfit: 'tshirt', sleeves: 'long', vest: 0xed1f2b, vestStripe: 0xf2f2ee, shoes: 0x17130f, real: { years: 24, face: 2, smile: 1.1 } };
 export const POLICE_LOOK: PersonLook = { shirt: 0xa9cbe8, pants: 0x1d2c4a, skin: 0xd6a47a, hair: 0x17120f, hat: 'police', hatColor: 0x1d2c4a, outfit: 'shirt', sleeves: 'short', beard: 'moustache', shoes: 0x15161a };
 export const MEDIC_LOOK: PersonLook = { shirt: 0xf5f5f5, pants: 0x3f7fb5, skin: 0xe2b48c, hair: 0x17120f, hat: 'none', outfit: 'coat', shoes: 0xe9e7e0 };
 export const FIREMAN_LOOK: PersonLook = { shirt: 0x3a3320, pants: 0x3a3320, skin: 0xd6a47a, hair: 0x17120f, hat: 'helmet', hatColor: 0xc7201f, outfit: 'jacket', vest: 0xf2c318, vestStripe: 0xd9dde0, shoes: 0x15161a };
@@ -335,7 +341,10 @@ function realPerson(look: PersonLook): Person {
 }
 
 /** Hands of the real people: how far they are closed in each pose, left and right. */
-const FIST: Partial<Record<Pose, [number, number]>> = { phone: [0.22, 0.62], punch: [0.95, 1], angry: [0.1, 0.1], carry: [0.42, 0.42], give: [0.36, 0.36], shake: [0.2, 0.4], wave: [0.2, 0.02], walk: [0.3, 0.3], sit: [0.3, 0.3] };
+const FIST: Partial<Record<Pose, [number, number]>> = { salute: [0.24, 0.02], halt: [0.24, 0.8], drive: [0.75, 0.75], eat: [0.3, 0.5], play: [0.5, 0.5], stir: [0.8, 0.85], fold: [0.35, 0.35], hips: [0.5, 0.5], ask: [0.12, 0.04], cheer: [0.8, 0.8], hurry: [0.4, 0.4], phone: [0.22, 0.62], punch: [0.95, 1], angry: [0.1, 0.1], carry: [0.42, 0.42], give: [0.36, 0.36], shake: [0.2, 0.4], wave: [0.2, 0.02], walk: [0.3, 0.3], sit: [0.3, 0.3] };
+
+/** The bottom rests on something, so the legs do not lift the body. */
+const SITS = new Set<Pose>(['drive', 'floor', 'eat', 'play']);
 
 const sm = (a: number, b: number, x: number): number => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -345,11 +354,11 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
   const T = a.tgt;
   T.fill(0);
   const pose = p.pose === 'idle' && speed > 0.2 ? 'walk' : p.pose;
-  const moving = (pose === 'walk' || pose === 'carry') && speed > 0.2;
+  const moving = (pose === 'walk' || pose === 'carry' || pose === 'phone') && speed > 0.2;
   const sc = p.body.scale.y;
   const run = sm(2.1, 3.2, speed);
   const A = Math.max(0.3, Math.min(0.62, 0.25 + 0.15 * speed)) * a.stride;
-  if (moving) p.phase += dt * ((Math.PI / 2) * speed) / ((a.thigh + a.shin + 0.08) * sc * Math.sin(A)) * (1 - 0.15 * run);
+  if (moving || (pose === 'hurry' && speed > 0.2)) p.phase += dt * ((Math.PI / 2) * speed) / ((a.thigh + a.shin + 0.08) * sc * Math.sin(A)) * (1 - 0.15 * run);
   else p.phase += dt * 4;
   a.t += dt;
   const ph = p.phase;
@@ -388,7 +397,8 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
       T[ALX] = -0.3; T[ARX] = -0.3; T[FLX] = -1.25; T[FRX] = -1.25; T[ALZ] = 0.02; T[ARZ] = -0.02;
       break;
     case 'give':
-      T[ALX] = -0.95; T[ARX] = -0.95; T[FLX] = -0.45; T[FRX] = -0.45; T[ALZ] = 0; T[ARZ] = 0; T[BRX] = 0.05; T[CRX] += 0.04;
+      T[ARX] = -0.95; T[FRX] = -0.45; T[ARZ] = 0; T[BRX] = 0.05; T[CRX] += 0.04;
+      if (!p.full) { T[ALX] = -0.95; T[FLX] = -0.45; T[ALZ] = 0; }
       T[PY] = 0.04; T[PZ] = 0.5;
       break;
     case 'wave':
@@ -408,11 +418,61 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
       break;
     }
     case 'phone':
-      T[ARX] = -0.82; T[ARZ] = -0.04; T[FRX] = -2.6; T[FRZ] = 0.31; T[NRY] = -0.1; T[NRX] += 0.04;
+      // the palm at the ear
+      T[ARX] = -1.32; T[ARZ] = -0.02; T[FRX] = -2.46; T[FRZ] = 0.13; T[NRY] = -0.1; T[NRX] += 0.04;
       T[ALX] = Math.sin(a.t * 0.4) * 0.04;
       break;
     case 'sit':
       T[LLX] = -1.5; T[LRX] = -1.5; T[SLX] = 1.5; T[SRX] = 1.5; T[ALX] = -0.4; T[ARX] = -0.4; T[FLX] = -0.9; T[FRX] = -0.9;
+      break;
+    case 'salute':
+      T[ARX] = -0.36; T[ARZ] = -1.2; T[FRX] = -0.2; T[FRZ] = -2.72; T[NRX] -= 0.03; T[CRX] = -0.03;
+      break;
+    case 'halt':
+      T[ARX] = -0.5; T[ARZ] = -2.2; T[FRX] = -0.35 + Math.sin(ph * 1.4) * 0.12; T[FRZ] = -0.35; T[ALX] = 0.05;
+      break;
+    case 'drive':
+      T[LLX] = -1.36; T[LRX] = -1.36; T[LLZ] = 0.12; T[LRZ] = -0.12; T[SLX] = 0.95; T[SRX] = 0.95; T[ALX] = T[ARX] = -0.86; T[ALZ] = 0.1; T[ARZ] = -0.1; T[FLX] = T[FRX] = -0.52; T[CRX] = -0.12;
+      T[NRY] = Math.sin(a.t * 0.4 + a.seed) * 0.12;
+      break;
+    case 'floor': case 'eat': case 'play':
+      // on the heels, as people sit round a low table; the group stands on the floor
+      T[LLX] = -1.28; T[LRX] = -1.28; T[LLZ] = 0.26; T[LRZ] = -0.26; T[SLX] = 2.72; T[SRX] = 2.72; T[CRX] += 0.1; T[BY] = -0.69;
+      T[ALX] = T[ARX] = -0.42; T[ALZ] = 0.24; T[ARZ] = -0.24; T[FLX] = T[FRX] = -0.72; T[NRY] = Math.sin(a.t * 0.5 + a.seed) * 0.35;
+      if (pose === 'eat') { const k = sm(-0.2, 0.7, Math.sin(a.t * 1.5 + a.seed)); T[ARX] = -0.62 - 0.42 * k; T[FRX] = -0.85 - 1.35 * k; T[ARZ] = -0.2; T[CRX] += 0.1 * (1 - k); T[NRX] += 0.16 * (1 - k); }
+      if (pose === 'play') { T[ALX] = T[ARX] = -0.7; T[FLX] = T[FRX] = -1.25 + Math.sin(ph * 5) * 0.03; T[ALZ] = -0.06; T[ARZ] = 0.06; T[CRX] += 0.2; T[NRX] += 0.34; T[NRY] = Math.sin(ph) * 0.05; }
+      break;
+    case 'lie':
+      T[BRX] = -Math.PI / 2; T[BY] = 0.12; T[ALZ] = 0.35; T[ARZ] = -0.35; T[FLX] = -0.4; T[FRX] = -1.7; T[ARX] = -0.3; T[LRX] = -0.35; T[SRX] = 0.6; T[NRY] = 0.45; T[CRX] = Math.sin(a.t * 1.1) * 0.025;
+      break;
+    case 'stir': {
+      const k = a.t * 2.1;
+      T[ARX] = -0.86 + Math.sin(k) * 0.16; T[ARZ] = -0.08 + Math.cos(k) * 0.2; T[FRX] = -0.62 - Math.sin(k) * 0.18; T[ALX] = -0.72 + Math.sin(k + 0.6) * 0.12; T[ALZ] = -0.05; T[FLX] = -0.8; T[CRX] += 0.2; T[NRX] += 0.14; T[CRY] = Math.cos(k) * 0.1;
+      break;
+    }
+    case 'fold':
+      T[ALX] = -0.72; T[ARX] = -0.62; T[ALZ] = -0.02; T[ARZ] = 0.02; T[FLX] = -1.72; T[FRX] = -1.62; T[FLZ] = -0.95; T[FRZ] = 0.95; T[CRX] = -0.04; T[NRY] = Math.sin(a.t * 0.4 + a.seed) * 0.15;
+      break;
+    case 'hips':
+      T[ALZ] = 0.75; T[ARZ] = -0.75; T[ALX] = T[ARX] = 0.2; T[FLX] = T[FRX] = -0.5; T[FLZ] = -1.35; T[FRZ] = 1.35; T[CRX] = -0.03;
+      break;
+    case 'ask': {
+      const k = Math.sin(a.t * 2.2 + a.seed) * 0.08;
+      T[ARX] = -0.62 + k; T[FRX] = -0.95; T[ARZ] = -0.24; T[ALX] = -0.3 - k; T[FLX] = -0.75; T[ALZ] = 0.26; T[NRX] += 0.02;
+      break;
+    }
+    case 'cheer': {
+      const k = Math.sin(ph * 2.4);
+      T[ALX] = T[ARX] = -0.3; T[ALZ] = 2.5 + k * 0.12; T[ARZ] = -2.5 - k * 0.12; T[FLX] = T[FRX] = -0.35; T[NRX] -= 0.12; T[BY] = Math.max(0, k) * 0.05;
+      break;
+    }
+    case 'hurry':
+      // somebody who really has to go: bent forward, hands on the stomach
+      T[CRX] = 0.34; T[NRX] = -0.2; T[ALX] = T[ARX] = -0.35; T[ALZ] = -0.02; T[ARZ] = 0.02; T[FLX] = T[FRX] = -1.45; T[FLZ] = -0.55; T[FRZ] = 0.55;
+      if (speed > 0.2) {
+        const fl = Math.max(0, -c), fr = Math.max(0, c);
+        T[LLX] = 0.34 * s - 0.2 * fl; T[LRX] = -0.34 * s - 0.2 * fr; T[SLX] = 0.12 + 0.95 * fl; T[SRX] = 0.12 + 0.95 * fr; T[HRZ] = 0.06 * c;
+      } else { const k = Math.sin(a.t * 9); T[LLZ] = -0.05; T[LRZ] = 0.05; T[SLX] = 0.2 + 0.14 * k; T[SRX] = 0.2 - 0.14 * k; T[LLX] = -0.1 - 0.07 * k; T[LRX] = -0.1 + 0.07 * k; }
       break;
     case 'fallen':
       T[BRX] = -Math.PI / 2; T[BY] = 0.13; T[ALZ] = 0.6; T[ARZ] = -0.45; T[FLX] = -0.3; T[FRX] = -0.5;
@@ -447,13 +507,13 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
   // keep the lower foot on the ground: this is where the bob of a walk comes from
   const dl = a.thigh * Math.cos(cur[LLX]) + a.shin * Math.cos(cur[LLX] + cur[SLX]);
   const dr = a.thigh * Math.cos(cur[LRX]) + a.shin * Math.cos(cur[LRX] + cur[SRX]);
-  const up = 1 - Math.min(1, Math.abs(cur[BRX]) / 1.2);
+  const up = SITS.has(pose) ? 0 : 1 - Math.min(1, Math.abs(cur[BRX]) / 1.2);
   const drop = (a.thigh + a.shin - Math.max(dl, dr)) * up;
   B[0].position.y = a.hipY - drop + (moving ? 0.03 * run * Math.abs(c) : 0);
   p.body.rotation.x = cur[BRX];
   p.body.position.y = cur[BY];
   p.parcel.position.set(0, cur[PY], cur[PZ]);
-  p.parcel.visible = pose === 'carry' || pose === 'give';
+  p.parcel.visible = pose === 'carry' || (pose === 'give' && !p.full);
   if (p.folk) {
     const f = FIST[pose] ?? [0.24, 0.24], k = 1 - Math.exp(-dt * 10);
     p.folk.fist[0] += (f[0] - p.folk.fist[0]) * k; p.folk.fist[1] += (f[1] - p.folk.fist[1]) * k;
@@ -471,6 +531,16 @@ export function lookTo(p: Person, x: number, y: number, z: number, sec = 1): voi
   if (!f) return;
   const g = p.group.position, dx = x - g.x, dz = z - g.z, a = Math.atan2(dx, dz) - p.group.rotation.y, s = p.body.scale.y;
   f.lookX = Math.atan2(Math.sin(a), Math.cos(a)); f.lookY = Math.atan2(y - g.y - 1.62 * s, Math.hypot(dx, dz)); f.heed = sec;
+}
+
+/** Puts a thing into somebody's hand. The thing is made with the fist at its origin, the arm coming from +y, the thumb's side towards +z. */
+export function holdIn(p: Person, side: 'L' | 'R', o: THREE.Object3D | null): void {
+  const i = side === 'L' ? 4 : 6;
+  if (side === 'R') p.full = !!o;
+  if (p.folk) { p.folk.hold(side, o); return; }
+  const was = p.bones[i].getObjectByName('held');
+  if (was) p.bones[i].remove(was);
+  if (o) { o.name = 'held'; o.position.set(0, -0.3, 0); p.bones[i].add(o); }
 }
 
 /** How much of the graphics card one person costs: for the lab and for reports. */

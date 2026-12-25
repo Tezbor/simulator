@@ -180,6 +180,8 @@ export class Hud {
       else if (p.type === 'home') dot(p.x, p.z, '#1fae4b', '⌂');
       else if (p.type === 'hub') dot(p.x, p.z, '#ed1f2b', 'F');
       else if (p.type === 'depo') dot(p.x, p.z, '#ff6501', '+');
+      else if (p.type === 'wc') dot(p.x, p.z, '#1f6fb0', 'WC');
+      else if (p.type === 'wash') dot(p.x, p.z, '#0b86a8', 'A');
     }
     return cv;
   }

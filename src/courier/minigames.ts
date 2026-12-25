@@ -5,12 +5,15 @@ import { sfx } from '../shared/audio';
 import type { Game } from './game';
 
 /** A marker runs along a bar; stop it in the green. Resolves with how well (0–1). */
-export function timing(g: Game, title: string, hint: string, button: string, kind: 'scan' | 'photo'): Promise<number> {
+export function timing(g: Game, title: string, hint: string, button: string, kind: 'scan' | 'photo' | 'push'): Promise<number> {
   return new Promise((resolve) => {
     const mark = h('i', { class: 'tm-mark' });
     const zone = h('i', { class: 'tm-zone' });
     const bar = h('div', { class: 'tm-bar' }, zone, mark);
-    const frame = h('div', { class: 'tm-frame tm-' + kind }, h('div', { class: 'tm-parcel' }, h('span', null, 'FARGO')), kind === 'photo' ? h('div', { class: 'tm-corners' }) : h('div', { class: 'tm-laser' }));
+    // at the teahouse: two backs, and the bowl one sees between them now and then
+    const man = (cls: string): HTMLElement => h('div', { class: 'tm-man ' + cls }, h('i'), h('b'));
+    const frame = kind === 'push' ? h('div', { class: 'tm-frame tm-push' }, h('div', { class: 'tm-bowl' }), man('l'), man('r'))
+      : h('div', { class: 'tm-frame tm-' + kind }, h('div', { class: 'tm-parcel' }, h('span', null, 'FARGO')), kind === 'photo' ? h('div', { class: 'tm-corners' }) : h('div', { class: 'tm-laser' }));
     let pos = 0;
     let dir = 1;
     let raf = 0;
@@ -25,6 +28,7 @@ export function timing(g: Game, title: string, hint: string, button: string, kin
       if (pos < 0) { pos = 0; dir = 1; }
       mark.style.left = pos * 100 + '%';
       if (kind === 'photo') frame.style.setProperty('--off', (pos - 0.5) * 60 + 'px');
+      else if (kind === 'push') frame.style.setProperty('--gap', Math.max(0, 1 - Math.abs(pos - 0.5) / 0.3) * 46 + 'px');
       if (!done) raf = requestAnimationFrame(tick);
     };
     const s = g.modal([

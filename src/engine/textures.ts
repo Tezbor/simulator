@@ -286,6 +286,8 @@ export const SIGNS: Record<string, SignStyle> = {
   charger: { text: 'ZARYADKA', bg: '#11834a', fg: '#ffffff', accent: '#b7f5cf' },
   usta: { text: 'USTA · AVTO TA’MIR', bg: '#f2c318', fg: '#1c1c1c' },
   choyxona: { text: 'CHOYXONA', bg: '#0f6f73', fg: '#fff3d6', accent: '#e0b354' },
+  wc: { text: 'HOJATXONA · WC', bg: '#1f6fb0', fg: '#ffffff', accent: '#bfe3ff' },
+  wash: { text: 'AVTOMOYKA', bg: '#0b86a8', fg: '#ffffff', accent: '#9cecff' },
   home: { text: 'UYIM', bg: '#3a4656', fg: '#ffffff' },
 };
 

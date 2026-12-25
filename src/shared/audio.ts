@@ -160,6 +160,18 @@ export const sfx = {
   /** the relay of a turn indicator: one click on, a lower one off */
   blink: (on: boolean) => tone(on ? 1500 : 1050, 0.022, 'square', 0.045),
   whoosh: () => noise(0.25, 0.12, 900, 0.5, 0, 'bandpass'),
+  /** a policeman's whistle, with the pea in it */
+  whistle: () => { for (let i = 0; i < 16; i++) tone(i % 2 ? 2750 : 3050, 0.05, 'sine', 0.13, i * 0.034); noise(0.55, 0.05, 3000, 6, 0, 'bandpass'); },
+  /** a stomach with something to say */
+  rumble: () => { for (let i = 0; i < 9; i++) tone(58 + Math.random() * 46, 0.17, 'sawtooth', 0.09 + Math.random() * 0.06, i * 0.09 + Math.random() * 0.04, 46 + Math.random() * 30); noise(0.9, 0.16, 130, 3); },
+  flush: () => { noise(2.6, 0.32, 950, 0.6, 0, 'bandpass'); noise(1.9, 0.26, 380, 0.9, 0.25); noise(1.2, 0.16, 2400, 0.8, 0.1, 'bandpass'); for (let i = 0; i < 7; i++) tone(180 + Math.random() * 160, 0.09, 'sine', 0.09, 1.7 + i * 0.13, 420); },
+  /** water under pressure */
+  spray: (sec = 3) => { for (let i = 0; i < sec / 0.8; i++) { noise(1.1, 0.13, 3600, 0.5, i * 0.8, 'bandpass'); noise(1.1, 0.07, 900, 0.6, i * 0.8 + 0.2, 'bandpass'); } },
+  /** too late */
+  accident: () => { sfx.rumble(); tone(150, 0.7, 'sawtooth', 0.16, 0.7, 62); noise(0.6, 0.2, 260, 1.4, 0.75); tone(330, 0.22, 'triangle', 0.14, 1.6, 247); tone(247, 0.5, 'triangle', 0.14, 1.85, 165); },
+  /** many people talking at once over plates and bowls */
+  plates: () => { for (let i = 0; i < 5; i++) tone(1900 + Math.random() * 1700, 0.12, 'sine', 0.03 + Math.random() * 0.03, Math.random() * 1.2); },
+  sizzle: (sec = 2) => noise(sec, 0.1, 5200, 0.7, 0, 'highpass'),
   paper: () => noise(0.18, 0.12, 3000, 0.8, 0, 'highpass'),
 };
 
@@ -252,10 +264,10 @@ export function stopClips(): void {
 }
 
 /** Plays the files one after another. A new call cuts off the one before: one person talks at a time. */
-export function playClip(urls: string[], o: ClipOpts = {}): void {
+export function playClip(urls: string[], o: ClipOpts = {}): Promise<number> {
   stopClips();
   const c = ac();
-  if (!c || !master || !urls.length || !save().settings.voice) return;
+  if (!c || !master || !urls.length || !save().settings.voice) return Promise.resolve(0);
   const mine = clipTurn, asked = performance.now();
   const load = (u: string) => {
     let p = clips.get(u);
@@ -266,9 +278,9 @@ export function playClip(urls: string[], o: ClipOpts = {}): void {
     }
     return p;
   };
-  Promise.all(urls.map(load)).then((bufs) => {
+  return Promise.all(urls.map(load)).then((bufs) => {
     // too late to make sense, or somebody else is talking by now
-    if (mine !== clipTurn || !master || performance.now() - asked > 2500) return;
+    if (mine !== clipTurn || !master || performance.now() - asked > 2500) return 0;
     const g = c.createGain();
     g.gain.value = (o.volume ?? 1) * 1.5;
     let head: AudioNode = g;
@@ -299,5 +311,6 @@ export function playClip(urls: string[], o: ClipOpts = {}): void {
       at += b.duration / (o.rate ?? 1) + 0.28;
       playing.push(s);
     }
-  }).catch(() => { /* the words are on the screen */ });
+    return at - c.currentTime - 0.28;
+  }).catch(() => 0 /* the words are on the screen */);
 }

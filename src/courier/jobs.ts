@@ -433,6 +433,7 @@ export class Jobs {
     const g = this.g;
     const late = g.time > j.deadline;
 
+    await g.street.sniff();
     if (p.depo) {
       this.aloud('depo');
       await timing(g, t('c.scan.title'), t('c.depo.hint'), t('c.scan.btn'), 'scan');
@@ -752,6 +753,11 @@ export class Jobs {
     return left < 0 ? t('c.job.late') : mmss(left);
   }
 
+  /** Time that was not the courier's own does not count against the delivery. */
+  give(sec: number): void { if (this.job) this.job.deadline += sec; }
+  /** On the way with parcels, or at least to them. */
+  get working(): boolean { return !!this.job; }
+
   onCrash(impact: number): void {
     const j = this.job;
     if (j && impact > 9 && (j.phase === 'toDrop')) { this.g.reliability(-2); toast(t('c.job.shaken'), 'bad', 3000); }
@@ -875,6 +881,8 @@ export class Jobs {
       [g.city.nearestPoi(fuelType, px, pz), t('c.pl.fuel')],
       [g.city.nearestPoi('choyxona', px, pz), t('c.pl.food')],
       [g.city.nearestPoi('usta', px, pz), t('c.pl.usta')],
+      [g.city.nearestPoi('wash', px, pz), t('c.pl.wash')],
+      [g.city.nearestPoi('wc', px, pz), t('c.pl.wc')],
       [g.city.home, t('c.pl.home')],
       [g.city.hub, t('c.pl.hub')],
       [g.city.nearestPoi('depo', px, pz), t('c.pl.depo')],

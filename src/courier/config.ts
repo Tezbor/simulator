@@ -101,6 +101,8 @@ export const RULES = {
   /** m/s into another car that needs a report; less is a scratch */
   crashReport: 10,
   strikesToLose: 3,
+  /** m/s at which hitting somebody ends the shift; slower, they get up and are angry */
+  pedKill: 11,
 };
 
 export const FINES = {
@@ -110,7 +112,24 @@ export const FINES = {
   crash: 30_000,
   fleeing: 40_000,
   assault: 60_000,
+  noStop: 40_000,
 };
+
+/** Life between two parcels: how often, how long, how much. */
+export const STREET = {
+  /** seconds of quiet after every scene */
+  gapSec: 32,
+  /** seconds between two people who cross where they like */
+  jay: [24, 46],
+  /** the way to a toilet: metres a second, and seconds to spare */
+  rushSpeed: 9.5,
+  rushSpare: 20,
+  wc: 3_000,
+  wash: 60_000,
+};
+
+/** At noon in the teahouse: a bowl for one, a dish for four. */
+export const LUNCH = { lagmon: 38_000, plov: 140_000 };
 
 /** Out of fuel on the road: another courier brings a can. */
 export const RESCUE = { price: 15_000, fuel: 0.4 };

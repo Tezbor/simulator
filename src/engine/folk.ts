@@ -22,6 +22,8 @@ export interface FolkExtras {
   /** colours of single zones: under, legs, shoe, trim, accent … */
   dye?: Partial<Record<Zone, number>>;
   inks?: V3;
+  /** 0 grim … 1 friendly … 1.6 beaming; without it most people look friendly */
+  smile?: number;
   /** how far a full beard hangs: 1 as cut, 1.8 long */
   beardLong?: number;
   muscles?: number;
@@ -50,7 +52,7 @@ function specOf(l: PersonLook): Spec {
   const seed = hash([l.shirt, l.pants, l.skin, l.hair, l.outfit, l.hat, l.pattern, l.beard, l.hairStyle, l.age, l.build, l.height, x.face, x.wear].join('/')), h = (k: number, n: number): number => (seed >>> k) % n;
   const age = l.age ?? 'adult', years = x.years ?? (age === 'elder' ? 62 + h(3, 14) : age === 'child' ? 18 : 21 + h(3, 27));
   const old = clamp((years - 29) / 43), build = l.build ?? 'medium', muscles = x.muscles ?? 0;
-  const comps = [build === 'slim' ? 1 : 0, muscles, (build === 'heavy' ? 0.95 : 0) + (build === 'medium' ? clamp((years - 34) / 60, 0, 0.35) : 0), old, 0.27 + 0.18 * (h(5, 97) / 97)];
+  const comps = [build === 'slim' ? 1 : 0, muscles, (build === 'heavy' ? 0.95 : 0) + (build === 'medium' ? clamp((years - 34) / 60, 0, 0.35) : 0), old, x.smile ?? 0.5 + 0.6 * (h(5, 97) / 97)];
   const t = col(l.skin); // the pictures are of light skin: tint them towards the wanted one
   const tone = new THREE.Color(clamp(t.r / 0.68, 0.2, 1), clamp(t.g / 0.465, 0.2, 0.96), clamp(t.b / 0.345, 0.18, 0.95));
   const outfit = l.outfit ?? (f ? 'dress' : 'shirt');
@@ -173,6 +175,20 @@ function sit(p: Part, skin: Float32Array, scale?: (y: number) => number): Float3
   return r;
 }
 
+/** Hair cut for the other sex: put on the head it was made for, then moved to this one by the marks of both. */
+function borrowed(p: Part, sex: 'm' | 'f', skin: Float32Array): Float32Array {
+  const other = part('body-' + (sex === 'm' ? 'f' : 'm'))!, a = other.meta.landmarks as Record<string, number>, b = part('body-' + sex)!.meta.landmarks as Record<string, number>, r = sit(p, plain(other));
+  // the head itself has been given a face since: how high and wide it is now
+  let top = 0, wide = 0;
+  for (let i = 0; i < skin.length; i += 3) { if (skin[i + 1] > top) top = skin[i + 1]; if (skin[i + 1] > b.earY + 0.045 && Math.abs(skin[i]) > wide) wide = Math.abs(skin[i]); }
+  let was = 0;
+  const plainOther = plain(other);
+  for (let i = 0; i < plainOther.length; i += 3) if (plainOther[i + 1] > a.earY + 0.045 && Math.abs(plainOther[i]) > was) was = Math.abs(plainOther[i]);
+  const kx = (wide / was) * 1.025, ky = ((top - b.earY) / (a.crownY - a.earY)) * 1.012, kz = kx;
+  for (let i = 0; i < r.length; i += 3) { r[i] *= kx; r[i + 1] = b.earY + (r[i + 1] - a.earY) * ky; r[i + 2] = b.earZ + (r[i + 2] - a.earZ) * kz + 0.002; }
+  return r;
+}
+
 interface Piece { geo: THREE.BufferGeometry; lods: [number, number][] }
 const u16 = (a: ArrayLike<number>): Uint16Array => (a instanceof Uint8Array ? Uint16Array.from(a, (v) => v * 257) : (a as Uint16Array));
 const i16 = (n: Float32Array): Int16Array => { const r = new Int16Array(n.length); for (let i = 0; i < r.length; i++) r[i] = n[i] * 32767; return r; };
@@ -233,7 +249,7 @@ function build(s: Spec): Built {
   const head = rest.head, chin = body.meta.landmarks.chinY as number, hair: Piece[] = [];
   for (const [i, p] of [hairPart, s.beard ? part('beard-' + s.beard) : undefined].entries()) {
     if (!p) continue;
-    const q = sit(p, bare, i ? () => 0.95 : /crop|bald|scarf/.test(s.hair) ? undefined : (y) => 1 + (((s.seed >>> 5) % 97) / 320 - 0.08) * clamp((y - chin + 0.03) / 0.08));
+    const q = !i && p.meta.sex && p.meta.sex !== s.sex ? borrowed(p, s.sex, bare) : sit(p, bare, i ? () => 0.95 : /crop|bald|scarf/.test(s.hair) ? undefined : (y) => 1 + (((s.seed >>> 5) % 97) / 320 - 0.08) * clamp((y - chin + 0.03) / 0.08));
     if (i && s.long > 1) for (let k = 0; k < q.length; k += 3) { const d = chin + 0.012 - q[k + 1]; if (d > 0) { q[k + 1] -= d * (s.long - 1) * 2.2; q[k + 2] -= d * (s.long - 1) * 0.35; q[k] *= 1 - 0.25 * clamp(d / 0.05); } }
     const [t, l, id] = lodTris(p), n = normals(q, t, null);
     for (let k = 0; k < q.length; k += 3) { // hair is lit as the ball of the head would be
@@ -293,6 +309,7 @@ export class Folk {
   private shut: { value: number };
   private jaw = 0; private jawTo = 0; private syl = 0; private blink = 1 + Math.random() * 4; private blinkT = 9; private gx = 0; private gy = 0; private ex = 0; private ey = 0; private dart = 0; private dx = 0; private dy = 0; private clock = Math.random() * 20;
   private cam: THREE.Object3D | null = null;
+  private held: { L?: THREE.Group; R?: THREE.Group } = {};
 
   constructor(l: PersonLook) {
     const s = (this.spec = specOf(l)), b = (this.b = build(s)), body = part('body-' + s.sex)!, m = body.meta as Meta, names = m.bones as string[];
@@ -350,6 +367,15 @@ export class Folk {
     (this.cam.getObjectByName('led') as THREE.Mesh).material = state === 'on' ? ledOn! : ledOff!;
   }
 
+  /** Something to hold: see holdIn in people.ts. */
+  hold(side: 'L' | 'R', o: THREE.Object3D | null): void {
+    const was = this.held[side];
+    if (was) { this.group.remove(was); this.held[side] = undefined; }
+    if (!o) return;
+    const g = (this.held[side] = new THREE.Group()), turn = new THREE.Group();
+    turn.rotation.y = Math.PI; turn.add(o); g.add(turn); g.matrixAutoUpdate = false; this.group.add(g);
+  }
+
   private put(n: string, q: THREE.Quaternion, o: THREE.Vector3, r: THREE.Vector3, u = 1): void {
     const i = this.at[n] * 16, m = this.bones.boneMatrices!, { x, y, z, w } = q;
     const a = u * (1 - 2 * (y * y + z * z)), b = u * 2 * (x * y + z * w), c = u * 2 * (x * z - y * w), d = u * 2 * (x * y - z * w), e = u * (1 - 2 * (x * x + z * z)), f = u * 2 * (y * z + x * w), g = u * 2 * (x * z + y * w), h = u * 2 * (y * z - x * w), k = u * (1 - 2 * (x * x + y * y));
@@ -388,6 +414,7 @@ export class Folk {
       const cl = at(chest, cp, R.chest, R['clav' + a], P[5]), lift = 0.28 * step(0.7, 2.6, rise), cq = Q[7].copy(chest).multiply(T0.setFromAxisAngle(V[2].set(0, 0, 1), s * lift));
       this.put('clav' + a, cq, cl, R['clav' + a]);
       const sh = at(cq, cl, R['clav' + a], R['arm' + a], P[6]);
+      const plain = this.held[a] ? HELD.copy(low) : null;
       up.multiply(this.q0['arm' + a]); low.multiply(this.q0['fore' + a]);
       this.put('delt' + a, T0.copy(chest).slerp(up, 0.55), sh, R['arm' + a]);
       this.put('arm' + a, up, sh, R['arm' + a]);
@@ -395,6 +422,7 @@ export class Folk {
       this.put('fore' + a, low, el, R['fore' + a]); this.put('twist' + a, low, el, R['fore' + a]);
       const wr = at(low, el, R['fore' + a], R['hand' + a], P[8]);
       this.put('hand' + a, low, wr, R['hand' + a]);
+      if (plain) this.held[a]!.matrix.compose(V[6].set(0, -0.082, -0.022).applyQuaternion(plain).add(wr), plain, V[7].set(1, 1, 1));
       const fg = this.b.rest['fingers' + a] as unknown as number[], grip = R['grip' + a], fist = this.fist[i === 3 ? 0 : 1], sg = this.curl * (s > 0 ? -1 : 1);
       for (let k = 0; k < 5; k++) {
         const o = k * 18, one = V[3].set(fg[o], fg[o + 1], fg[o + 2]), two = V[4].set(fg[o + 9], fg[o + 10], fg[o + 11]), th = k === 4, u = clamp(fist + (th ? 0 : (k - 1.5) * 0.035));
@@ -453,7 +481,7 @@ export class Folk {
     if (--this.b.users <= 0) { for (const [k, v] of built) if (v === this.b) built.delete(k); for (const p of [this.b.skin, this.b.cloth, ...this.b.hair, ...this.b.gear]) p.geo.dispose(); }
   }
 }
-const Q = Array.from({ length: 10 }, () => new THREE.Quaternion()), P = Array.from({ length: 11 }, () => new THREE.Vector3()), V = Array.from({ length: 8 }, () => new THREE.Vector3()), T0 = new THREE.Quaternion(), E = new THREE.Euler();
+const Q = Array.from({ length: 10 }, () => new THREE.Quaternion()), P = Array.from({ length: 11 }, () => new THREE.Vector3()), V = Array.from({ length: 8 }, () => new THREE.Vector3()), T0 = new THREE.Quaternion(), HELD = new THREE.Quaternion(), E = new THREE.Euler();
 
 // ---- loading --------------------------------------------------------------------------------------
 
