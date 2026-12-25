@@ -7,11 +7,11 @@ import { sfx } from '../shared/audio';
 import { save } from '../shared/store';
 import { toast } from '../shared/ui';
 import { SERVICE, buildCar, type CarMesh } from '../engine/cars';
-import { POLICE_LOOK, holdIn, type Person, type PersonLook } from '../engine/people';
+import { POLICE_LOOK, holdIn, type Person, type PersonLook, type Pose } from '../engine/people';
 import { insideSolid, type Solid } from '../engine/solid';
 import { Actor, Shots } from '../life/actors';
 import { LOOKS } from '../life/cast';
-import { held } from '../life/held';
+import { held, type Held } from '../life/held';
 import { heard, Talk, voice } from '../talk/talk';
 import type { Poi, PoiType, Pose as Along, Segment } from './city';
 import { FINES, STREET, TOY } from './config';
@@ -56,7 +56,11 @@ interface Fare { n: number; at: Kerb; who: string; a: Actor | null; phase: 'wait
 interface Rush { left: number; all: number; poi: Poi | null; phase: 'app' | 'go' | 'in'; said: number; shown: number }
 
 const COP = (camera: 'on' | 'off'): PersonLook => ({ ...POLICE_LOOK, real: { years: 38, wear: 'ypxs', gear: ['ypxcap'], camera } });
-const FARES: { who: string; pay: number; snack?: number }[] = [{ who: 'ota', pay: 15_000 }, { who: 'qiz', pay: 10_000 }, { who: 'aka', pay: 20_000 }, { who: 'xola', pay: 15_000, snack: 25 }];
+/** Who asks for a lift (t1.*, t2.* …): what he pays, what he carries, and how many lines he has before the last one. */
+const FARES: { who: string; pay: number; snack?: number; bag?: Held; films?: boolean; end?: number; thanks?: Pose }[] = [
+  { who: 'ota', pay: 15_000, thanks: 'omin' }, { who: 'qiz', pay: 10_000, end: 9 }, { who: 'aka', pay: 20_000 }, { who: 'xola', pay: 15_000, snack: 25, bag: 'bag', thanks: 'give' },
+  { who: 'shaxmat', pay: 20_000, bag: 'board' }, { who: 'futbol', pay: 25_000, bag: 'ball' }, { who: 'bloger', pay: 15_000, films: true, thanks: 'film' },
+];
 const MOYKA: PersonLook = { shirt: 0x1f6fb0, pants: 0x23262b, skin: 0xc8946a, hair: 0x17120f, outfit: 'tshirt', real: { years: 24, wear: 'polo', cut: 'crop', gear: ['cap'] } };
 const JAY = { m: ['jay.m1', 'jay.m2', 'jay.m3', 'jay.m4', 'jay.m5', 'jay.m6', 'jay.m7'], f: ['jay.f1', 'jay.f2', 'jay.f3'] };
 
@@ -544,10 +548,11 @@ export class Street {
     if (!g.route || g.route.total < 420) return false;
     const at = this.roadside(105, 210);
     if (!at) return false;
-    const n = Number(this.next('t', ['1', '2', '3', '4'])), f = FARES[n - 1];
+    const n = Number(this.next('t', FARES.map((_, i) => String(i + 1)))), f = FARES[n - 1];
     const a = this.actor(LOOKS[f.who], at.x + at.nx * 0.75, at.z + at.nz * 0.75, Math.atan2(-at.tx - at.nx, -at.tz - at.nz));
     a.pose = 'wave';
-    if (n === 4) holdIn(a.p, 'L', held('bag'));
+    if (f.bag) holdIn(a.p, 'L', held(f.bag));
+    if (f.films) holdIn(a.p, 'R', held('phone'));
     this.fare = { n, at, who: f.who, a, phase: 'waiting', hailed: false, drop: null, fresh: 0 };
     return true;
   }
@@ -594,8 +599,7 @@ export class Street {
       const at = this.roadside(280, 700, 6) ?? this.roadside(120, 280, 6);
       f.drop = at ? { x: at.x, z: at.z } : g.target ? { x: g.target.x, z: g.target.z } : { x: c.x + c.fx * 200, z: c.z + c.fz * 200 };
       g.jobs.setDetour({ ...f.drop, front: null, label: t('c.st.ride.to', t('who.' + f.who)), r: 13 });
-      const chat = [3, 4, 5, 6, 7];
-      for (const k of chat) {
+      for (let k = 3; k < (FARES[f.n - 1].end ?? 8); k++) {
         await s.wait(k === 3 ? 1.6 : 0.5);
         while (this.scene || this.runner || g.services.busy() || f.phase !== 'riding') { if (f.phase !== 'riding') return; await s.wait(0.4); }
         await this.small.say(`t${f.n}.${k}`);
@@ -613,12 +617,19 @@ export class Street {
       this.begin(f.who);
       const me = this.stepOut(), at = this.beside(c.spec.wid / 2 + 0.72, 1.75);
       const a = (this.cast[f.who] = this.actor(LOOKS[q.who], at.x, at.z));
-      if (f.n === 4) holdIn(a.p, 'L', held('bag'));
+      if (q.bag) holdIn(a.p, 'L', held(q.bag));
+      if (q.films) { holdIn(a.p, 'R', held('phone')); a.pose = 'film'; }
       a.face(me.x, me.z, true); me.face(a.x, a.z, true);
-      await s.say(`t${f.n}.8`);
+      await s.say(`t${f.n}.${q.end ?? 8}`);
       const r = await s.pick(`t${f.n}.a1`, `t${f.n}.b1`);
-      holdIn(a.p, 'R', held('paper')); a.pose = 'give';
+      // the money, or a hand on the heart; from grandfather a blessing, from auntie something hot in paper
+      if (r === 0 || q.thanks === 'give') holdIn(a.p, 'R', held(r ? 'paper' : 'note'));
+      a.pose = r === 0 ? 'give' : q.thanks ?? 'heart';
+      // from the side, so that one sees it
+      const d = Math.hypot(a.x - me.x, a.z - me.z) || 1, off = g.world.camera.aspect < 0.8 ? 2.9 : 2.2, mx = (me.x + a.x) / 2, mz = (me.z + a.z) / 2;
+      a.shot = [mx - ((a.z - me.z) / d) * off, 1.62, mz + ((a.x - me.x) / d) * off, mx, 1.28, mz, 1.1];
       await s.say(`t${f.n}.${r ? 'b' : 'a'}2`);
+      a.shot = null;
       holdIn(a.p, 'R', null);
       a.pose = 'wave';
       this.shots.two(me, a, 1, 0.4);

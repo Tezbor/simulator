@@ -53,7 +53,7 @@ export type Pose = 'idle' | 'walk' | 'wave' | 'shake' | 'give' | 'punch' | 'angr
   /** the other fist, a foot, an arm drawn back and let go, down to the ground, fists up, a telephone held out to film with */
   | 'jab' | 'kick' | 'aim' | 'throw' | 'pick' | 'guard' | 'film'
   /** a wedding: the hand on the heart, open palms for good wishes, a meal at a table, a long horn, a frame drum */
-  | 'heart' | 'bless' | 'dine' | 'horn' | 'drum';
+  | 'heart' | 'bless' | 'omin' | 'dine' | 'horn' | 'drum';
 
 interface Anim {
   cur: Float32Array;
@@ -485,6 +485,10 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
     case 'bless':
       // at the table, after the meal
       T[LLX] = T[LRX] = -1.5; T[SLX] = T[SRX] = 1.5; T[ALX] = T[ARX] = -0.55; T[ALZ] = 0.06; T[ARZ] = -0.06; T[FLX] = T[FRX] = -1.7; T[FLZ] = -0.14; T[FRZ] = 0.14; T[NRX] += 0.14; T[CRX] += 0.03;
+      break;
+    case 'omin':
+      // the same, standing: both hands open before the chest
+      T[ALX] = T[ARX] = -0.5; T[ALZ] = 0.05; T[ARZ] = -0.05; T[FLX] = T[FRX] = -1.72; T[FLZ] = -0.16; T[FRZ] = 0.16; T[NRX] += 0.16; T[CRX] += 0.05;
       break;
     case 'horn': {
       // two metres of brass pointed at the sky, swung from side to side

@@ -47,5 +47,9 @@ export const LOOKS: Record<string, PersonLook> = {
   aka: { shirt: 0xf2f2ee, pants: 0x1f2a44, skin: SKIN[1], hair: 0x1c1512, outfit: 'suit', build: 'heavy', beard: 'moustache', real: { years: 46, face: 19, wear: 'suit', cut: 'side' } },
   qiz: { shirt: 0xf2e2b0, pants: 0x2c3a52, skin: SKIN[3], hair: 0x1c1512, female: true, real: { years: 20, face: 2, wear: 'blouse', cut: 'ponytail', gear: ['glasses'] } },
   xola: { shirt: 0xb23a48, pants: 0x8a2f5c, skin: SKIN[0], hair: 0x2b1d12, female: true, outfit: 'atlas', build: 'heavy', hat: 'scarf', real: { years: 58, face: 21, wear: 'atlas', cut: 'scarf' } },
+  // three who are famous in this game only
+  shaxmat: { shirt: 0x5a2430, pants: 0x26282e, skin: SKIN[3], hair: 0x4a2f1c, outfit: 'suit', build: 'slim', real: { years: 26, face: 14, wear: 'suit', cut: 'wavy', gear: ['glasses'], smile: 0.6 } },
+  futbol: { shirt: 0x2f9e5a, pants: 0x16181c, skin: SKIN[2], hair: 0x17120f, outfit: 'tshirt', height: 1.95, beard: 'full', beardColor: 0x17120f, real: { years: 32, face: 13, wear: 'polo', cut: 'receding', muscles: 0.45, smile: 1.1 } },
+  bloger: { shirt: 0xf3c23a, pants: 0x3a5f8a, skin: SKIN[3], hair: 0x7a2c48, female: true, outfit: 'tshirt', real: { years: 24, face: 6, wear: 'blouse', cut: 'bob', smile: 1.4 } },
   opa: { shirt: 0x2f6f73, pants: 0x2f6f73, skin: SKIN[1], hair: 0x2b1d12, female: true, outfit: 'dress', build: 'heavy', hat: 'scarf', real: { years: 55, face: 22, wear: 'dress', cut: 'scarf' } },
 };

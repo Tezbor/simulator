@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Builder, mat } from '../engine/geo';
 
-export type Held = 'baton' | 'phone' | 'call' | 'ladle' | 'bowl' | 'spoon' | 'skewer' | 'hose' | 'keys' | 'paper' | 'pen' | 'bag' | 'tablet' | 'cash';
+export type Held = 'baton' | 'phone' | 'call' | 'ladle' | 'bowl' | 'spoon' | 'skewer' | 'hose' | 'keys' | 'paper' | 'pen' | 'bag' | 'tablet' | 'cash' | 'note' | 'ball' | 'board';
 
 let paint: THREE.MeshStandardMaterial | null = null;
 const shapes = new Map<Held, THREE.BufferGeometry>();
@@ -46,8 +46,30 @@ const DRAW: Record<Held, (b: Builder) => void> = {
   paper: (b) => { b.box(-0.105, -0.06, 0.02, 0.105, 0.24, 0.024, 0xfbfaf5, { bottom: true }); for (let i = 0; i < 7; i++) b.box(-0.08, 0.2 - i * 0.032, 0.0242, 0.08 - (i % 3) * 0.03, 0.206 - i * 0.032, 0.0246, 0x7c838c); },
   // an envelope with the month's pay sticking out of it
   cash: (b) => { for (let i = 0; i < 4; i++) b.box(-0.055 + i * 0.004, 0.02, 0.018 + i * 0.004, 0.047 + i * 0.004, 0.155 + (i % 2) * 0.012, 0.021 + i * 0.004, [0x6f9a7c, 0x7ba889, 0x5f8a96, 0x86ae92][i], { bottom: true }); b.box(-0.062, -0.05, 0.012, 0.062, 0.115, 0.038, 0xd9c79a, { bottom: true }); },
+  // two banknotes, held out between the fingers
+  note: (b) => { for (const [x, y, c] of [[-0.036, 0.004, 0x7ba889], [-0.028, 0.012, 0x7f9fb8]]) { b.box(x, y, 0.02 + (x + 0.036) * 0.2, x + 0.064, y + 0.135, 0.0215 + (x + 0.036) * 0.2, c, { bottom: true }); b.box(x + 0.014, y + 0.08, 0.0216 + (x + 0.036) * 0.2, x + 0.05, y + 0.118, 0.022 + (x + 0.036) * 0.2, 0xe9e4d2); } },
   pen: (b) => rod(b, 0.004, 0.14, 0, 0, 0.03, Math.PI / 2, 0x1f4f9c),
   bag: (b) => { b.box(-0.17, -0.52, -0.08, 0.17, -0.14, 0.08, 0x3f7a4a, { bottom: true }); for (const x of [-0.1, 0.1]) b.box(x - 0.012, -0.15, -0.012, x + 0.012, 0.01, 0.012, 0x2f5a37); },
+  // a football in its net
+  ball: (b) => {
+    rod(b, 0.004, 0.2, 0, -0.1, 0, 0, 0xe8e8e2);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 0, 1), one = new THREE.Vector3(1, 1, 1), c = new THREE.Vector3(0, -0.31, 0);
+    const s = new THREE.IcosahedronGeometry(0.112, 3); b.add(s, mat(c.x, c.y, c.z), 0xf6f6f2); s.dispose();
+    const spot = new THREE.CircleGeometry(0.036, 5), ico = new THREE.IcosahedronGeometry(1, 0).getAttribute('position'), seen = new Set<string>();
+    for (let i = 0; i < ico.count; i++) {
+      const n = new THREE.Vector3().fromBufferAttribute(ico, i).normalize(), k = n.toArray().map((v) => v.toFixed(2)).join();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      b.add(spot, m.compose(n.clone().multiplyScalar(0.1125).add(c), q.setFromUnitVectors(up, n), one), 0x17181c);
+    }
+    spot.dispose();
+  },
+  // a chessboard, folded, the pieces inside
+  board: (b) => {
+    b.box(-0.032, -0.25, -0.21, 0.032, -0.02, 0.21, 0x5a3218, { bottom: true });
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) { const y = -0.235 + j * 0.05, z = -0.2 + i * 0.05, k = (i + j) % 2 ? 0xead7b0 : 0x3b2113; for (const x of [-0.0335, 0.032]) b.box(x, y, z, x + 0.0015, y + 0.05, z + 0.05, k, { bottom: true }); }
+    b.box(-0.006, -0.02, -0.05, 0.006, 0.012, 0.05, 0xb98a2e);
+  },
   tablet: (b) => { b.box(-0.12, -0.03, 0.02, 0.12, 0.15, 0.03, 0x1b1d21, { bottom: true }); b.box(-0.11, -0.02, 0.03, 0.11, 0.14, 0.0305, 0xf3f6f9); b.box(-0.11, 0.115, 0.0305, 0.11, 0.14, 0.031, 0xed1f2b); },
 };
 
