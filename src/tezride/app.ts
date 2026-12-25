@@ -217,8 +217,8 @@ export class App {
             : null,
         };
       },
-      /** Straight to the wheel: a trip with passengers already agreed. */
-      quick(routeId = 'nam-and', seats: 3 | 4 = 3, carId = 'nexia', onePoint = true): void {
+      /** Straight to the wheel: a trip with passengers already agreed. With `now` off, cars and trees load first, as for a player. */
+      quick(routeId = 'nam-and', seats: 3 | 4 = 3, carId = 'nexia', onePoint = true, now = true): void {
         const route = routeById(routeId);
         const car = carById(carId);
         const plan: TripPlan = { route, car, seats, price: 0, onePoint, parcels: false, depart: departTimes(route)[2] };
@@ -235,7 +235,7 @@ export class App {
         app.trip = trip;
         save().tezride.tutorialDone = true;
         app.startDrive();
-        need();
+        if (now) need();
       },
       /** Jump along the road: metres, or a share of the whole road if 1 or less. */
       teleport(to: number): void {

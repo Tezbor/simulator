@@ -377,8 +377,8 @@ export const SCENES = {
       const H = await import('/tools/video/help.js'); window.H = H;
       await H.until(() => window.__tz, 60000); await H.nap(1500);
       const car = (await import('/src/tezride/config.ts')).CARS.map((c) => c.id); window.__cars = car;
-      window.__tz.quick('tosh-nam', 3, 'malibu', true); await H.nap(1200);
-      await window.__tz.skip(); window.__tz.auto(true, 0); window.__tz.teleport(window.__AT ?? 0.5); await H.nap(5000);
+      window.__tz.quick('tosh-nam', 3, 'malibu', true, false); await H.until(() => window.__tz.session, 60000); await H.nap(1200);
+      await window.__tz.skip(); window.__tz.auto(true, 0); window.__tz.teleport(window.__AT ?? 0.52); await H.nap(5000);
     },
     play: async (r) => { await r.frames(SEC || 14); r.log = await r.ev(() => ({ cars: window.__cars, st: window.__tz.state().drive })); },
   },

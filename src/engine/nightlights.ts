@@ -32,6 +32,20 @@ export function glowPoints(lamps: Lamp[], mat: THREE.ShaderMaterial): THREE.Poin
   return m;
 }
 
+/** Two lobes of light on the road that melt into each other, bright near the car, gone at the sides and at the end. */
+export function beamTexture(): THREE.CanvasTexture {
+  return canvasTexture(128, 256, (g, w, h) => {
+    const im = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const d = 1 - y / h, half = 0.1 + d * 0.36, u = x / w - 0.5;
+      const lobe = (c: number): number => Math.exp(-((u - c * half) ** 2) / (0.5 * half * half + 0.0016));
+      const k = (lobe(-0.45) + lobe(0.45)) * 0.62 * Math.min(1, d * 9) * Math.pow(1 - d, 1.5) * Math.max(0, 1 - Math.abs(u) * 2.05), i = (y * w + x) * 4;
+      im.data[i] = 255; im.data[i + 1] = 236; im.data[i + 2] = 200; im.data[i + 3] = Math.min(255, k * 235);
+    }
+    g.putImageData(im, 0, 0);
+  }, false);
+}
+
 export interface LitCar { x: number; z: number; heading: number; len: number; wid: number; v?: number; /** a hidden car has no lights */ mesh?: { group: { visible: boolean } } }
 const MAX = 72;
 
@@ -55,17 +69,7 @@ export class NightLights {
   power = 1;
 
   constructor(private scene: THREE.Scene, few: boolean) {
-    const tex = canvasTexture(128, 256, (g, w, h) => {
-      // two lobes that melt into each other, bright near the car, gone at the end
-      const im = g.createImageData(w, h);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const d = 1 - y / h, half = 0.1 + d * 0.36, u = x / w - 0.5;
-        const lobe = (c: number): number => Math.exp(-((u - c * half) ** 2) / (0.5 * half * half + 0.0016));
-        const k = (lobe(-0.45) + lobe(0.45)) * 0.62 * Math.min(1, d * 9) * Math.pow(1 - d, 1.5) * Math.max(0, 1 - Math.abs(u) * 2.05), i = (y * w + x) * 4;
-        im.data[i] = 255; im.data[i + 1] = 236; im.data[i + 2] = 200; im.data[i + 3] = Math.min(255, k * 235);
-      }
-      g.putImageData(im, 0, 0);
-    }, false);
+    const tex = beamTexture();
     const geo = new THREE.PlaneGeometry(9, 22).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, 0.09, 11);
     this.mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     this.beams = new THREE.InstancedMesh(geo, this.mat, MAX);

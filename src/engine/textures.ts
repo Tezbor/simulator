@@ -314,33 +314,36 @@ export function blobTexture(): THREE.CanvasTexture {
 
 /** Snow-capped mountains on the horizon: the Chimgan range seen from Tashkent. */
 export function mountainTexture(): THREE.CanvasTexture {
-  const t = canvasTexture(1024, 128, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    const rnd = mulberry32(5);
-    for (let layer = 0; layer < 2; layer++) {
-      g.beginPath();
-      g.moveTo(0, h);
-      let y = h * (0.55 + layer * 0.12);
-      for (let x = 0; x <= w; x += 16) {
-        y += (rnd() - 0.5) * 34;
-        y = Math.max(h * (0.12 + layer * 0.2), Math.min(h * 0.8, y));
-        g.lineTo(x, x === 0 || x >= w ? h * 0.6 : y);
+  const t = canvasTexture(1536, 192, (g, w, h) => {
+    const img = g.createImageData(w, h), px = img.data;
+    const dot = (i: number, j: number, m: number): number => { const v = Math.sin((((i % m) + m) % m) * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
+    // noise that closes after `m` cells, so the picture joins up with itself
+    const soft = (x: number, y: number, m: number): number => {
+      const i = Math.floor(x), j = Math.floor(y), f = x - i, k = y - j, u = f * f * (3 - 2 * f), v = k * k * (3 - 2 * k);
+      return (dot(i, j, m) * (1 - u) + dot(i + 1, j, m) * u) * (1 - v) + (dot(i, j + 1, m) * (1 - u) + dot(i + 1, j + 1, m) * u) * v;
+    };
+    const sharp = (x: number, y: number, m: number): number => 1 - Math.abs(soft(x, y, m) * 2 - 1);
+    const crest = (x: number, row: number, m: number): number => {
+      let sum = 0, amp = 0.55, n = m;
+      for (let o = 0; o < 5; o++) { sum += sharp((x / w) * n, row + o * 5.3, n) * amp; amp *= 0.5; n *= 2; }
+      return sum;
+    };
+    for (let x = 0; x < w; x++) {
+      const back = 0.24 + crest(x, 3, 9) * 0.66, front = 0.1 + crest(x, 40, 13) * 0.42;
+      for (let y = 0; y < h; y++) {
+        const up = 1 - y / h, near = up < front, top = near ? front : back, k = (y * w + x) * 4;
+        if (up > back && !near) continue;
+        // light falls along the slopes; snow holds on near the crest and runs down in tongues
+        const slope = sharp((x / w) * 60 + (top - up) * 5, up * 7, 60) * 0.6 + sharp((x / w) * 150, up * 16, 150) * 0.4;
+        const snow = near ? 0 : Math.max(0, Math.min(1, (up - 0.56 + (slope - 0.5) * 0.34) * 9)), lit = (near ? 0.86 : 0.9) + slope * 0.2;
+        const c = near ? [126, 141, 158] : [150, 165, 186];
+        for (let e = 0; e < 3; e++) px[k + e] = Math.min(255, (c[e] + ([238, 242, 248][e] - c[e]) * snow) * lit);
+        // the foot is lost in the haze
+        const f = Math.max(0, Math.min(1, (up - 0.03) / 0.3));
+        px[k + 3] = 255 * f * f * (3 - 2 * f) * Math.min(1, (top - up) * h * 0.8 + 0.2);
       }
-      g.lineTo(w, h);
-      g.closePath();
-      g.fillStyle = layer === 0 ? '#b9c6d8' : '#8fa1ba';
-      g.fill();
     }
-    g.fillStyle = 'rgba(255,255,255,0.75)';
-    const r2 = mulberry32(9);
-    for (let k = 0; k < 40; k++) {
-      const x = r2() * w;
-      g.beginPath();
-      g.moveTo(x, h * 0.2 + r2() * 20);
-      g.lineTo(x + 10 + r2() * 14, h * 0.42);
-      g.lineTo(x - 10 - r2() * 14, h * 0.42);
-      g.fill();
-    }
+    g.putImageData(img, 0, 0);
   });
   t.wrapS = THREE.RepeatWrapping;
   t.repeat.set(2, 1);

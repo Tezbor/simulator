@@ -731,13 +731,13 @@ export class DriveSession {
     const tun = sample(p.tun, p, this.s);
     this.tun += (tun - this.tun) * Math.min(1, dt * 3);
     this.world.sun.intensity = this.baseSun * (1 - 0.9 * this.tun);
-    this.world.hemi.intensity = this.baseHemi * (1 - 0.5 * this.tun);
+    this.world.hemi.intensity = this.baseHemi * (1 + 1.1 * this.tun); // the lamps under the roof
     this.world.scene.environmentIntensity = this.baseEnv * (1 - 0.82 * this.tun);
     const beams = this.mesh.beams;
     if (beams) {
       const on = Math.max(this.tun, this.world.night > 0.25 ? 1 : 0);
       beams.visible = on > 0.05;
-      (beams.material as THREE.MeshBasicMaterial).opacity = 0.5 * on;
+      (beams.material as THREE.MeshBasicMaterial).opacity = 0.7 * on;
     }
     this.markerRing.rotation.y += dt * 1.6;
 

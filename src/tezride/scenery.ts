@@ -10,6 +10,8 @@ import { Billboards, type BoardSpot } from '../engine/billboards';
 import { mulberry32 } from '../shared/dom';
 import { ROAD, type FieldLook, type Region, type RouteDef } from './config';
 import { poseAt, type Path, type Pose, type RoadPlan } from './path';
+import { cottonGeometry } from './animals';
+import { buildRange } from './range';
 import { addProps, type Ctx, type Layer, type TreeKind } from './props';
 
 const CH = 80; // samples per chunk
@@ -406,7 +408,7 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
   // ---- instanced trees, bushes, rocks ----
   const trees: Record<TreeKind, { m: number[]; c: number[]; s: number[] }> = {
     poplar: { m: [], c: [], s: [] }, round: { m: [], c: [], s: [] }, bush: { m: [], c: [], s: [] },
-    rock: { m: [], c: [], s: [] }, tuft: { m: [], c: [], s: [] }, peak: { m: [], c: [], s: [] },
+    rock: { m: [], c: [], s: [] }, tuft: { m: [], c: [], s: [] },
   };
   const pose: Pose = { x: 0, y: 0, z: 0, h: 0, g: 0 };
   const tmpM = new THREE.Matrix4();
@@ -503,32 +505,6 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
     }
   }
 
-  // peaks beside the pass, kept clear of every leg of the road
-  for (let i = 0; i < n; i += 9) {
-    if (p.mt[i] < 0.6) continue;
-    for (const side of [1, -1]) {
-      const d = side * (95 + rnd() * 190);
-      const x = wx(i, d), z = wz(i, d);
-      let ok = true;
-      for (let q = 0; q < n && ok; q += 5) {
-        if (p.mt[q] < 0.05) continue;
-        const dx = p.x[q] - x, dz = p.z[q] - z;
-        if (dx * dx + dz * dz < 84 * 84) ok = false;
-      }
-      if (!ok) continue;
-      const hgt = 55 + rnd() * 95;
-      tmpE.set(0, rnd() * 6.283, 0);
-      tmpQ.setFromEuler(tmpE);
-      tmpP.set(x, p.y[i] - 30, z);
-      tmpS.set(hgt * (0.75 + rnd() * 0.35), hgt + 30, hgt * (0.75 + rnd() * 0.35));
-      tmpM.compose(tmpP, tmpQ, tmpS);
-      for (let k = 0; k < 16; k++) trees.peak.m.push(tmpM.elements[k]);
-      _c.setHex(shade(0xffffff, 0.86 + rnd() * 0.14));
-      trees.peak.c.push(_c.r, _c.g, _c.b);
-      trees.peak.s.push(i * p.step);
-    }
-  }
-
   // ---- materials and meshes ----
   const flatMat = groundMaterial();
   const decalMat = new THREE.MeshStandardMaterial({ roughness: 0.88, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
@@ -610,34 +586,7 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
       g.setAttribute('kind', new THREE.Float32BufferAttribute(new Array<number>(n).fill(KIND.rock), 1));
       return g;
     })(),
-    tuft: (() => {
-      const b = new Builder();
-      b.box(-0.5, 0, -0.4, 0.5, 0.55, 0.4, 0x5f8a4a, { bottom: false });
-      b.box(-0.36, 0.5, -0.3, -0.06, 0.74, -0.02, 0xfafaf5);
-      b.box(0.08, 0.52, 0.02, 0.36, 0.78, 0.3, 0xfafaf5);
-      b.box(-0.2, 0.5, 0.12, 0.04, 0.7, 0.36, 0xf4f4ee);
-      return b.build();
-    })(),
-    peak: (() => {
-      // a mountain one unit tall and about as wide: ridges and gullies run down from the top, snow lies above
-      const RI = 13, SE = 40, at: number[] = [], col: number[] = [], idx: number[] = [];
-      const rid = (a: number, y: number): number => (1 - Math.abs(Math.sin(a * 2.5 + y * 1.4 + 0.6))) * 0.5 + (1 - Math.abs(Math.sin(a * 5.5 - y * 2.6 + 2.1))) * 0.3 + (1 - Math.abs(Math.sin(a * 12.5 + y * 5.2))) * 0.2;
-      for (let r = 0; r <= RI; r++) for (let k = 0; k < SE; k++) {
-        // the angle runs twice over a half circle's worth of ridges, so the seam closes
-        const y = r / RI, a = (k / SE) * Math.PI * 2, q = rid(a <= Math.PI ? a : a - Math.PI, y), w = Math.pow(1 - y, 1.16) * 0.64 * (0.66 + q * 0.62) + 0.012;
-        const lift = y + (q - 0.45) * 0.13 * Math.sin(y * Math.PI), sn = lift + (q - 0.5) * 0.16;
-        at.push(Math.cos(a) * w, lift, Math.sin(a) * w * 0.94);
-        if (sn > 0.66) col.push(0.9, 0.93, 0.97); else { const c = 0.24 + sn * 0.1; col.push(c * 1.04, c, c * 0.93); }
-        if (r < RI) { const n0 = r * SE + k, n1 = r * SE + ((k + 1) % SE); idx.push(n0, n0 + SE, n1, n1, n0 + SE, n1 + SE); }
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      g.setAttribute('kind', new THREE.Float32BufferAttribute(new Array<number>(at.length / 3).fill(KIND.rock), 1));
-      g.setIndex(idx);
-      g.computeVertexNormals();
-      return g;
-    })(),
+    tuft: cottonGeometry(),
   };
   let leafMat: THREE.Material | null = null;
   if (hasTrees()) {
@@ -654,7 +603,7 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
 
   // one instanced mesh per kind per stretch of road, so far-away trees cost nothing
   const SPAN = 420;
-  const groups: { mesh: THREE.InstancedMesh; s0: number; s1: number; far: boolean }[] = [];
+  const groups: { mesh: THREE.Mesh; s0: number; s1: number; far: boolean }[] = [];
   for (const kind of Object.keys(trees) as TreeKind[]) {
     const t = trees[kind];
     const count = t.s.length;
@@ -667,8 +616,8 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
       list.push(k);
     }
     for (const [b, list] of buckets) {
-      const mesh = new THREE.InstancedMesh(shapes[kind], kind === 'peak' || kind === 'rock' ? flatMat : barkOnly(kind) ? leafMat! : treeMat, list.length);
-      mesh.castShadow = kind !== 'peak';
+      const mesh = new THREE.InstancedMesh(shapes[kind], kind === 'rock' ? flatMat : barkOnly(kind) ? leafMat! : treeMat, list.length);
+      mesh.castShadow = true;
       const col = new Float32Array(list.length * 3);
       for (let q = 0; q < list.length; q++) {
         const k = list[q];
@@ -683,8 +632,17 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
       mesh.computeBoundingSphere();
       mesh.frustumCulled = true;
       group.add(mesh);
-      groups.push({ mesh, s0: b * SPAN, s1: (b + 1) * SPAN, far: kind === 'peak' });
+      groups.push({ mesh, s0: b * SPAN, s1: (b + 1) * SPAN, far: false });
     }
+  }
+
+  // the mountains around the pass
+  for (const piece of buildRange(p, groundY, FAR, quality === 'high' ? 17 : quality === 'low' ? 26 : 21)) {
+    const mesh = new THREE.Mesh(piece.geometry, flatMat);
+    mesh.receiveShadow = quality === 'high';
+    group.add(mesh);
+    groups.push({ mesh, s0: piece.s0, s1: piece.s1, far: true });
+    disposables.push(piece.geometry);
   }
 
   // ---- far ground and the mountains on the horizon ----
@@ -768,7 +726,7 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
     dispose(): void {
       for (const d of disposables) d.dispose();
       boards.dispose();
-      for (const g of groups) g.mesh.dispose();
+      for (const g of groups) if (g.mesh instanceof THREE.InstancedMesh) g.mesh.dispose();
       group.removeFromParent();
     },
   };

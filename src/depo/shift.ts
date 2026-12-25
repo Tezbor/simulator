@@ -1,7 +1,7 @@
 // One shift behind the counter of a Depo+ point: receive from the courier, shelve,
 // hand out by code, give change, accept parcels to send, close the till.
 import { clamp, clear, h, pick, randInt, vibrate } from '../shared/dom';
-import { clock, km, onLang, som, t, tr } from '../shared/i18n';
+import { clock, dec, km, onLang, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { countUp, langButton, sheet, soundButton, type Sheet } from '../shared/ui';
@@ -1279,7 +1279,7 @@ export function playShift(
         { type: 'button', class: 'scale' + (v.weighed ? ' on' : '') },
         h('span', { class: 'p-parcel scale-box', html: parcelSvg(v.size, v.boxLook, v.step === 'out' || v.step === 'label') }),
         h('span', { class: 'scale-plate' }),
-        h('span', { class: 'scale-disp' }, v.weighed ? kg(v.weight) : '0,0'),
+        h('span', { class: 'scale-disp' }, v.weighed ? kg(v.weight) : dec(0)),
       ),
       onTap,
     );

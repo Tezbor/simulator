@@ -9,6 +9,7 @@ import { mulberry32 } from '../shared/dom';
 import { ATLAS_H, ATLAS_W, PLATE_COLS, PLATE_DU, PLATE_DV, PLATE_H, PLATE_ROWS, PLATE_W, TEXT_PX, buildTemplate, uvOf, wheelTemplate, type Template, type WheelStyle } from './carbody';
 import { modelFor } from './carmodels';
 import { canvasTexture } from './geo';
+import { beamTexture } from './nightlights';
 import { blobTexture } from './textures';
 import { buildPackCar, disposePackCars, usePlates } from './packcar';
 
@@ -342,21 +343,11 @@ export function buildCar(d: CarDims, look: CarLook): CarMesh {
 
 /** Light thrown on the road in front of the car at night. */
 export function addBeams(car: CarMesh): void {
-  if (!beamTex) {
-    beamTex = canvasTexture(64, 128, (g, w, h) => {
-      const gr = g.createLinearGradient(0, h, 0, 0);
-      gr.addColorStop(0, 'rgba(255,240,200,0.75)');
-      gr.addColorStop(1, 'rgba(255,240,200,0)');
-      g.fillStyle = gr;
-      g.beginPath();
-      g.moveTo(w * 0.32, h); g.lineTo(w * 0.68, h); g.lineTo(w, 0); g.lineTo(0, 0);
-      g.fill();
-    }, false);
-  }
+  beamTex ??= beamTexture();
   const m = new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
-  const geo = new THREE.PlaneGeometry(7, 17).rotateX(-Math.PI / 2);
+  const geo = new THREE.PlaneGeometry(9, 22).rotateX(-Math.PI / 2);
   const mesh = new THREE.Mesh(geo, m);
-  mesh.position.set(0, 0.07, car.dims.len / 2 + 8.4);
+  mesh.position.set(0, 0.07, car.dims.len / 2 + 11);
   mesh.rotation.y = Math.PI;
   mesh.renderOrder = 3;
   mesh.visible = false;
