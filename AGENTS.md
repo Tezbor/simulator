@@ -1,6 +1,7 @@
 # Working in this repo
 
-A static site with a start page and three browser games (Fargo Kuryer, Depo+, Tezride).
+A static site with a start page, three browser games (Fargo Kuryer, Depo+, Tezride) and a story that
+runs through them.
 Read `README.md` first for what it is and how it runs.
 
 ## Rules
@@ -21,13 +22,19 @@ Read `README.md` first for what it is and how it runs.
   keyboard.
 - **One game, one folder, one stylesheet.** A game touches only its own folder and stylesheet,
   plus an additive section in `store.ts`. Shared code changes need a reason that holds for
-  every game.
+  every game. The story loads the courier's and the shop's stylesheets together: class names must
+  not mean two things.
 - **Games load lazily** from `src/main.ts`. Keep the start page free of Three.js.
-- **Original art only.** Draw in code (Three.js shapes, canvas, inline SVG). Brand logos come
-  from the product repos. Do not copy another game's look, levels or names.
+- **Only our own art in this repository.** Draw in code (Three.js shapes, canvas, inline SVG).
+  Brand logos come from the product repos. No car makers' badges and no other firm's logo.
+- **The picture pack is optional.** Detailed cars, people and surfaces are read from `public/td/`
+  (ignored by git, not ours to publish) through `src/engine/pack.ts` and `asset()` in
+  `src/shared/asset.ts`. Never commit a file from it, and give every use of it a stand-in drawn in
+  code: test with and without the folder. Restart the dev server after adding files to it.
 - **Real things stay real.** Product wording follows the real apps (the Fargo driver app, the
-  Depo+ agent app, Tezride). Phone numbers are never shown: calls go through the call centre,
-  as in the products.
+  Depo+ agent app, Tezride). A customer's phone number is never shown: calls go through the call
+  centre, as in the products. Billboards show the companies' own public numbers (`CONTACT` in
+  `src/engine/ads.ts`).
 
 ## Fargo Kuryer in short
 
@@ -49,15 +56,32 @@ the ODbL: the credit "© OpenStreetMap contributors" must stay on screen under t
 `src/lab/bot.ts` (development only) drives the navigator's route by itself or does whole jobs. Run it
 after any change to the map, traffic or navigation, from the console of the courier game:
 `(await import('/src/lab/bot.ts')).drive(20)` and `.work('makeExpress', 4)`. `lab-cars.html` and
-`lab-people.html` show the car and people models; none of these are in the production build.
+`lab-people.html` show the car and people models, `lab-rooms.html` the homes and offices, `lab-ads.html`
+all posters, `lab-cutouts.html` makes the people on them; none of these are in the production build.
+`src/lab/streetbot.ts` plays the scenes in the street (police, passenger, toilet, car wash, lunch) and
+`src/lab/storybot.ts` the story.
 
 - `scenes('police'|'ambulance'|'queue'|'charge'|'petrol', n, seed)` in the same file plays those scenes at many places and lists what goes wrong where. Run it after changing the map or `services.ts`.
+
+## Scenes, homes and the story
+
+- What people say is in `src/talk/lines.ts`: one line, one key, three languages, one voice. A scene is
+  written as a script with `Talk` (`say`, `pick`, `walk`) in `src/courier/street.ts` and `lunch.ts`;
+  phone calls on a split screen are in `src/talk/call.ts`.
+- Uzbek speech is everyday Tashkent speech with humour, never rude about a group of people.
+- `src/life/` holds the money ladder: homes, rent, cars, the month report. One played day stands for a
+  month of work. Prices are real ones of Tashkent; change them in `data.ts` only.
+- `src/story/director.ts` runs the story step by step (`StorySave.step`) and lends the courier's and the
+  shop's games. A step must be able to start again after the page was closed.
 
 ## Voices
 
 The words are in `tools/voice/lines.json`. `python3 -I tools/voice/record.py` makes the missing mp3
 files in `src/courier/voice/` with Azure Speech (key and region in `~/.azure-speech/`, never in the
 repository). The same Uzbek words are in `strings.ts` as `c.vo.*` and `c.vp.*`: change both together.
+The scenes and calls have their own recorder: `python3 -I tools/voice/talk.py` reads `src/talk/lines.ts`
+(no words: the missing lines, a key: that line, `--all`, `--hear`: writes down what a listener would
+hear and lists the unclear ones).
 
 The recordings are not in this repository. A line without a file is shown as text.
 
