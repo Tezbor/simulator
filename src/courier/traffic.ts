@@ -66,6 +66,8 @@ export interface AiCar {
   gave: number;
   /** seconds stood still for no good reason; a car that is stuck stops minding the others for a moment */
   jam: number;
+  /** stands behind something that stands: the player, a parked car, or another car that is held up itself */
+  held: boolean;
   // ---- after a crash: a body that slides until it stops, then drives back into its lane ----
   mass: number;
   vx: number;
@@ -177,7 +179,7 @@ export class Traffic {
       scene.add(mesh.group);
       const car: AiCar = {
         mesh, len: pickD.d.len, wid: pickD.d.wid, seg: city.segs[0], dir: 1, lane: 0, s: 0, v: 0,
-        vmax: bus ? 9.5 : 10.5 + this.rnd() * 4, x: 0, z: 0, heading: 0, plan: null, turn: null, hold: 0, waited: 0, honk: 0, bus, side: 0, passEnd: null, passOff: 0, passX: 0, passZ: 0, stuck: 0, gave: 0, jam: 0,
+        vmax: bus ? 9.5 : 10.5 + this.rnd() * 4, x: 0, z: 0, heading: 0, plan: null, turn: null, hold: 0, waited: 0, honk: 0, bus, side: 0, passEnd: null, passOff: 0, passX: 0, passZ: 0, stuck: 0, gave: 0, jam: 0, held: false,
         mass: bus ? 9000 : driveOf(pickD.d.model).mass, vx: 0, vz: 0, w: 0, loose: false, rest: 0, upset: 0, ox: 0, oz: 0, oh: 0, spin: 0, steer: 0, pitch: bus ? 0.72 : 0.88 + this.rnd() * 0.34,
       };
       this.cars.push(car);
@@ -242,7 +244,7 @@ export class Traffic {
       this.release(car);
       car.seg = seg; car.dir = dir; car.lane = lane; car.s = s; car.plan = plan; car.turn = null;
       car.x = this.tmp.x; car.z = this.tmp.z; car.heading = this.tmp.heading;
-      car.v = car.vmax * 0.7; car.hold = 0; car.waited = 0; car.side = 0; car.passEnd = null; car.stuck = 0; car.gave = 0; car.jam = 0;
+      car.v = car.vmax * 0.7; car.hold = 0; car.waited = 0; car.side = 0; car.passEnd = null; car.stuck = 0; car.gave = 0; car.jam = 0; car.held = false;
       if (car.loose || car.rest) car.mesh.mend?.();
       car.loose = false; car.rest = 0; car.ox = car.oz = car.oh = 0; car.steer = 0;
       this.place(car, 0);
@@ -407,6 +409,7 @@ export class Traffic {
       let gap = 999;
       let blockedByPlayer = false;
       let inWay: Obstacle | null = null;
+      let front: AiCar | null = null;
       let inWayAlong = 0;
 
       // things in the way: the player, people crossing, stopped service cars
@@ -437,17 +440,17 @@ export class Traffic {
               if (o.side > 0.7 && c.passEnd === null) {
                 const rx = o.x - c.x, rz = o.z - c.z;
                 const along = rx * fx + rz * fz;
-                if (along > 0 && along < 34 && Math.abs(-rx * fz + rz * fx) < (o.wid + c.wid) / 2 + 0.3 && along - (o.len + c.len) / 2 - 2 < gap) { gap = along - (o.len + c.len) / 2 - 2; inWay = null; }
+                if (along > 0 && along < 34 && Math.abs(-rx * fz + rz * fx) < (o.wid + c.wid) / 2 + 0.3 && along - (o.len + c.len) / 2 - 2 < gap) { gap = along - (o.len + c.len) / 2 - 2; inWay = null; blockedByPlayer = false; front = o; }
               }
               continue;
             }
             const g = (o.s - c.s) * c.dir;
-            if (g > 0 && g - (o.len + c.len) / 2 < gap) { gap = g - (o.len + c.len) / 2; inWay = null; }
+            if (g > 0 && g - (o.len + c.len) / 2 < gap) { gap = g - (o.len + c.len) / 2; inWay = null; blockedByPlayer = false; front = o; }
           } else if (o.turn.u < 0.5 && Math.hypot(o.x - c.x, o.z - c.z) < toEnd + 9) {
             // just left my lane into the crossing
             const rx = o.x - c.x, rz = o.z - c.z;
             const along = rx * fx + rz * fz;
-            if (along > 0 && Math.abs(-rx * fz + rz * fx) < 1.8 && along - (o.len + c.len) / 2 < gap) gap = along - (o.len + c.len) / 2;
+            if (along > 0 && Math.abs(-rx * fz + rz * fx) < 1.8 && along - (o.len + c.len) / 2 < gap) { gap = along - (o.len + c.len) / 2; inWay = null; blockedByPlayer = false; front = o; }
           }
         }
         // the stop line
@@ -480,7 +483,7 @@ export class Traffic {
           }
           if (c.jam >= 9 && !node.signal && c.plan) stop = false;
           if (!node.signal) c.gave = stop && toLine < 3 ? c.gave + dt : 0;
-          if (stop && toLine < gap) { gap = toLine; blockedByPlayer = false; inWay = null; }
+          if (stop && toLine < gap) { gap = toLine; blockedByPlayer = false; inWay = null; front = null; }
         }
 
         // something stands in the lane: wait a moment, then go round it on the left when the way is clear
@@ -564,7 +567,7 @@ export class Traffic {
           const dot = Math.sin(o.heading) * fx + Math.cos(o.heading) * fz;
           if (dot < 0.3) continue;
           const g = along - (o.len + c.len) / 2;
-          if (g < gap) gap = g;
+          if (g < gap) { gap = g; blockedByPlayer = false; front = o; }
         }
         if (c.jam < 9 && this.cutsOff(c)) gap = 0;
         const vt = tn.move.kind === 'straight' ? c.vmax : Math.min(c.vmax, c.bus ? 4.2 : 5.6);
@@ -589,9 +592,10 @@ export class Traffic {
         }
       }
 
+      c.held = c.v < 0.5 && (blockedByPlayer || !!inWay || !!front?.held);
       // gridlock: out of sight the car goes elsewhere, in sight it squeezes through after a while
       if (c.jam >= 9) { c.jam += dt; if (c.jam > 13) c.jam = 0; else if (dp > 85) { this.respawn(c, px, pz, 110, TRAFFIC.radius); continue; } }
-      else if (c.v < 0.3 && !blockedByPlayer && !inWay && !atRed(this.city, c, time)) c.jam += dt; else if (c.v > 2) c.jam = 0;
+      else if (c.v < 0.3 && !c.held && !atRed(this.city, c, time)) c.jam += dt; else if (c.v > 2) c.jam = 0;
       // patience
       if (c.v < 0.3 && blockedByPlayer) {
         c.waited += dt;

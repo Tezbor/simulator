@@ -51,6 +51,8 @@ export function pilot(g: any, quick = 1): void {
     }
     for (const o of g.peds.list) {
       const rx = o.x - car.x, rz = o.z - car.z, al = rx * car.fx + rz * car.fz;
+      // people on the pavement are in nobody's way
+      if (o.state !== 'cross' && o.state !== 'dart') continue;
       if (al > 0 && al < 16 && Math.abs(-rx * car.fz + rz * car.fx) < 1.6) want = Math.min(want, Math.max(0, al - 4) * 0.8);
     }
     // after a stand-off, creep on, then back away
