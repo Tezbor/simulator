@@ -142,6 +142,8 @@ export const STREET = {
   rushSpare: 20,
   wc: 3_000,
   wash: 60_000,
+  /** how fast the working day goes on during a trip to the toilet or the car wash, and back */
+  aside: 0.25,
 };
 
 /** At noon in the teahouse: a bowl for one, a dish for four. */

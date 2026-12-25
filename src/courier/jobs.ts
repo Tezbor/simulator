@@ -283,6 +283,7 @@ export class Jobs {
   }
 
   setDetour(tg: Target | null): void {
+    if (tg?.aside) this.g.street.leave(); else if (!tg) this.g.street.back();
     this.detour = tg;
     this.sync();
   }
@@ -699,7 +700,7 @@ export class Jobs {
     if (this.doorRing.visible) { const k = 0.9 + Math.sin(g.time * 5) * 0.1; this.doorRing.scale.set(k, 1, k); }
 
     // a detour is over once the car stands there
-    if (this.detour && g.mode === 'drive' && g.car.kmh < 2 && Math.hypot(g.car.x - this.detour.x, g.car.z - this.detour.z) < this.detour.r) { this.detour = null; this.sync(); }
+    if (this.detour && g.mode === 'drive' && g.car.kmh < 2 && Math.hypot(g.car.x - this.detour.x, g.car.z - this.detour.z) < this.detour.r) this.setDetour(null);
 
     const o = this.offer;
     if (o && this.card) {
@@ -918,7 +919,7 @@ export class Jobs {
     for (const [p, why] of items) {
       if (!p) continue;
       const d = driveDistance(g.city, px, pz, { x: p.x, z: p.z, front: p.front });
-      body.appendChild(h('button', { type: 'button', class: 'ph-place', onclick: () => { sfx.ok(); this.setDetour({ x: p.x, z: p.z, front: p.front, label: tr(p.name), r: p.r + 2 }); close(); } },
+      body.appendChild(h('button', { type: 'button', class: 'ph-place', onclick: () => { sfx.ok(); this.setDetour({ x: p.x, z: p.z, front: p.front, label: tr(p.name), r: p.r + 2, aside: ['choyxona', 'usta', 'wash', 'wc'].includes(p.type) }); close(); } },
         h('div', null, h('b', null, tr(p.name)), h('small', null, why)), h('span', null, km(d))));
     }
   }

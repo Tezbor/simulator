@@ -18,7 +18,7 @@ import type { DriveInput } from '../engine/vehicle';
 import { World, pickQuality, type Quality } from '../engine/world';
 import { City, type Located, type Node as Crossing, type Poi, type Pose, type Segment } from './city';
 import { CURB_H, buildCityMesh, type CityMesh } from './citymesh';
-import { FINES, RELIABILITY, RULES, SHIFT, SIGNALS, START_MONEY, carById, type CarSpec } from './config';
+import { FINES, RELIABILITY, RULES, SHIFT, SIGNALS, START_MONEY, STREET, carById, type CarSpec } from './config';
 import { Hud, type Action } from './hud';
 import { planRoute, type NavTarget, type Route } from './nav';
 import { Traffic, type AiCar, type Obstacle } from './traffic';
@@ -85,6 +85,8 @@ export interface Target extends NavTarget {
   label: string;
   /** how close counts as there */
   r: number;
+  /** a private errand: the working day waits for it */
+  aside?: boolean;
 }
 
 /** The lamps a car model may carry besides its headlights. */
@@ -893,8 +895,9 @@ export class Game {
       this.time += dt;
       this.tickWaits(dt);
       if (this.mode !== 'over' && !this.street.scene) {
-        const before = this.clock;
-        this.clock += dt * this.pace;
+        const before = this.clock, day = this.street.aside ? STREET.aside : 1;
+        this.clock += dt * this.pace * day;
+        if (day < 1) this.jobs.give(dt * (1 - day));
         this.energy = Math.max(0, this.energy - (this.clock - before) * SHIFT.energyPerMin);
       }
       if (this.mode === 'drive') this.drive(dt);

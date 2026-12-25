@@ -350,8 +350,43 @@ export class Traffic {
 
   // ---- every frame ---------------------------------------------------------------------------
 
+  /** where the player was a moment ago, and how fast he goes over the ground */
+  private pl = { x: NaN, z: NaN, vx: 0, vz: 0, v: 0 };
+
+  /** Is the player about to drive into this crossing, across the way of a car that heads (fx, fz) and means to turn or to cross? */
+  private playerComes(c: AiCar, node: Node, fx: number, fz: number): boolean {
+    const p = this.pl;
+    if (p.v < 2.2 || !c.plan) return false;
+    const dx = node.x - p.x, dz = node.z - p.z, d = Math.hypot(dx, dz), nears = (p.vx * dx + p.vz * dz) / (d || 1);
+    const same = (p.vx * fx + p.vz * fz) / p.v;
+    // still inside, whatever the lights say by now
+    if (d < node.r + 1) return same < 0.7;
+    if (nears < 2 || (d - node.r) / nears > 3.8) return false;
+    // he goes the same way as this car, or comes towards it and only a left turn would cut him off
+    return same > 0.7 ? false : same < -0.5 ? c.plan.kind === 'left' : !node.signal;
+  }
+
+  /** A car that is turning lets the player pass, unless it already stands in his way. */
+  private cutsOff(c: AiCar): boolean {
+    const p = this.pl, tn = c.turn;
+    if (!tn || p.v < 2.2 || tn.u > 0.75) return false;
+    const hx = p.vx / p.v, hz = p.vz / p.v, rx = c.x - p.x, rz = c.z - p.z;
+    if (rx * hx + rz * hz < 0 || Math.abs(rx * hz - rz * hx) < 2.3) return false;
+    for (let k = 1; k <= 9; k++) {
+      const t = k * 0.32, u = tn.u + (Math.max(c.v, 3) * t) / tn.len;
+      if (u > 1.15) return false;
+      const w = 1 - u, x = w * w * tn.x0 + 2 * u * w * tn.cx + u * u * tn.x1, z = w * w * tn.z0 + 2 * u * w * tn.cz + u * u * tn.z1;
+      if (Math.hypot(x - p.x - p.vx * t, z - p.z - p.vz * t) < 3.4) return true;
+    }
+    return false;
+  }
+
   update(dt: number, time: number, px: number, pz: number, obstacles: Obstacle[]): void {
-    const cars = this.cars;
+    const cars = this.cars, pl = this.pl;
+    if (dt > 0) {
+      const near = Math.hypot(px - pl.x, pz - pl.z) < 4;
+      pl.vx = near ? (px - pl.x) / dt : 0; pl.vz = near ? (pz - pl.z) / dt : 0; pl.v = Math.hypot(pl.vx, pl.vz); pl.x = px; pl.z = pz;
+    }
     this.honked = false;
     for (const [k, l] of this.locks) if (time - l.t > 14) this.locks.delete(k);
     // what a crash has left standing about is driven round
@@ -423,7 +458,7 @@ export class Traffic {
           if (!c.plan) stop = true;
           else if (node.signal) {
             const sig = this.city.signal(node, c.seg, time);
-            stop = sig === 'r' || (sig === 'y' && toLine > c.v * 0.9);
+            stop = sig === 'r' || (sig === 'y' && toLine > c.v * 0.9) || (toLine < 12 && this.playerComes(c, node, fx, fz));
           } else if (toLine < 16 && !this.hasPriority(node, c.plan, c.seg)) {
             const l = this.locks.get(node.id);
             // only the first in line may claim the crossing
@@ -431,7 +466,7 @@ export class Traffic {
             if (!l) { if (first) this.locks.set(node.id, { cars: new Set([c]), seg: c.seg, t: time }); }
             else if (!l.cars.has(c)) { if (first && l.seg === c.seg && time - l.t < 6) l.cars.add(c); else stop = true; }
             // someone (the player) is standing in the crossing
-            if (!stop && c.gave < 7 && Math.hypot(px - node.x, pz - node.z) < node.r) stop = true;
+            if (!stop && c.gave < 7 && (Math.hypot(px - node.x, pz - node.z) < node.r || this.playerComes(c, node, fx, fz))) stop = true;
             // cars on the bigger street go first, but nobody waits for ever
             if (!stop && c.gave < 7) for (const o of cars) {
               if (o === c || o.turn || o.v < 2 || !o.plan || (o.dir > 0 ? o.seg.b : o.seg.a) !== node) continue;
@@ -531,6 +566,7 @@ export class Traffic {
           const g = along - (o.len + c.len) / 2;
           if (g < gap) gap = g;
         }
+        if (c.jam < 9 && this.cutsOff(c)) gap = 0;
         const vt = tn.move.kind === 'straight' ? c.vmax : Math.min(c.vmax, c.bus ? 4.2 : 5.6);
         const want = Math.min(vt, gap <= 0.4 ? 0 : Math.sqrt(2 * 3.4 * Math.max(0, gap - 1.2)));
         if (want < c.v) c.v = Math.max(want, c.v - 9.5 * dt); else c.v = Math.min(want, c.v + 2.4 * dt);

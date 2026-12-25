@@ -13,7 +13,7 @@ import { Actor, Shots } from '../life/actors';
 import { LOOKS } from '../life/cast';
 import { held } from '../life/held';
 import { Talk, voice } from '../talk/talk';
-import type { Poi, Pose as Along, Segment } from './city';
+import type { Poi, PoiType, Pose as Along, Segment } from './city';
 import { FINES, STREET } from './config';
 import type { Game } from './game';
 import type { Action } from './hud';
@@ -74,6 +74,10 @@ export class Street {
   private foam: THREE.InstancedMesh | null = null;
   private smellT = 4;
   private used: Record<string, string[]> = {};
+  /** metres to the customer when the driver had to leave the way, and until when the day waits for him */
+  private left: { m: number; till: number } | null = null;
+  /** the nearest teahouse, offered for a while at noon */
+  private tea: { p: Poi; d: number; till: number } | null = null;
 
   constructor(private g: Game) {
     this.shots = new Shots(g.place);
@@ -96,6 +100,27 @@ export class Street {
 
   /** Somebody talks, sits in the car or is in a hurry: no time for offers. */
   get busy(): boolean { return this.scene || !!this.rush || !!this.post || this.fare?.phase === 'riding'; }
+  /** Off the way for a private reason, or on the way back from it: the working day hardly moves on. */
+  get aside(): boolean {
+    const g = this.g;
+    if (g.jobs.detour?.aside) return true;
+    if (!this.left) return false;
+    if (!g.jobs.job || g.time > this.left.till || (g.route && !g.jobs.detour && g.route.total <= this.left.m)) { this.left = null; return false; }
+    return true;
+  }
+  /** Before the trip: how far it still was to the customer. */
+  leave(): void {
+    const g = this.g;
+    if (this.left) this.left.till = Infinity; else if (g.jobs.job && g.route && !g.jobs.detour) this.left = { m: g.route.total + 30, till: Infinity };
+  }
+  /** After it: time to get back to where he left. */
+  back(): void { if (this.left) this.left.till = this.g.time + 180; }
+  /** The nearest of its kind by road, not as the crow flies. */
+  private nearest(type: PoiType): { p: Poi; d: number } {
+    const g = this.g, c = g.car;
+    return g.city.poisOf(type).map((p) => ({ p, d: planRoute(g.city, c.x, c.z, c.heading, { x: p.x, z: p.z, front: p.front }).total })).sort((a, b) => a.d - b.d)[0];
+  }
+  private guide(p: Poi): void { this.g.jobs.setDetour({ x: p.x, z: p.z, front: p.front, label: tr(p.name), r: p.r + 2, aside: true }); }
   /** Nothing else is going on that a scene would get in the way of. */
   private free(): boolean {
     const g = this.g;
@@ -129,6 +154,7 @@ export class Street {
     if (what === 'ride') return this.setFare();
     if (what === 'wc') return this.setRush();
     toast(t('c.st.lunch'), 'info', 5200);
+    this.tea = { ...this.nearest('choyxona'), till: this.g.time + 45 };
     sfx.nav();
     return true;
   }
@@ -537,7 +563,7 @@ export class Street {
       const q = list[i];
       r.poi = q.p; r.phase = 'go';
       r.all = r.left = q.d / STREET.rushSpeed + STREET.rushSpare;
-      g.jobs.setDetour({ x: q.p.x, z: q.p.z, front: q.p.front, label: tr(q.p.name), r: q.p.r + 2 });
+      this.guide(q.p);
     };
     const notes = ['c.st.wc.n1', 'c.st.wc.n2', 'c.st.wc.n3'];
     let picked = false;
@@ -638,9 +664,9 @@ export class Street {
       await s.say('w.f1');
       this.small.hide();
       while (g.blocking) await s.wait(0.3);
-      const w = g.city.nearestPoi('wash', g.car.x, g.car.z);
+      const w = this.nearest('wash').p;
       await g.choose(t('c.st.acc.title'), t('c.st.acc.text', som(STREET.wash)), [{ label: t('c.st.acc.go'), cls: 'btn btn-primary' }]);
-      if (w) g.jobs.setDetour({ x: w.x, z: w.z, front: w.front, label: tr(w.name), r: w.r + 2 });
+      this.guide(w);
     });
   }
 
@@ -746,6 +772,10 @@ export class Street {
 
   actions(out: Action[]): void {
     const g = this.g, f = this.fare;
+    const tea = this.tea;
+    if (tea && !this.scene && g.mode === 'drive' && !g.jobs.detour && !g.jobs.busy()) {
+      if (g.time > tea.till) this.tea = null; else out.push({ id: 'lunch', label: t('c.act.lunch', dist(tea.d)), run: () => { this.tea = null; sfx.ok(); this.guide(tea.p); } });
+    }
     if (this.scene || g.mode !== 'drive' || g.car.kmh > 7) return;
     if (f?.phase === 'waiting' && f.a && Math.hypot(f.at.x - g.car.x, f.at.z - g.car.z) < 19) out.push({ id: 'ride' + f.n, label: t('c.act.ride'), run: () => { if (this.fare === f && f.phase === 'waiting' && !this.scene) { this.small.hide(); this.takeIn(f); } } });
     for (const p of g.city.poisOf('wash')) if (g.nearPoi(p, 3)) out.push({ id: 'wash' + p.id, label: t('c.act.wash', som(STREET.wash)), run: () => { if (!this.scene) this.wash(); } });
@@ -772,7 +802,7 @@ export class Street {
     for (const a of this.actors) a.remove();
     this.actors.length = 0;
     this.cast = {};
-    this.fare = null; this.rush = null; this.runner = null;
+    this.fare = null; this.rush = null; this.runner = null; this.left = null; this.tea = null;
     this.dirty = false;
     this.table(null);
     this.suds(false);

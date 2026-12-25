@@ -44,6 +44,11 @@ export function pilot(g: any, quick = 1): void {
       const rx = o.x - car.x, rz = o.z - car.z, al = rx * car.fx + rz * car.fz;
       if (al > 0 && al < 26 && Math.abs(-rx * car.fz + rz * car.fx) < 2.2) want = Math.min(want, Math.max(0, al - 7) * 0.8);
     }
+    // cars that wait to turn into a filling station, and whatever else stands about; the first in the list is the player
+    for (const o of g.obstacles.slice(1)) {
+      const rx = o.x - car.x, rz = o.z - car.z, al = rx * car.fx + rz * car.fz;
+      if (al > 0 && al < 30 && Math.abs(-rx * car.fz + rz * car.fx) < 1.2 + o.r * 0.5) want = Math.min(want, Math.max(0, al - 6 - o.r) * 0.8);
+    }
     for (const o of g.peds.list) {
       const rx = o.x - car.x, rz = o.z - car.z, al = rx * car.fx + rz * car.fz;
       if (al > 0 && al < 16 && Math.abs(-rx * car.fz + rz * car.fx) < 1.6) want = Math.min(want, Math.max(0, al - 4) * 0.8);
@@ -270,7 +275,7 @@ export async function work(kind: 'makeExpress' | 'makeRoute', jobs = 1): Promise
 export async function shift(options: { street?: boolean; car?: string; until?: number; quick?: number } = {}): Promise<unknown> {
   const g = (window as any).__sim.g, J = g.jobs;
   cancelAnimationFrame(g.raf);
-  const frame = g.frame, input = g.input.update;
+  const input = g.input.update;
   g.frame = () => {};
   if (options.car) { const s = JSON.parse(localStorage.getItem('tezbor.simulator.v1') ?? '{}'); void s; g.setCar(options.car); }
   if (g.mode === 'menu') [...document.querySelectorAll('button')].find((b) => /Smenani boshlash|Ishga!|Начать смену|Start the/.test(b.textContent ?? ''))?.click();
@@ -301,7 +306,8 @@ export async function shift(options: { street?: boolean; car?: string; until?: n
     if (J.offer && !J.job && J.offer.t < (J.offer.type === 'route' ? 28 : 18)) { if (J.offer.locked) J.decline(); else J.accept(J.offer); continue; }
     const acts: any[] = [];
     J.actions(acts);
-    const stop = g.mode === 'drive' && J.job && !J.flow && (g.atTarget() || (g.route && g.route.total < 15));
+    // at the address, or when the police want a word
+    const stop = g.mode === 'drive' && !J.flow && (g.services.busy() || (J.job && (g.atTarget() || (g.route && g.route.total < 15))));
     g.input.update = stop ? () => { const i = g.input.drive; i.throttle = i.steer = 0; i.brake = g.car.v > 0.3 ? 1 : 0; } : go;
     if (acts.length && (g.mode === 'foot' || g.car.kmh < 3)) { acts[0].run(); continue; }
     if (g.mode === 'foot' && !J.flow) {
@@ -315,7 +321,7 @@ export async function shift(options: { street?: boolean; car?: string; until?: n
     }
   }
   // the player takes over again
-  g.frame = frame; g.input.update = input; g.raf = requestAnimationFrame(g.frame);
+  delete g.frame; g.input.update = input; g.raf = requestAnimationFrame((n) => g.frame(n));
   const s = g.st;
   return { mode: g.mode, t: Math.round(t), clock: Math.round(g.clock), idle: Math.round(idle), jobs, sum: { jobs: s.jobs, tips: s.tips, bonus: s.bonus, food: s.food, fines: s.fines, repair: s.repair, other: s.other, fuel: Math.round(fuel) }, net: Math.round(g.net() - fuel), delivered: s.delivered, log };
 }

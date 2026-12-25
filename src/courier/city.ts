@@ -647,8 +647,10 @@ export class City {
     this.poiFrom(this.take(low, 900, 900), 'usta', ['Usta: avto ta’mir', 'Мастер: авторемонт', 'Mechanic']);
     this.poiFrom(this.take(low, -1300, 950), 'usta', ['Usta: avto ta’mir', 'Мастер: авторемонт', 'Mechanic']);
     this.home = this.poiFrom(this.take((b) => b.kind === 'apart' && b.front.seg.road.cls <= 2 && b.front.seg.len > 60, 150, 560), 'home', ['Uyim', 'Мой дом', 'My home']);
-    for (const [x, z] of [[-950, 120], [-150, -350], [330, 330], [1000, 250], [-420, 980]]) this.poiFrom(this.take(low, x, z), 'wc', ['Hojatxona', 'Туалет', 'Toilet']);
-    for (const [x, z] of [[420, 1050], [-1050, -420]]) this.poiFrom(this.take(low, x, z), 'wash', ['Avtomoyka', 'Автомойка', 'Car wash']);
+    for (const [x, z] of [[-950, 120], [-150, -350], [330, 330], [1000, 250], [-420, 980], [-500, 420], [560, -420], [820, 860], [-1250, 700], [-760, -760], [260, 900], [-1350, -250]]) this.poiFrom(this.take(low, x, z), 'wc', ['Hojatxona', 'Туалет', 'Toilet']);
+    for (const [x, z] of [[420, 1050], [-1050, -420], [-260, 640], [420, 60], [1080, 620], [-1180, 420], [-200, -700], [-620, -60], [900, -300], [-700, 1040]]) this.poiFrom(this.take(low, x, z), 'wash', ['Avtomoyka', 'Автомойка', 'Car wash']);
+    const tea: [number, number, [string, string, string]][] = [[260, 480, ['“Do‘stlik” choyxonasi', 'Чайхана «Дружба»', 'Do‘stlik teahouse']], [-480, -420, ['“Navro‘z” choyxonasi', 'Чайхана «Навруз»', 'Navro‘z teahouse']], [960, 480, ['“Sharq” choyxonasi', 'Чайхана «Шарк»', 'Sharq teahouse']]];
+    for (const [x, z, name] of tea) this.poiFrom(this.take(low, x, z), 'choyxona', name);
   }
 
   /** Two cameras on the longest avenues, far from home, from each other and from the stations. */
