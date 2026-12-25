@@ -90,7 +90,7 @@ transformed.xz+=vec2(.006,.004)*w*hgt;if(part.x<.5)transformed+=vec3(.022,.03,.0
 /** `tint` comes from the instance colour. */
 export function treeMaterial(sharp: boolean): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.72, metalness: 0, alphaToCoverage: sharp });
-  m.customProgramCacheKey = () => 'tree-3';
+  m.customProgramCacheKey = () => 'tree-4';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uClock: SURF.uClock, uSunAt: SURF.uSunAt, uRelief: { value: relief } });
     s.vertexShader = 'attribute vec3 part;uniform float uClock;varying vec3 vPart;varying float vHigh;varying vec3 vAt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart=part;vHigh=position.y;' + SWAY + '\n#ifdef USE_INSTANCING\nvAt=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\nvAt=transformed;\n#endif');
@@ -101,6 +101,8 @@ if(gLeaf>.5){
   px=texture2D(map,vMapUv,-.6);gBump=texture2D(uRelief,vMapUv,-.6).rgb*2.-1.;
   vec2 tx=vMapUv*vec2(textureSize(map,0));float mip=max(0.,.5*log2(max(dot(dFdx(tx),dFdx(tx)),dot(dFdy(tx),dFdy(tx)))));
   px.a*=1.+mip*.16;
+  // a card seen from its edge would show as a squeezed band of leaves: let it thin out instead
+  vec3 flat_=normalize(cross(dFdx(vAt),dFdy(vAt)));px.a*=smoothstep(.14,.42,abs(dot(flat_,normalize(cameraPosition-vAt))));
 }else{
   vec2 b=vec2((vPart.x>1.5?3.:2.)/4.+fract(vMapUv.x)*.246+.002,.752+fract(vMapUv.y)*.246);
   px=textureGrad(map,b,dFdx(vMapUv)*.25,dFdy(vMapUv)*.25);px.a=1.;
