@@ -196,6 +196,14 @@ test('talking is heard by the nearest three who want to, and by nobody else', ()
   r.said(all[0][0], { t: 'mic', on: false });
   say(all[0][0]);
   assert.deepEqual(heard(), [0, 0, 1, 2, 2, 1, 0]);
+  // muted: he is not heard, but he hears, and the others are told
+  r.said(all[0][0], { t: 'mic', on: true, still: true });
+  say(all[0][0]);
+  assert.deepEqual(heard(), [0, 0, 1, 2, 2, 1, 0]);
+  const last = all[1][1].last('mic');
+  assert.deepEqual([last.on, last.still], [true, true]);
+  say(all[3][0]);
+  assert.equal(heard()[0], 1);
 });
 
 test('speech cannot flood a city, and does not stand in the way of driving', () => {

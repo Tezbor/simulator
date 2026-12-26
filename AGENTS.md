@@ -115,9 +115,11 @@ the traffic lights and the five-minute race. The story and the other games stay 
 - Names come cleaned by the server. There is no typed chat, on purpose.
 - Secret words do not work together (`cheats.ts`), and whoever wants to can play alone (`courier.alone`).
 - `Game.step` must run without the server: `g.online` is null in the story and in a build without `VITE_LIVE`.
-- **Talking** (`talkie.ts`, `talkie.worklet.js`): whoever switches his microphone on is heard by the nearest three who have
-  done the same, within 20 m (`SPEECH.reach`). It goes over the server, so that nobody learns another player's address, and
-  nothing of it is kept. It ends by itself when the page is hidden, the shift is over or the city is left. `TALK=off` at the
+- **Talking** (`talkie.ts`, `talkie.worklet.js`): the round microphone beside the telephone is always on screen in the shared
+  city; never move it into the action buttons, where an order card hides it. One tap: he is heard by the nearest three who
+  take part as well, within 30 m (`SPEECH.reach`). The next: muted (`still`), but he goes on hearing them. Nothing is sent
+  while the button is not on screen (scenes). It goes over the server, so that nobody learns another player's address, and
+  nothing of it is kept. A hidden page mutes, the end of the shift or leaving the city ends it. `TALK=off` at the
   server takes the button away from everybody. Test it without a device: put a made-up stream in place of `getUserMedia`.
 - Test it with two browser windows and `CITY=2`; `server/test/load.ts` fills a city with made-up players.
 

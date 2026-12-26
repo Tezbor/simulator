@@ -58,7 +58,7 @@ export function read(d: DataView, at: number): Moment {
  *  step), then two samples in every byte (src/courier/talkie.ts packs and unpacks them). Only somebody who has switched
  *  talking on sends any, and only the few right beside him who have done the same get it. Nobody keeps it. */
 export const VOICE = 3;
-export const SPEECH = { rate: 12_000, samples: 720, head: 6, size: 6 + 360, /** metres it carries */ reach: 20 };
+export const SPEECH = { rate: 12_000, samples: 720, head: 6, size: 6 + 360, /** metres it carries */ reach: 30 };
 
 // ---- everything else is rare and goes as text (JSON) --------------------------------------------------
 
@@ -66,7 +66,7 @@ export const SPEECH = { rate: 12_000, samples: 720, head: 6, size: 6 + 360, /** 
 export type Parked = [number, number, number];
 export interface Look { name: string; car: string; logo: string; plate: string }
 /** A player as the others know him; `n` parcels and `m` so‘m since he came into the city. */
-export interface Who extends Look { id: number; n: number; m: number; park: Parked | null; mic?: boolean }
+export interface Who extends Look { id: number; n: number; m: number; park: Parked | null; /** talks with those beside him; `still`: only listens for now */ mic?: boolean; still?: boolean }
 /** Number, parcels, so‘m. */
 export type Score = [number, number, number];
 
@@ -80,8 +80,8 @@ export type Up =
   | { t: 'sum'; n: number; m: number }
   | { t: 'race' }
   | { t: 'join' }
-  /** talking with those beside him, on or off */
-  | { t: 'mic'; on: boolean }
+  /** talking with those beside him, on or off; `still`: he hears them but has silenced himself */
+  | { t: 'mic'; on: boolean; still?: boolean }
   | { t: 'echo'; c: number };
 
 export type Down =
@@ -94,7 +94,7 @@ export type Down =
   | { t: 'do'; id: number; k: string }
   | { t: 'sum'; list: Score[] }
   | { t: 'race'; race: Race | null }
-  | { t: 'mic'; id: number; on: boolean }
+  | { t: 'mic'; id: number; on: boolean; still?: boolean }
   /** `now`: the server's clock, by which the traffic lights of a city go */
   | { t: 'echo'; c: number; now: number }
   | { t: 'old' };

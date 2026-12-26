@@ -15,12 +15,12 @@ addTable({
   'news.6': ['Do‘stingizga havola yuboring: bitta shaharda uchrashasiz. 5 daqiqalik poyga ham bor.', 'Отправьте другу ссылку: встретитесь в одном городе. Есть и гонка на 5 минут.', 'Send a friend the link and you meet in the same city. There is a 5-minute race too.'],
   'news.7': ['Posilkani podyezdga kirib, kvartira eshigigacha olib chiqasiz.', 'Посылку теперь поднимаете по подъезду, до самой двери квартиры.', 'You now carry parcels up the stairs, right to the door of the flat.'],
   'news.8': ['Fargo endi bitta o‘yin: boshqalar bilan yoki yolg‘iz, o‘zingiz tanlaysiz. Pul, mashinalar va uyingiz birlashtirildi, hech narsa yo‘qolmadi.', 'Fargo теперь одна игра: с другими или в одиночку, выбираете сами. Деньги, машины и дом объединены, ничего не пропало.', 'Fargo is one game now: with others or on your own, as you like. Money, cars and home were put together, nothing is lost.'],
-  'news.9': ['Yangilik: shaharda yoningizdagi o‘yinchi bilan mikrofon orqali gaplashsa bo‘ladi. Yaqin boring, tugma chiqadi.', 'Новое: в общем городе можно поговорить по микрофону с игроком, который рядом. Подъезжайте ближе, и появится кнопка.', 'New: in the shared city you can talk over the microphone with a player right beside you. Get close and a button appears.'],
+  'news.10': ['Shaharda boshqa o‘yinchilar bilan gaplashing! Tepadagi mikrofonni bosing: yoningizdagilar eshitadi. Yana bossangiz, ovozingiz o‘chadi.', 'Говорите с другими игроками! Нажмите на микрофон вверху, и вас услышат те, кто рядом. Нажмёте ещё раз — вас не слышно.', 'Talk with other players! Tap the microphone at the top and those beside you hear you. Tap again and you are muted.'],
   'news.ok': ['Zo‘r, ketdik!', 'Отлично, поехали!', 'Great, let’s go!'],
 });
 
 /** What came with which update (NEWS), the latest first. */
-const LIST: [number, number[]][] = [[4, [9]], [3, [8]], [2, [5, 6, 7]], [1, [1, 2, 3, 4]]];
+const LIST: [number, number[]][] = [[5, [10]], [3, [8]], [2, [5, 6, 7]], [1, [1, 2, 3, 4]]];
 
 /** Shows it if there is anything he has not read. Resolves when it is closed. */
 export function showNews(open: (c: (Node | string)[], o: SheetOpts) => Sheet = sheet): Promise<void> {

@@ -14,6 +14,8 @@ export interface Settings {
   subs: boolean;
   /** knows who hears him when he talks with other players */
   talk: boolean;
+  /** how often he has been told that he can talk with whoever is near */
+  near: number;
 }
 
 /** One Depo+ point: which of the map's, its cells, staff and advertising, 2 to 5 stars, all it has earned, what was put into it, and the last days. */
@@ -172,7 +174,7 @@ const KEY = 'tezbor.simulator.v1';
 const ONE = 'one';
 
 /** What has changed since a player was here last is told once (shared/news.ts). */
-export const NEWS = 4;
+export const NEWS = 5;
 
 /** what anybody starts with */
 const START = 300_000;
@@ -231,7 +233,7 @@ function fresh(): Save {
     v: 4,
     lang: null,
     nick: '', named: false, codes: [], emotes: [], told: NEWS,
-    settings: { sound: true, quality: 'auto', slow: 0, steer: 'buttons', vibrate: true, voice: true, subs: false, talk: false },
+    settings: { sound: true, quality: 'auto', slow: 0, steer: 'buttons', vibrate: true, voice: true, subs: false, talk: false, near: 0 },
     courier: freshCourier(),
     depo: freshDepo(),
     tezride: {

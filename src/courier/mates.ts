@@ -56,6 +56,8 @@ export class Mate {
   said = 0;
   /** has his microphone on; this player would rather not hear him */
   mic = false;
+  /** he only listens for now */
+  still = false;
   deaf = false;
   /** seconds the two cars have been leaning on each other */
   lean = 0;
@@ -72,7 +74,7 @@ export class Mate {
   private skin = '';
 
   constructor(w: Who) {
-    this.id = w.id; this.n = w.n; this.m = w.m; this.park = w.park; this.mic = !!w.mic;
+    this.id = w.id; this.n = w.n; this.m = w.m; this.park = w.park; this.mic = !!w.mic; this.still = !!w.still;
     this.body = { x: 0, z: 0, heading: 0, len: 4, wid: 1.7, mass: 1500, vx: 0, vz: 0, w: 0, v: 0, loose: false, mesh: undefined } as unknown as AiCar & Loose;
     this.be(w);
   }
@@ -237,7 +239,7 @@ export class Mates {
       if (m.tag.textContent !== text) m.tag.textContent = text;
       m.tag.hidden = false;
       m.tag.classList.toggle('says', m.said > now);
-      m.tag.classList.toggle('mic', m.mic);
+      m.tag.classList.toggle('mic', m.mic && !m.still);
       m.tag.style.opacity = String(Math.min(1, 1.25 - m.far / reach));
       // the nearest keeps his place, and whoever stands behind him in the picture has his name above
       const size = Math.max(0.78, 1.05 - m.far / 260), x = ((this.v.x + 1) / 2) * w, half = (text.length * 7 + (m.mic ? 32 : 18)) * size / 2;

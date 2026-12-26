@@ -34,7 +34,11 @@ interface Ear { node: AudioWorkletNode; gain: GainNode; pan: StereoPannerNode; a
 type Out = NonNullable<ReturnType<typeof speechOut>>;
 
 export class Talkie {
-  state: 'off' | 'wait' | 'on' = 'off';
+  /** he hears whoever is near; he is heard as well unless he has silenced himself */
+  hears = false;
+  muted = true;
+  /** the browser is asking him for the microphone */
+  asking = false;
   /** how loud he is speaking just now, 0..1 */
   level = 0;
   private out: Out | null = null;
@@ -49,19 +53,40 @@ export class Talkie {
   private hold = 0;
   private before: Float32Array[] = [];
   private turn = 0;
+  private rest = 0;
+  /** pieces since the microphone came on, and the loudest moment of them: a dead one gives nothing but zeros */
+  private got = 0;
+  private peak = 0;
 
   /** `near`: is there anybody who would hear it? */
   constructor(private send: (b: Uint8Array<ArrayBuffer>) => void, private near: () => boolean) {}
 
   static get can(): boolean { return !!navigator.mediaDevices?.getUserMedia && typeof AudioWorkletNode === 'function'; }
 
-  /** Asks for the microphone. 'no': the player or his browser refuses; 'none': there is no microphone, or it cannot be used. */
+  get speaks(): boolean { return this.hears && !this.muted && !!this.stream; }
+
+  /** He hears whoever is near. No microphone is needed or asked for. */
+  async listen(): Promise<boolean> {
+    if (this.hears) return true;
+    const out = speechOut(), turn = this.turn;
+    if (!out || typeof AudioWorkletNode !== 'function') return false;
+    try { await out.ctx.audioWorklet.addModule(worklet); } catch { return false; }
+    if (turn !== this.turn) return false;
+    this.out = out;
+    this.hears = true;
+    return true;
+  }
+
+  /** Lets him speak. 'no': the player or his browser refuses the microphone; 'none': there is none, or it cannot be used. */
   async on(): Promise<'ok' | 'no' | 'none' | 'gone'> {
-    if (this.state !== 'off') return 'gone';
+    if (this.asking || this.speaks) return 'gone';
+    window.clearTimeout(this.rest);
+    // still there from before he silenced himself
+    if (this.stream) { for (const t of this.stream.getTracks()) t.enabled = true; this.muted = false; return 'ok'; }
     // at once, while this still counts as his tap
     const out = speechOut(), turn = ++this.turn;
     if (!out || !Talkie.can) return 'none';
-    this.state = 'wait';
+    this.asking = true;
     let stream: MediaStream | null = null;
     const gone = (): boolean => { if (turn === this.turn) return false; stream?.getTracks().forEach((t) => t.stop()); return true; };
     try {
@@ -77,31 +102,45 @@ export class Talkie {
       src.connect(low).connect(a).connect(b).connect(mic).connect(none).connect(c.destination);
       mic.port.onmessage = (e: MessageEvent<Float32Array>) => this.heard(e.data);
       // pulled out, or taken away by a telephone call
-      stream.getAudioTracks()[0].onended = () => this.lost();
+      stream.getAudioTracks()[0].onended = () => { this.mute(true); this.lost(); };
       this.nodes = [src, low, a, b, mic, none];
-      this.stream = stream; this.out = out; this.state = 'on';
+      this.stream = stream; this.out = out; this.hears = true; this.muted = false;
+      this.got = this.peak = 0;
       return 'ok';
     } catch (e) {
       stream?.getTracks().forEach((t) => t.stop());
       if (turn !== this.turn) return 'gone';
-      this.off();
       const n = (e as DOMException).name;
       return n === 'NotAllowedError' || n === 'SecurityError' ? 'no' : 'none';
-    }
+    } finally { if (turn === this.turn) this.asking = false; }
   }
-  /** The microphone went away by itself. */
-  lost: () => void = () => this.off();
+  /** The microphone went away by itself, or it gives no sound at all. */
+  lost: () => void = () => {};
+  dead: () => void = () => {};
 
-  off(): void {
-    this.turn++;
-    if (this.state === 'off') return;
-    this.state = 'off';
+  /** He goes on hearing the others. The microphone itself is given back after half a minute, or at once with `now`. */
+  mute(now = false): void {
+    window.clearTimeout(this.rest);
+    this.muted = true;
     this.level = this.hold = 0;
     this.before.length = 0;
+    if (this.asking) { this.turn++; this.asking = false; }
+    for (const t of this.stream?.getTracks() ?? []) t.enabled = false;
+    if (now) this.release(); else if (this.stream) this.rest = window.setTimeout(() => this.release(), 30_000);
+  }
+  private release(): void {
     this.stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
     this.stream = null;
     for (const n of this.nodes) n.disconnect();
     this.nodes = [];
+  }
+
+  /** Neither heard nor hearing. */
+  off(): void {
+    this.turn++;
+    this.mute(true);
+    if (!this.hears) return;
+    this.hears = false;
     for (const id of [...this.ears.keys()]) this.drop(id);
     this.out = null;
     speechOver();
@@ -110,9 +149,13 @@ export class Talkie {
 
   /** A piece from his own microphone: sent while he speaks, with the moment before the first word. */
   private heard(x: Float32Array): void {
+    if (this.muted) return;
     let s = 0;
     for (const v of x) s += v * v;
     const r = Math.sqrt(s / x.length), loud = r > Math.max(0.007, this.quiet * 2.8);
+    this.peak = Math.max(this.peak, r);
+    // about four seconds of nothing at all: not a quiet room but a microphone the system keeps shut
+    if (++this.got === 66 && this.peak < 1e-6) this.dead();
     this.quiet += (r - this.quiet) * (r < this.quiet ? 0.3 : 0.004);
     this.level = loud ? Math.min(1, r * 7) : this.level * 0.6;
     if (loud) this.hold = 8;
@@ -150,7 +193,7 @@ export class Talkie {
 
   /** Every picture: while anybody speaks, the engine and the street step back. */
   tick(): void {
-    if (this.state !== 'on') return;
+    if (!this.hears) return;
     const now = performance.now();
     let talks = this.hold > 0;
     for (const [id, e] of this.ears) { if (now - e.at < 420) talks = true; else if (now - e.at > 20_000) this.drop(id); }

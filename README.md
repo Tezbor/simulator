@@ -20,6 +20,7 @@ the chosen name, the game and how far the player got, and nothing else about a p
 
 Fargo Kuryer can be played together: up to 20 players share one city, see each other's names, honk, greet,
 race for five minutes and bring a friend with a link. No sign-up and no typed chat, only the name.
+The microphone button at the top lets players right beside each other talk; a second tap mutes.
 
 ## Run it
 

@@ -44,6 +44,7 @@ addTable({
   'c.k.hand': ['Qo‘l tormozi, sakrash', 'Ручник, прыжок', 'Handbrake, jump'],
   'c.k.act': ['Asosiy tugma', 'Главная кнопка', 'The main button'],
   'c.k.horn': ['Signal', 'Сигнал', 'Horn'],
+  'c.k.talk': ['Mikrofon (birga o‘ynaganda)', 'Микрофон (в общем городе)', 'Microphone (in the shared city)'],
   'c.k.haz': ['Avariya chiroqlari', 'Аварийка', 'Hazard lights'],
   'c.k.ind': ['Burilish chiroqlari', 'Поворотники', 'Indicators'],
   'c.k.map': ['Katta xarita', 'Большая карта', 'The big map'],
@@ -58,6 +59,6 @@ addTable({
 
 /** For whoever has a keyboard: the key, and the text of what it does. */
 export const KEYS: readonly (readonly [string, string])[] = [
-  ['W A S D', 'c.k.drive'], ['Space', 'c.k.hand'], ['E', 'c.k.act'], ['Shift', 'c.k.run'], ['H', 'c.k.horn'], ['J', 'c.k.haz'], ['Z X', 'c.k.ind'], ['M', 'c.k.map'], ['P', 'c.k.phone'],
+  ['W A S D', 'c.k.drive'], ['Space', 'c.k.hand'], ['E', 'c.k.act'], ['Shift', 'c.k.run'], ['H', 'c.k.horn'], ['J', 'c.k.haz'], ['T', 'c.k.talk'], ['Z X', 'c.k.ind'], ['M', 'c.k.map'], ['P', 'c.k.phone'],
   ['B', 'c.k.emote'], ['C', 'c.k.view'], ['Q', 'c.k.shout'], ['F', 'c.k.hit'], ['G', 'c.k.grab'],
 ];

@@ -28,8 +28,12 @@ export class Player {
   heard = 0;
   /** what he may still send in this second */
   left = 40; does = 4; words = 24;
+  /** his microphone has been counted */
+  counted = false;
   /** he talks with those beside him, and hears them */
   mic = false;
+  /** hears them, but has silenced himself */
+  still = false;
   told = true;
   room: Room | null = null;
   line: Line;
@@ -37,7 +41,7 @@ export class Player {
   get x(): number { return this.view.getInt16(4) / 16; }
   get z(): number { return this.view.getInt16(6) / 16; }
   get where(): number { return this.view.getUint8(1) & 3; }
-  who(): Who { return { id: this.id, name: this.name, car: this.car, logo: this.logo, plate: this.plate, n: this.n, m: this.m, park: this.park, ...(this.mic ? { mic: true } : {}) }; }
+  who(): Who { return { id: this.id, name: this.name, car: this.car, logo: this.logo, plate: this.plate, n: this.n, m: this.m, park: this.park, ...(this.mic ? { mic: true, still: this.still } : {}) }; }
 }
 
 interface Gone { id: number; n: number; m: number; at: number }
@@ -175,18 +179,18 @@ export class Rooms {
       p.told = false;
       if (r.race?.s === 'run' && r.race.in.has(p.id)) r.race.dirty = true;
     } else if (x.t === 'mic') {
-      const on = !!x.on && this.talk;
-      if (p.mic === on) return;
-      p.mic = on;
-      if (p.mic) this.onMic();
-      this.say(r, { t: 'mic', id: p.id, on: p.mic }, p);
+      const on = !!x.on && this.talk, still = on && !!x.still, spoke = p.mic && !p.still;
+      if (p.mic === on && p.still === still) return;
+      p.mic = on; p.still = still;
+      if (on && !still && !spoke && !p.counted) { p.counted = true; this.onMic(); }
+      this.say(r, { t: 'mic', id: p.id, on, still }, p);
     } else if (x.t === 'race') this.call(r, p);
     else if (x.t === 'join' && r.race?.s === 'call' && !r.race.in.has(p.id)) { r.race.in.add(p.id); this.spread(r); }
   }
   /** A piece of speech: at once to the nearest few who want to talk, and then it is gone. */
   spoke(p: Player, d: Uint8Array): void {
     const r = p.room;
-    if (!r || !p.mic || d.length !== SPEECH.size || --p.words < 0) return;
+    if (!r || !p.mic || p.still || d.length !== SPEECH.size || --p.words < 0) return;
     p.heard = this.now();
     const near: [number, Player][] = [];
     for (const q of r.list.values()) { if (q === p || !q.mic || q.where === GARAGE) continue; const a = this.apart(p, q); if (a < SPEECH.reach) near.push([a, q]); }

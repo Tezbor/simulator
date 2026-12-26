@@ -604,6 +604,7 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
   .tidy .minimap, .tidy .map-frozen { width: 84px; height: 84px; }
   .tidy .map-credit { top: calc(143px + var(--safe-t)); }
   .tidy .hud-stars { top: calc(8px + var(--safe-t)); right: calc(66px + var(--safe-r)); }
+  .tidy .hud:has(.hud-mic:not(.hidden)) .hud-stars { right: calc(120px + var(--safe-r)); }
   .tidy .hud-gauges { top: calc(56px + var(--safe-t)); right: calc(104px + var(--safe-r)); flex-direction: row; }
   .tidy .hud-view { top: calc(96px + var(--safe-t)); right: calc(102px + var(--safe-r)); }
   .tidy .hud:has(.hud-crew:not(.hidden)) .hud-gauges { right: calc(206px + var(--safe-r)); }
@@ -679,28 +680,44 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
 .hud-crew.race .ico { color: inherit; }
 .hud-crew.asks { animation: ind-want 0.9s ease-in-out infinite; }
 .hud:not([data-mode='play']) .hud-crew, .hud:not([data-mode='play']) .mates { display: none; }
-/* his microphone is on: red, breathing with his voice, pale while nobody hears him */
-.hud-mic { --l: 0; position: absolute; top: calc(236px + var(--safe-t)); right: calc(134px + var(--safe-r)); display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px 0 7px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.45); background: #d3232e; color: #fff; font: 800 13.5px/1 var(--display); pointer-events: auto; box-shadow: 0 0 0 calc(var(--l) * 8px) rgba(255, 82, 92, 0.42); transition: box-shadow 0.09s linear; }
-.hud-mic::before { content: ''; position: absolute; inset: -9px -8px; }
-.hud-mic .ico { width: 16px; height: 16px; }
-.hud-mic.none { background: rgba(92, 24, 28, 0.92); }
-.hud[data-mode='menu'] .hud-mic { display: none; }
-.mate.mic::before { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 5px 1px 0; border-radius: 50%; background: #ff5a64; }
-.btn-talk, .hud-actions .btn.btn-talk { background: #d3232e; border-color: rgba(255, 255, 255, 0.4); color: #fff; animation: ind-want 1.2s ease-in-out infinite; }
+/* the microphone, beside the telephone: crossed out while nobody hears him, green and breathing with his voice while he is on */
+.hud-mic { --l: 0; position: relative; flex: none; width: 50px; height: 50px; }
+.hud-mic .ico { width: 25px; height: 25px; }
+.hud-mic::after { content: ''; position: absolute; left: 50%; top: 50%; width: 30px; height: 3px; margin: -1.5px 0 0 -15px; border-radius: 2px; background: currentColor; box-shadow: 0 2px 0 rgba(20, 18, 16, 0.75); transform: rotate(45deg); }
+.hud-mic.mute { background: #c4202b; border-color: rgba(255, 255, 255, 0.5); }
+.hud-mic.mute::after { box-shadow: 0 2px 0 #c4202b; }
+.hud-mic.on { background: #17a34a; border-color: rgba(255, 255, 255, 0.6); box-shadow: 0 0 0 calc(var(--l) * 11px) rgba(64, 230, 120, 0.45); transition: box-shadow 0.09s linear; }
+.hud-mic.on::after { display: none; }
+.hud-mic.near { border-color: #4dff95; animation: mic-near 1.5s ease-out infinite; }
+.hud-mic.near { background: rgba(8, 58, 30, 0.92); color: #7dffb0; }
+.hud-mic.asks { animation: mic-near 0.8s ease-out infinite; }
+.hud-mic.lost { opacity: 0.6; }
+.hud-mic b { position: absolute; top: -3px; right: -3px; min-width: 19px; height: 19px; border-radius: 10px; background: #fff; color: #0d5c2a; font: 800 12px/19px var(--font); text-align: center; }
+.hud-mic b:empty { display: none; }
+.tidy .hud-mic { width: 46px; height: 46px; }
+.hud-top > .hud-btn { flex: none; }
+/* the narrowest phones: a full purse must not push the telephone off the screen */
+@media (max-width: 350px) {
+  .tidy .hud-top { gap: 5px; }
+  .tidy .hud-top .hud-phone, .tidy .hud-top .hud-mic { width: 42px; height: 42px; }
+  .tidy .hud .hud-top .hud-btn:first-child { width: 36px; height: 36px; }
+  .tidy .hud .hud-top .pill { height: 36px; padding: 0 7px; font-size: 13px; }
+}
+@keyframes mic-near { 0% { box-shadow: 0 0 0 0 rgba(77, 255, 149, 0.8); } 100% { box-shadow: 0 0 0 15px rgba(77, 255, 149, 0); } }
+.mate.mic::before { content: ''; display: inline-block; width: 12px; height: 12px; margin: 0 4px -2px 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234dff95' stroke-width='3' stroke-linecap='round'%3E%3Crect x='9' y='2.8' width='6' height='11.4' rx='3' fill='%234dff95'/%3E%3Cpath d='M5.4 11.4a6.6 6.6 0 0 0 13.2 0M12 18v3.2'/%3E%3C/svg%3E") center / contain no-repeat; }
+.mate.mic.says::before { filter: brightness(0.25); }
 .hud-actions .btn .ico { width: 18px; height: 18px; margin-right: 6px; }
 .talk-how { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
 .crew-mute { flex: none; width: 44px; height: 44px; margin: -4px -6px -4px 2px; border: 0; border-radius: 12px; background: rgba(0, 0, 0, 0.07); color: inherit; display: grid; place-items: center; }
 .crew-mute.on { background: #d3232e; color: #fff; }
 .btn-race { background: #ffd23f; color: #221a00; }
 .hud-actions .btn.btn-race { background: #ffd23f; color: #221a00; }
-@media (min-aspect-ratio: 1/1) { .hud-crew { top: calc(118px + var(--safe-t)); right: calc(150px + var(--safe-r)); } .hud-mic { top: calc(154px + var(--safe-t)); right: calc(150px + var(--safe-r)); } }
+@media (min-aspect-ratio: 1/1) { .hud-crew { top: calc(118px + var(--safe-t)); right: calc(150px + var(--safe-r)); } }
 .tidy .hud-crew { top: calc(126px + var(--safe-t)); right: calc(70px + var(--safe-r)); height: 26px; font-size: 13px; }
-.tidy .hud-mic { top: calc(126px + var(--safe-t)); right: calc(134px + var(--safe-r)); height: 26px; font-size: 13px; z-index: 6; }
 /* in a race it is wider and would lie under the messages: then it goes below the little map, if an order card leaves room there */
 @media (max-aspect-ratio: 1/1) and (min-height: 620px) { .tidy .hud-crew.race { top: calc(174px + var(--safe-t)); right: calc(9px + var(--safe-r)); } }
 @media (min-aspect-ratio: 1/1) and (max-height: 460px) {
   .tidy .hud-crew { top: calc(62px + var(--safe-t)); right: calc(102px + var(--safe-r)); }
-  .tidy .hud-mic { top: calc(62px + var(--safe-t)); right: calc(172px + var(--safe-r)); }
   .g-side { flex-wrap: wrap; max-width: calc(100vw - 400px); }
 }
 .g-pill.crew .ico { color: #35d0ff; }

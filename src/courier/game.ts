@@ -658,6 +658,7 @@ export class Game {
     else if (k === 'm') this.map.open();
     else if (k === 'h') this.horn.toot();
     else if (k === 'j') this.hazard();
+    else if (k === 't') this.online?.tapMic();
     else if (k === 'q' && this.mode === 'drive') this.temper.shout();
     else if (k === 'c' || k === 'v') this.nextView();
     else if (k === 'z' || k === ',') this.signal(-1);
