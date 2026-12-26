@@ -88,6 +88,7 @@ addTable({
   'hub.reset.done': ['Natijalar o‘chirildi', 'Прогресс сброшен', 'Progress reset'],
   'hub.new': ['Yangi', 'Новое', 'New'],
 
+  'set.music': ['To‘y musiqasi: OHANG.UZ, o‘zbek an’anaviy musiqasi arxivi', 'Музыка на свадьбах: OHANG.UZ, архив узбекской традиционной музыки', 'Wedding music: OHANG.UZ, the archive of traditional Uzbek music'],
   'set.sound': ['Ovoz', 'Звук', 'Sound'],
   'set.voice': ['Ovozli navigatsiya', 'Голосовая навигация', 'Voice navigation'],
   'set.vibrate': ['Tebranish', 'Вибрация', 'Vibration'],

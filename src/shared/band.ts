@@ -1,6 +1,7 @@
-// The music of a wedding morning: a karnay, a surnay and a doira. The tune is our own. It is worked out once into a loop
+// The music of a wedding morning: a real recording if there is one (recorded.ts), else a karnay, a surnay and a doira of our own. It is worked out once into a loop
 // of a quarter of a minute, so that playing it costs next to nothing; loudness and dullness follow the distance.
 import { audioOut } from './audio';
+import { LEVEL, has, recorded } from './recorded';
 
 /** seconds of a quaver, six of them to the bar */
 const Q = 0.155;
@@ -99,19 +100,24 @@ export class Band {
     const a = audioOut();
     if (!a) return;
     if (!this.s) {
-      if (loud > 0 && !this.asked) { this.asked = true; void (loop ??= compose(a.ctx.sampleRate)).then((b) => this.start(a.ctx, a.out, b), () => { loop = null; }); }
+      if (loud > 0 && !this.asked) { 
+        this.asked = true;
+        const own = (): void => void (loop ??= compose(a.ctx.sampleRate)).then((b) => this.start(a.ctx, a.out, b), () => { loop = null; });
+        if (has('shodiyon')) void recorded('shodiyon', a.ctx).then((r) => this.start(a.ctx, a.out, r.buf, LEVEL, r.from, r.to), own); else own();
+      }
       return;
     }
     const t = a.ctx.currentTime;
     this.g!.gain.setTargetAtTime(loud, t, 0.12); this.p!.pan.setTargetAtTime(pan, t, 0.15);
     this.f!.frequency.setTargetAtTime(9000 * 0.06 ** dull, t, 0.2);
   }
-  private start(c: AudioContext, out: AudioNode, b: AudioBuffer): void {
+  private start(c: AudioContext, out: AudioNode, b: AudioBuffer, gain = 1, from = 0, to = b.duration): void {
     if (this.dead) return;
     this.s = c.createBufferSource(); this.g = c.createGain(); this.f = c.createBiquadFilter(); this.p = c.createStereoPanner();
-    this.s.buffer = b; this.s.loop = true; this.g.gain.value = 0; this.f.type = 'lowpass'; this.f.frequency.value = 9000;
-    this.s.connect(this.f).connect(this.g).connect(this.p).connect(out);
-    this.s.start();
+    this.s.buffer = b; this.s.loop = true; this.s.loopStart = from; this.s.loopEnd = to; this.g.gain.value = 0; this.f.type = 'lowpass'; this.f.frequency.value = 9000;
+    const k = c.createGain(); k.gain.value = gain;
+    this.s.connect(this.f).connect(k).connect(this.g).connect(this.p).connect(out);
+    this.s.start(0, from);
   }
   stop(): void {
     this.dead = true;

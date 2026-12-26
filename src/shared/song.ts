@@ -3,6 +3,7 @@
 // itself is a recording that was fitted to these very notes (tools/voice/sing.py), and without it the reed plays the tune.
 import { audioOut } from './audio';
 import { tune as wedding } from './band';
+import { LEVEL, beatAt, has, recorded, spbOf, type Tape } from './recorded';
 import SONGS from './songs.json';
 
 /** a step of the scale above the root, or a rest, and its length in units */
@@ -78,6 +79,8 @@ const LOOPS: Record<string, () => Score> = {
 };
 function twiceC(a: Score['chords']): Score['chords'] { return [...a, ...a]; }
 /** Which loop goes with which move. */
+/** what is danced to a real recording, if it is there */
+const TAPE: Record<string, Tape> = { lazgi: 'lazgi', davra: 'shodiyon', tanovar: 'tanovar' };
 const OF: Record<string, string> = { lazgi: 'lazgi', shopir: 'shopir', somsa: 'somsa', polka: 'polka', yelka: 'yelka', robot: 'robot' };
 
 function render(s: Score, rate: number, sung: boolean): Promise<AudioBuffer> {
@@ -177,6 +180,7 @@ export class Music {
   private t = 0;
   private t0 = -1;
   private spb: number;
+  private tape: Tape | null = null;
   private loud = 0.5;
   private dead = false;
 
@@ -185,7 +189,12 @@ export class Music {
     const sung = id in SONGS, second = by !== 'me', q = sung ? songScore(id as SongId, second) : LOOPS[OF[id] ?? '']?.();
     this.spb = q ? q.unit * q.per : 0.465;
     this.loud = loud;
-    const a = audioOut();
+    const a = audioOut(), tape = TAPE[id];
+    if (a && tape && has(tape)) {
+      this.tape = tape; this.spb = spbOf(tape);
+      void recorded(tape, a.ctx).then((r) => this.roll(a, r.buf, LEVEL, r.from, r.to), () => { if (!this.dead) { this.tape = null; this.spb = q ? q.unit * q.per : 0.465; void (q ? once(id, () => render(q, a.ctx.sampleRate, false)) : wedding(a.ctx.sampleRate)).then((b) => this.roll(a, b, 0.8), () => undefined); } });
+      return;
+    }
     if (!a) return;
     const url = sung ? SUNG[`../talk/voice/song.${id}.${by}.mp3`] : undefined, rate = a.ctx.sampleRate;
     const back = q ? once(id + (sung ? (url ? '+' : '-') + second : ''), () => render(q, rate, !!url)) : wedding(rate);
@@ -202,6 +211,17 @@ export class Music {
       this.t0 = at;
     }, () => undefined);
   }
+  /** One loop, from the start; `from`, `to`: the part of it that goes round. */
+  private roll(a: NonNullable<ReturnType<typeof audioOut>>, buf: AudioBuffer, gain: number, from = 0, to = buf.duration): void {
+    if (this.dead) return;
+    const c = a.ctx, s = c.createBufferSource(), g = c.createGain(), at = c.currentTime + 0.04;
+    this.g = c.createGain(); this.f = c.createBiquadFilter(); this.pan = c.createStereoPanner();
+    this.f.type = 'lowpass'; this.f.frequency.value = 12000; this.g.gain.value = this.loud; g.gain.value = gain;
+    s.buffer = buf; s.loop = true; s.loopStart = from; s.loopEnd = to;
+    s.connect(g).connect(this.f).connect(this.g).connect(this.pan).connect(a.out);
+    s.start(at, from);
+    this.s.push(s); this.t0 = at;
+  }
   /** Seconds and beats since it began. The game's own clock counts when there is no sound. */
   tick(dt: number): number {
     const c = this.s[0]?.context;
@@ -209,7 +229,7 @@ export class Music {
     return this.t;
   }
   get sec(): number { return this.t; }
-  get beat(): number { return this.t / this.spb; }
+  get beat(): number { return this.tape ? beatAt(this.tape, this.t) : this.t / this.spb; }
   get bpm(): number { return 60 / this.spb; }
   set(loud: number, pan = 0, dull = 0): void {
     this.loud = loud;

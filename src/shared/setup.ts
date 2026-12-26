@@ -1,4 +1,5 @@
 // The player's own corner, the same in every game: his name, the voices, secret codes, and starting all over.
+import { hasTapes } from './recorded';
 import '../styles/setup.css';
 import { addTable, t } from './i18n';
 import { btn, clear, h, svg } from './dom';
@@ -109,6 +110,7 @@ export function openSetup(o: SetupOpts): void {
     ...(keys.length ? [h('div', { class: 'set-keys' }, h('small', null, t('set.keys')), ...keys.map(([k, what]) => h('div', null, h('kbd', null, k), h('span', null, what))))] : []),
     btn(t('reset.btn'), () => { sfx.tap(); void askReset(o.part, open); }, 'btn btn-block set-reset'),
     donateLink(),
+    hasTapes() ? h('p', { class: 'set-credit' }, t('set.music')) : null,
   ].filter((x): x is HTMLElement => !!x), { title: t('ui.settings'), dismissable: true, cls: 'setup' });
 }
 

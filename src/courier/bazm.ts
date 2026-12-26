@@ -92,7 +92,7 @@ export async function bazm(g: Game, hall: number, back: 'drive' | 'foot'): Promi
   const me = s.add('me', g.me, 0, 7.4, PI);
 
   // ---- music, and everybody in time with it
-  let music = new Music('davra', 'me', 0.3), song: { w: Words; who: Actor } | null = null, show = 0, noise = 2;
+  let music = new Music('tanovar', 'me', 0.3), song: { w: Words; who: Actor } | null = null, show = 0, noise = 2;
   const notes = new Notes(s.scene, 60);
   const play = (id: string, by = 'me'): Music => { song?.w.remove(); song = null; music.stop(); music = new Music(id, by, 0.34); return music; };
   s.kit.moving.push((_t, dt) => {
@@ -337,7 +337,7 @@ export async function bazm(g: Game, hall: number, back: 'drive' | 'foot'): Promi
   if (host) {
     const hers = play('eshik', 'xonanda');
     song = { w: new Words(g.el, 'eshik', true), who: singer };
-    void s.wait(lengthOf('eshik') + 0.4).then(() => { if (music === hers && !s.gone) play('davra'); });
+    void s.wait(lengthOf('eshik') + 0.4).then(() => { if (music === hers && !s.gone) play('tanovar'); });
   }
   me.x = 0; me.z = 8.2;
   void me.walk({ x: 0, z: 5.6 }, 1.6);
