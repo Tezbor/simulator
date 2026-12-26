@@ -10,7 +10,7 @@ import { CITIES, ROAD, type RouteDef } from './config';
 import { poseAt, type Path, type PathSection, type RoadPlan } from './path';
 
 export type Layer = 'flat' | 'decal' | 'glow' | 'sign' | 'apart' | 'shops' | 'mahalla';
-export type TreeKind = 'poplar' | 'round' | 'bush' | 'rock' | 'tuft' | 'peak';
+export type TreeKind = 'poplar' | 'round' | 'bush' | 'rock' | 'tuft';
 
 export interface Ctx {
   plan: RoadPlan;
@@ -172,7 +172,8 @@ export function addProps(ctx: Ctx): void {
     const cx = left ? EL + out + w / 2 - 1 : -(ctx.edgeR(s) + out + w / 2 - 1);
     post(flat, cx - w * 0.32, 0.06, y0 + h);
     post(flat, cx + w * 0.32, 0.06, y0 + h);
-    boardBack(sign, flat, cx, y0, 0, w, h, atlas.cell(style) as UV);
+    // the board hangs in front of its posts
+    boardBack(sign, flat, cx, y0, -0.17, w, h, atlas.cell(style) as UV);
     ctx.place(flat, s, 'flat');
     ctx.place(sign, s, 'sign');
   };
@@ -182,8 +183,8 @@ export function addProps(ctx: Ctx): void {
     const sign = new Builder();
     const cx = -(ctx.edgeR(s) + out);
     post(flat, cx, 0.05, y0 + size);
-    boardBack(sign, flat, cx, y0, 0, size, size, uv, false);
-    if (extra) boardBack(sign, flat, cx, y0 - 0.74, 0, size * 0.9, size * 0.7, extra, false);
+    boardBack(sign, flat, cx, y0, -0.07, size, size, uv, false);
+    if (extra) boardBack(sign, flat, cx, y0 - 0.74, -0.07, size * 0.9, size * 0.7, extra, false);
     ctx.place(flat, s, 'flat');
     ctx.place(sign, s, 'sign');
   };

@@ -1,13 +1,18 @@
-// The start page: three games, two taps to play.
+// The start page: Fargo, which first asks with whom to play, and two more games.
+import { donateLink } from '../shared/donate';
+import { showNews } from '../shared/news';
+import { LIVE, inTown, onCrowd } from '../shared/count';
 import { btn, h, svg } from '../shared/dom';
 import { som, t, num } from '../shared/i18n';
-import { persist, resetProgress, save } from '../shared/store';
-import { ICON, ask, depoLogo, fargoLogo, langButton, soundButton, toast } from '../shared/ui';
+import { persist, save } from '../shared/store';
+import { askReset, setupButton } from '../shared/setup';
+import { FARGO, ICON, depoLogo, fargoLogo, langButton, soundButton } from '../shared/ui';
 import { links, openLink } from '../shared/links';
 import { sfx, unlockAudio } from '../shared/audio';
+import { packPicture } from '../shared/asset';
 
-type Go = (route: 'hub' | 'kuryer' | 'depo' | 'tezride') => void;
-type GameRoute = 'kuryer' | 'depo' | 'tezride';
+type GameRoute = 'story' | 'kuryer' | 'depo' | 'tezride';
+type Go = (route: 'hub' | GameRoute) => void;
 
 // A small Tashkent evening: the TV tower, a dome, tower blocks, a road and a courier's car.
 const ART_COURIER = `
@@ -46,6 +51,10 @@ const ART_COURIER = `
   </g>
 </svg>`;
 
+/** The marks on drawn parcels, on their light field. */
+const fargoMark = (x: number, y: number, w: number): string => `<rect x="${x - 1}" y="${y - 1.2}" width="${w + 2}" height="${(w * 15.4) / 95 + 2.4}" rx="1" fill="#fffdf7"/><g transform="translate(${x} ${y}) scale(${w / 95})"><path fill="#282a2d" fill-rule="evenodd" d="${FARGO.ink}${FARGO.word}"/><path fill="#e52a2f" d="${FARGO.red}"/></g>`;
+const depoMark = (x: number, y: number, w: number): string => `<rect x="${x - 1}" y="${y - 1}" width="${w + 2}" height="${(w * 128) / 426 + 2}" rx="1" fill="#fffdf7"/><image href="./brand/depo-plus-logo.svg" x="${x}" y="${y}" width="${w}" height="${(w * 128) / 426}"/>`;
+
 // A Depo+ counter: shelves with parcels, the till, a parcel coming over the counter.
 const ART_DEPO = `
 <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
@@ -63,6 +72,7 @@ const ART_DEPO = `
     <rect x="28" y="92" width="44" height="26" rx="3" fill="#d9ad72"/><rect x="78" y="86" width="24" height="32" rx="3" fill="#c99a5b"/><rect x="106" y="98" width="22" height="20" rx="3" fill="#ff6501"/>
     <rect x="146" y="94" width="30" height="24" rx="3" fill="#c99a5b"/><rect x="182" y="84" width="34" height="34" rx="3" fill="#d9ad72"/><path d="M182 100h34M199 84v34" stroke="#a87b3f" stroke-width="2"/>
     <rect x="222" y="100" width="24" height="18" rx="3" fill="#c99a5b"/>
+    ${[[34, 54, 26], [73, 54, 20], [103, 58, 20], [152, 50, 34], [200, 57, 18], [226, 54, 18], [34, 101, 32], [80, 99, 20], [108, 105, 18], [150, 103, 22], [185, 98, 28], [224, 106, 20]].map(([x, y, w]) => depoMark(x, y, w)).join('')}
   </g>
   <g fill="#fff" font-family="Montserrat, sans-serif" font-weight="800" font-size="9"><text x="34" y="20">A1</text><text x="148" y="20">A2</text><text x="34" y="68" opacity="0">.</text></g>
   <rect x="0" y="150" width="400" height="12" fill="#ff6501"/>
@@ -72,7 +82,7 @@ const ART_DEPO = `
     <text x="62" y="30" font-family="Montserrat, sans-serif" font-weight="800" font-size="13" fill="#ff6501">48</text>
     <text x="62" y="46" font-family="Montserrat, sans-serif" font-weight="800" font-size="13" fill="#ff6501">21</text>
   </g>
-  <g transform="translate(300 132)"><rect width="64" height="44" rx="4" fill="#d9ad72"/><path d="M0 16h64M32 0v44" stroke="#a87b3f" stroke-width="3"/><rect x="38" y="24" width="20" height="13" rx="2" fill="#fff"/></g>
+  <g transform="translate(300 132)"><rect width="64" height="44" rx="4" fill="#d9ad72"/><path d="M32 0v44" stroke="#ff6501" stroke-width="5"/>${depoMark(9, 11, 46)}<rect x="40" y="31" width="18" height="9" rx="1.5" fill="#fff"/></g>
 </svg>`;
 
 // The road over the pass: mountains, a winding road, one car with good company inside.
@@ -104,6 +114,8 @@ const ART_TEZRIDE = `
 export function mountHub(root: HTMLElement, go: Go): () => void {
   const s = save();
 
+  // a picture out of the game itself, if the pack is there; the drawing stays under it
+  const withPicture = (el: HTMLElement, kind: string): HTMLElement => { el.append(packPicture(`hub/${kind}.webp`, 'hub-photo')); return el; };
   const play = (route: GameRoute) => {
     unlockAudio();
     sfx.ok();
@@ -111,7 +123,7 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
   };
 
   const card = (
-    kind: 'courier' | 'depo' | 'tezride',
+    kind: 'depo' | 'tezride',
     logo: HTMLElement,
     art: string,
     title: string,
@@ -123,7 +135,7 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
     h(
       'article',
       { class: 'hub-card hub-card-' + kind, onclick: () => play(route) },
-      h('div', { class: 'hub-art', html: art }),
+      withPicture(h('div', { class: 'hub-art', html: art }), kind),
       h(
         'div',
         { class: 'hub-card-body' },
@@ -146,6 +158,35 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
       h('span', { class: 'hub-cta-arrow' }, '→'),
     );
 
+  // ---- Fargo: one game, and before anything else the question with whom ----
+  const st = s.story, me = st.courier, begun = !!st.at || me.shifts > 0;
+  const many = h('span', { class: 'hub-many', hidden: true }), here = h('small', null, '');
+  const off = onCrowd((n) => {
+    // one or two would only look lonely
+    many.hidden = n < 3; many.textContent = t('hub.now', num(n));
+    here.textContent = inTown() < 3 ? t('hub.with.sub') : t('hub.with.now', num(inTown()));
+  });
+  here.textContent ||= t('hub.with.sub');
+  const way = (cls: string, icon: string, name: string, sub: HTMLElement, run: () => void): HTMLElement =>
+    h('button', { type: 'button', class: 'hub-way ' + cls, onclick: run }, svg(icon), h('span', null, h('b', null, name), sub), svg(ICON.back, 'ico flip'));
+  const fargo = h(
+    'article',
+    { class: 'hub-card hub-card-fargo' },
+    withPicture(h('div', { class: 'hub-art', html: ART_COURIER }), 'courier'),
+    h(
+      'div',
+      { class: 'hub-card-body' },
+      h('div', { class: 'fg-head' },
+        h('div', { class: 'hub-line' }, many, begun ? h('span', { class: 'pill hub-best' }, t('hub.story.best', st.home.month, som(st.money))) : null),
+        h('h1', null, fargoLogo('on-dark'), h('span', null, t('hub.fargo.title'))),
+        h('p', { class: 'hub-pitch' }, t('hub.fargo.pitch'))),
+      h('h2', null, t('hub.how')),
+      LIVE ? way('hub-with', ICON.people, t('hub.with'), here, () => { me.alone = false; persist(); play('kuryer'); }) : way('hub-with', ICON.people, t('hub.free'), h('small', null, t('hub.free.sub')), () => play('kuryer')),
+      way('hub-solo', ICON.one, t('hub.solo'), h('small', null, st.at ? t('hub.solo.go', st.home.month) : t('hub.solo.sub')), () => play('story')),
+      h('p', { class: 'fg-note' }, t('hub.same')),
+    ),
+  );
+
   const page = h(
     'main',
     { class: 'hub' },
@@ -153,28 +194,13 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
       'header',
       { class: 'hub-top' },
       h('div', { class: 'hub-brand' }, h('b', null, 'Tezbor'), h('span', null, t('hub.brand'))),
-      h('div', { class: 'row' }, langButton(), soundButton()),
+      h('div', { class: 'row' }, langButton(), soundButton(), setupButton({ part: null, changed: () => go('hub') })),
     ),
-    h(
-      'section',
-      { class: 'hub-hero' },
-      h('span', { class: 'hub-kicker' }, t('hub.kicker')),
-      h('h1', null, t('hub.title')),
-      h('p', null, t('hub.sub')),
-    ),
+    fargo,
+    h('h3', { class: 'hub-more' }, t('hub.more')),
     h(
       'section',
       { class: 'hub-cards' },
-      card(
-        'courier',
-        fargoLogo('on-dark'),
-        ART_COURIER,
-        t('hub.courier.title'),
-        t('hub.courier.pitch'),
-        [t('hub.courier.tag1'), t('hub.courier.tag2'), t('hub.courier.tag3')],
-        s.courier.bestShift > 0 ? t('hub.courier.best', som(s.courier.bestShift)) : null,
-        'kuryer',
-      ),
       card(
         'depo',
         depoLogo(true),
@@ -182,7 +208,7 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
         t('hub.depo.title'),
         t('hub.depo.pitch'),
         [t('hub.depo.tag1'), t('hub.depo.tag2'), t('hub.depo.tag3')],
-        s.depo.shopBest > 0 ? t('hub.depo.best', num(s.depo.shopBest)) : null,
+        s.depo.market.best > 0 ? t('hub.depo.best', som(s.depo.market.best)) : null,
         'depo',
       ),
       card(
@@ -208,22 +234,13 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
       'footer',
       { class: 'hub-foot' },
       h('p', null, h('a', { href: links.tezbor(), target: '_blank', rel: 'noopener' }, t('hub.foot.family'))),
-      h('p', { class: 'small' }, t('hub.foot.note')),
-      btn(t('hub.reset'), async () => {
-        const a = await ask(t('hub.reset'), t('hub.reset.ask'), [
-          { label: t('ui.cancel'), cls: 'btn' },
-          { label: t('hub.reset'), cls: 'btn btn-danger' },
-        ]);
-        if (a === 1) {
-          resetProgress();
-          persist();
-          toast(t('hub.reset.done'), 'good');
-          go('hub');
-        }
-      }, 'hub-reset'),
+      donateLink(),
+      h('p', { class: 'small' }, t('hub.foot.note'), LIVE ? ' ' + t('hub.foot.count') : ''),
+      btn(t('reset.btn'), () => { sfx.tap(); void askReset(null); }, 'btn hub-reset'),
     ),
   );
   root.appendChild(page);
   void openLink;
-  return () => page.remove();
+  void showNews();
+  return () => { off(); page.remove(); };
 }

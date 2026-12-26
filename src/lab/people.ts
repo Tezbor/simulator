@@ -7,12 +7,19 @@
 //   pose, speed, t           the pose and walking speed of everybody, and how long they have been at it
 import * as THREE from 'three';
 import { mulberry32 } from '../shared/dom';
-import { COURIER_FARGO_LOOK, COURIER_LOOK, FIREMAN_LOOK, MEDIC_LOOK, POLICE_LOOK, animatePerson, buildPerson, personStats, randomLook, type Person, type PersonLook, type Pose } from '../engine/people';
+import { loadFolk, wantFolk } from '../engine/folk';
+import { packReady } from '../engine/pack';
+import { RealSky } from '../engine/sky';
+import { holdIn, COURIER_FARGO_LOOK, COURIER_LOOK, FIREMAN_LOOK, MEDIC_LOOK, POLICE_LOOK, animatePerson, buildPerson, personStats, randomLook, type Person, type PersonLook, type Pose } from '../engine/people';
+import { held, type Held } from '../life/held';
+import { LOOKS as CAST } from '../life/cast';
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number): number => (q.has(k) ? Number(q.get(k)) : d);
 const set = q.get('set') ?? 'lineup';
 
+// real=1: the people of the picture pack; look=n&rows=1&dist=1&y=1.6: one face from close by
+if (q.get('real') === '1') { await packReady(); await loadFolk(q.get('few') === '1'); await wantFolk('m', { wear: ['ypxl', 'ypxv', 'ppx', 'iiv', 'mxs', 'staff', 'desk', 'patrol'], hair: ['bald'], gear: ['peaked', 'beanie', 'cook'] }); await wantFolk('f', { hair: ['layered', 'fringe', 'pixie', 'lowbun'], wear: ['hoodie', 'staff', 'desk', 'med'], gear: ['doppi', 'glasses'] }); }
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
 document.body.appendChild(renderer.domElement);
@@ -23,12 +30,18 @@ const hemi = new THREE.HemisphereLight(new THREE.Color(0x2f86e6).lerp(new THREE.
 const sun = new THREE.DirectionalLight(0xffffff, 2.6);
 sun.position.set(0.35, 0.9, 0.42).multiplyScalar(100);
 scene.add(hemi, sun);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x9a9890 }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.88, color: 0x9a9890 }));
 scene.add(ground);
-const camera = new THREE.PerspectiveCamera(num('fov', 30), 1, 0.1, 500);
+const camera = new THREE.PerspectiveCamera(num('fov', 30), 1, 0.1, 5000);
+if (q.get('real') === '1') {
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true;
+  const sky = new RealSky(renderer, false); sky.bind(scene); sky.setTime(num('time', 10.5 * 60)); scene.add(sky.mesh);
+  scene.environmentIntensity = sky.envI; hemi.intensity = 0.15; sun.color.copy(sky.sunCol); sun.intensity = sky.sunI; sun.position.copy(sky.sunDir).multiplyScalar(60);
+  sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, far: 150 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.02; scene.background = null;
+}
 
 const base = { skin: 0xd6a47a, hair: 0x17120f };
-const LOOKS: [string, PersonLook][] = [
+const LOOKS: [string, PersonLook][] = q.get('cast') === '1' ? Object.entries(CAST) : [
   ['shirt', { ...base, shirt: 0xf2f2ee, pants: 0x23262b, outfit: 'shirt', sleeves: 'short', hat: 'doppi', beard: 'moustache' }],
   ['shirt long checks', { ...base, shirt: 0x8fa9c4, pants: 0x4a4036, outfit: 'shirt', pattern: 1 }],
   ['tshirt', { ...base, shirt: 0x2f5fa8, pants: 0x3b5a82, outfit: 'tshirt', hat: 'cap', shoes: 0xe9e7e0 }],
@@ -55,10 +68,21 @@ const LOOKS: [string, PersonLook][] = [
   ['police', POLICE_LOOK],
   ['medic', MEDIC_LOOK],
   ['fireman', FIREMAN_LOOK],
+  ['police vest', { ...POLICE_LOOK, real: { wear: 'ypxv', camera: 'off' } }],
+  ['police long', { ...POLICE_LOOK, real: { wear: 'ypxl', camera: 'on', gear: ['peaked'] } }],
+  ['ppx', { ...POLICE_LOOK, real: { wear: 'ppx', gear: ['kepi'] } }],
+  ['iiv', { ...POLICE_LOOK, real: { wear: 'iiv', gear: ['kepi'] } }],
+  ['mxs', { ...POLICE_LOOK, real: { wear: 'mxs' } }],
+  ['staff', { ...base, shirt: 0xed1f2b, pants: 0x23262b, real: { wear: 'staff' } }],
+  ['desk', { ...base, shirt: 0xf2f2ee, pants: 0x23262b, real: { wear: 'desk' } }],
+  ['patrol', { ...base, shirt: 0x2a3550, pants: 0x23262b, real: { wear: 'patrol' } }],
+  ['hoodie red', { ...base, shirt: 0xc0161f, pants: 0x3b5a82, build: 'slim', real: { wear: 'hoodie', years: 22, cut: 'wavy' } }],
   ['old style look', { shirt: 0x5a5f66, pants: 0x4a4036, skin: 0xc9956a, hair: 0x8a8a8a, hat: 'doppi', hatColor: 0x1b1c1f }],
   ['old style (f)', { shirt: 0xb23a48, pants: 0x8a2f5c, skin: 0xe2b48c, hair: 0x1c1512, hat: 'scarf', hatColor: 0xf2ede4, female: true }],
 ];
 const POSES: Pose[] = ['idle', 'walk', 'wave', 'shake', 'give', 'carry', 'punch', 'angry', 'phone', 'sit', 'fallen'];
+
+const ACTS: [Pose, Held?][] = [['salute'], ['halt', 'baton'], ['ask'], ['fold'], ['hips'], ['cheer'], ['hurry'], ['stir', 'ladle'], ['drive'], ['floor'], ['eat', 'spoon'], ['play', 'phone'], ['lie']];
 
 const people: { p: Person; speed: number; name: string }[] = [];
 const add = (name: string, look: PersonLook, x: number, z: number, turn: number, pose: Pose, speed: number): void => {
@@ -67,6 +91,7 @@ const add = (name: string, look: PersonLook, x: number, z: number, turn: number,
   p.group.rotation.y = (turn * Math.PI) / 180;
   p.pose = pose;
   p.phase = 0;
+  if (q.get('talk') === '1' && p.folk) p.folk.talk = 999;
   scene.add(p.group);
   people.push({ p, speed, name });
 };
@@ -76,6 +101,22 @@ const speed = num('speed', pose === 'walk' ? 1.4 : 0);
 if (set === 'poses') {
   const look = LOOKS[num('look', 0)][1];
   POSES.forEach((po, i) => add(po, look, (i - (POSES.length - 1) / 2) * 1.25, 0, num('turn', 0), po, po === 'walk' ? 1.4 : po === 'carry' ? num('speed', 0) : 0));
+} else if (set === 'acts') {
+  const look = LOOKS[num('look', 0)][1];
+  ACTS.slice(num('from', 0), num('from', 0) + num('n', 99)).forEach(([po, thing], i, all) => {
+    add(po, look, (i - (all.length - 1) / 2) * 1.35, 0, num('turn', 0), po, po === 'hurry' ? num('speed', 0) : 0);
+    const p = people[people.length - 1].p;
+    if (thing) holdIn(p, 'R', held(thing));
+    if (po === 'drive') p.group.position.y = -0.4;
+  });
+} else if (set === 'hair') {
+  // every haircut of a woman (or sex=m), on faces one after another
+  const f = q.get('sex') !== 'm', cuts = f ? ['ponytail', 'bun', 'lowbun', 'bob', 'long', 'wavy', 'layered', 'fringe', 'braids', 'pixie'] : ['short', 'side', 'wavy', 'crop', 'receding', 'bald'];
+  await wantFolk(f ? 'f' : 'm', { hair: cuts });
+  cuts.forEach((cut, i) => add(cut, { ...base, shirt: 0x6a4a5a, pants: 0x2c3a52, female: f, outfit: f ? 'dress' : 'shirt', real: { years: num('years', 32), face: num('face', i), cut } }, (i - (cuts.length - 1) / 2) * 0.62, 0, num('turn', 0), pose, speed));
+} else if (set === 'faces') {
+  const f = q.get('sex') !== 'm';
+  for (let i = 0; i < 12; i++) add('', { ...base, shirt: 0x6a4a5a, pants: 0x2c3a52, female: f, outfit: f ? 'dress' : 'shirt', real: { years: num('years', 32), face: num('from', 0) + i, cut: q.get('cut') ?? (f ? 'long' : 'short') } }, (i - 5.5) * 0.52, 0, num('turn', 0), pose, speed);
 } else if (set === 'crowd') {
   const rnd = mulberry32(num('seed', 7));
   for (let i = 0; i < num('n', 40); i++) add('', randomLook(rnd), (i % 10 - 4.5) * 0.9, -Math.floor(i / 10) * 1.6, num('turn', 0), pose, speed);

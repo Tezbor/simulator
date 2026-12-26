@@ -1,5 +1,6 @@
 // Everything on screen is drawn here with inline SVG: people, parcels, icons, the collection.
 import { mulberry32 } from '../shared/dom';
+import { FARGO } from '../shared/ui';
 import type { Size } from './data';
 
 // ---- Icons (24 × 24, stroke) --------------------------------------------------------------------
@@ -163,7 +164,7 @@ export const BOX_LOOKS = BOXES.length;
 const DIMS: Record<Size, readonly [number, number]> = { S: [30, 24], M: [42, 34], L: [56, 46], XL: [62, 58] };
 
 /** A parcel standing on the bottom edge of a 64 × 64 box. */
-export function parcelSvg(size: Size, look = 0, label = false): string {
+export function parcelSvg(size: Size, look = 0, label = false, mark: 'fargo' | 'depo' = label ? 'depo' : 'fargo'): string {
   const [w, hh] = DIMS[size];
   const x = (64 - w) / 2;
   const y = 63 - hh;
@@ -187,9 +188,11 @@ export function parcelSvg(size: Size, look = 0, label = false): string {
   const tag =
     `<rect x="${lx}" y="${ly}" width="${lw}" height="${lh}" rx="1.500" fill="#fff" stroke="#e4dfd9" stroke-width=".600"/>` +
     `<path d="M${lx + 2} ${ly + 2.500}v${lh - 5}M${lx + 4.500} ${ly + 2.500}v${lh - 5}M${lx + 6.500} ${ly + 2.500}v${lh - 5}M${lx + 9.500} ${ly + 2.500}v${lh - 5}" stroke="#1c1c1c" stroke-width="1"/>`;
-  const sticker = label
-    ? `<rect x="${x + 3}" y="${y + hh * 0.3}" width="${Math.min(18, w * 0.42)}" height="${Math.min(12, hh * 0.36)}" rx="1.500" fill="#ff6501"/>`
-    : '';
+  // the mark of the company on every box: always the same share of its width, on a light field
+  const mw = w * 0.76, mh = mw / (mark === 'depo' ? 426 / 128 : 95 / 15.4), mx = 32 - mw / 2, my = y + hh * (b.bag ? 0.26 : 0.27);
+  const sticker = `<rect x="${mx - 1.6}" y="${my - 1.4}" width="${mw + 3.2}" height="${mh + 2.8}" rx="1.2" fill="#fffdf7"/>` +
+    (mark === 'depo' ? `<image href="./brand/depo-plus-logo.svg" x="${mx}" y="${my}" width="${mw}" height="${mh}"/>`
+      : `<g transform="translate(${mx} ${my}) scale(${mw / 95})"><path fill="#282a2d" fill-rule="evenodd" d="${FARGO.ink}${FARGO.word}"/><path fill="#e52a2f" d="${FARGO.red}"/></g>`);
   const xl =
     size === 'XL'
       ? `<path d="M${x + 5} ${y + 8}l8 8m0-8-8 8" stroke="#b42318" stroke-width="2.400" stroke-linecap="round"/>`

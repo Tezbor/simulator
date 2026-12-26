@@ -1,10 +1,11 @@
 // What keeps a courier coming back: three goals for today, medals for the long run, and the
 // sights of Tashkent to find. All of it is counted on the player's own device.
-import { km, num, som, t } from '../shared/i18n';
+import { km, num, som, t, tr } from '../shared/i18n';
+import { EMOTES, open } from '../shared/emotes';
 import { persist, save, type CourierSave, type DayCount } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { toast } from '../shared/ui';
-import { CARS, FAMILY_GOAL, REWARDS } from './config';
+import { CARS, FAMILY_GOAL, REWARDS, nextMile } from './config';
 import type { Game } from './game';
 
 export type Metric = keyof DayCount;
@@ -47,19 +48,19 @@ function seeded(text: string): () => number {
 // One goal from each group, so every day asks for some work, some good driving and some heart.
 const GROUPS: { id: Metric; targets: number[]; rewards: number[] }[][] = [
   [
-    { id: 'delivered', targets: [4, 5, 6], rewards: [12_000, 15_000, 18_000] },
-    { id: 'onTime', targets: [3, 4, 5], rewards: [12_000, 15_000, 18_000] },
-    { id: 'earned', targets: [120_000, 160_000, 200_000], rewards: [12_000, 15_000, 18_000] },
+    { id: 'delivered', targets: [20, 25, 30], rewards: [40_000, 50_000, 60_000] },
+    { id: 'onTime', targets: [15, 20, 25], rewards: [40_000, 50_000, 60_000] },
+    { id: 'earned', targets: [400_000, 600_000, 800_000], rewards: [40_000, 50_000, 60_000] },
   ],
   [
-    { id: 'signals', targets: [8, 10, 12], rewards: [8_000, 10_000, 12_000] },
-    { id: 'km', targets: [4, 5, 6], rewards: [8_000, 10_000, 12_000] },
-    { id: 'clean', targets: [1], rewards: [15_000] },
+    { id: 'signals', targets: [8, 10, 12], rewards: [25_000, 30_000, 40_000] },
+    { id: 'km', targets: [4, 5, 6], rewards: [25_000, 30_000, 40_000] },
+    { id: 'clean', targets: [1], rewards: [50_000] },
   ],
   [
-    { id: 'kind', targets: [3, 4, 5], rewards: [8_000, 10_000, 12_000] },
-    { id: 'family', targets: [50_000, 80_000, 100_000], rewards: [8_000, 10_000, 12_000] },
-    { id: 'sight', targets: [1], rewards: [8_000] },
+    { id: 'kind', targets: [3, 4, 5], rewards: [25_000, 30_000, 40_000] },
+    { id: 'family', targets: [100_000, 150_000, 200_000], rewards: [25_000, 30_000, 40_000] },
+    { id: 'sight', targets: [1], rewards: [30_000] },
   ],
 ];
 
@@ -100,24 +101,29 @@ const wholeKm = (n: number) => km(n * 1000).replace(/[.,]0(?=\D)/, '');
 
 export const MEDALS: MedalDef[] = [
   { id: 'first', tier: 1, icon: 'box', need: 1, have: (s) => s.delivered },
-  { id: 'p10', tier: 1, icon: 'box', need: 10, have: (s) => s.delivered },
-  { id: 'p50', tier: 2, icon: 'box', need: 50, have: (s) => s.delivered },
-  { id: 'p100', tier: 3, icon: 'box', need: 100, have: (s) => s.delivered },
-  { id: 'ontime', tier: 2, icon: 'clock', need: 25, have: (s) => s.life.onTime },
-  { id: 'rel', tier: 2, icon: 'star', need: 100, have: (s) => (s.delivered >= 10 ? Math.floor(s.reliability) : Math.min(99, Math.floor(s.reliability))), fmt: (n) => n + '%' },
+  { id: 'p10', tier: 1, icon: 'box', need: 50, have: (s) => s.delivered },
+  { id: 'p50', tier: 2, icon: 'box', need: 250, have: (s) => s.delivered },
+  { id: 'p100', tier: 3, icon: 'box', need: 1000, have: (s) => s.delivered },
+  { id: 'ontime', tier: 2, icon: 'clock', need: 125, have: (s) => s.life.onTime },
+  { id: 'rel', tier: 2, icon: 'star', need: 100, have: (s) => (s.delivered >= 50 ? Math.floor(s.reliability) : Math.min(99, Math.floor(s.reliability))), fmt: (n) => n + '%' },
   { id: 'clean', tier: 1, icon: 'shield', need: 1, have: (s) => s.life.clean },
   { id: 'clean5', tier: 2, icon: 'shield', need: 5, have: (s) => s.life.clean },
   { id: 'signal', tier: 2, icon: 'arrow', need: 50, have: (s) => s.life.signals },
   { id: 'km100', tier: 2, icon: 'road', need: 100, have: (s) => Math.floor(s.life.km), fmt: wholeKm },
-  { id: 'shift200', tier: 2, icon: 'coin', need: 200_000, have: (s) => s.bestShift, fmt: som },
-  { id: 'earn', tier: 3, icon: 'coin', need: 3_000_000, have: (s) => s.life.earned, fmt: som },
+  { id: 'shift200', tier: 2, icon: 'coin', need: 1_000_000, have: (s) => s.bestShift, fmt: som },
+  { id: 'earn', tier: 3, icon: 'coin', need: 10_000_000, have: (s) => s.life.earned, fmt: som },
   { id: 'family', tier: 2, icon: 'heart', need: FAMILY_GOAL, have: (s) => s.family, fmt: som },
-  { id: 'family1m', tier: 3, icon: 'heart', need: 1_000_000, have: (s) => s.family, fmt: som },
+  { id: 'family1m', tier: 3, icon: 'heart', need: 2_000_000, have: (s) => s.family, fmt: som },
   { id: 'kind', tier: 2, icon: 'hand', need: 25, have: (s) => s.kind },
   { id: 'peace', tier: 2, icon: 'hand', need: 1, have: (s) => s.life.calmed },
-  { id: 'sticker', tier: 1, icon: 'star', need: 20, have: (s) => s.life.sticker },
-  { id: 'cars3', tier: 2, icon: 'car', need: 3, have: (s) => s.cars.length },
+  { id: 'sticker', tier: 1, icon: 'star', need: 100, have: (s) => s.life.sticker },
+  { id: 'cars3', tier: 2, icon: 'car', need: 3, have: (s) => Math.max(s.cars.length, 1 + CARS.findIndex((c) => c.id === s.car)) },
   { id: 'top', tier: 3, icon: 'car', need: 1, have: (s) => (s.cars.includes(TOP_CAR.id) ? 1 : 0), fmt: () => TOP_CAR.make + ' ' + TOP_CAR.name },
+  { id: 'biz1', tier: 2, icon: 'coin', need: 1, have: (s) => s.biz.length },
+  { id: 'biz5', tier: 3, icon: 'coin', need: 5, have: (s) => s.biz.length },
+  { id: 'catch', tier: 1, icon: 'box', need: 5, have: (s) => s.caught },
+  { id: 'floors', tier: 2, icon: 'arrow', need: 30, have: (s) => s.life.floors },
+  { id: 'stars', tier: 3, icon: 'star', need: 6, have: (s) => s.met.length },
   { id: 'streak3', tier: 1, icon: 'flame', need: 3, have: (s) => s.streak },
   { id: 'streak7', tier: 3, icon: 'flame', need: 7, have: (s) => s.streak },
   { id: 'goals', tier: 1, icon: 'target', need: 1, have: (s) => s.life.goalDays },
@@ -137,6 +143,8 @@ export class Progress {
   /** medals won since the shift began, for the summary */
   won: string[] = [];
   private kmAcc = 0;
+  /** the dances that are open already */
+  private moves = new Set(EMOTES.filter(open).map((e) => e.id));
   private sightsAll: Sight[];
 
   constructor(private g: Game) {
@@ -215,6 +223,17 @@ export class Progress {
     this.check();
   }
 
+  /** So many parcels are worth a bonus: the money is his at once, and the director phones about it. */
+  miles(): void {
+    const c = save().courier;
+    let sum = 0, at = c.miles;
+    for (let m = nextMile(at); m.at <= c.delivered; m = nextMile(at)) { at = m.at; sum += m.sum; }
+    if (!sum) return;
+    c.miles = at;
+    this.g.pay(sum, 'miles', true);
+    this.g.calls.cheer(at, sum);
+  }
+
   /** Metres driven: counted in steps of 100 m so the save is not rewritten every frame. */
   drove(metres: number): void {
     this.kmAcc += metres;
@@ -265,6 +284,9 @@ export class Progress {
       sfx.fanfare();
       toast(t('c.md.won', t('c.md.' + m.id), som(reward)), 'good', 5200);
     }
+    // a dance that has just been earned; a code opens them all, and that is said once
+    const fresh = EMOTES.filter((e) => !this.moves.has(e.id) && open(e));
+    for (const e of fresh) { this.moves.add(e.id); if (fresh.length < 3) toast(`${e.sign} ${t('emo.new', tr(e.name))}`, 'good', 4200); }
     persist();
   }
 }

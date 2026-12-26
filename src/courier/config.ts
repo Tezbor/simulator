@@ -1,10 +1,11 @@
 // Every number that shapes the game sits here, so balancing never means hunting through code.
-// All money is game money (so‘m): not Fargo's tariffs, not the real fines.
+// Prices, wages and cars follow Tashkent in December 2026; Fargo's own tariffs and the real fines are not here.
 
 export type SizeClass = 'S' | 'M' | 'L';
 export type Fuel = 'petrol' | 'methane' | 'electric';
 import type { BodyType } from '../engine/cars';
 export type { BodyType };
+import { carPrice } from '../life/data';
 
 export interface CarSpec {
   id: string;
@@ -33,38 +34,53 @@ export interface CarSpec {
 export const CARS: CarSpec[] = [
   {
     id: 'spark', make: 'Chevrolet', name: 'Spark', body: 'hatch', model: 'spark', len: 3.64, wid: 1.6, hgt: 1.52, wheelR: 0.285,
-    color: 0xf2f2ee, size: 'S', fuel: 'petrol', range: 15, top: 135, accel: 3.3, grip: 8.6, price: 0,
+    color: 0xf2f2ee, size: 'S', fuel: 'petrol', range: 15, top: 185, accel: 3.3, grip: 8.6, price: carPrice('spark'),
     blurb: ['Kichkina, chaqqon, tejamkor. Birinchi mashina.', 'Маленький, юркий, экономичный. Первая машина.', 'Small, nimble, cheap to run. The first car.'],
   },
   {
     id: 'nexia', make: 'Chevrolet', name: 'Nexia', body: 'sedan', model: 'nexia', len: 4.33, wid: 1.69, hgt: 1.505, wheelR: 0.3,
-    color: 0xdedbd2, size: 'M', fuel: 'methane', range: 11, top: 150, accel: 3.5, grip: 8.4, price: 200_000,
+    color: 0xdedbd2, size: 'M', fuel: 'methane', range: 11, top: 195, accel: 3.5, grip: 8.4, price: carPrice('nexia'),
     blurb: ['Toshkent klassikasi. Metanda arzon yuradi.', 'Классика Ташкента. На метане ездит дёшево.', 'The Tashkent classic. Cheap to run on methane.'],
   },
   {
     id: 'damas', make: 'Chevrolet', name: 'Damas', body: 'van', model: 'damas', len: 3.485, wid: 1.4, hgt: 1.92, wheelR: 0.265,
-    color: 0xf5f5f5, size: 'L', fuel: 'methane', range: 10, top: 105, accel: 2.6, grip: 6.8, price: 350_000,
+    color: 0xf5f5f5, size: 'L', fuel: 'methane', range: 10, top: 135, accel: 2.6, grip: 6.8, price: carPrice('damas'),
     blurb: ['Sekin, burilishda og‘adi, lekin eng ko‘p yuk oladi.', 'Медленный, кренится в поворотах, но берёт больше всех.', 'Slow, leans in corners, but carries the most.'],
   },
   {
     id: 'cobalt', make: 'Chevrolet', name: 'Cobalt', body: 'sedan', model: 'cobalt', len: 4.48, wid: 1.735, hgt: 1.51, wheelR: 0.315,
-    color: 0xfafafa, size: 'M', fuel: 'methane', range: 13, top: 160, accel: 3.8, grip: 8.8, price: 500_000,
+    color: 0xfafafa, size: 'M', fuel: 'methane', range: 13, top: 195, accel: 3.8, grip: 8.8, price: carPrice('cobalt'),
     blurb: ['Ishonchli, yukxonasi katta.', 'Надёжный, с большим багажником.', 'Steady, with a big boot.'],
   },
   {
     id: 'lacetti', make: 'Chevrolet', name: 'Lacetti', body: 'sedan', model: 'lacetti', len: 4.515, wid: 1.725, hgt: 1.445, wheelR: 0.31,
-    color: 0x2b2f36, size: 'M', fuel: 'petrol', range: 17, top: 175, accel: 4.3, grip: 9.2, price: 750_000,
+    color: 0x2b2f36, size: 'M', fuel: 'petrol', range: 17, top: 215, accel: 4.3, grip: 9.2, price: carPrice('lacetti'),
     blurb: ['Tezroq va chiroyliroq, lekin benzin qimmat.', 'Быстрее и красивее, но бензин дорогой.', 'Quicker and smarter, but petrol costs.'],
   },
   {
     id: 'song', make: 'BYD', name: 'Song Plus', body: 'suv', model: 'song', len: 4.705, wid: 1.89, hgt: 1.68, wheelR: 0.36,
-    color: 0x9aa6ad, size: 'L', fuel: 'electric', range: 24, top: 170, accel: 5.2, grip: 9.0, price: 1_300_000,
+    color: 0x9aa6ad, size: 'L', fuel: 'electric', range: 24, top: 220, accel: 5.2, grip: 9.0, price: carPrice('song'),
     blurb: ['Elektr krossover: jim, tez va keng.', 'Электрокроссовер: тихий, быстрый и вместительный.', 'Electric crossover: quiet, quick and roomy.'],
   },
   {
     id: 'han', make: 'BYD', name: 'Han', body: 'sedan', model: 'han', len: 4.995, wid: 1.91, hgt: 1.495, wheelR: 0.355,
-    color: 0x7a1420, size: 'M', fuel: 'electric', range: 28, top: 200, accel: 6.4, grip: 9.8, price: 2_200_000,
-    blurb: ['Eng tez mashina. Hashamat va zaryad.', 'Самая быстрая машина. Роскошь и зарядка.', 'The fastest car. Luxury on a charge.'],
+    color: 0x7a1420, size: 'M', fuel: 'electric', range: 28, top: 240, accel: 6.4, grip: 9.8, price: carPrice('han'),
+    blurb: ['Hashamat, tezlik va zaryad.', 'Роскошь, скорость и зарядка.', 'Luxury and speed on a charge.'],
+  },
+  {
+    id: 'li', make: 'Li', name: 'L9', body: 'suv', model: 'li', len: 5.218, wid: 1.998, hgt: 1.8, wheelR: 0.39,
+    color: 0x2a2f36, size: 'L', fuel: 'electric', range: 34, top: 260, accel: 6.6, grip: 9.1, price: carPrice('li'),
+    blurb: ['Hamma qaraydi: «Bu kuryermi yoki direktor?»', 'Все оборачиваются: «Это курьер или директор?»', 'Heads turn: “Is that a courier or the boss?”'],
+  },
+  {
+    id: 'm5', make: 'BMW', name: 'M5', body: 'sedan', model: 'm5', len: 4.983, wid: 1.903, hgt: 1.469, wheelR: 0.35,
+    color: 0x1d2f57, size: 'M', fuel: 'petrol', range: 14, top: 350, accel: 8.4, grip: 10.6, price: carPrice('m5'),
+    blurb: ['Posilkadan oldin o‘zi yetib boradi.', 'Приезжает раньше самой посылки.', 'It gets there before the parcel does.'],
+  },
+  {
+    id: 'g63', make: 'Mercedes', name: 'G63', body: 'suv', model: 'g63', len: 4.873, wid: 1.984, hgt: 1.969, wheelR: 0.4,
+    color: 0x111214, size: 'L', fuel: 'petrol', range: 11, top: 325, accel: 7.2, grip: 8.8, price: carPrice('g63'),
+    blurb: ['Toshkent City’ga yarashadi. Benzinni esa ichadi.', 'К лицу Tashkent City. И пьёт бензин как воду.', 'Made for Tashkent City. Drinks petrol like water.'],
   },
 ];
 
@@ -76,8 +92,8 @@ export const SIZE_RANK: Record<SizeClass, number> = { S: 0, M: 1, L: 2 };
 export const SHIFT = {
   startMin: 9 * 60, // 09:00
   endMin: 21 * 60, // 21:00
-  /** game minutes per real second: a 12-hour shift is about 12 minutes of play */
-  minPerSec: 1.0,
+  /** game minutes per real second: a 12-hour shift is about 14 minutes of play */
+  minPerSec: 0.85,
   energyPerMin: 0.105, // energy lost per game minute (0–100)
 };
 
@@ -99,23 +115,166 @@ export const RULES = {
   /** seconds on the wrong side of the road */
   wrongSec: 14,
   /** m/s into another car that needs a report; less is a scratch */
-  crashReport: 10,
+  crashReport: 14,
+  /** how many stops a shift end with a joke and a wave instead of a fine, and how many camera pictures are only a warning */
+  mercies: 3,
+  freeShots: 1,
   strikesToLose: 3,
+  /** m/s at which hitting somebody ends the shift; slower, they get up and are angry */
+  pedKill: 11,
 };
 
+/** On foot: metres a second, and what a body can take. */
+export const WALK = {
+  walk: 3.5,
+  run: 6.3,
+  /** with a parcel in both arms, as a share of that */
+  loadedRun: 0.86,
+  jump: 6.1,
+  gravity: 18,
+  /** how high he steps without jumping */
+  stepUp: 0.36,
+  /** a landing this fast is felt in the knee */
+  knee: 8.4,
+  /** a car this fast throws him off his feet; on the roof of one faster than `slip` nobody stays */
+  struck: 3.2,
+  slip: 7,
+};
+
+/** How the street takes it when a courier loses his temper. */
+export const BRAWL = {
+  /** lost rating for one blow, and at most in a day */
+  rating: 1.5,
+  ratingCap: 9,
+  /** how many drivers get out of the car */
+  getsOut: 0.55,
+};
+
+// Small change next to a day's pay: a fine is a wink, not a ruin.
 export const FINES = {
   speed: 20_000,
-  redLight: 20_000,
-  wrongWay: 25_000,
-  crash: 30_000,
-  fleeing: 40_000,
-  assault: 60_000,
+  redLight: 15_000,
+  wrongWay: 20_000,
+  crash: 20_000,
+  fleeing: 30_000,
+  assault: 40_000,
+  noStop: 20_000,
+  belt: 10_000,
+  /** running into a patrol car; a fist or a tomato for an officer */
+  police: 40_000,
+  cop: 60_000,
+  /** somebody was knocked down */
+  ped: 120_000,
 };
 
+/** What a knock takes from the hundred percent of the car, by metres a second into the thing it hits: in town one or
+ *  two, whatever it is; only somebody who races (from about 80 km/h) can really bend it. */
+export const knockCost = (v: number): number => (v <= 14 ? 1 : v <= 22 ? 1 + (v - 14) / 8 : 2 + (v - 22) * 0.8);
+/** seconds in which several knocks count as one */
+export const KNOCK_REST = 2.4;
+
+/** Depo+ points of his own (biz.ts). Sums an hour; three lists go by level. */
+export const BIZ = {
+  /** what a point costs: this much, and more for every parcel an hour that people there want */
+  base: 1_400_000,
+  perHead: 140_000,
+  /** what a parcel brings, and a coffee with it */
+  fee: 6_000,
+  coffee: 900,
+  coffeeCost: 1_200_000,
+  wage: 14_000,
+  /** parcels an hour from one pair of hands, and from the cells */
+  hands: 22,
+  cells: [22, 38, 64],
+  cellsCost: [0, 900_000, 2_200_000],
+  ads: [0, 7_000, 16_000],
+  adsPull: [1, 1.3, 1.6],
+  repair: 40_000,
+  sell: 0.8,
+};
+
+/** The traffic police and somebody who does not stop. Lists go by the number of stars, 0 to 5. */
+export const CHASE = {
+  /** seconds from a call to 102 until the patrol comes, and how far away he then has to be */
+  callSec: [12, 24],
+  gone: 170,
+  /** metres from which they see somebody on foot, and a car */
+  seesFoot: 55,
+  seesCar: 105,
+  /** seconds out of sight until they give up */
+  lose: [0, 9, 12, 15, 18, 22],
+  /** seconds in sight until there is one star more */
+  angrier: 22,
+  /** patrol cars after him, and seconds until the next one joins */
+  cars: [0, 1, 2, 3, 4, 5],
+  more: 6,
+  /** seconds between two road blocks; the gap they leave, metres */
+  blockSec: 24,
+  gap: [0, 0, 0, 4, 3.8, 3.5],
+  /** how fast an officer runs: slower than a frightened courier, faster than one with a parcel */
+  copRun: 5.6,
+  /** how likely the fine comes by post after all */
+  letter: 0.25,
+  /** metres after which the ambulance takes it as a no */
+  noThanks: 45,
+  /** top speed of a patrol car, m/s */
+  top: [18, 22, 27, 32, 37, 42],
+  /** an officer on foot after lunch: seconds he runs, and seconds he stands there and pants */
+  wind: [6.5, 9.5],
+  puff: [2.8, 4],
+  /** from this many stars on the talk goes on at the station */
+  station: 4,
+};
+
+/** The car has had it, and he runs on with what he can carry. */
+export const WRECK = {
+  /** parcels in two arms */
+  stack: 3,
+  /** seconds the patrols need to take it in */
+  gape: 2.8,
+  /** a Depo+ point this near by road is where he runs; otherwise a colleague waits with his Damas, this far away */
+  near: 270,
+  van: [80, 170],
+  /** what Fargo pays for parcels that were saved */
+  reward: 40_000,
+  /** minutes of the day for the ride, the hospital and a nap at the wheel */
+  ride: 40,
+  hospital: 150,
+  nap: 60,
+};
+
+/** Mending: on the spot is dearer, the workshop takes longer, and a neighbour with sticky tape wants nothing at all. */
+export const REPAIR = { spot: 1.5, call: 10_000, tow: 20_000, tyres: 30_000, min: { spot: 25, tow: 60, tape: 90 }, /** damage from which it is offered after a hard knock */ knock: 45, /** what tape leaves of it */ taped: 65 };
+
+/** Life between two parcels: how often, how long, how much. */
+export const STREET = {
+  /** seconds of quiet after every scene */
+  gapSec: 32,
+  /** seconds between two people who cross where they like */
+  jay: [45, 80],
+  /** the way to a toilet: metres a second, and seconds to spare */
+  rushSpeed: 9.5,
+  rushSpare: 20,
+  wc: 3_000,
+  wash: 60_000,
+  /** how fast the working day goes on during a trip to the toilet or the car wash, and back */
+  aside: 0.25,
+};
+
+/** A wedding in the morning: strength from the osh (and from the osh taken home), minutes at the table, what one may give the host. */
+export const TOY = { rest: 45, home: 40, min: 20, gift: [50_000, 100_000], from: 552, till: 700 };
+
+/** Dancing in the street and at a wedding: what each of the crowd leaves, seconds until they give again, what is tucked
+ *  into the do‘ppi once a day, and the minutes an evening takes. */
+export const PARTY = { tip: 3_000, rest: 240, tuck: 30_000, min: 20 };
+
+/** At noon in the teahouse: a bowl for one, a dish for four. */
+export const LUNCH = { lagmon: 38_000, plov: 140_000 };
+
 /** Out of fuel on the road: another courier brings a can. */
-export const RESCUE = { price: 15_000, fuel: 0.4 };
-/** A shift never starts with less than this in the wallet. */
-export const START_MONEY = 50_000;
+export const RESCUE = { price: 20_000, fuel: 0.4 };
+/** The three cars a new courier can begin with. */
+export const STARTERS = ['spark', 'nexia', 'damas'] as const;
 
 /** Turn indicators: how fast they blink, and how often a driver who forgets them is reminded. */
 export const SIGNALS = { hz: 1.4, cancelDeg: 50, forgetSec: 22, remindSec: 75 };
@@ -123,7 +282,24 @@ export const SIGNALS = { hz: 1.4, cancelDeg: 50, forgetSec: 22, remindSec: 75 };
 // ---- Daily goals and medals ---------------------------------------------------------------------
 
 /** so‘m for finishing all three goals of the day, for finding a sight, and for a medal of each tier */
-export const REWARDS = { allGoals: 20_000, sight: 5_000, medal: [0, 5_000, 15_000, 40_000] };
+export const REWARDS = { allGoals: 100_000, sight: 20_000, medal: [0, 20_000, 50_000, 150_000] };
+
+/** Punctual several times running: the share on top of the pay, by how many stops in a row were in time. */
+export const RUN = [0, 0, 0.1, 0.2, 0.3, 0.4, 0.5];
+export const runShare = (n: number): number => RUN[Math.min(n, RUN.length - 1)];
+/** A month after a day with real work in it leaves at least this much, over all the bills: so much a parcel, up to so much. */
+export const LEAST = { each: 1_000_000, most: 10_000_000 };
+export const leastOf = (parcels: number): number => Math.min(LEAST.most, parcels * LEAST.each);
+/** The director himself phones: so many parcels, so much money. After the last one there is the same again for every further hundred. */
+export const MILES: readonly (readonly [number, number])[] = [[25, 1_000_000], [50, 3_000_000], [100, 10_000_000], [200, 20_000_000]];
+const MORE = { every: 100, sum: 10_000_000 };
+/** The next one after so many parcels, and where the way to it began. */
+export function nextMile(have: number): { from: number; at: number; sum: number } {
+  const i = MILES.findIndex(([at]) => at > have);
+  if (i >= 0) return { from: i ? MILES[i - 1][0] : 0, at: MILES[i][0], sum: MILES[i][1] };
+  const from = Math.floor(have / MORE.every) * MORE.every;
+  return { from, at: from + MORE.every, sum: MORE.sum };
+}
 
 // ---- Fuel (so‘m per unit, and how many units a full tank holds in this compressed city) --------
 
@@ -143,41 +319,63 @@ export const QUEUE = { ahead: { methane: 3, petrol: 2 }, secPerCar: 3 };
 
 // ---- Work ---------------------------------------------------------------------------------------
 
+// A stop in the game stands for a building where several people wait for their parcels: that is how a courier
+// in Tashkent brings fifty parcels a day, and how a good day comes to about a million so‘m.
 export const PAY = {
-  expressBase: 21_000,
-  expressPerKm: 18_000,
-  expressStep: [2_000, 4_000],
+  /** one express parcel: the base, and more for every kilometre */
+  expressBase: 24_000,
+  expressPerKm: 7_000,
+  /** metres to drive from the shop to the door: near enough for five or six orders in a shift */
+  expressWay: [150, 560],
+  /** and as the crow flies */
+  expressNear: [110, 400],
+  /** parcels for one address, by the size of the order */
+  bundle: { S: [5, 8], M: [6, 9], L: [8, 12] } as Record<SizeClass, [number, number]>,
+  /** so‘m more for each parcel when nobody takes the offer */
+  expressStep: [500, 1_500],
   expressSteps: 5,
   expressStepSec: 4,
   /** chance at each price step that another driver takes the offer */
   expressTakenChance: [0.04, 0.1, 0.18, 0.3, 0.45, 1],
-  routePerParcel: 30_000,
+  /** the same-day route: stops by size of the car, parcels at each stop, so‘m for each parcel */
+  routeStops: { S: 4, M: 6, L: 8 } as Record<SizeClass, number>,
+  routeBundle: [5, 8],
+  routePerParcel: 23_000,
+  /** what is left of the pay when a colleague brings the parcels after a wreck */
+  rescued: 0.6,
+  /** metres from the sorting centre within which the round lies */
+  routeWithin: 1_000,
   routeOnTimeBonus: 0.15,
   stickerBonus: 0.06,
-  tip: [4_000, 15_000],
+  tip: [5_000, 20_000],
   depoFallbackShare: 0.6,
-  failedAttempt: 8_000,
+  failedAttempt: 20_000,
 };
+
+/** So‘m from somebody whose parcel is brought up to the door: for the trouble, and for every storey; so many times more when the leg hurts. */
+export const FLAT = { tip: 9_000, perFloor: 5_000, asked: 1.4 };
 
 export const RELIABILITY = {
   start: 90,
   onTime: 1,
-  late: -2,
-  failed: -5,
-  violation: -2,
-  crash: -4,
-  rude: -4,
+  late: -1,
+  failed: -3,
+  violation: -1,
+  crash: -1,
+  rude: -3,
   kind: 1,
-  hit: -25,
-  release: -6,
-  threshold: 80,
+  /** somebody was knocked down */
+  ped: -6,
+  hit: -15,
+  release: -3,
+  threshold: 70,
 };
 
 export const RANKS: { at: number; name: [string, string, string] }[] = [
   { at: 0, name: ['Yangi kuryer', 'Новый курьер', 'New courier'] },
-  { at: 8, name: ['Tajribali kuryer', 'Опытный курьер', 'Seasoned courier'] },
-  { at: 30, name: ['Usta kuryer', 'Курьер-мастер', 'Master courier'] },
-  { at: 80, name: ['Fargo yulduzi', 'Звезда Fargo', 'Fargo star'] },
+  { at: 40, name: ['Tajribali kuryer', 'Опытный курьер', 'Seasoned courier'] },
+  { at: 150, name: ['Usta kuryer', 'Курьер-мастер', 'Master courier'] },
+  { at: 400, name: ['Fargo yulduzi', 'Звезда Fargo', 'Fargo star'] },
 ];
 
 export function rankFor(delivered: number): number {
@@ -187,11 +385,11 @@ export function rankFor(delivered: number): number {
 }
 
 export const PRICES = {
-  repairPerPoint: 1_200,
-  osh: 35_000,
-  somsa: 9_000,
+  repairPerPoint: 1_000,
+  osh: 38_000,
+  somsa: 10_000,
   tea: 5_000,
-  hospital: 150_000,
+  hospital: 60_000,
 };
 
 export const FAMILY_GOAL = 300_000; // so‘m sent home per shift fills the family meter once
@@ -214,4 +412,4 @@ export function districtAt(x: number, z: number): string {
 
 export const SIGNAL = { yellow: 2.6, allRed: 1.2 };
 
-export const TRAFFIC = { cars: { low: 16, medium: 26, high: 34 }, peds: { low: 12, medium: 22, high: 30 }, radius: 260 };
+export const TRAFFIC = { cars: { low: 18, medium: 32, high: 52 }, peds: { low: 14, medium: 26, high: 40 }, radius: 260 };

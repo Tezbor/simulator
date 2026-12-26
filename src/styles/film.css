@@ -1,0 +1,56 @@
+/* The film before the story: bars, titles, what is said, and the money that runs away. */
+.film { --bar: clamp(54px, 10.5vh, 104px); position: absolute; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; color: #fff; }
+.film::before, .film::after { content: ''; position: absolute; left: 0; right: 0; z-index: 3; height: var(--bar); background: #000; transition: transform 0.9s ease; }
+.film::before { top: 0; transform: translateY(-100%); }
+.film::after { bottom: 0; transform: translateY(100%); }
+.film.on::before, .film.on::after { transform: none; }
+.film-vig { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 72% at 50% 50%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.55) 100%); }
+.film.still .film-vig { background: radial-gradient(ellipse 72% 70% at 50% 50%, rgba(30, 60, 110, 0.08) 40%, rgba(4, 10, 24, 0.66) 100%); }
+.film.end .film-vig { background: linear-gradient(180deg, rgba(20, 10, 4, 0.1), rgba(20, 10, 4, 0.42) 50%, rgba(20, 10, 4, 0.1)); }
+.film.dawn .film-vig { background: linear-gradient(180deg, rgba(255, 146, 66, 0.24), rgba(255, 176, 104, 0.1) 46%, rgba(74, 24, 10, 0.24)); }
+/* the tape runs back */
+.film.back .film-vig { background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0 2px, rgba(0, 0, 0, 0.16) 2px 5px), rgba(120, 150, 190, 0.16); animation: film-tape 0.16s steps(3) infinite; }
+@keyframes film-tape { 0% { transform: translateY(0) skewX(0.6deg); } 50% { transform: translateY(-7px) skewX(-1.4deg); } 100% { transform: translateY(5px) skewX(0.9deg); } }
+
+.film-dark { position: absolute; inset: 0; z-index: 21; background: #000; opacity: 1; pointer-events: none; }
+.film-title { position: absolute; inset: 0; z-index: 23; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 24px; text-align: center; color: #fff; pointer-events: none; animation: film-title 0.9s ease both; }
+.film-title[hidden] { display: none; }
+.film-title b { font: 900 clamp(34px, 9vw, 74px) / 1.02 var(--display); letter-spacing: -0.02em; }
+.film-title small { font-size: clamp(16px, 4.4vw, 24px); font-weight: 600; color: #d6d0c7; font-variant-numeric: tabular-nums; }
+.film-clock { font: 800 clamp(24px, 7vw, 44px) / 1 var(--display); color: #ffb27a; font-variant-numeric: tabular-nums; }
+.film-title.name { text-shadow: 0 3px 40px rgba(40, 14, 0, 0.75), 0 1px 6px rgba(40, 14, 0, 0.5); }
+.film-title.name { justify-content: flex-start; padding-top: calc(clamp(54px, 10.5vh, 104px) + 8vh); }
+.film-title.name b { font-size: clamp(42px, 12vw, 104px); }
+.film-title.name small { order: -1; color: #fff; }
+@keyframes film-title { from { opacity: 0; transform: scale(0.965); } }
+
+/* one line sits in the black bar; more lines grow out of it */
+.talk.cine { --bar: clamp(54px, 10.5vh, 104px); z-index: 24; height: auto; min-height: var(--bar); justify-content: center; padding: 4px 16px max(4px, calc(var(--safe-b) * 0.6)); inset: auto 0 0 0; overflow: visible; color: #fff; }
+.talk.cine .talk-box { min-height: 0; width: min(100%, 860px); padding: 4px 8px; background: none; box-shadow: none; text-align: center; text-shadow: 0 1px 3px #000, 0 0 12px rgba(0, 0, 0, 0.9); }
+.talk.cine .talk-who { margin: 0 0 1px; font-size: 13px; }
+.talk.cine .talk-text { font-size: clamp(17px, 2.5vw, 23px); line-height: 1.28; font-weight: 600; text-wrap: balance; }
+
+.film-purse { position: absolute; z-index: 2; left: 50%; top: calc(var(--bar) + 3vh); translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 24px 12px; border-radius: 18px; background: rgba(12, 13, 15, 0.72); animation: film-title 0.25s ease both; }
+.film-purse[hidden] { display: none; }
+.film-purse small { font-size: 14px; font-weight: 700; color: #cfcac2; }
+.film-purse b { font: 900 clamp(34px, 9vw, 58px) / 1 var(--display); font-variant-numeric: tabular-nums; color: #8fe3a4; transition: color 0.4s; }
+.film-purse.low b { color: #ff7e6e; }
+.film-cards { position: absolute; inset: 0; z-index: 1; }
+.film-card { position: absolute; top: 52%; display: flex; flex-direction: column; gap: 1px; padding: 10px 16px 11px; border-radius: 14px; background: rgba(255, 252, 246, 0.96); color: #221d18; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45); white-space: nowrap; animation: film-gone 1.15s cubic-bezier(0.2, 0.8, 0.4, 1) both; }
+.film-card span { font-size: 15px; font-weight: 650; }
+.film-card b { font: 850 22px/1.1 var(--display); color: #cf2a22; font-variant-numeric: tabular-nums; }
+.film-card.l { left: 7%; --to: -46vw; --tilt: -7deg; } .film-card.r { right: 7%; --to: 46vw; --tilt: 6deg; }
+@keyframes film-gone { 0% { opacity: 0; transform: translateY(-14vh) scale(0.6); } 22%, 48% { opacity: 1; transform: rotate(var(--tilt)); } 100% { opacity: 0; transform: translate(var(--to), 9vh) rotate(calc(var(--tilt) * 4)); } }
+.film-card.phone, .film-card.up { left: 50%; top: auto; bottom: calc(var(--bar) + 88px); translate: -50% 0; align-items: center; animation: film-up 0.42s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.film-card.phone b, .film-card.up b { color: #1c8a45; font-size: 30px; }
+.film-card.phone small { font-size: 13px; font-weight: 600; color: #6f675d; }
+.film-card.up { animation: film-rise 2.1s ease both; }
+@keyframes film-up { from { opacity: 0; transform: translateY(40px) scale(0.8); } }
+@keyframes film-rise { 0% { opacity: 0; transform: translateY(46px) scale(0.8); } 14%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-42px); } }
+/* a wide screen has room beside the face */
+@media (min-aspect-ratio: 1/1) {
+  .film-card.phone { left: auto; right: 9%; translate: none; bottom: 40%; }
+  .film-card.l { left: 13%; } .film-card.r { right: 13%; }
+}
+@media (max-height: 460px) { .film, .talk.cine { --bar: 44px; } .film-purse { top: calc(var(--bar) + 8px); padding: 6px 18px 8px; } }
+@media (prefers-reduced-motion: reduce) { .film.back .film-vig { animation: none; } }

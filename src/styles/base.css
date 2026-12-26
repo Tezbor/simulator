@@ -384,6 +384,32 @@ a:focus-visible {
   gap: 10px;
 }
 
+/* up to three buttons at the end of a sheet stay in sight; the text fades out under them */
+.sheet-body > .sheet-actions:last-child:not(:has(> :nth-child(4))) {
+  position: sticky;
+  bottom: -20px;
+  z-index: 2;
+  margin: 0 0 -20px;
+  padding: 0 0 20px;
+  /* The colour underneath is for Safari on the iPhone: it paints the space behind its bar with it and keeps it when the
+     sheet has gone. Without one it takes the colour of the button. */
+  background: linear-gradient(var(--surface), var(--surface)) var(--bg);
+}
+.sheet-body > .sheet-actions:last-child:not(:has(> :nth-child(4)))::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 100%;
+  height: 14px;
+  background: linear-gradient(to top, var(--surface), transparent);
+  pointer-events: none;
+}
+
+@media (max-height: 460px) {
+  .sheet-actions { flex-flow: row wrap; }
+  .sheet-actions > .btn { flex: 1 1 40%; }
+  .sheet-actions:has(> :nth-child(3):last-child) > .btn { flex-basis: 28%; padding-inline: 10px; font-size: 14px; line-height: 1.15; }
+}
+
 @media (min-width: 640px) and (min-height: 560px) {
   .sheet-wrap {
     align-items: center;
@@ -505,3 +531,21 @@ a:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---- loading a 3D game ---- */
+.boot-load { position: fixed; inset: 0; z-index: 60; background: #10141c; color: #fff; transition: opacity .4s; }
+.boot-load .boot-bar { width: min(280px, 70vw); height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+.boot-load .boot-bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: #ed1f2b; transition: width .25s; }
+.boot-load .boot-tip { max-width: 34ch; text-align: center; opacity: .75; font-size: 14px; }
+.boot-out { opacity: 0; pointer-events: none; }
+
+/* ---- supporting the game: a quiet link and a sheet with the number of a card ---- */
+.don-link { display: inline-flex; align-items: center; justify-content: center; gap: 7px; align-self: center; min-height: 44px; padding: 0 14px; margin: 0 auto; font-size: 13.5px; font-weight: 650; color: inherit; opacity: 0.75; }
+.don-link:hover { opacity: 1; }
+.don-link svg { width: 16px; height: 16px; color: #ed1f2b; flex: none; }
+.don-hint { opacity: 1; border-radius: 12px; background: rgba(237, 31, 43, 0.08); }
+.life-foot .don-link { width: 100%; margin-bottom: -8px; }
+.don-pause { display: flex; flex-direction: column; }
+.don-card { display: flex; flex-direction: column; gap: 18px; padding: 16px 18px 20px; border-radius: 18px; color: #fff; background: linear-gradient(135deg, #0f6b4b, #12323f); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22); }
+.don-card small { font-size: 12.5px; opacity: 0.8; }
+.don-card b { font-family: var(--display); font-weight: 800; font-size: clamp(19px, 6vw, 25px); letter-spacing: 0.03em; white-space: nowrap; font-variant-numeric: tabular-nums; user-select: all; }

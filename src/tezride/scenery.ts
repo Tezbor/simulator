@@ -3,10 +3,15 @@
 import * as THREE from 'three';
 import { Builder, mat } from '../engine/geo';
 import { SignAtlas, makeFacades, mountainTexture, type Facade } from '../engine/textures';
+import { KIND, groundMaterial, kinds } from '../engine/surface';
+import { BUSH, hasTrees, treeGeometry, treeMaterial } from '../engine/trees';
 import type { Quality } from '../engine/world';
+import { Billboards, type BoardSpot } from '../engine/billboards';
 import { mulberry32 } from '../shared/dom';
 import { ROAD, type FieldLook, type Region, type RouteDef } from './config';
 import { poseAt, type Path, type Pose, type RoadPlan } from './path';
+import { cottonGeometry } from './animals';
+import { buildRange } from './range';
 import { addProps, type Ctx, type Layer, type TreeKind } from './props';
 
 const CH = 80; // samples per chunk
@@ -68,6 +73,9 @@ function shade(c: number, k: number): number {
   return (f((c >> 16) & 255) << 16) | (f((c >> 8) & 255) << 8) | f(c & 255);
 }
 
+/** what each painted colour is made of; land in every other colour is a field */
+const GROUND = new Map<number, number>([[COL.asphalt, KIND.asphalt], [COL.bay, KIND.asphalt], [COL.curb, KIND.curb], [PAL.city.verge, KIND.paving], ...[COL.rail, COL.post, COL.tunnel, COL.tunnel2, COL.ceil].map((c) => [c, KIND.plain] as [number, number])]);
+
 const _c = new THREE.Color();
 
 /** A quad with a colour at each corner: counter-clockwise seen from the side it faces. */
@@ -121,7 +129,7 @@ interface Chunk {
 export interface RoadScene {
   group: THREE.Group;
   /** show what is near the player, tint the lights for dusk and the tunnel */
-  update(playerS: number, camera: THREE.Camera, night: number): void;
+  update(playerS: number, camera: THREE.Camera, night: number, time: number): void;
   /** metres from the centre line to where a car's side meets a kerb, rail or ditch */
   limitLeft(s: number): number;
   limitRight(s: number): number;
@@ -400,7 +408,7 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
   // ---- instanced trees, bushes, rocks ----
   const trees: Record<TreeKind, { m: number[]; c: number[]; s: number[] }> = {
     poplar: { m: [], c: [], s: [] }, round: { m: [], c: [], s: [] }, bush: { m: [], c: [], s: [] },
-    rock: { m: [], c: [], s: [] }, tuft: { m: [], c: [], s: [] }, peak: { m: [], c: [], s: [] },
+    rock: { m: [], c: [], s: [] }, tuft: { m: [], c: [], s: [] },
   };
   const pose: Pose = { x: 0, y: 0, z: 0, h: 0, g: 0 };
   const tmpM = new THREE.Matrix4();
@@ -451,6 +459,19 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
   };
   addProps(ctx);
 
+  // billboards where people live: mostly on the right, now and then across the road
+  const spots: BoardSpot[] = [];
+  for (let s = 240; s < p.length - 160; s += 45) {
+    const i = Math.round(s / p.step), side = spots.length % 4 === 3 ? 1 : -1, d = side * ((side > 0 ? EL : p.er[i]) + 5.6), region = p.sections[p.sec[i]].region;
+    if (p.tun[i] > 0 || p.mt[i] > 0.2 || [-45, -20, 0, 8].some((q) => blocked(s + q, side))) continue;
+    poseAt(p, s, d, pose);
+    spots.push({ x: pose.x, y: pose.y + groundY(s, d) - 0.15, z: pose.z, ry: pose.h + (side > 0 ? 0 : Math.PI) - 0.14, led: region === 'city' && spots.length % 3 === 1 });
+    keepOut.push({ s0: s - 62, s1: s + 12, side });
+    s += 330;
+  }
+  const boards = new Billboards(spots, quality, 560, 11);
+  group.add(boards.group);
+
   const lean = quality === 'low' ? 0.55 : quality === 'medium' ? 0.8 : 1;
   for (let i = 2; i < n - 2; i++) {
     if (p.tun[i] > 0.3) continue;
@@ -484,42 +505,16 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
     }
   }
 
-  // peaks beside the pass, kept clear of every leg of the road
-  for (let i = 0; i < n; i += 9) {
-    if (p.mt[i] < 0.6) continue;
-    for (const side of [1, -1]) {
-      const d = side * (95 + rnd() * 190);
-      const x = wx(i, d), z = wz(i, d);
-      let ok = true;
-      for (let q = 0; q < n && ok; q += 5) {
-        if (p.mt[q] < 0.05) continue;
-        const dx = p.x[q] - x, dz = p.z[q] - z;
-        if (dx * dx + dz * dz < 84 * 84) ok = false;
-      }
-      if (!ok) continue;
-      const hgt = 55 + rnd() * 95;
-      tmpE.set(0, rnd() * 6.283, 0);
-      tmpQ.setFromEuler(tmpE);
-      tmpP.set(x, p.y[i] - 30, z);
-      tmpS.set(hgt * (0.75 + rnd() * 0.35), hgt + 30, hgt * (0.75 + rnd() * 0.35));
-      tmpM.compose(tmpP, tmpQ, tmpS);
-      for (let k = 0; k < 16; k++) trees.peak.m.push(tmpM.elements[k]);
-      _c.setHex(shade(0xffffff, 0.86 + rnd() * 0.14));
-      trees.peak.c.push(_c.r, _c.g, _c.b);
-      trees.peak.s.push(i * p.step);
-    }
-  }
-
   // ---- materials and meshes ----
-  const flatMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const decalMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const flatMat = groundMaterial();
+  const decalMat = new THREE.MeshStandardMaterial({ roughness: 0.88, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true });
   const signMat = new THREE.MeshBasicMaterial({ map: atlas.texture, alphaTest: 0.5, color: 0xe6e6e6 });
   disposables.push(flatMat, decalMat, glowMat, signMat, atlas.texture);
-  const wallMats: Record<string, THREE.MeshLambertMaterial> = {};
+  const wallMats: Record<string, THREE.MeshStandardMaterial> = {};
   for (const key of ['apart', 'shops', 'mahalla'] as const) {
     const f: Facade = facades[key];
-    wallMats[key] = new THREE.MeshLambertMaterial({ map: f.map, emissiveMap: f.glow, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true });
+    wallMats[key] = new THREE.MeshStandardMaterial({ roughness: 0.88, map: f.map, emissiveMap: f.glow, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true });
     disposables.push(wallMats[key]);
   }
   for (const f of Object.values(facades)) disposables.push(f.map, f.glow);
@@ -532,9 +527,11 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
       const b = c.layers[key];
       if (!b || b.vertexCount === 0) continue;
       const geo = b.build();
+      if (key === 'flat') kinds(geo, GROUND, KIND.field);
       disposables.push(geo);
       const mesh = new THREE.Mesh(geo, matOf(key));
       mesh.frustumCulled = true;
+      mesh.receiveShadow = true;
       if (key === 'decal') mesh.renderOrder = 1;
       c.meshes.push(mesh);
       group.add(mesh);
@@ -544,7 +541,7 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
   atlas.texture.needsUpdate = true;
 
   // tree shapes
-  const treeMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const treeMat = new THREE.MeshStandardMaterial({ roughness: 0.88, vertexColors: true, flatShading: true });
   disposables.push(treeMat);
   const shapes: Record<TreeKind, THREE.BufferGeometry> = {
     poplar: (() => {
@@ -576,43 +573,37 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
       return b.build();
     })(),
     rock: (() => {
-      const b = new Builder();
-      const g = new THREE.DodecahedronGeometry(0.9, 0);
-      b.add(g, mat(0, 0.3, 0, 0.3, 0, 0.2, 1.2, 0.75, 0.95), 0xffffff);
-      g.dispose();
-      return b.build();
-    })(),
-    tuft: (() => {
-      const b = new Builder();
-      b.box(-0.5, 0, -0.4, 0.5, 0.55, 0.4, 0x5f8a4a, { bottom: false });
-      b.box(-0.36, 0.5, -0.3, -0.06, 0.74, -0.02, 0xfafaf5);
-      b.box(0.08, 0.52, 0.02, 0.36, 0.78, 0.3, 0xfafaf5);
-      b.box(-0.2, 0.5, 0.12, 0.04, 0.7, 0.36, 0xf4f4ee);
-      return b.build();
-    })(),
-    peak: (() => {
-      // a cone with a snow cap, one unit tall and wide
-      const b = new Builder();
-      const seg = 7;
-      const ring = (yy: number, r: number, k: number): [number, number, number] => {
-        const a = (k / seg) * Math.PI * 2;
-        const wob = 1 + Math.sin((k % seg) * 2.3 + yy * 9) * 0.14;
-        return [Math.cos(a) * r * wob, yy, Math.sin(a) * r * wob];
-      };
-      for (let k = 0; k < seg; k++) {
-        const a0 = ring(0, 0.62, k), a1 = ring(0, 0.62, k + 1);
-        const b0 = ring(0.66, 0.2, k), b1 = ring(0.66, 0.2, k + 1);
-        quadC(b, a1[0], a1[1], a1[2], a0[0], a0[1], a0[2], b0[0], b0[1], b0[2], b1[0], b1[1], b1[2], 0x8b8f7a, 0x8b8f7a, 0xa39f98, 0xa39f98);
-        b.tri(b1[0], b1[1], b1[2], b0[0], b0[1], b0[2], 0, 1, 0, 0xf3f5f7);
+      // a boulder half sunk into the slope
+      const g = new THREE.SphereGeometry(0.95, 12, 8), at = g.getAttribute('position') as THREE.BufferAttribute, v = new THREE.Vector3(), n = at.count;
+      for (let k = 0; k < n; k++) {
+        v.fromBufferAttribute(at, k);
+        const q = 0.78 + 0.2 * Math.sin(v.x * 3.1 + v.y * 1.7) * Math.cos(v.z * 2.7 - v.y) + 0.12 * Math.sin(v.y * 6.3 + v.z * 5.1);
+        at.setXYZ(k, v.x * q * 1.2, Math.max(-0.7, v.y * q * 0.78 - 0.12), v.z * q);
       }
-      return b.build();
+      g.computeVertexNormals();
+      g.deleteAttribute('uv');
+      g.setAttribute('color', new THREE.Float32BufferAttribute(new Array<number>(n * 3).fill(0.9), 3));
+      g.setAttribute('kind', new THREE.Float32BufferAttribute(new Array<number>(n).fill(KIND.rock), 1));
+      return g;
     })(),
+    tuft: cottonGeometry(),
   };
+  let leafMat: THREE.Material | null = null;
+  if (hasTrees()) {
+    // real trees out of the picture pack: poplars along the road, small round ones in the orchards
+    leafMat = treeMaterial(quality === 'high');
+    shapes.poplar.dispose(); shapes.round.dispose(); shapes.bush.dispose();
+    shapes.poplar = treeGeometry(1, true);
+    shapes.round = treeGeometry(4, true).scale(0.72, 0.68, 0.72);
+    shapes.bush = treeGeometry(BUSH, true).scale(0.8, 0.72, 0.8);
+    disposables.push(leafMat);
+  }
+  const barkOnly = (kind: TreeKind): boolean => !!leafMat && (kind === 'poplar' || kind === 'round' || kind === 'bush');
   for (const g of Object.values(shapes)) disposables.push(g);
 
   // one instanced mesh per kind per stretch of road, so far-away trees cost nothing
   const SPAN = 420;
-  const groups: { mesh: THREE.InstancedMesh; s0: number; s1: number; far: boolean }[] = [];
+  const groups: { mesh: THREE.Mesh; s0: number; s1: number; far: boolean }[] = [];
   for (const kind of Object.keys(trees) as TreeKind[]) {
     const t = trees[kind];
     const count = t.s.length;
@@ -625,23 +616,33 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
       list.push(k);
     }
     for (const [b, list] of buckets) {
-      const mesh = new THREE.InstancedMesh(shapes[kind], treeMat, list.length);
+      const mesh = new THREE.InstancedMesh(shapes[kind], kind === 'rock' ? flatMat : barkOnly(kind) ? leafMat! : treeMat, list.length);
+      mesh.castShadow = true;
       const col = new Float32Array(list.length * 3);
       for (let q = 0; q < list.length; q++) {
         const k = list[q];
         tmpM.fromArray(t.m, k * 16);
         mesh.setMatrixAt(q, tmpM);
-        col[q * 3] = t.c[k * 3];
-        col[q * 3 + 1] = t.c[k * 3 + 1];
-        col[q * 3 + 2] = t.c[k * 3 + 2];
+        // a photographed leaf has its own green: keep only a little of the painted one
+        const w = !barkOnly(kind) ? 0 : kind === 'bush' ? 0.42 : 0.82;
+        for (let e = 0; e < 3; e++) col[q * 3 + e] = t.c[k * 3 + e] + (1 - t.c[k * 3 + e]) * w;
       }
       mesh.instanceColor = new THREE.InstancedBufferAttribute(col, 3);
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
       mesh.frustumCulled = true;
       group.add(mesh);
-      groups.push({ mesh, s0: b * SPAN, s1: (b + 1) * SPAN, far: kind === 'peak' });
+      groups.push({ mesh, s0: b * SPAN, s1: (b + 1) * SPAN, far: false });
     }
+  }
+
+  // the mountains around the pass
+  for (const piece of buildRange(p, groundY, FAR, quality === 'high' ? 17 : quality === 'low' ? 26 : 21)) {
+    const mesh = new THREE.Mesh(piece.geometry, flatMat);
+    mesh.receiveShadow = quality === 'high';
+    group.add(mesh);
+    groups.push({ mesh, s0: piece.s0, s1: piece.s1, far: true });
+    disposables.push(piece.geometry);
   }
 
   // ---- far ground and the mountains on the horizon ----
@@ -657,7 +658,7 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
       for (let q = i; q < Math.min(n, i + 4); q++) baseY[q] = mn;
     }
   }
-  const baseMat = new THREE.MeshLambertMaterial({ color: 0x9aa070 });
+  const baseMat = new THREE.MeshStandardMaterial({ roughness: 0.95, color: 0x9aa070 });
   const baseGeo = new THREE.CircleGeometry(2300, 28).rotateX(-Math.PI / 2);
   const base = new THREE.Mesh(baseGeo, baseMat);
   base.frustumCulled = false;
@@ -691,7 +692,9 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
 
   return {
     group,
-    update(playerS: number, camera: THREE.Camera, night: number): void {
+    update(playerS: number, camera: THREE.Camera, night: number, time: number): void {
+      boards.setNight(night);
+      boards.update(time, camera.position.x, camera.position.z);
       // which chunks and tree groups are worth drawing
       if (Math.abs(playerS - lastChunkS) > 12) {
         lastChunkS = playerS;
@@ -701,7 +704,7 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
           for (const m of c.meshes) m.visible = vis;
         }
         for (const g of groups) {
-          g.mesh.visible = g.far ? g.s1 > playerS - 520 && g.s0 < playerS + 900 : g.s1 > playerS - behind && g.s0 < playerS + ahead;
+          g.mesh.visible = g.far ? g.s1 > playerS - 1100 && g.s0 < playerS + 2600 : g.s1 > playerS - behind && g.s0 < playerS + ahead;
         }
         for (const o of objects) o.obj.visible = o.s > playerS - 140 && o.s < playerS + 420;
         const i = Math.max(0, Math.min(n - 1, Math.round(playerS / p.step)));
@@ -722,7 +725,8 @@ export function buildRoadScene(plan: RoadPlan, route: RouteDef, quality: Quality
     limitRight: (s: number) => limit(Math.max(0, Math.min(n - 1, Math.round(s / p.step))), -1),
     dispose(): void {
       for (const d of disposables) d.dispose();
-      for (const g of groups) g.mesh.dispose();
+      boards.dispose();
+      for (const g of groups) if (g.mesh instanceof THREE.InstancedMesh) g.mesh.dispose();
       group.removeFromParent();
     },
   };

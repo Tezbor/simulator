@@ -2,15 +2,26 @@
 import { btn, h, pick, randInt } from '../shared/dom';
 import { som, t } from '../shared/i18n';
 import { sfx } from '../shared/audio';
+import { save } from '../shared/store';
+import { fargoLogo } from '../shared/ui';
 import type { Game } from './game';
 
+/** The mark on the parcels he carries: the one on his car and his vest. */
+const boxMark = (): HTMLElement => {
+  const s = save().courier;
+  return s.sticker && s.logo !== 'fargo' ? h('img', { src: `./brand/${s.logo}-logo.svg`, alt: '', draggable: 'false' }) : fargoLogo();
+};
+
 /** A marker runs along a bar; stop it in the green. Resolves with how well (0–1). */
-export function timing(g: Game, title: string, hint: string, button: string, kind: 'scan' | 'photo'): Promise<number> {
+export function timing(g: Game, title: string, hint: string, button: string, kind: 'scan' | 'photo' | 'push'): Promise<number> {
   return new Promise((resolve) => {
     const mark = h('i', { class: 'tm-mark' });
     const zone = h('i', { class: 'tm-zone' });
     const bar = h('div', { class: 'tm-bar' }, zone, mark);
-    const frame = h('div', { class: 'tm-frame tm-' + kind }, h('div', { class: 'tm-parcel' }, h('span', null, 'FARGO')), kind === 'photo' ? h('div', { class: 'tm-corners' }) : h('div', { class: 'tm-laser' }));
+    // at the teahouse: two backs, and the bowl one sees between them now and then
+    const man = (cls: string): HTMLElement => h('div', { class: 'tm-man ' + cls }, h('i'), h('b'));
+    const frame = kind === 'push' ? h('div', { class: 'tm-frame tm-push' }, h('div', { class: 'tm-bowl' }), man('l'), man('r'))
+      : h('div', { class: 'tm-frame tm-' + kind }, h('div', { class: 'tm-parcel' }, h('span', null, boxMark())), kind === 'photo' ? h('div', { class: 'tm-corners' }) : h('div', { class: 'tm-laser' }));
     let pos = 0;
     let dir = 1;
     let raf = 0;
@@ -25,6 +36,7 @@ export function timing(g: Game, title: string, hint: string, button: string, kin
       if (pos < 0) { pos = 0; dir = 1; }
       mark.style.left = pos * 100 + '%';
       if (kind === 'photo') frame.style.setProperty('--off', (pos - 0.5) * 60 + 'px');
+      else if (kind === 'push') frame.style.setProperty('--gap', Math.max(0, 1 - Math.abs(pos - 0.5) / 0.3) * 46 + 'px');
       if (!done) raf = requestAnimationFrame(tick);
     };
     const s = g.modal([
@@ -92,6 +104,29 @@ export function codeOptions(code: string): { opts: string[]; right: number } {
   }
   const all = [...set].sort(() => Math.random() - 0.5);
   return { opts: all.map((c) => c.split('').join(' ')), right: all.indexOf(code) };
+}
+
+/** Arm against arm: she pushes all the time, and only quick taps push back. Four and a bit a second win, one thumb can do it. */
+export function tug(g: Game, title: string, hint: string, button: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const mark = h('i', { class: 'tug-mark' }), bar = h('div', { class: 'tug-bar' }, mark);
+    let k = 0.5, t0 = performance.now(), last = t0, raf = 0, on = true;
+    const end = (won: boolean): void => { if (!on) return; on = false; cancelAnimationFrame(raf); window.removeEventListener('keydown', key); s.close(); resolve(won); };
+    const push = (): void => { if (!on) return; k += 0.06; sfx.tap(); if (k >= 1) { mark.style.left = '100%'; end(true); } };
+    const key = (e: KeyboardEvent): void => { if (!e.repeat && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE')) { e.preventDefault(); push(); } };
+    const b = h('button', { type: 'button', class: 'btn btn-primary btn-big tug-go', onpointerdown: (e: Event) => { e.preventDefault(); push(); } }, button);
+    const s = g.modal([h('p', { class: 'tug-how' }, hint), bar, b], { title, dismissable: false, cls: 'tug-sheet' });
+    window.addEventListener('keydown', key);
+    const tick = (now: number): void => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      // harder with every second
+      k -= dt * (0.12 + ((now - t0) / 1000) * 0.015);
+      mark.style.left = `${Math.max(0, Math.min(1, k)) * 100}%`;
+      bar.style.setProperty('--k', String(k));
+      if (k <= 0) end(false); else raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame((n) => { t0 = last = n; tick(n); });
+  });
 }
 
 /** Loading at the sorting centre: scan your own parcels, leave the ones of another route. */

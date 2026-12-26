@@ -3,12 +3,15 @@
 // turns them into meshes: one draw call for a car body, with its wheels, glass, lamps and plates.
 // A car's local axes: +z is forward, +x is its LEFT side, y is up.
 import * as THREE from 'three';
-import { FARGO } from '../shared/ui';
+import { paintPlate } from '../shared/plate';
+import { RATIO, disposeBrand, markTexture, plateTexture, type Brand } from './brand';
 import { mulberry32 } from '../shared/dom';
 import { ATLAS_H, ATLAS_W, PLATE_COLS, PLATE_DU, PLATE_DV, PLATE_H, PLATE_ROWS, PLATE_W, TEXT_PX, buildTemplate, uvOf, wheelTemplate, type Template, type WheelStyle } from './carbody';
 import { modelFor } from './carmodels';
 import { canvasTexture } from './geo';
+import { beamTexture } from './nightlights';
 import { blobTexture } from './textures';
+import { buildPackCar, disposePackCars, usePlates } from './packcar';
 
 export type BodyType = 'hatch' | 'sedan' | 'van' | 'suv';
 
@@ -30,10 +33,15 @@ export interface CarLook {
   color: number;
   stripe?: number;
   lightbar?: 'police' | 'ambulance' | 'fire';
-  fargo?: boolean;
+  /** the company on the doors and on the rear window */
+  brand?: Brand;
+  /** a number plate of its own: "01 777 UZZ" */
+  number?: string;
   taxi?: boolean;
   /** separate wheel meshes that can spin and steer (the player's car) */
   liveWheels?: boolean;
+  /** picks another number plate */
+  plate?: number;
 }
 
 export interface CarMesh {
@@ -52,14 +60,22 @@ export interface CarMesh {
   brake: THREE.Mesh;
   dims: CarDims;
   wheelbase: number;
+  // only the detailed cars of the picture pack have these
+  /** turn and steer the wheels: steering angle, how far the front and the rear wheels have rolled (radians) */
+  pose?(steer: number, front: number, rear: number): void;
+  /** how far each wheel hangs above or below its place, metres */
+  drops?: number[];
+  /** push the metal in at a point of the car, towards (dx, dz) in the car's axes, `k` 0–1 hard */
+  dent?(x: number, y: number, z: number, dx: number, dz: number, k: number, most?: number): void;
+  mend?(): void;
+  free?(): void;
 }
 
 let bodyMat: THREE.MeshPhongMaterial | null = null;
 let shadowMat: THREE.MeshBasicMaterial | null = null;
 let shadowGeo: THREE.PlaneGeometry | null = null;
 let atlasTex: THREE.CanvasTexture | null = null;
-let fargoTex: THREE.CanvasTexture | null = null;
-let fargoMat: THREE.MeshBasicMaterial | null = null;
+const brandMats = new Map<string, THREE.MeshBasicMaterial>();
 let beamTex: THREE.CanvasTexture | null = null;
 let amberMat: THREE.MeshBasicMaterial | null = null;
 let redMat: THREE.MeshBasicMaterial | null = null;
@@ -85,30 +101,9 @@ function atlas(): THREE.CanvasTexture {
     const regions = ['01', '01', '01', '01', '10', '01', '01', '30', '01', '40', '01', '60'];
     for (let n = 0; n < PLATES; n++) {
       const x = (n % PLATE_COLS) * PLATE_W + 2, y = Math.floor(n / PLATE_COLS) * PLATE_H + 3;
-      const pw = PLATE_W - 4, ph = PLATE_H - 6;
-      g.fillStyle = '#16171a';
-      g.fillRect(x, y, pw, ph);
-      g.fillStyle = '#fbfbf8';
-      g.fillRect(x + 2, y + 2, pw - 4, ph - 4);
-      g.fillStyle = '#16171a';
-      g.fillRect(x + 35, y + 2, 2, ph - 4);
-      g.textBaseline = 'middle';
-      g.textAlign = 'center';
-      g.font = 'bold 23px "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
-      g.fillText(regions[n], x + 19, y + ph / 2 + 1, 28);
       // a private car reads "A 123 BC", a company car "123 ABC"
       const text = n % 4 === 3 ? `${D()}${D()}${D()} ${L()}${L()}${L()}` : `${L()} ${D()}${D()}${D()} ${L()}${L()}`;
-      g.font = 'bold 26px "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
-      g.fillText(text, x + 37 + (pw - 37 - 22) / 2, y + ph / 2 + 1, pw - 37 - 28);
-      // the flag and the country letters at the right-hand end
-      const fx = x + pw - 21, fy = y + 6;
-      g.fillStyle = '#0099b5'; g.fillRect(fx, fy, 16, 4);
-      g.fillStyle = '#ffffff'; g.fillRect(fx, fy + 4, 16, 3);
-      g.fillStyle = '#ce1126'; g.fillRect(fx, fy + 4, 16, 0.6); g.fillRect(fx, fy + 6.4, 16, 0.6);
-      g.fillStyle = '#1eb53a'; g.fillRect(fx, fy + 7, 16, 4);
-      g.fillStyle = '#0f7f8f';
-      g.font = 'bold 11px Arial, sans-serif';
-      g.fillText('UZ', fx + 8, y + ph - 9, 16);
+      paintPlate(g, x, y, PLATE_W - 4, PLATE_H - 6, regions[n] + ' ' + text);
     }
     const word = (key: string, text: string, color: string, font: string): void => {
       const [x, y, tw, th] = TEXT_PX[key];
@@ -239,23 +234,62 @@ function liveWheel(R: number, w: number, side: number, style: WheelStyle): THREE
   return pivot;
 }
 
-function fargoDecal(): THREE.CanvasTexture {
-  if (!fargoTex) {
-    fargoTex = canvasTexture(256, 64, (g, w, h) => {
-      g.clearRect(0, 0, w, h);
-      g.translate(6, 12);
-      g.scale(2.57, 2.57);
-      g.fillStyle = '#282a2d';
-      g.fill(new Path2D(FARGO.ink + FARGO.word), 'evenodd');
-      g.fillStyle = '#e52a2f';
-      g.fill(new Path2D(FARGO.red));
-    }, false);
+/** The mark of a company on the doors and on the tail of a drawn car, and the number it was given. */
+function wear(out: CarMesh, key: string, tpl: Template, look: CarLook): void {
+  const back: number[] = [];
+  for (let i = 0; i < tpl.plate.length; i++) if (tpl.plate[i] && tpl.nor[i * 3 + 2] < -0.5) back.push(i);
+  if (look.brand) {
+    const c = look.color, dark = ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11 < 105, k = look.brand + dark, ratio = RATIO[look.brand];
+    let m = brandMats.get(k);
+    if (!m) { m = new THREE.MeshBasicMaterial({ map: markTexture(look.brand, dark), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); brandMats.set(k, m); }
+    const geo = part(`brand|${look.brand}|${key}`, () => {
+      const dr = tpl.door, w = Math.min(1.6, dr.len * 0.94, dr.hgt * 0.75 * ratio), h = w / ratio;
+      const x = dr.x + 0.014, y0 = dr.y - h / 2, y1 = dr.y + h / 2, zf = dr.z + w / 2, zr = dr.z - w / 2, g = new THREE.BufferGeometry();
+      // read from outside: on the left side the word runs towards the tail, on the right towards the nose
+      const pos = [x, y0, zf, x, y0, zr, x, y1, zr, x, y1, zf, -x, y0, zr, -x, y0, zf, -x, y1, zf, -x, y1, zr];
+      if (back.length) {
+        const y = Math.max(...back.map((i) => tpl.pos[i * 3 + 1])) + 0.07, z = Math.min(...back.map((i) => tpl.pos[i * 3 + 2])) - 0.006, bw = Math.min(0.84, 0.2 * ratio), bh = bw / ratio;
+        pos.push(bw / 2, y, z, -bw / 2, y, z, -bw / 2, y + bh, z, bw / 2, y + bh, z);
+      }
+      const n = pos.length / 12, uv: number[] = [], index: number[] = [];
+      for (let i = 0; i < n; i++) { uv.push(0, 0, 1, 0, 1, 1, 0, 1); index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setIndex(index);
+      g.computeBoundingSphere();
+      return g;
+    });
+    out.chassis.add(new THREE.Mesh(geo, m));
   }
-  return fargoTex!;
+  if (look.number) {
+    const geo = part(`number|${key}`, () => {
+      const g = new THREE.BufferGeometry(), pos: number[] = [], uv: number[] = [];
+      for (const i of tpl.index) if (tpl.plate[i]) { pos.push(tpl.pos[i * 3], tpl.pos[i * 3 + 1], tpl.pos[i * 3 + 2]); uv.push(tpl.uv[i * 2], tpl.uv[i * 2 + 1]); }
+      for (const o of [0, 1]) { let lo = 9, hi = -9; for (let i = o; i < uv.length; i += 2) { lo = Math.min(lo, uv[i]); hi = Math.max(hi, uv[i]); } for (let i = o; i < uv.length; i += 2) uv[i] = (uv[i] - lo) / (hi - lo || 1); }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.computeBoundingSphere();
+      return g;
+    });
+    const m = new THREE.MeshBasicMaterial({ map: plateTexture(look.number), color: 0xd8d8d4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    out.chassis.add(new THREE.Mesh(geo, m));
+    out.free = () => m.dispose();
+  }
+}
+
+function blobMesh(): THREE.Mesh {
+  const s = shared();
+  return new THREE.Mesh(s.shadowGeo, s.shadowMat);
 }
 
 export function buildCar(d: CarDims, look: CarLook): CarMesh {
   const s = shared();
+  usePlates({ tex: atlas(), count: PLATES, uv: (n) => {
+    const x = (n % PLATE_COLS) * PLATE_W + 2, y = Math.floor(n / PLATE_COLS) * PLATE_H + 3;
+    return [x / ATLAS_W, 1 - (y + PLATE_H - 6) / ATLAS_H, (x + PLATE_W - 4) / ATLAS_W, 1 - y / ATLAS_H];
+  } });
+  const detailed = buildPackCar(d, look, blobMesh);
+  if (detailed) return detailed;
   const { key, tpl } = template(d, look);
   const group = new THREE.Group();
   const chassis = new THREE.Group();
@@ -303,43 +337,17 @@ export function buildCar(d: CarDims, look: CarLook): CarMesh {
     out.barB.position.set(-bw * 0.25, tpl.barY + 0.11, tpl.barZ);
     chassis.add(out.barA, out.barB);
   }
-  if (look.fargo) {
-    if (!fargoMat) fargoMat = new THREE.MeshBasicMaterial({ map: fargoDecal(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-    const dr = tpl.door;
-    const w = Math.min(1.7, dr.len, dr.hgt * 0.8 * 4);
-    const h = w / 4;
-    const geo = part(`fargo|${key}`, () => {
-      const x = dr.x + 0.014, y0 = dr.y - h / 2, y1 = dr.y + h / 2, zf = dr.z + w / 2, zr = dr.z - w / 2;
-      const g = new THREE.BufferGeometry();
-      // read from outside: on the left side the word runs towards the tail, on the right towards the nose
-      g.setAttribute('position', new THREE.Float32BufferAttribute([x, y0, zf, x, y0, zr, x, y1, zr, x, y1, zf, -x, y0, zr, -x, y0, zf, -x, y1, zf, -x, y1, zr], 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2));
-      g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
-      g.computeBoundingSphere();
-      return g;
-    });
-    chassis.add(new THREE.Mesh(geo, fargoMat));
-  }
+  wear(out, key, tpl, look);
   return out;
 }
 
 /** Light thrown on the road in front of the car at night. */
 export function addBeams(car: CarMesh): void {
-  if (!beamTex) {
-    beamTex = canvasTexture(64, 128, (g, w, h) => {
-      const gr = g.createLinearGradient(0, h, 0, 0);
-      gr.addColorStop(0, 'rgba(255,240,200,0.75)');
-      gr.addColorStop(1, 'rgba(255,240,200,0)');
-      g.fillStyle = gr;
-      g.beginPath();
-      g.moveTo(w * 0.32, h); g.lineTo(w * 0.68, h); g.lineTo(w, 0); g.lineTo(0, 0);
-      g.fill();
-    }, false);
-  }
+  beamTex ??= beamTexture();
   const m = new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
-  const geo = new THREE.PlaneGeometry(7, 17).rotateX(-Math.PI / 2);
+  const geo = new THREE.PlaneGeometry(9, 22).rotateX(-Math.PI / 2);
   const mesh = new THREE.Mesh(geo, m);
-  mesh.position.set(0, 0.07, car.dims.len / 2 + 8.4);
+  mesh.position.set(0, 0.07, car.dims.len / 2 + 11);
   mesh.rotation.y = Math.PI;
   mesh.renderOrder = 3;
   mesh.visible = false;
@@ -362,6 +370,22 @@ export const MODEL_DIMS = {
   song: { body: 'suv', len: 4.705, wid: 1.89, hgt: 1.68, wheelR: 0.36, model: 'song' },
   han: { body: 'sedan', len: 4.995, wid: 1.91, hgt: 1.495, wheelR: 0.355, model: 'han' },
   chazor: { body: 'sedan', len: 4.78, wid: 1.837, hgt: 1.495, wheelR: 0.335, model: 'chazor' },
+  // these need the detailed bodies; without them the nearest drawn car stands in
+  tico: { body: 'hatch', len: 3.34, wid: 1.42, hgt: 1.396, wheelR: 0.27, model: 'tico' },
+  gentra: { body: 'sedan', len: 4.515, wid: 1.725, hgt: 1.445, wheelR: 0.31, model: 'gentra' },
+  monjaro: { body: 'suv', len: 4.74, wid: 1.895, hgt: 1.67, wheelR: 0.37, model: 'monjaro' },
+  jolion: { body: 'suv', len: 4.45, wid: 1.87, hgt: 1.61, wheelR: 0.355, model: 'jolion' },
+  tiggo7: { body: 'suv', len: 4.54, wid: 1.84, hgt: 1.715, wheelR: 0.36, model: 'tiggo7' },
+  yuanup: { body: 'suv', len: 4.31, wid: 1.8, hgt: 1.67, wheelR: 0.35, model: 'yuanup' },
+  univ: { body: 'sedan', len: 4.69, wid: 1.846, hgt: 1.43, wheelR: 0.34, model: 'univ' },
+  seagull: { body: 'hatch', len: 3.78, wid: 1.68, hgt: 1.54, wheelR: 0.29, model: 'seagull' },
+  camry: { body: 'sedan', len: 4.875, wid: 1.86, hgt: 1.495, wheelR: 0.335, model: 'camry' },
+  zeekr001: { body: 'sedan', len: 4.935, wid: 2.02, hgt: 1.534, wheelR: 0.38, model: 'zeekr001' },
+  gv80: { body: 'suv', len: 4.92, wid: 1.99, hgt: 1.72, wheelR: 0.39, model: 'gv80' },
+  li: { body: 'suv', len: 5.21, wid: 1.998, hgt: 1.8, wheelR: 0.39, model: 'li' },
+  g63: { body: 'suv', len: 4.87, wid: 1.976, hgt: 1.966, wheelR: 0.415, model: 'g63' },
+  m5: { body: 'sedan', len: 4.945, wid: 1.9, hgt: 1.485, wheelR: 0.35, model: 'm5' },
+  p911: { body: 'sedan', len: 4.505, wid: 1.84, hgt: 1.294, wheelR: 0.34, model: 'p911' },
 } satisfies Record<string, CarDims>;
 
 export const SERVICE = {
@@ -379,27 +403,39 @@ export const TRAFFIC_COLORS = [
   0xe9e7e0, 0xc6c9cd, 0xc6c9cd, 0x8b929a, 0x2b2f36, 0x1f2226, 0x1f2226, 0x7a1420, 0x2d4a7a, 0xcab98f,
 ];
 
-/** What drives in the city, by share: mostly Cobalt, Nexia, Spark, Damas and Lacetti. The weights add up to 1. */
+/** What drives in the city, by share: mostly Cobalt, Nexia, Gentra, Spark and Damas. The weights add up to about 1. */
 export const TRAFFIC_MIX: { w: number; d: CarDims; taxi?: boolean }[] = [
-  { w: 0.2, d: MODEL_DIMS.cobalt },
-  { w: 0.14, d: MODEL_DIMS.nexia },
-  { w: 0.12, d: MODEL_DIMS.spark },
-  { w: 0.11, d: MODEL_DIMS.damas },
-  { w: 0.1, d: MODEL_DIMS.lacetti },
+  { w: 0.19, d: MODEL_DIMS.cobalt },
+  { w: 0.11, d: MODEL_DIMS.nexia },
+  { w: 0.1, d: MODEL_DIMS.gentra },
+  { w: 0.1, d: MODEL_DIMS.spark },
+  { w: 0.08, d: MODEL_DIMS.damas },
   { w: 0.05, d: MODEL_DIMS.matiz },
+  { w: 0.05, d: MODEL_DIMS.onix },
+  { w: 0.045, d: MODEL_DIMS.tracker },
   { w: 0.04, d: MODEL_DIMS.malibu },
-  { w: 0.04, d: MODEL_DIMS.tracker },
-  { w: 0.03, d: MODEL_DIMS.onix },
-  { w: 0.02, d: MODEL_DIMS.labo },
-  { w: 0.02, d: MODEL_DIMS.song },
-  { w: 0.01, d: MODEL_DIMS.han },
-  { w: 0.01, d: MODEL_DIMS.chazor },
+  { w: 0.03, d: MODEL_DIMS.song },
+  { w: 0.02, d: MODEL_DIMS.chazor },
+  { w: 0.02, d: MODEL_DIMS.tico },
+  { w: 0.015, d: MODEL_DIMS.monjaro },
+  { w: 0.012, d: MODEL_DIMS.tiggo7 },
+  { w: 0.012, d: MODEL_DIMS.yuanup },
+  { w: 0.01, d: MODEL_DIMS.jolion },
+  { w: 0.01, d: MODEL_DIMS.li },
+  { w: 0.008, d: MODEL_DIMS.camry },
+  { w: 0.008, d: MODEL_DIMS.zeekr001 },
+  { w: 0.007, d: MODEL_DIMS.g63 },
+  { w: 0.007, d: MODEL_DIMS.m5 },
   { w: 0.04, d: MODEL_DIMS.cobalt, taxi: true },
-  { w: 0.03, d: MODEL_DIMS.nexia, taxi: true },
-  { w: 0.04, d: SERVICE.bus.dims },
+  { w: 0.02, d: MODEL_DIMS.nexia, taxi: true },
+  { w: 0.016, d: SERVICE.bus.dims },
 ];
+/** Bodies fetched before a game starts, and those that follow. */
+export const FIRST_CARS = ['cobalt', 'nexia', 'gentra', 'spark', 'damas', 'onix', 'tracker', 'malibu', 'bus', 'ambulance'];
+export const MORE_CARS = ['matiz', 'song', 'chazor', 'tico', 'monjaro', 'tiggo7', 'yuanup', 'jolion', 'camry', 'zeekr001', 'g63', 'm5'];
 
 export function disposeCarCaches(): void {
+  disposePackCars();
   for (const g of geoCache.values()) g.dispose();
   geoCache.clear();
   for (const g of partCache.values()) g.dispose();
@@ -414,17 +450,16 @@ export function disposeCarCaches(): void {
   shadowGeo?.dispose();
   amberMat?.dispose();
   redMat?.dispose();
-  fargoMat?.dispose();
+  for (const m of brandMats.values()) m.dispose();
   bodyMat = null;
   shadowMat = null;
   shadowGeo = null;
   amberMat = null;
   redMat = null;
-  fargoMat = null;
+  brandMats.clear();
   atlasTex?.dispose();
   atlasTex = null;
-  fargoTex?.dispose();
-  fargoTex = null;
+  disposeBrand();
   beamTex?.dispose();
   beamTex = null;
 }

@@ -161,6 +161,52 @@ export function planRoute(city: City, px: number, pz: number, heading: number, t
   return { pts, total, turn, turnDist, street, side };
 }
 
+/** On foot: the shortest way along any street, one-way or not, with the same turn prompts. */
+export function walkRoute(city: City, px: number, pz: number, heading: number, target: NavTarget): Route {
+  const from = city.nearestSeg(px, pz, false), to = target.front ? { seg: target.front.seg, s: target.front.s } : city.nearestSeg(target.x, target.z, false);
+  const n = city.nodes.length, far = new Float64Array(n).fill(Infinity), via: ({ seg: Segment; end: 0 | 1 } | null)[] = new Array(n).fill(null), over = new Uint8Array(n);
+  far[from.seg.a.id] = from.s; far[from.seg.b.id] = from.seg.len - from.s;
+  for (;;) {
+    let u = -1;
+    for (let i = 0; i < n; i++) if (!over[i] && far[i] < Infinity && (u < 0 || far[i] < far[u])) u = i;
+    if (u < 0) break;
+    over[u] = 1;
+    for (const m of city.nodes[u].arms) {
+      const v = (m.end ? m.seg.a : m.seg.b).id;
+      if (far[u] + m.seg.len < far[v]) { far[v] = far[u] + m.seg.len; via[v] = { seg: m.seg, end: m.end }; }
+    }
+  }
+  const a = to.seg.a.id, b = to.seg.b.id, viaA = far[a] + to.s, viaB = far[b] + to.seg.len - to.s, straight = from.seg === to.seg ? Math.abs(to.s - from.s) : Infinity;
+  const pts = [{ x: px, z: pz }], legs: { seg: Segment; from: number; to: number }[] = [];
+  if (straight <= Math.min(viaA, viaB)) legs.push({ seg: from.seg, from: from.s, to: to.s });
+  else {
+    let v = viaA <= viaB ? a : b;
+    legs.push({ seg: to.seg, from: viaA <= viaB ? 0 : to.seg.len, to: to.s });
+    for (let i = 0; i < 200; i++) {
+      const q = via[v];
+      if (!q) break;
+      legs.push({ seg: q.seg, from: q.end ? q.seg.len : 0, to: q.end ? 0 : q.seg.len });
+      v = (q.end ? q.seg.b : q.seg.a).id;
+    }
+    legs.push({ seg: from.seg, from: from.s, to: v === from.seg.a.id ? 0 : from.seg.len });
+    legs.reverse();
+  }
+  // right next to it nobody walks to the middle of the road first
+  if (Math.hypot(target.x - px, target.z - pz) > 26) for (const l of legs) trace(city, l.seg, l.from, l.to, pts);
+  pts.push({ x: target.x, z: target.z });
+  let total = 0, turn: Turn = 'arrive', turnDist = -1, street = to.seg.road.name, gone = 0;
+  for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+  const way = (l: (typeof legs)[number], s: number): number => { city.pose(l.seg, s, pose); return Math.atan2(pose.tx, pose.tz) + (l.to < l.from ? Math.PI : 0); };
+  for (let i = 0; i < legs.length - 1; i++) {
+    gone += Math.abs(legs[i].to - legs[i].from);
+    const d = turnAngle(way(legs[i], legs[i].to), way(legs[i + 1], legs[i + 1].from));
+    if (Math.abs(d) > 0.62) { turn = d > 0 ? 'left' : 'right'; turnDist = gone; street = legs[i + 1].seg.road.name; break; }
+  }
+  if (turnDist < 0) turnDist = total;
+  const dx = target.x - px, dz = target.z - pz;
+  return { pts, total, turn, turnDist, street, side: dx * Math.cos(heading) - dz * Math.sin(heading) > 0 ? 'left' : 'right' };
+}
+
 /** Driving distance between two kerb points, for pricing offers. */
 export function driveDistance(city: City, ax: number, az: number, b: NavTarget): number {
   return planRoute(city, ax, az, 0, b).total;

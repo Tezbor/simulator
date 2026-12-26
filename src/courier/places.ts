@@ -1,16 +1,17 @@
 // Where the courier stops for something other than a parcel: fuel (with the methane queue),
 // the mechanic, the teahouse and home.
 import { btn, h, pick, randInt } from '../shared/dom';
-import { dist, num, som, t, tr } from '../shared/i18n';
+import { dec, dist, num, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { toast } from '../shared/ui';
 import { TRAFFIC_COLORS, buildCar, type CarMesh } from '../engine/cars';
-import { COURIER_FARGO_LOOK, COURIER_LOOK, buildPerson, type Person } from '../engine/people';
+import { buildPerson, type Person } from '../engine/people';
 import type { Poi, Station } from './city';
 import { FAMILY_GOAL, FUEL, LOW_FUEL, PRICES, QUEUE, RESCUE, SHIFT, type Grade } from './config';
 import type { Game } from './game';
 import type { Action } from './hud';
+import { lunch } from './lunch';
 
 interface QCar {
   mesh: CarMesh;
@@ -41,6 +42,8 @@ const round1k = (n: number) => Math.round(n / 1000) * 1000;
 export class Places {
   private q: Queue | null = null;
   private busy = false;
+  /** the shift that has already had its lunch */
+  private fed: object | null = null;
 
   constructor(private g: Game) {}
 
@@ -66,7 +69,7 @@ export class Places {
         case 'usta': out.push({ id: 'u' + p.id, label: t('c.act.repair'), run: () => void this.usta() }); break;
         case 'choyxona': out.push({ id: 'c' + p.id, label: t('c.act.eat'), run: () => void this.choyxona(p) }); break;
         // not at the very start of the shift, when the car is still parked at home
-        case 'home': if (g.st.km > 0.12 || g.clock > SHIFT.startMin + 30) out.push({ id: 'h' + p.id, label: t('c.act.home'), run: () => void this.home() }); break;
+        case 'home': if (!g.lead && (g.st.km > 0.12 || g.clock > SHIFT.startMin + 30)) out.push({ id: 'h' + p.id, label: t('c.act.home'), run: () => void this.home() }); break;
         default: break;
       }
     }
@@ -133,7 +136,7 @@ export class Places {
       sfx.fuel();
       const iv = window.setInterval(() => {
         const k = Math.min(1, (performance.now() - t0) / ms);
-        a.textContent = (units * k).toFixed(1).replace('.', ',');
+        a.textContent = dec(units * k);
         b.textContent = num(cost * k);
         bar.style.width = k * 100 + '%';
         if (Math.random() < 0.2) sfx.fuel();
@@ -233,7 +236,7 @@ export class Places {
       q.fillT += dt;
       const k = Math.min(1, q.fillT / 3);
       g.fuel = q.from + (1 - q.from) * k;
-      g.hud.setAlert(t('c.queue.filling', (q.units * k).toFixed(1).replace('.', ','), num(q.cost * k), q.grade === 'methane' ? t('c.queue.methane') : q.grade === 'ai92' ? 'AI-92' : 'AI-95', q.grade === 'methane' ? 'm³' : 'l'), 'info');
+      g.hud.setAlert(t('c.queue.filling', dec(q.units * k), num(q.cost * k), q.grade === 'methane' ? t('c.queue.methane') : q.grade === 'ai92' ? 'AI-92' : 'AI-95', q.grade === 'methane' ? 'm³' : 'l'), 'info');
       if (Math.random() < dt * 3) sfx.fuel();
       g.refreshHud();
       if (k >= 1) {
@@ -288,7 +291,7 @@ export class Places {
     if (q.grade === 'methane') await g.choose(t('c.queue.rule.title'), t('c.queue.rule.text'), [{ label: t('c.queue.rule.ok'), cls: 'btn btn-go' }]);
     if (!this.q) return;
     sfx.door();
-    const me = buildPerson(save().courier.sticker ? COURIER_FARGO_LOOK : COURIER_LOOK);
+    const me = buildPerson(g.me);
     const fr = q.st.front;
     me.group.position.set(g.car.x - fr.ix * 2.4 - fr.dx * 1.5, 0, g.car.z - fr.iz * 2.4 - fr.dz * 1.5);
     me.group.rotation.y = Math.atan2(fr.ix, fr.iz);
@@ -322,17 +325,16 @@ export class Places {
   private async usta(): Promise<void> {
     const g = this.g;
     this.busy = true;
-    if (g.damage < 3) { await g.choose(t('c.usta.title'), t('c.usta.fine'), [{ label: t('ui.ok') }]); this.busy = false; return; }
-    const cost = round1k(g.damage * PRICES.repairPerPoint);
+    if (g.damage < 3 && !save().courier.flat) { await g.choose(t('c.usta.title'), t('c.usta.fine'), [{ label: t('ui.ok') }]); this.busy = false; return; }
+    const cost = g.repair.base;
+    if (!g.repair.can(cost)) { this.busy = false; void g.repair.offer(); return; }
     const r = await g.choose(t('c.usta.title'), t('c.usta.text', Math.round(g.damage), som(cost)), [{ label: t('c.usta.fix'), cls: 'btn btn-go' }, { label: t('c.later'), cls: 'btn' }]);
     if (r === 0) {
       g.pay(-cost, 'repair');
       g.addTime(15 + g.damage * 0.5);
-      g.damage = 0;
-      save().courier.damage = 0;
+      g.repair.mend();
       sfx.ok();
       toast(t('c.usta.done'), 'good');
-      g.refreshHud();
     }
     this.busy = false;
   }
@@ -340,6 +342,12 @@ export class Places {
   private async choyxona(p: Poi): Promise<void> {
     const g = this.g;
     this.busy = true;
+    // at noon there is more to it than a snack
+    if (g.clock > 11.4 * 60 && g.clock < 15.2 * 60 && this.fed !== g.st) {
+      const w = await g.choose(tr(p.name), t('c.lu.text'), [{ label: t('c.lu.in'), cls: 'btn btn-go' }, { label: t('c.lu.quick'), cls: 'btn' }, { label: t('c.later'), cls: 'btn btn-ghost' }]);
+      if (w === 0) { this.fed = g.st; try { await lunch(g); } finally { this.busy = false; } return; }
+      if (w === 2) { this.busy = false; return; }
+    }
     const r = await g.choose(tr(p.name), t('c.eat.text'), [
       { label: t('c.eat.osh', som(PRICES.osh)), cls: 'btn btn-go' },
       { label: t('c.eat.somsa', som(PRICES.somsa)), cls: 'btn' },
@@ -383,6 +391,7 @@ export class Places {
       h('small', { class: 'muted' }, t('c.home.goal', som(FAMILY_GOAL))),
       h('div', { class: 'pick-row' }, send(50_000), send(100_000), send(200_000)),
       h('div', { class: 'sheet-actions' },
+        btn(t('c.home.in'), () => { sh.close(); void g.visit(s.home.home).then(() => { g.addTime(20); g.rest(24); }); }, 'btn'),
         btn(t('c.home.rest'), () => { g.addTime(30); g.rest(28); toast(t('c.home.rested'), 'good'); sh.close(); }, 'btn'),
         btn(t('c.home.end'), () => { sh.close(); window.setTimeout(() => g.endShift(), 200); }, 'btn btn-primary')),
     ], { title: t('c.home.title'), dismissable: true, onClose: done });
@@ -396,7 +405,7 @@ export class Places {
     this.busy = true;
     sfx.bad();
     await g.choose(t('c.empty.title'), t('c.empty.text', som(RESCUE.price)), [{ label: t('c.empty.tow'), cls: 'btn btn-primary' }]);
-    g.pay(-Math.min(RESCUE.price, Math.max(0, save().courier.money)), 'fuel');
+    g.pay(-RESCUE.price, 'fuel');
     g.addTime(10);
     g.fuel = RESCUE.fuel;
     g.emptyReset();
@@ -407,7 +416,7 @@ export class Places {
   async dozeOff(): Promise<void> {
     const g = this.g;
     if (g.mode !== 'drive') return;
-    if (g.car.kmh > 30) { g.flash('hit'); g.gameOver('asleep'); return; }
+    if (g.car.kmh > 30) { void g.wreck.asleep(); return; }
     this.busy = true;
     g.car.v = 0;
     await g.choose(t('c.doze.title'), t('c.doze.text'), [{ label: t('ui.ok'), cls: 'btn btn-primary' }]);

@@ -4,6 +4,7 @@ import { sfx } from '../shared/audio';
 import { btn, clear, h, mulberry32, svg } from '../shared/dom';
 import { clock, getLang, num, som, t, tr } from '../shared/i18n';
 import { openLink } from '../shared/links';
+import { setupButton } from '../shared/setup';
 import { persist, save } from '../shared/store';
 import { ICON, countUp, langButton, sheet, soundButton, toast } from '../shared/ui';
 import { departTimes, routeOpen, type App } from './app';
@@ -42,6 +43,7 @@ export function topbar(app: App, o: { back?: () => void; title?: string; coins?:
     o.coins ? coinPill(save().tezride.coins) : null,
     langButton(),
     soundButton(),
+    setupButton({ part: 'tezride' }),
   );
 }
 
@@ -835,7 +837,7 @@ export function summaryScreen(app: App): HTMLElement {
 
 export function crashScreen(app: App): HTMLElement {
   const trip = app.trip;
-  sfx.gameOver();
+  sfx.faint();
   return h(
     'div',
     { class: 'tz-screen tz-crash' },

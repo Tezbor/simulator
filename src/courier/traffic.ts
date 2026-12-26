@@ -2,7 +2,8 @@
 // whatever is in front of them, including the player.
 import type * as THREE from 'three';
 import { SERVICE, TRAFFIC_COLORS, TRAFFIC_MIX, buildCar, type CarMesh } from '../engine/cars';
-import type { Disc, Vehicle } from '../engine/vehicle';
+import { driveOf, type Bang, type Car } from '../engine/dynamics';
+import { pushOut, type Push, type Solid } from '../engine/solid';
 import { turnAngle, type City, type Node, type Pose, type Segment } from './city';
 import { TRAFFIC } from './config';
 
@@ -53,6 +54,8 @@ export interface AiCar {
   waited: number;
   honk: number;
   bus: boolean;
+  /** the camera hangs over it: not drawn */
+  under?: boolean;
   /** metres left of the lane centre, while driving round something that stands in the lane */
   side: number;
   /** where along the segment the way round ends, or null */
@@ -65,11 +68,32 @@ export interface AiCar {
   gave: number;
   /** seconds stood still for no good reason; a car that is stuck stops minding the others for a moment */
   jam: number;
+  /** stands behind something that stands: the player, a parked car, or another car that is held up itself */
+  held: boolean;
+  // ---- after a crash: a body that slides until it stops, then drives back into its lane ----
+  mass: number;
+  vx: number;
+  vz: number;
+  w: number;
+  loose: boolean;
+  /** seconds it has stood still after sliding, and how long it means to stand */
+  rest: number;
+  upset: number;
+  /** where the crash left it, seen from its place in the lane */
+  ox: number;
+  oz: number;
+  oh: number;
+  spin: number;
+  steer: number;
+  /** the horn's pitch */
+  pitch: number;
 }
 
 export interface LanePoint { x: number; z: number; heading: number }
 const pA: Pose = { x: 0, z: 0, tx: 0, tz: 0 };
 const pB: Pose = { x: 0, z: 0, tx: 0, tz: 0 };
+const wall: Push = { nx: 0, nz: 0, pen: 0 };
+const turnTo = (a: number): number => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 
 /** Cars and paint stop this far before the end of a street, where there is room for a zebra. */
 export const stopOffset = (seg: Segment): number => (seg.len > 34 ? 5.4 : 0.6);
@@ -131,11 +155,15 @@ export class Traffic {
   cars: AiCar[] = [];
   /** set when a car behind the stopped player loses patience */
   honked = false;
+  honkPitch = 1;
+  honkAt = { x: 0, z: 0 };
   /** small crossings are taken in turns: a few cars from one street, then the next street */
   private locks = new Map<number, { cars: Set<AiCar>; seg: Segment; t: number }>();
   private tmp: LanePoint = { x: 0, z: 0, heading: 0 };
   private near: Nearby;
-  private discs: Disc[] = [{ x: 0, z: 0, r: 0 }, { x: 0, z: 0, r: 0 }, { x: 0, z: 0, r: 0 }];
+  private solids: Solid[] = [];
+  /** a car that has just been driven into wall or car: for sound and dust */
+  onSmash: ((x: number, z: number, hard: number) => void) | null = null;
   private rnd = Math.random;
 
   constructor(private scene: THREE.Scene, private city: City, quality: 'low' | 'medium' | 'high', px: number, pz: number) {
@@ -153,7 +181,8 @@ export class Traffic {
       scene.add(mesh.group);
       const car: AiCar = {
         mesh, len: pickD.d.len, wid: pickD.d.wid, seg: city.segs[0], dir: 1, lane: 0, s: 0, v: 0,
-        vmax: bus ? 9.5 : 10.5 + this.rnd() * 4, x: 0, z: 0, heading: 0, plan: null, turn: null, hold: 0, waited: 0, honk: 0, bus, side: 0, passEnd: null, passOff: 0, passX: 0, passZ: 0, stuck: 0, gave: 0, jam: 0,
+        vmax: bus ? 9.5 : 10.5 + this.rnd() * 4, x: 0, z: 0, heading: 0, plan: null, turn: null, hold: 0, waited: 0, honk: 0, bus, side: 0, passEnd: null, passOff: 0, passX: 0, passZ: 0, stuck: 0, gave: 0, jam: 0, held: false,
+        mass: bus ? 9000 : driveOf(pickD.d.model).mass, vx: 0, vz: 0, w: 0, loose: false, rest: 0, upset: 0, ox: 0, oz: 0, oh: 0, spin: 0, steer: 0, pitch: bus ? 0.72 : 0.88 + this.rnd() * 0.34,
       };
       this.cars.push(car);
       this.respawn(car, px, pz, 40, TRAFFIC.radius);
@@ -217,8 +246,10 @@ export class Traffic {
       this.release(car);
       car.seg = seg; car.dir = dir; car.lane = lane; car.s = s; car.plan = plan; car.turn = null;
       car.x = this.tmp.x; car.z = this.tmp.z; car.heading = this.tmp.heading;
-      car.v = car.vmax * 0.7; car.hold = 0; car.waited = 0; car.side = 0; car.passEnd = null; car.stuck = 0; car.gave = 0; car.jam = 0;
-      this.place(car);
+      car.v = car.vmax * 0.7; car.hold = 0; car.waited = 0; car.side = 0; car.passEnd = null; car.stuck = 0; car.gave = 0; car.jam = 0; car.held = false;
+      if (car.loose || car.rest) car.mesh.mend?.();
+      car.loose = false; car.rest = 0; car.ox = car.oz = car.oh = 0; car.steer = 0;
+      this.place(car, 0);
       return;
     }
   }
@@ -234,20 +265,140 @@ export class Traffic {
     for (const [k, l] of this.locks) if (l.cars.delete(car) && !l.cars.size) this.locks.delete(k);
   }
 
-  private place(car: AiCar): void {
-    car.mesh.group.position.set(car.x, 0, car.z);
-    car.mesh.group.rotation.y = car.heading;
+  private place(car: AiCar, dt: number): void {
+    const g = car.mesh.group;
+    g.position.set(car.x, 0, car.z);
+    // the front wheels point where the car is going
+    const by = dt > 0 ? turnTo(car.heading - g.rotation.y) : 0;
+    g.rotation.y = car.heading;
+    if (!car.mesh.pose || dt <= 0) return;
+    const v = car.loose ? car.vx * Math.sin(car.heading) + car.vz * Math.cos(car.heading) : car.v;
+    if (!car.loose) car.steer += (Math.max(-0.6, Math.min(0.6, Math.atan((by / dt) * car.mesh.wheelbase / Math.max(1.5, v)))) - car.steer) * Math.min(1, dt * 8);
+    const roll = (v * dt) / (car.mesh.dims.wheelR || 0.3);
+    if (Math.abs(roll) < 1e-5 && Math.abs(by) < 1e-5) return;
+    car.spin += roll;
+    car.mesh.pose(car.steer, car.spin, car.spin);
+  }
+
+  /** Knocked off its line: slides on its tyres, bounces off walls, comes to rest and shows its hazard lights. */
+  private slideOn(c: AiCar, dt: number, time: number, dp: number): void {
+    const n = Math.max(1, Math.ceil(dt * 90)), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      const sf = Math.sin(c.heading), cf = Math.cos(c.heading);
+      let f = c.vx * sf + c.vz * cf, l = c.vx * cf - c.vz * sf;
+      const sp = Math.hypot(f, l);
+      f -= Math.sign(f) * Math.min(Math.abs(f), 5 * h); l -= Math.sign(l) * Math.min(Math.abs(l), 7.4 * h);
+      c.w *= Math.exp(-h * (sp > 1.5 ? 1.5 : 6));
+      c.vx = f * sf + l * cf; c.vz = f * cf - l * sf;
+      c.x += c.vx * h; c.z += c.vz * h; c.heading += c.w * h;
+      this.city.collidersNear(c.x, c.z, this.solids);
+      for (let k = -1; k <= 1; k++) for (const s of this.solids) {
+        if (!pushOut(s, c.x + sf * k * c.len * 0.31, c.z + cf * k * c.len * 0.31, c.wid / 2, wall)) continue;
+        c.x += wall.nx * wall.pen; c.z += wall.nz * wall.pen;
+        const vn = c.vx * wall.nx + c.vz * wall.nz;
+        if (vn < 0) {
+          if (vn < -2.5) { this.onSmash?.(c.x, c.z, -vn); this.dentAt(c, c.x - wall.nx * c.wid * 0.5 + sf * k * c.len * 0.4, c.z - wall.nz * c.wid * 0.5 + cf * k * c.len * 0.4, wall.nx, wall.nz, Math.min(1, -vn / 13)); }
+          c.vx -= wall.nx * vn * 1.2; c.vz -= wall.nz * vn * 1.2; c.w += k * vn * 0.12 * (wall.nx * cf - wall.nz * sf);
+        }
+      }
+    }
+    // a car it slides into is taken along
+    if (Math.hypot(c.vx, c.vz) > 1.5) for (const o of this.cars) {
+      if (o === c || Math.abs(o.x - c.x) + Math.abs(o.z - c.z) > 7) continue;
+      const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz) || 1, reach = (o.wid + c.wid) / 2 + 0.55;
+      if (d > reach) continue;
+      const nx = dx / d, nz = dz / d;
+      if (!o.loose) { o.vx = Math.sin(o.heading) * o.v; o.vz = Math.cos(o.heading) * o.v; o.w = 0; }
+      const rel = (c.vx - o.vx) * nx + (c.vz - o.vz) * nz;
+      if (rel < 1.2) continue;
+      const j = (1.15 * rel) / (1 / c.mass + 1 / o.mass);
+      c.vx -= (nx * j) / c.mass; c.vz -= (nz * j) / c.mass; o.vx += (nx * j) / o.mass; o.vz += (nz * j) / o.mass; o.w += (Math.random() - 0.5) * rel * 0.25;
+      this.knock(o); this.onSmash?.((c.x + o.x) / 2, (c.z + o.z) / 2, rel);
+      const k = Math.min(1, rel / 13);
+      this.dentAt(o, c.x + nx * d * 0.5, c.z + nz * d * 0.5, nx, nz, k); this.dentAt(c, c.x + nx * d * 0.5, c.z + nz * d * 0.5, -nx, -nz, k);
+    }
+    c.v = 0;
+    this.lamps(c, time, 'both', true);
+    this.place(c, dt);
+    if (Math.hypot(c.vx, c.vz) > 0.25 || Math.abs(c.w) > 0.12) return;
+    c.vx = c.vz = c.w = 0;
+    c.rest += dt;
+    if (c.rest < c.upset) return;
+    // back to the lane, if it is near; otherwise the wreck waits until nobody looks
+    const base = this.tmp;
+    if (c.turn) { const u = Math.min(1, c.turn.u), a = (1 - u) * (1 - u), b = 2 * u * (1 - u), d = u * u, q = c.turn; base.x = a * q.x0 + b * q.cx + d * q.x1; base.z = a * q.z0 + b * q.cz + d * q.z1; base.heading = Math.atan2(2 * (1 - u) * (q.cx - q.x0) + 2 * u * (q.x1 - q.cx), 2 * (1 - u) * (q.cz - q.z0) + 2 * u * (q.z1 - q.cz)); }
+    else {
+      lanePoint(this.city, c.seg, c.dir, c.lane, c.s, base);
+      const along = (c.x - base.x) * Math.sin(base.heading) + (c.z - base.z) * Math.cos(base.heading);
+      c.s = Math.max(c.seg.s0, Math.min(c.seg.s1, c.s + along * c.dir));
+      lanePoint(this.city, c.seg, c.dir, c.lane, c.s, base);
+    }
+    const oh = turnTo(c.heading - base.heading), off = Math.hypot(c.x - base.x, c.z - base.z);
+    if (off < 6.5 && Math.abs(oh) < 1.35) { c.ox = c.x - base.x; c.oz = c.z - base.z; c.oh = oh; c.loose = false; c.v = 0; c.side = 0; c.passEnd = null; }
+    else if (dp > 75) c.rest = 1e6;
+  }
+
+  private knock(c: AiCar): void {
+    if (!c.loose) c.upset = 4 + Math.random() * 5;
+    c.loose = true; c.rest = 0; c.v = 0;
+    this.release(c);
+  }
+
+  /** Dent a car where the world point (x, z) touched it, pushed in along (nx, nz). */
+  private dentAt(c: AiCar, x: number, z: number, nx: number, nz: number, k: number): void {
+    if (!c.mesh.dent || k < 0.08) return;
+    const sf = Math.sin(c.heading), cf = Math.cos(c.heading), rx = x - c.x, rz = z - c.z;
+    const lx = Math.max(-c.wid / 2, Math.min(c.wid / 2, rx * cf - rz * sf)), lz = Math.max(-c.len / 2, Math.min(c.len / 2, rx * sf + rz * cf));
+    c.mesh.dent(lx, 0.55, lz, nx * cf - nz * sf, nx * sf + nz * cf, k);
   }
 
   // ---- every frame ---------------------------------------------------------------------------
 
+  /** where the player was a moment ago, and how fast he goes over the ground */
+  private pl = { x: NaN, z: NaN, vx: 0, vz: 0, v: 0 };
+
+  /** Is the player about to drive into this crossing, across the way of a car that heads (fx, fz) and means to turn or to cross? */
+  private playerComes(c: AiCar, node: Node, fx: number, fz: number): boolean {
+    const p = this.pl;
+    if (p.v < 2.2 || !c.plan) return false;
+    const dx = node.x - p.x, dz = node.z - p.z, d = Math.hypot(dx, dz), nears = (p.vx * dx + p.vz * dz) / (d || 1);
+    const same = (p.vx * fx + p.vz * fz) / p.v;
+    // still inside, whatever the lights say by now
+    if (d < node.r + 1) return same < 0.7;
+    if (nears < 2 || (d - node.r) / nears > 3.8) return false;
+    // he goes the same way as this car, or comes towards it and only a left turn would cut him off
+    return same > 0.7 ? false : same < -0.5 ? c.plan.kind === 'left' : !node.signal;
+  }
+
+  /** A car that is turning lets the player pass, unless it already stands in his way. */
+  private cutsOff(c: AiCar): boolean {
+    const p = this.pl, tn = c.turn;
+    if (!tn || p.v < 2.2 || tn.u > 0.75) return false;
+    const hx = p.vx / p.v, hz = p.vz / p.v, rx = c.x - p.x, rz = c.z - p.z;
+    if (rx * hx + rz * hz < 0 || Math.abs(rx * hz - rz * hx) < 2.3) return false;
+    for (let k = 1; k <= 9; k++) {
+      const t = k * 0.32, u = tn.u + (Math.max(c.v, 3) * t) / tn.len;
+      if (u > 1.15) return false;
+      const w = 1 - u, x = w * w * tn.x0 + 2 * u * w * tn.cx + u * u * tn.x1, z = w * w * tn.z0 + 2 * u * w * tn.cz + u * u * tn.z1;
+      if (Math.hypot(x - p.x - p.vx * t, z - p.z - p.vz * t) < 3.4) return true;
+    }
+    return false;
+  }
+
   update(dt: number, time: number, px: number, pz: number, obstacles: Obstacle[]): void {
-    const cars = this.cars;
+    const cars = this.cars, pl = this.pl;
+    if (dt > 0) {
+      const near = Math.hypot(px - pl.x, pz - pl.z) < 4;
+      pl.vx = near ? (px - pl.x) / dt : 0; pl.vz = near ? (pz - pl.z) / dt : 0; pl.v = Math.hypot(pl.vx, pl.vz); pl.x = px; pl.z = pz;
+    }
     this.honked = false;
     for (const [k, l] of this.locks) if (time - l.t > 14) this.locks.delete(k);
+    // what a crash has left standing about is driven round
+    for (const c of cars) if (c.loose) obstacles.push({ x: c.x, z: c.z, r: c.len * 0.42, still: true });
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i];
       const dp = Math.hypot(c.x - px, c.z - pz);
+      if (c.loose) { this.slideOn(c, dt, time, dp); if (c.rest > 1e5) this.respawn(c, px, pz, 110, TRAFFIC.radius); continue; }
       if (dp > TRAFFIC.radius + 70) { this.respawn(c, px, pz, 110, TRAFFIC.radius); continue; }
       const v0 = c.v;
       // a car that has just been hit stands with its hazard lights on
@@ -260,6 +411,7 @@ export class Traffic {
       let gap = 999;
       let blockedByPlayer = false;
       let inWay: Obstacle | null = null;
+      let front: AiCar | null = null;
       let inWayAlong = 0;
 
       // things in the way: the player, people crossing, stopped service cars
@@ -283,24 +435,24 @@ export class Traffic {
         // the car in front, in my lane
         for (let k = 0; k < cars.length && c.jam < 9; k++) {
           const o = cars[k];
-          if (o === c) continue;
+          if (o === c || o.loose) continue;
           if (!o.turn) {
             if (o.seg !== c.seg || o.dir !== c.dir || o.lane !== c.lane) {
               // someone coming the other way round a parked car, on my side of the road
               if (o.side > 0.7 && c.passEnd === null) {
                 const rx = o.x - c.x, rz = o.z - c.z;
                 const along = rx * fx + rz * fz;
-                if (along > 0 && along < 34 && Math.abs(-rx * fz + rz * fx) < (o.wid + c.wid) / 2 + 0.3 && along - (o.len + c.len) / 2 - 2 < gap) { gap = along - (o.len + c.len) / 2 - 2; inWay = null; }
+                if (along > 0 && along < 34 && Math.abs(-rx * fz + rz * fx) < (o.wid + c.wid) / 2 + 0.3 && along - (o.len + c.len) / 2 - 2 < gap) { gap = along - (o.len + c.len) / 2 - 2; inWay = null; blockedByPlayer = false; front = o; }
               }
               continue;
             }
             const g = (o.s - c.s) * c.dir;
-            if (g > 0 && g - (o.len + c.len) / 2 < gap) { gap = g - (o.len + c.len) / 2; inWay = null; }
+            if (g > 0 && g - (o.len + c.len) / 2 < gap) { gap = g - (o.len + c.len) / 2; inWay = null; blockedByPlayer = false; front = o; }
           } else if (o.turn.u < 0.5 && Math.hypot(o.x - c.x, o.z - c.z) < toEnd + 9) {
             // just left my lane into the crossing
             const rx = o.x - c.x, rz = o.z - c.z;
             const along = rx * fx + rz * fz;
-            if (along > 0 && Math.abs(-rx * fz + rz * fx) < 1.8 && along - (o.len + c.len) / 2 < gap) gap = along - (o.len + c.len) / 2;
+            if (along > 0 && Math.abs(-rx * fz + rz * fx) < 1.8 && along - (o.len + c.len) / 2 < gap) { gap = along - (o.len + c.len) / 2; inWay = null; blockedByPlayer = false; front = o; }
           }
         }
         // the stop line
@@ -311,7 +463,7 @@ export class Traffic {
           if (!c.plan) stop = true;
           else if (node.signal) {
             const sig = this.city.signal(node, c.seg, time);
-            stop = sig === 'r' || (sig === 'y' && toLine > c.v * 0.9);
+            stop = sig === 'r' || (sig === 'y' && toLine > c.v * 0.9) || (toLine < 12 && this.playerComes(c, node, fx, fz));
           } else if (toLine < 16 && !this.hasPriority(node, c.plan, c.seg)) {
             const l = this.locks.get(node.id);
             // only the first in line may claim the crossing
@@ -319,7 +471,7 @@ export class Traffic {
             if (!l) { if (first) this.locks.set(node.id, { cars: new Set([c]), seg: c.seg, t: time }); }
             else if (!l.cars.has(c)) { if (first && l.seg === c.seg && time - l.t < 6) l.cars.add(c); else stop = true; }
             // someone (the player) is standing in the crossing
-            if (!stop && c.gave < 7 && Math.hypot(px - node.x, pz - node.z) < node.r) stop = true;
+            if (!stop && c.gave < 7 && (Math.hypot(px - node.x, pz - node.z) < node.r || this.playerComes(c, node, fx, fz))) stop = true;
             // cars on the bigger street go first, but nobody waits for ever
             if (!stop && c.gave < 7) for (const o of cars) {
               if (o === c || o.turn || o.v < 2 || !o.plan || (o.dir > 0 ? o.seg.b : o.seg.a) !== node) continue;
@@ -333,7 +485,7 @@ export class Traffic {
           }
           if (c.jam >= 9 && !node.signal && c.plan) stop = false;
           if (!node.signal) c.gave = stop && toLine < 3 ? c.gave + dt : 0;
-          if (stop && toLine < gap) { gap = toLine; blockedByPlayer = false; inWay = null; }
+          if (stop && toLine < gap) { gap = toLine; blockedByPlayer = false; inWay = null; front = null; }
         }
 
         // something stands in the lane: wait a moment, then go round it on the left when the way is clear
@@ -370,9 +522,10 @@ export class Traffic {
         if (want < c.v) c.v = Math.max(want, c.v - 9.5 * dt); else c.v = Math.min(want, c.v + 2.4 * dt);
         c.s += c.v * dt * c.dir;
         lanePoint(this.city, c.seg, c.dir, c.lane, c.s, this.tmp);
+        this.homing(c, dt);
         // left of the way the car is going is (fz, -fx)
-        c.x = this.tmp.x + fz * c.side; c.z = this.tmp.z - fx * c.side;
-        c.heading = this.tmp.heading + (sideV !== 0 ? Math.max(-0.5, Math.min(0.5, Math.atan2(sideV, Math.max(2.2, c.v)))) : 0);
+        c.x = this.tmp.x + fz * c.side + c.ox; c.z = this.tmp.z - fx * c.side + c.oz;
+        c.heading = this.tmp.heading + (sideV !== 0 ? Math.max(-0.5, Math.min(0.5, Math.atan2(sideV, Math.max(2.2, c.v)))) : 0) + c.oh;
 
         // into the crossing
         if ((end - c.s) * c.dir <= 0 && c.plan) {
@@ -399,7 +552,7 @@ export class Traffic {
             if (k1 > 0 && k2 < 0) { cx = c.x + ax * k1; cz = c.z + az * k1; }
           }
           const len = m.kind === 'straight' ? Math.hypot(x1 - c.x, z1 - c.z) : (Math.hypot(cx - c.x, cz - c.z) + Math.hypot(x1 - cx, z1 - cz)) * 0.82;
-          c.side = 0; c.passEnd = null;
+          c.side = 0; c.passEnd = null; c.ox = c.oz = 0;
           c.turn = { node, x0: c.x, z0: c.z, cx, cz, x1, z1, len: Math.max(1, len), u: 0, move: m, lane: lane2, after, locked: !node.signal, from: c.seg };
         }
       } else {
@@ -416,8 +569,9 @@ export class Traffic {
           const dot = Math.sin(o.heading) * fx + Math.cos(o.heading) * fz;
           if (dot < 0.3) continue;
           const g = along - (o.len + c.len) / 2;
-          if (g < gap) gap = g;
+          if (g < gap) { gap = g; blockedByPlayer = false; front = o; }
         }
+        if (c.jam < 9 && this.cutsOff(c)) gap = 0;
         const vt = tn.move.kind === 'straight' ? c.vmax : Math.min(c.vmax, c.bus ? 4.2 : 5.6);
         const want = Math.min(vt, gap <= 0.4 ? 0 : Math.sqrt(2 * 3.4 * Math.max(0, gap - 1.2)));
         if (want < c.v) c.v = Math.max(want, c.v - 9.5 * dt); else c.v = Math.min(want, c.v + 2.4 * dt);
@@ -428,8 +582,9 @@ export class Traffic {
         const nz = a * tn.z0 + b * tn.cz + d * tn.z1;
         const tx = 2 * (1 - u) * (tn.cx - tn.x0) + 2 * u * (tn.x1 - tn.cx);
         const tz = 2 * (1 - u) * (tn.cz - tn.z0) + 2 * u * (tn.z1 - tn.cz);
-        c.x = nx; c.z = nz;
-        if (Math.abs(tx) + Math.abs(tz) > 1e-4) c.heading = Math.atan2(tx, tz);
+        this.homing(c, dt);
+        c.x = nx + c.ox; c.z = nz + c.oz;
+        if (Math.abs(tx) + Math.abs(tz) > 1e-4) c.heading = Math.atan2(tx, tz) + c.oh;
         if (tn.u >= 1) {
           c.seg = tn.move.seg; c.dir = tn.move.dir; c.lane = tn.lane; c.plan = tn.after;
           c.s = (c.dir > 0 ? c.seg.s0 : c.seg.s1) + (tn.u - 1) * tn.len * c.dir;
@@ -439,21 +594,30 @@ export class Traffic {
         }
       }
 
+      c.held = c.v < 0.5 && (blockedByPlayer || !!inWay || !!front?.held);
       // gridlock: out of sight the car goes elsewhere, in sight it squeezes through after a while
       if (c.jam >= 9) { c.jam += dt; if (c.jam > 13) c.jam = 0; else if (dp > 85) { this.respawn(c, px, pz, 110, TRAFFIC.radius); continue; } }
-      else if (c.v < 0.3 && !blockedByPlayer && !inWay && !atRed(this.city, c, time)) c.jam += dt; else if (c.v > 2) c.jam = 0;
+      else if (c.v < 0.3 && !c.held && !atRed(this.city, c, time)) c.jam += dt; else if (c.v > 2) c.jam = 0;
       // patience
       if (c.v < 0.3 && blockedByPlayer) {
         c.waited += dt;
-        if (c.waited > 4 && time - c.honk > 5) { c.honk = time; this.honked = true; }
+        if (c.waited > 4 && time - c.honk > 5) { c.honk = time; this.honked = true; this.honkPitch = c.pitch; this.honkAt.x = c.x; this.honkAt.z = c.z; }
       } else c.waited = 0;
       // indicating before and through a turn, brake lamps when slowing or standing
       let k: Kind = 'straight';
       if (c.turn) k = c.turn.move.kind;
       else if (c.plan && c.plan.kind !== 'straight' && ((c.dir > 0 ? c.seg.s1 : c.seg.s0) - c.s) * c.dir < 45) k = c.plan.kind;
       this.lamps(c, time, k, c.v < 0.5 || c.v < v0 - 0.01);
-      this.place(c);
+      this.place(c, dt);
     }
+  }
+
+  /** Whatever a crash moved it by fades as the car drives on. */
+  private homing(c: AiCar, dt: number): void {
+    if (!c.ox && !c.oz && !c.oh) return;
+    const k = Math.exp((-c.v * dt) / 5), q = Math.exp((-c.v * dt) / 3.2);
+    c.ox *= k; c.oz *= k; c.oh *= q;
+    if (Math.abs(c.ox) + Math.abs(c.oz) + Math.abs(c.oh) < 0.02) c.ox = c.oz = c.oh = 0;
   }
 
   private lamps(c: AiCar, time: number, k: Kind | 'both', braking: boolean): void {
@@ -489,33 +653,107 @@ export class Traffic {
     return true;
   }
 
-  /** Push the player out of other cars (`extra`: the ones that are not traffic). Returns the hardest contact. */
-  collide(v: Vehicle, extra: AiCar[] = []): { impact: number; car: AiCar } | null {
-    let best: { impact: number; car: AiCar } | null = null;
-    for (const c of extra.length ? [...this.cars, ...extra] : this.cars) {
-      const dx = c.x - v.x, dz = c.z - v.z;
-      const reach = (c.len + v.spec.len) / 2 + 0.6;
+  /** The player meets other cars (`extra`: the ones that stand at the pumps). Both are pushed; returns the hardest contact. */
+  collide(v: Car, extra: AiCar[] = []): { hit: Bang; car: AiCar } | null {
+    let best: { hit: Bang; car: AiCar } | null = null;
+    const n = this.cars.length;
+    for (let i = 0; i < n + extra.length; i++) {
+      const own = i < n, c = own ? this.cars[i] : extra[i - n];
+      const dx = c.x - v.x, dz = c.z - v.z, reach = (c.len + v.spec.len) / 2 + 0.6;
       if (dx * dx + dz * dz > reach * reach) continue;
-      const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
-      const o = c.len * 0.31;
-      for (let k = 0; k < 3; k++) {
-        const d = this.discs[k];
-        d.x = c.x + fx * o * (1 - k);
-        d.z = c.z + fz * o * (1 - k);
-        d.r = c.wid / 2;
-      }
-      const hit = v.hitDiscs(this.discs, fx * c.v, fz * c.v);
-      if (hit) {
-        if (hit.impact > 1.2) { c.hold = Math.max(c.hold, 2.5 + hit.impact * 0.4); c.v = 0; }
-        if (!best || hit.impact > best.impact) best = { impact: hit.impact, car: c };
-      }
+      const x0 = c.x, z0 = c.z, m0 = c.mass;
+      if (!c.loose) { c.vx = own ? Math.sin(c.heading) * c.v : 0; c.vz = own ? Math.cos(c.heading) * c.v : 0; c.w = 0; }
+      if (!own) c.mass = 40_000;
+      const hit = v.hitCar(c);
+      c.mass = m0;
+      if (!hit) continue;
+      const hard = own && (c.loose || hit.gave > 0.8 || hit.impact > 1.6);
+      if (hard) this.knock(c); else { c.x = x0; c.z = z0; }
+      if (hit.impact > 1.2) this.dentAt(c, hit.px, hit.pz, -hit.nx, -hit.nz, Math.min(1, hit.impact / 14));
+      if (!best || hit.impact > best.hit.impact) best = { hit: { ...hit }, car: c };
     }
     return best;
   }
 
+  /** A patrol car in a hurry pushes other cars aside, and pays for it with speed. */
+  brushed(b: AiCar): void {
+    const sf = Math.sin(b.heading), cf = Math.cos(b.heading);
+    for (const o of this.cars) {
+      const dx = o.x - b.x, dz = o.z - b.z;
+      if (Math.abs(dx) + Math.abs(dz) > 9) continue;
+      const of = Math.sin(o.heading), oc = Math.cos(o.heading), rb = b.wid / 2, ro = o.wid / 2;
+      let deep = 0, nx = 0, nz = 0, px = 0, pz = 0;
+      for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) {
+        const bx = b.x + sf * i * b.len * 0.31, bz = b.z + cf * i * b.len * 0.31, ex = o.x + of * k * (o.len / 2 - ro), ez = o.z + oc * k * (o.len / 2 - ro);
+        const qx = ex - bx, qz = ez - bz, d = Math.hypot(qx, qz) || 0.01, p = rb + ro - d;
+        if (p > deep) { deep = p; nx = qx / d; nz = qz / d; px = bx + nx * rb; pz = bz + nz * rb; }
+      }
+      if (deep <= 0) continue;
+      if (!o.loose) { o.vx = of * o.v; o.vz = oc * o.v; o.w = 0; }
+      const rel = (b.vx - o.vx) * nx + (b.vz - o.vz) * nz;
+      const share = o.mass / (o.mass + b.mass);
+      b.x -= nx * deep * share; b.z -= nz * deep * share;
+      if (rel < 0.8) continue;
+      const j = (1.2 * rel) / (1 / b.mass + 1 / o.mass);
+      b.vx -= (nx * j) / b.mass * 0.6; b.vz -= (nz * j) / b.mass * 0.6; o.vx += (nx * j) / o.mass; o.vz += (nz * j) / o.mass;
+      const ax = px - o.x, az = pz - o.z;
+      o.w += Math.max(-1.6, Math.min(1.6, (az * nx - ax * nz) * rel * 0.12));
+      this.knock(o); this.onSmash?.(px, pz, rel);
+      const k = Math.min(1, rel / 13);
+      this.dentAt(o, px, pz, nx, nz, k); this.dentAt(b, px, pz, -nx, -nz, k);
+    }
+  }
+
+  /** The player sounds the horn: whoever dawdles in front gets a move on, and one in three hoots back. */
+  hoot(x: number, z: number, heading: number): void {
+    const fx = Math.sin(heading), fz = Math.cos(heading);
+    for (const c of this.cars) {
+      const dx = c.x - x, dz = c.z - z, along = dx * fx + dz * fz;
+      if (along < 0 || along > 30 || Math.abs(dx * fz - dz * fx) > 4) continue;
+      if (c.jam > 0 || c.gave > 0) c.gave = 9;
+      if (this.rnd() < 0.33) { this.honked = true; this.honkPitch = c.pitch; this.honkAt.x = c.x; this.honkAt.z = c.z; }
+      return;
+    }
+  }
+
+  /** Somebody put a foot or a stone into it, at a point of the world. */
+  dent(c: AiCar, x: number, z: number, k: number): void {
+    const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz) || 1;
+    this.dentAt(c, x, z, dx / d, dz / d, k);
+  }
+  /** This one hoots back. */
+  answer(c: AiCar): void { this.honked = true; this.honkPitch = c.pitch; this.honkAt.x = c.x; this.honkAt.z = c.z; }
+
+  /** What the other driver has to say about it. */
+  scold(c: AiCar, say: (x: number, z: number, key: string) => void): void { say(c.x, c.z, 'c.hit.' + (1 + Math.floor(this.rnd() * 8))); }
+
+  /** The nearest moving cars as an ear at (x, z) hears them. */
+  heard(x: number, z: number, vx: number, vz: number, out: { id: object; s: { dx: number; dz: number; vx: number; vz: number; v: number; big: boolean } }[]): void {
+    out.length = 0;
+    for (const c of this.cars) {
+      const dx = c.x - x, dz = c.z - z, d = dx * dx + dz * dz;
+      if (d > 48 * 48 || c.loose) continue;
+      let i = out.length;
+      while (i > 0 && out[i - 1].s.dx ** 2 + out[i - 1].s.dz ** 2 > d) i--;
+      if (i >= 4) continue;
+      out.splice(i, 0, { id: c, s: { dx, dz, vx: Math.sin(c.heading) * c.v - vx, vz: Math.cos(c.heading) * c.v - vz, v: c.v, big: c.bus } });
+      if (out.length > 4) out.length = 4;
+    }
+  }
+
+  /** Whoever stops right behind him would fill half the picture with a roof: while the camera hangs over a car, that
+   *  car is not drawn. It comes up from behind the camera, so nobody sees it go. */
+  under(x: number, y: number, z: number): void {
+    for (const c of this.cars) {
+      const dx = x - c.x, dz = z - c.z, fx = Math.sin(c.heading), fz = Math.cos(c.heading);
+      const over = y < 6 && Math.abs(dx * fx + dz * fz) < c.len / 2 + 0.3 && Math.abs(dz * fx - dx * fz) < c.wid / 2 + 0.45;
+      if (over !== !!c.under) { c.under = over; c.mesh.group.visible = !over; }
+    }
+  }
+
   /** In the garage the camera stands in the road: cars passing through it are not drawn. `r` 0 shows all. */
   hideNear(x: number, z: number, r: number): void {
-    for (const c of this.cars) c.mesh.group.visible = r <= 0 || Math.hypot(c.x - x, c.z - z) > r;
+    for (const c of this.cars) { c.under = false; c.mesh.group.visible = r <= 0 || Math.hypot(c.x - x, c.z - z) > r; }
   }
 
   /** Keep cars away from a spot (a filling station queue, a scene). */
@@ -524,7 +762,7 @@ export class Traffic {
   }
 
   dispose(): void {
-    for (const c of this.cars) this.scene.remove(c.mesh.group);
+    for (const c of this.cars) { this.scene.remove(c.mesh.group); c.mesh.free?.(); }
     this.cars.length = 0;
     this.locks.clear();
   }

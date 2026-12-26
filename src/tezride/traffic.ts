@@ -148,6 +148,8 @@ export class Traffic {
     g.position.set(o.x, o.y, o.z);
     g.rotation.y = c.h;
     g.rotation.x = -Math.atan(o.g) * c.dir;
+    // the wheels turn as far as the car has come
+    if (c.v > 0.2) c.mesh.pose?.(0, (c.s * c.dir) / (c.mesh.dims.wheelR || 0.3), (c.s * c.dir) / (c.mesh.dims.wheelR || 0.3));
     const fx = Math.sin(c.h), fz = Math.cos(c.h);
     const off = c.len * 0.31;
     for (let i = 0; i < 3; i++) {

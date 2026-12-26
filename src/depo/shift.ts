@@ -1,7 +1,8 @@
 // One shift behind the counter of a Depo+ point: receive from the courier, shelve,
 // hand out by code, give change, accept parcels to send, close the till.
 import { clamp, clear, h, pick, randInt, vibrate } from '../shared/dom';
-import { clock, km, onLang, som, t, tr } from '../shared/i18n';
+import { reached } from '../shared/count';
+import { clock, dec, km, onLang, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { countUp, langButton, sheet, soundButton, type Sheet } from '../shared/ui';
@@ -228,9 +229,9 @@ export function playShift(
     'div',
     { class: 'shop-hud' },
     tap(h('button', { type: 'button', class: 'dp-round', 'aria-label': t('dp.pause'), html: I.pause }), () => pause()),
-    h('div', { class: 'hud-clock' }, elClock, elPoint),
-    h('div', { class: 'hud-stars' }, h('span', { class: 'ico', html: I.star }), elStars),
-    h('div', { class: 'hud-money' }, elMoney),
+    h('div', { class: 'desk-clock' }, elClock, elPoint),
+    h('div', { class: 'desk-stars' }, h('span', { class: 'ico', html: I.star }), elStars),
+    h('div', { class: 'desk-money' }, elMoney),
   );
   const root = h(
     'div',
@@ -634,6 +635,7 @@ export function playShift(
     stars = Math.max(1, stars - v.errors);
     stats.ratings.push(stars);
     stats.served++;
+    reached('depo', 3);
     stats.waitSum += v.waited;
     if (v.errors === 0) {
       combo++;
@@ -1277,9 +1279,9 @@ export function playShift(
       h(
         'button',
         { type: 'button', class: 'scale' + (v.weighed ? ' on' : '') },
-        h('span', { class: 'p-parcel scale-box', html: parcelSvg(v.size, v.boxLook, v.step === 'out' || v.step === 'label') }),
+        h('span', { class: 'p-parcel scale-box', html: parcelSvg(v.size, v.boxLook, v.step === 'out' || v.step === 'label', 'depo') }),
         h('span', { class: 'scale-plate' }),
-        h('span', { class: 'scale-disp' }, v.weighed ? kg(v.weight) : '0,0'),
+        h('span', { class: 'scale-disp' }, v.weighed ? kg(v.weight) : dec(0)),
       ),
       onTap,
     );
@@ -1314,7 +1316,7 @@ export function playShift(
     h(
       'div',
       { class: 'label-row' },
-      h('span', { class: 'p-parcel label-box', html: parcelSvg(v.size, v.boxLook, !printing) }),
+      h('span', { class: 'p-parcel label-box', html: parcelSvg(v.size, v.boxLook, !printing, 'depo') }),
       h(
         'div',
         { class: 'label-card' + (printing ? ' printing' : '') + (cfg.printer ? '' : ' slow') },
@@ -1356,7 +1358,7 @@ export function playShift(
           h(
             'div',
             { class: 'book-card' },
-            h('span', { class: 'p-parcel book-box', html: parcelSvg(v.size, v.boxLook) }),
+            h('span', { class: 'p-parcel book-box', html: parcelSvg(v.size, v.boxLook, false, 'depo') }),
             h('div', null, h('b', null, t('dp.r.title')), h('span', null, t('dp.r.sub'))),
           ),
         );
@@ -1389,7 +1391,7 @@ export function playShift(
         { class: 'book-info' },
         h('div', null, h('span', null, t('dp.b.booked')), h('b', null, t('dp.b.upTo', kg(v.bookedKg)))),
         h('div', null, h('span', null, t('dp.b.dest')), h('b', null, v.opts[0].id)),
-        h('div', { class: v.weighed ? 'hot' : '' }, h('span', null, t('dp.scale')), h('b', null, v.weighed ? kg(v.weight) : '—')),
+        h('div', { class: v.weighed ? 'scaled' : '' }, h('span', null, t('dp.scale')), h('b', null, v.weighed ? kg(v.weight) : '—')),
       );
       if (v.step === 'weigh') {
         panel.appendChild(taskOf(t('dp.s.weigh')));
@@ -1485,7 +1487,7 @@ export function playShift(
       h(
         'div',
         { class: 'book-card' },
-        h('span', { class: 'p-parcel book-box', html: parcelSvg(v.size, v.boxLook) }),
+        h('span', { class: 'p-parcel book-box', html: parcelSvg(v.size, v.boxLook, false, 'depo') }),
         h('div', null, h('b', null, v.opts[v.best].id + ' · ' + t('dp.size', v.size)), h('span', null, kg(v.weight) + ' · ' + place)),
         h('em', null, som(v.price)),
       ),

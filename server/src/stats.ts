@@ -1,0 +1,63 @@
+// The page with the numbers: how many play now, a day, a month, which game, for how long and where they stop. One password
+// for everybody who may see it; the browser then keeps a signed note for 90 days.
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { timeOf, type Counter } from './count.ts';
+import { GAMES, GAME_NAMES, LANGS, STEPS } from './steps.ts';
+
+const DAYS = 90;
+const read = (name: string): string => readFileSync(new URL('../page/' + name, import.meta.url), 'utf8');
+const FILES: Record<string, [string, string]> = { '/stats': ['text/html', read('index.html')], '/stats/page.css': ['text/css', read('page.css')], '/stats/page.js': ['text/javascript', read('page.js')] };
+const SAFE = {
+  'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+};
+
+export class Stats {
+  private tries = 0;
+  private c: Counter;
+  private password: string;
+  private cities: () => number[];
+  constructor(c: Counter, password: string, cities: () => number[] = () => []) { this.c = c; this.password = password; this.cities = cities; setInterval(() => { this.tries = 0; }, 60_000).unref(); }
+
+  private sign(until: string): string { return createHmac('sha256', this.password).update('stats ' + until).digest('base64url'); }
+  private same(a: string, b: string): boolean { const h = (x: string): Buffer => createHash('sha256').update(x).digest(); return timingSafeEqual(h(a), h(b)); }
+  private inside(req: IncomingMessage): boolean {
+    const [until, sign] = (/(?:^|; )stats=([^;]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '').split('.');
+    return !!sign && Number(until) > Date.now() && this.same(sign, this.sign(until));
+  }
+
+  async answer(req: IncomingMessage, res: ServerResponse, path: string, body: () => Promise<string>): Promise<void> {
+    const send = (code: number, type: string, text: string, more: Record<string, string> = {}): void => void res.writeHead(code, { 'content-type': type + '; charset=utf-8', ...SAFE, ...more }).end(text);
+    if (!this.password) return send(404, 'text/plain', 'not found');
+    if (FILES[path]) return send(200, ...FILES[path]);
+    if (path === '/stats/in' && req.method === 'POST') {
+      if (++this.tries > 20) return send(429, 'application/json', '{"wait":true}');
+      if (!this.same((await body()).trim(), this.password)) return send(401, 'application/json', '{}');
+      const until = String(Date.now() + DAYS * 86400_000), local = /^localhost|^127\./.test(req.headers.host ?? '');
+      return send(200, 'application/json', '{}', { 'set-cookie': `stats=${until}.${this.sign(until)}; Path=/stats; Max-Age=${DAYS * 86400}; HttpOnly; SameSite=Strict${local ? '' : '; Secure'}` });
+    }
+    if (path === '/stats/out' && req.method === 'POST') return send(200, 'application/json', '{}', { 'set-cookie': 'stats=; Path=/stats; Max-Age=0' });
+    if (path === '/stats/data') return this.inside(req) ? send(200, 'application/json', JSON.stringify(this.data())) : send(401, 'application/json', '{}');
+    send(404, 'text/plain', 'not found');
+  }
+
+  /** All the page needs, at once. */
+  data(): object {
+    const c = this.c, today = c.sums(), days = [...c.past, today], months = new Map<string, { month: string; uniq: number; fresh: number }>(), now = Date.now();
+    for (const d of days) {
+      const m = d.day.slice(0, 7), x = months.get(m) ?? { month: m, uniq: 0, fresh: 0 };
+      x.uniq += d.month; x.fresh += d.fresh;
+      months.set(m, x);
+    }
+    const on = c.online().sort((a, b) => a.since - b.since);
+    return {
+      time: timeOf(now), games: GAMES.map((id) => ({ id, name: GAME_NAMES[id], steps: STEPS[id] })), langs: LANGS,
+      on: GAMES.map((_, i) => on.filter((d) => d.game === i).length),
+      list: on.slice(0, 80).map((d) => ({ name: d.name, game: d.game, min: Math.floor((now - d.since) / 60_000), phone: d.phone, lang: d.lang, step: d.far[d.game], again: !d.fresh })),
+      days: days.slice(-DAYS), since: days[0].day, total: days.reduce((a, d) => a + d.fresh, 0), months: [...months.values()].slice(-12),
+      curve: c.curve, before: c.before, cities: this.cities(),
+    };
+  }
+}

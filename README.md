@@ -1,19 +1,26 @@
 # Tezbor simulator
 
 Browser games that let people try what Tezbor's products feel like, before they sign up.
-One static site with a start page and three games:
+One static site with a start page and three games. Fargo Kuryer first asks how to play: with others in a
+shared city, or alone in a story. It is the same person either way: one purse, the same cars, one home.
 
 | Game | Address | What you do |
 |---|---|---|
-| **Fargo Kuryer** | `/#/kuryer` | Drive round Tashkent in 3D as a Fargo courier: take express offers and a same-day route, follow the traffic rules, hand parcels over at the door, keep the car fuelled and the family fed. |
-| **Depo+** | `/#/depo` | Run a Depo+ pickup point (take parcels in, shelve them, hand them out), or be the customer who comes to collect one. |
+| **Fargo Kuryer**, with others | `/#/kuryer` | Drive round Tashkent in 3D as a Fargo courier: express offers and a same-day route, traffic rules, parcels handed over at the door or carried up the stairs of a block of flats, a police check or a police chase, passengers on the way, a wedding in the morning, lunch at the choyxona. Get out and walk, run, jump and argue. Earn your way from a shared room to an own home, and from a small Chevrolet to something better. |
+| **Fargo Kuryer**, alone | `/#/story` | From a room shared with four others to an own flat and a chain of shops: a chance meeting, the Fargo office, parcels, a first Depo+ point. Uses all the games, about an hour. |
+| **Depo+** | `/#/depo` | Walk round your own shop with a Depo+ pickup point in it, hire people, open more shops, or be the customer who comes to collect a parcel. |
 | **Tezride** | `/#/tezride` | Post an intercity trip as a driver, agree prices with passengers, skip the taxi-stand chaos and drive the road; plus a short passenger story. |
 
 **Play: https://simulator.tezbor.uz**
 
-No login, no server, no database. Everything runs in the browser and progress is kept on the
-device (`localStorage`, key `tezbor.simulator.v1`). Uzbek by default, Russian and English too.
-Made for phones first; works with a keyboard on a computer.
+No login. The games run in the browser and progress is kept on the device (`localStorage`, key
+`tezbor.simulator.v1`). Uzbek by default, Russian and English too. Made for phones first; works with a
+keyboard on a computer. A small server counts how many people play: it is told a random number of the device,
+the chosen name, the game and how far the player got, and nothing else about a person.
+
+Fargo Kuryer can be played together: up to 20 players share one city, see each other's names, honk, greet,
+race for five minutes and bring a friend with a link. No sign-up and no typed chat, only the name.
+The microphone button at the top lets players right beside each other talk; a second tap mutes.
 
 ## Run it
 
@@ -35,6 +42,10 @@ Opens on http://localhost:5183. Other commands:
 | `npm run build` | Type-check, then build the site into `dist/` |
 | `npm run preview` | Serve the built `dist/` |
 
+Two optional settings in `.env.local`: `VITE_DONATE_CARD=<16 digits>` shows a donation card in the games (without
+it there is no such button), and `VITE_LIVE=<address>` is the server that counts players and carries the shared
+city (without it nothing is sent and everybody plays alone; how to run one is in `AGENTS.md`).
+
 ## How it is built
 
 Vite, TypeScript and Three.js. No UI framework: plain DOM and CSS. Each game is loaded only when
@@ -45,16 +56,29 @@ index.html            the one page
 src/main.ts           picks the screen from the URL hash and loads the game
 src/hub/              the start page
 src/shared/           used by every game: texts (i18n), saved progress, sound, sheets and toasts
-src/engine/           3D helpers shared by the driving games: scene, cars, people, car physics, controls
+src/engine/           3D helpers shared by the games: scene, sky, cars, people, car physics, controls, billboards
 src/courier/          Fargo Kuryer
 src/depo/             Depo+
 src/tezride/          Tezride
+src/life/             homes, money, the months: what the earnings buy, in every game
+src/talk/             what people say in the scenes, and phone calls on a split screen
+src/story/            the story that runs through all the games
+src/lab/              development only: robots that play the games, pages that show the models
 src/styles/           one stylesheet per game, plus base.css (colours, buttons, sheets)
+server/               the small server that counts players and carries the shared city, and the page with the numbers
 public/               files copied as they are (logos, icon, manifest)
 ```
 
-All drawings are made in code (Three.js shapes, canvas textures, inline SVG), so the repo holds
-no bought or borrowed art. Sounds are made with the Web Audio API.
+All drawings in this repository are made in code (Three.js shapes, canvas textures, inline SVG), so it
+holds no bought or borrowed art. Sounds are made with the Web Audio API.
+
+### The picture pack
+
+The published game looks richer than what you see after a clone. It adds a pack of detailed cars,
+people, trees and road surfaces made by the studio of [Tashkent Drive](https://tashkentdrive.com),
+who kindly let us use them in this game only. The files are not ours to give away, so they are not
+here. Every place that uses one has a stand-in drawn in code: the games play the same without them.
+The recorded voices are kept out for the same reason; a line without a recording is shown as text.
 
 ## Contributing
 
@@ -74,7 +98,9 @@ Please send only work you made yourself: no art, sounds or code copied from othe
 
 - **Texts**: every game has a `strings.ts` with `[o‘zbekcha, русский, English]` for each key.
   The Fargo driver wording follows the real driver app.
-- **Prices, fines, pay, car list** of Fargo Kuryer: `src/courier/config.ts`.
+- **Prices, fines, pay, car list** of Fargo Kuryer: `src/courier/config.ts`. Homes and living costs:
+  `src/life/data.ts`. Goods and fees of the shop: `src/depo/marketData.ts`.
+- **Billboards**: the posters are a list in `src/engine/ads.ts`.
 - **Where the buttons lead** (Become a courier, Open a point): `src/shared/links.ts`.
 
 `AGENTS.md` has the rules for working in this repo.
