@@ -251,6 +251,9 @@
 .hub-brand b { font-family: var(--display); font-weight: 900; font-size: 24px; letter-spacing: -0.02em; }
 .hub-brand span { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-2); }
 .hub-kicker { color: var(--text-2); }
+.hub-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.hub-many { font-size: 14px; font-weight: 600; color: var(--text); }
+.hub-many::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #1fb35c; }
 @media (min-width: 1000px) {
   .hub-cards { grid-template-columns: 1fr 1fr 1fr; }
   .hub-ctas { grid-template-columns: 1fr 1fr 1fr; }

@@ -79,6 +79,12 @@ addTable({
     'Цены, штрафы и выплаты в игре условные. Это не реальные тарифы.',
     'Prices, fines and pay in the game are made up. They are not real tariffs.',
   ],
+  'hub.now': ['Hozir o‘ynayapti: {0}', 'Сейчас играют: {0}', 'Playing now: {0}'],
+  'hub.foot.count': [
+    'O‘yinchilar soni qurilmaning tasodifiy raqami va o‘yindagi ism bo‘yicha sanaladi; telefon va manzil yozilmaydi.',
+    'Игроков считаем по случайному номеру устройства и имени в игре; телефон и адрес не записываются.',
+    'Players are counted by a random number of the device and the name in the game; no phone or address is stored.',
+  ],
   'hub.reset': ['Natijalarni o‘chirish', 'Сбросить прогресс', 'Reset progress'],
   'hub.reset.ask': [
     'Pul, mashinalar va darajalar o‘chiriladi. Davom etasizmi?',

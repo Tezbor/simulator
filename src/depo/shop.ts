@@ -1,5 +1,6 @@
 // "Punkt xodimi": choosing the point, the screen before a shift, the shift itself and the result.
 import { btn, clear, h, pick, randInt, svg } from '../shared/dom';
+import { reached } from '../shared/count';
 import { num, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
@@ -154,6 +155,7 @@ function resultScreen(
   const record = r.points > d.shopBest && d.shopBest > 0;
   d.shopXp += xpGain;
   d.shopShifts += 1;
+  reached('depo', d.shopShifts >= 5 ? 5 : 4);
   d.shopBest = Math.max(d.shopBest, r.points);
   d.shopStars = d.shopShifts > 1 ? Math.round(((d.shopStars * (d.shopShifts - 1) + r.stars) / d.shopShifts) * 10) / 10 : r.stars;
   persist();

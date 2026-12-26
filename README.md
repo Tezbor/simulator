@@ -12,9 +12,10 @@ One static site with a start page, one story and three games:
 
 **Play: https://simulator.tezbor.uz**
 
-No login, no server, no database. Everything runs in the browser and progress is kept on the
-device (`localStorage`, key `tezbor.simulator.v1`). Uzbek by default, Russian and English too.
-Made for phones first; works with a keyboard on a computer.
+No login. The games run in the browser and progress is kept on the device (`localStorage`, key
+`tezbor.simulator.v1`). Uzbek by default, Russian and English too. Made for phones first; works with a
+keyboard on a computer. A small server counts how many people play: it is told a random number of the device,
+the chosen name, the game and how far the player got, and nothing else about a person.
 
 ## Run it
 
@@ -36,8 +37,9 @@ Opens on http://localhost:5183. Other commands:
 | `npm run build` | Type-check, then build the site into `dist/` |
 | `npm run preview` | Serve the built `dist/` |
 
-One optional setting: `VITE_DONATE_CARD=<16 digits>` in `.env.local` shows a donation card in the games.
-Without it there is no such button.
+Two optional settings in `.env.local`: `VITE_DONATE_CARD=<16 digits>` shows a donation card in the games (without
+it there is no such button), and `VITE_LIVE=<address>` is the server that counts players (without it nothing is
+sent; how to run one is in `AGENTS.md`).
 
 ## How it is built
 
@@ -58,6 +60,7 @@ src/talk/             what people say in the scenes, and phone calls on a split 
 src/story/            the story that runs through all the games
 src/lab/              development only: robots that play the games, pages that show the models
 src/styles/           one stylesheet per game, plus base.css (colours, buttons, sheets)
+server/               the small server that counts players, and its page with the numbers
 public/               files copied as they are (logos, icon, manifest)
 ```
 

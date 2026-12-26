@@ -2,6 +2,7 @@
 // gets the job; express parcels shop → door, and a same-day route loaded at the sorting centre.
 import * as THREE from 'three';
 import { btn, clear, h, pick, randInt } from '../shared/dom';
+import { reached } from '../shared/count';
 import { clock, dec, km, num, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
@@ -256,6 +257,7 @@ export class Jobs {
   accept(o: Offer): void {
     const g = this.g;
     if (this.job || o.locked) return;
+    reached('courier', 3);
     sfx.ok();
     this.closeCard();
     this.phoneClose?.();
@@ -458,6 +460,7 @@ export class Jobs {
     if (mistakes > 0) { g.reliability(-1); toast(t('c.load.mistake'), 'bad', 3000); } else toast(t('c.load.done', j.offer.parcels.reduce((a, p) => a + p.n, 0)), 'good', 3000);
     this.flow = false;
     g.setMode('drive');
+    reached('courier', 4);
     j.phase = 'toDrop';
     j.idx = 0;
     this.sync();
@@ -477,6 +480,7 @@ export class Jobs {
         if (save().courier.delivered < 12 || Math.random() < 0.2) { if ((await timing(g, t('c.scan.title'), t('c.scan.hint'), t('c.scan.btn'), 'scan')) < 0.5) toast(t('c.scan.again'), 'info'); } else { await g.wait(0.7); sfx.scan(); }
         if (this.npc) this.npc.pose = 'idle';
         g.foot.carry(true);
+        reached('courier', 4);
         j.phase = 'carry';
         this.clearDoor();
         toast(t('c.job.toCar'), 'good', 2800);
@@ -633,6 +637,7 @@ export class Jobs {
     if (extra) g.later(1.7, () => { g.pay(extra, 'bonus', true); sfx.coin(); toast(t('c.run', run, Math.round(runShare(run) * 100), som(extra)), 'money', 3400); });
     g.st.delivered += p.n;
     s.delivered += p.n;
+    reached('courier', s.delivered >= 100 ? 8 : 5);
     const car = CAR_LADDER.find((c) => c.at > was && c.at <= s.delivered && !s.cars.includes(c.id));
     if (car) g.later(4.2, () => { sfx.fanfare(); toast(t('c.newCar', car.name), 'good', 5200); });
     if (s.sticker) s.life.sticker += p.n;

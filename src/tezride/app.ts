@@ -4,6 +4,7 @@ import { disposeCarCaches } from '../engine/cars';
 import { disposePeopleCaches } from '../engine/people';
 import { preload } from '../engine/preload';
 import { stopEngine } from '../shared/audio';
+import { reached } from '../shared/count';
 import { clear, h, mulberry32 } from '../shared/dom';
 import { onLang, t } from '../shared/i18n';
 import { persist, save } from '../shared/store';
@@ -99,6 +100,7 @@ export class App {
     this.clearScreen();
     this.screen = name;
     this.el.dataset.screen = name;
+    if (name === 'requests') reached('tezride', 2);
     let node: HTMLElement;
     switch (name) {
       case 'setup': node = setupScreen(this); break;
@@ -127,6 +129,7 @@ export class App {
       this.clearScreen();
       this.screen = 'drive';
       this.el.dataset.screen = 'drive';
+      reached('tezride', 3);
       const build = (): void => {
         if (this.disposed || this.screen !== 'drive' || this.session) return;
         for (const p of trip.passengers) p.talk = 0;
@@ -161,6 +164,7 @@ export class App {
     const summary = summarise(trip, r);
     sv.coins += summary.coins;
     sv.trips += 1;
+    reached('tezride', sv.trips >= 5 ? 5 : 4);
     sv.starSum += summary.reviews.reduce((a, x) => a + x.stars, 0);
     sv.starCount += summary.reviews.length;
     sv.bestComfort = Math.max(sv.bestComfort, r.comfort);

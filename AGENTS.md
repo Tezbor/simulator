@@ -6,9 +6,11 @@ Read `README.md` first for what it is and how it runs.
 
 ## Rules
 
-- **No back end.** Nothing here calls an API. Progress lives in `localStorage` through
-  `src/shared/store.ts`. A new saved field goes into the game's section there, with a default,
-  so old saves still load.
+- **The games work alone.** Progress lives in `localStorage` through `src/shared/store.ts`, never on a server. A new
+  saved field goes into the game's section there, with a default, so old saves still load. The one server is
+  `server/`: it counts players. Its address comes from `VITE_LIVE`; without it, or when it does not answer, every
+  game must play exactly as before. No game waits for it, and nothing about a person is sent: a random
+  number of the device and the name the player chose, no phone number, no e-mail, and no address is kept.
 - **No UI framework.** Plain DOM through `h()` in `src/shared/dom.ts`, CSS in `src/styles/`.
   Reuse the shared pieces before writing new ones: `sheet`, `ask`, `toast`, `langButton`,
   `soundButton` in `src/shared/ui.ts`; buttons and sheet styles in `base.css`.
@@ -83,6 +85,17 @@ Read `README.md` first for what it is and how it runs.
 - For all games: `name.ts` (what the player is called; twenty names can be said aloud), `setup.ts` (the sheet behind the gear:
   name, switches, secret words, starting from zero), `cheats.ts` (the secret words).
 
+## Counting players
+
+- `src/shared/count.ts` tells the server which game is open (`playing`) and how far the player got (`reached`), once a
+  minute. `server/src/steps.ts` lists the steps of every game: **a new step goes at the end of its list**, because the
+  numbers of old days are kept by place. A step is reached once per game and device and day.
+- `server/` is plain TypeScript that Node 24 runs as it is, with one table in DynamoDB and all of today in memory,
+  so there is **exactly one** copy of it running. `count.ts` counts, `store.ts` keeps, `stats.ts` and `page/` are the
+  page with the numbers (`/stats`, behind a password), `names.ts` cleans a player's name.
+- Try it: in `server/`, `npm ci`, then `STATS_PASSWORD=sinov ORIGINS='*' PORT=5290 npm run dev` (without `TABLE` it forgets
+  everything when it stops), and `VITE_LIVE=http://localhost:5290` in `.env.local` of the game. `npm run check`, `npm test`.
+
 ## The map of Tashkent
 
 `src/courier/data/tashkent.json` is made from OpenStreetMap (streets, junctions, lights, buildings,
@@ -148,7 +161,7 @@ npm run build
 ```
 
 It type-checks in strict mode and builds. Then open the game you changed on a phone-sized
-screen and play the part you touched.
+screen and play the part you touched. After a change in `server/`, also `npm run check` and `npm test` there.
 
 ## The walk-in Depo+ shop
 

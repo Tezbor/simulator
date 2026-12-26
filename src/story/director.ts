@@ -2,6 +2,7 @@
 import '../styles/story.css';
 import './strings';
 import { btn, h, pick, svg } from '../shared/dom';
+import { reached } from '../shared/count';
 import { t } from '../shared/i18n';
 import { sfx, stopClips } from '../shared/audio';
 import { persist, restartStory, save, type StorySave } from '../shared/store';
@@ -130,7 +131,7 @@ export class Story implements Lead {
       }
     } catch (e) { if (!(e instanceof Cut)) { console.error(e); throw e; } }
   }
-  private to(at: string): void { this.st.at = at; persist(); }
+  private to(at: string): void { this.st.at = at; persist(); if (at !== 'film') reached('story', 2); }
 
   // ---- the two games it is played in ----------------------------------------------------------------
 
@@ -486,7 +487,7 @@ export class Story implements Lead {
   }
   private garageHow(): void { this.g!.garage.how(['c.how.1', 'c.how.2', 'c.how.3', 'st.how']); }
   private untilOver(): Promise<number> { return this._(new Promise<number>((r) => { this.dayDone = r; })); }
-  dayOver(): void { this.dayDone?.(this.g!.daily); }
+  dayOver(): void { reached('story', 3); this.dayDone?.(this.g!.daily); }
 
   /** Home, the bills, a phone call, and what to do with the money. */
   private async evening(net: number, what: 'work' | 'shop' | 'fast'): Promise<void> {
@@ -497,6 +498,7 @@ export class Story implements Lead {
     // whoever drives a parcel himself leaves the shop to a manager
     const r = closeMonth(l, purse, net + (what === 'work' && this.owner ? (st.shopNet || 9_000_000) * FAST : 0), what === 'work' ? leastOf(this.g?.st.delivered ?? 0) : 0);
     persist();
+    reached('story', l.month > 3 ? 5 : 4);
     this.barOn(false); this.skipping(null);
     await this.sleep(700);
     await this._(showMonth(r, st.money, this.host));

@@ -2,6 +2,7 @@
 // hands the rest (work, places, police, walking) to its helpers.
 import * as THREE from 'three';
 import { h, vibrate } from '../shared/dom';
+import { reached } from '../shared/count';
 import { som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { audioOut, sfx, speak, startCar, stopEngine, stopSiren } from '../shared/audio';
@@ -455,6 +456,7 @@ export class Game {
     this.calls.onShiftStart();
     this.biz.onShiftStart();
     s.shifts++;
+    reached('courier', 2);
     // days in a row, by the player's own calendar
     const today = dayKey();
     if (s.lastPlayed !== today) {
@@ -474,6 +476,7 @@ export class Game {
   endShift(): void {
     if (this.mode === 'menu') return;
     const s = save().courier;
+    reached('courier', s.shifts >= 3 ? 7 : 6);
     s.fuel = Math.max(0.08, this.fuel);
     s.damage = this.damage;
     // a shift with real work in it and not one violation

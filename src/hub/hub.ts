@@ -1,6 +1,7 @@
 // The start page: one story and three games, two taps to play.
 import { donateLink } from '../shared/donate';
 import { showNews } from '../shared/news';
+import { LIVE, onCrowd } from '../shared/count';
 import { btn, h, svg } from '../shared/dom';
 import { som, t, num } from '../shared/i18n';
 import { save } from '../shared/store';
@@ -170,6 +171,10 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
       h('span', { class: 'hub-cta-arrow' }, '→'),
     );
 
+  const many = h('span', { class: 'hub-many', hidden: true });
+  // one or two would only look lonely
+  const off = onCrowd((n) => { many.hidden = n < 3; many.textContent = t('hub.now', num(n)); });
+
   const page = h(
     'main',
     { class: 'hub' },
@@ -182,7 +187,7 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
     h(
       'section',
       { class: 'hub-hero' },
-      h('span', { class: 'hub-kicker' }, t('hub.kicker')),
+      h('div', { class: 'hub-line' }, h('span', { class: 'hub-kicker' }, t('hub.kicker')), many),
       h('h1', null, t('hub.title')),
       h('p', null, t('hub.sub')),
     ),
@@ -244,12 +249,12 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
       { class: 'hub-foot' },
       h('p', null, h('a', { href: links.tezbor(), target: '_blank', rel: 'noopener' }, t('hub.foot.family'))),
       donateLink(),
-      h('p', { class: 'small' }, t('hub.foot.note')),
+      h('p', { class: 'small' }, t('hub.foot.note'), LIVE ? ' ' + t('hub.foot.count') : ''),
       btn(t('reset.btn'), () => { sfx.tap(); void askReset(null); }, 'btn hub-reset'),
     ),
   );
   root.appendChild(page);
   void openLink;
   void showNews();
-  return () => page.remove();
+  return () => { off(); page.remove(); };
 }

@@ -1,6 +1,7 @@
 // One shift behind the counter of a Depo+ point: receive from the courier, shelve,
 // hand out by code, give change, accept parcels to send, close the till.
 import { clamp, clear, h, pick, randInt, vibrate } from '../shared/dom';
+import { reached } from '../shared/count';
 import { clock, dec, km, onLang, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
@@ -634,6 +635,7 @@ export function playShift(
     stars = Math.max(1, stars - v.errors);
     stats.ratings.push(stars);
     stats.served++;
+    reached('depo', 3);
     stats.waitSum += v.waited;
     if (v.errors === 0) {
       combo++;

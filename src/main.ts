@@ -10,6 +10,7 @@ import { detectLang, onLang, setLang, t } from './shared/i18n';
 import { loadSave, persist, save } from './shared/store';
 import { stopEngine, stopSiren, unlockAudio } from './shared/audio';
 import { mountHub } from './hub/hub';
+import { playing } from './shared/count';
 
 type Unmount = () => void;
 type Route = 'hub' | 'kuryer' | 'depo' | 'tezride' | 'story';
@@ -45,6 +46,7 @@ async function render(): Promise<void> {
   current = route;
   document.body.dataset.route = route;
   window.scrollTo(0, 0);
+  playing(route === 'kuryer' ? 'courier' : route);
 
   if (route === 'hub') {
     unmount = mountHub(app, go);

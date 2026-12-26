@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import '../styles/controls.css';
 import '../styles/market.css';
 import { btn, clear, h, pick, randInt, svg } from '../shared/dom';
+import { reached } from '../shared/count';
 import { clock, dec, num, som, t } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx, unlockAudio } from '../shared/audio';
@@ -410,6 +411,7 @@ export class Market {
 
   private served(v: Visitor): void {
     this.st.served++;
+    reached('depo', 3);
     this.service(SERVICE.served + (v.patience > 34 ? SERVICE.quick : 0));
     this.later(1.5, () => this.say(v, 'thanks'));
   }
@@ -689,6 +691,7 @@ export class Market {
     // money taken for the couriers was never the shop's own
     d.money = Math.max(0, d.money - wages - house);
     d.day++;
+    reached('depo', d.day > 5 ? 5 : 4);
     d.best = Math.max(d.best, profit);
     persist();
     sfx.fanfare();
