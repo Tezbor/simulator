@@ -6,9 +6,10 @@ import { hasTrees, treeDepth, treeGeometry, treeMaterial } from '../engine/trees
 import { FURN as F, Kit, PAINT, shade } from './kit';
 import { toyxona } from './hall';
 import { bazm } from './bazm';
+import { podyezd } from './podyezd';
 import type { Layout, SetOf } from './stage';
 
-export type SetId = 'shared' | 'dark' | 'grey' | 'wheel' | 'studio' | 'one' | 'own' | 'house' | 'bank' | 'office' | 'police' | 'choyxona' | 'toyxona' | 'bazm' | 'cabin';
+export type SetId = 'shared' | 'dark' | 'grey' | 'wheel' | 'studio' | 'one' | 'own' | 'house' | 'bank' | 'office' | 'police' | 'choyxona' | 'toyxona' | 'bazm' | 'cabin' | 'podyezd';
 const PI = Math.PI;
 const IKAT = [['#7a1f4d', '#e8b53a', '#1f7a5c', '#f3ead2', '#b8262e'], ['#1d3f8c', '#e9d27a', '#c22f3a', '#f6f0dd', '#2d8f86'], ['#b5262b', '#f0d9a0', '#1d6d57', '#e9a13b', '#2a2350']];
 
@@ -469,7 +470,7 @@ function wetGlass(g: CanvasRenderingContext2D, w: number, h: number): void {
   for (let i = 0; i < 420; i++) { const x = rnd(i + 200) * w, y = rnd(i + 700) * h, r = 0.7 + rnd(i + 300) * 2.2; g.fillStyle = 'rgba(8,10,16,0.55)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = 'rgba(230,238,255,0.65)'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.35, r * 0.36, 0, 7); g.fill(); }
 }
 
-export const ROOMS: Record<SetId, SetOf> = { shared, dark, grey, wheel, studio, one, own, house, bank, office, police, choyxona, toyxona, bazm, cabin };
+export const ROOMS: Record<SetId, SetOf> = { shared, dark, grey, wheel, studio, one, own, house, bank, office, police, choyxona, toyxona, bazm, cabin, podyezd: podyezd({ storeys: 5, at: 2, door: 2, first: 16, lift: false, night: 0, seed: 4 }) };
 /** A car on a set. */
 export function carOn(id: string, x: number, z: number, heading: number, color?: number): THREE.Group {
   const c = buildCar(MODEL_DIMS[id as keyof typeof MODEL_DIMS], { color: color ?? 0x15171b });

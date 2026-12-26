@@ -352,6 +352,9 @@ export const PAY = {
   failedAttempt: 20_000,
 };
 
+/** So‘m from somebody whose parcel is brought up to the door: for the trouble, and for every storey; so many times more when the leg hurts. */
+export const FLAT = { tip: 9_000, perFloor: 5_000, asked: 1.4 };
+
 export const RELIABILITY = {
   start: 90,
   onTime: 1,

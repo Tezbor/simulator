@@ -33,7 +33,17 @@ export interface Layout {
   follow?: { back: number; up: number; ahead: number; end: number };
   /** the way from one point to another, round what stands there */
   way?: (a: { x: number; z: number }, b: { x: number; z: number }) => { x: number; z: number }[];
-  ground?: (x: number, z: number) => number;
+  /** how high the floor is; `y`: how high the one is who asks, where floors lie above each other */
+  ground?: (x: number, z: number, y?: number) => number;
+  /** a place too high or too long for one picture: where the camera is for somebody who stands there, and what it looks at */
+  view?: (m: Actor, tall: boolean) => [number, number, number, number, number, number];
+  /** where the stick leads there, and where one cannot go */
+  steer?: (x: number, z: number, vx: number, vz: number) => [number, number];
+  hold?: (m: Actor) => void;
+  /** metres a second at a full stick */
+  pace?: number;
+  /** set by the stage: the player */
+  who?: () => Actor | null;
 }
 export type SetOf = (k: Kit) => Layout;
 
@@ -64,6 +74,7 @@ export class Stage implements Place {
   side = 1;
   gone = false;
   private sun = new THREE.DirectionalLight(0xffffff, 2);
+  private noon = 0;
   private waits: { t: number; r: () => void }[] = [];
   private wide = true;
   private look = new THREE.Vector3();
@@ -81,6 +92,7 @@ export class Stage implements Place {
     this.kit = new Kit(o.few);
     const l = (this.layout = build(this.kit));
     this.kit.done();
+    l.who = () => this.me;
     this.scene.add(this.kit.root, this.sun, this.sun.target);
     if (l.sky && o.sky) { this.scene.add(o.sky.mesh); this.scene.environment = o.sky.scene?.environment ?? null; this.scene.environmentIntensity = l.env ?? 0.9; } else {
       this.scene.environment = roomLight(o.renderer);
@@ -89,6 +101,7 @@ export class Stage implements Place {
     }
     const [sx, sy, sz, power, color] = l.sun, s = this.sun.shadow, size = o.few ? 1024 : 2048, r = Math.max(l.floor[2] - l.floor[0], l.floor[3] - l.floor[1]) * 0.62 + 1;
     this.sun.position.set(sx, sy, sz).normalize().multiplyScalar(18);
+    this.noon = this.sun.position.y;
     this.sun.intensity = power; this.sun.color.setHex(color);
     this.sun.castShadow = true;
     s.mapSize.set(size, size); s.bias = -0.0004; s.normalBias = 0.02; s.radius = 4;
@@ -99,7 +112,7 @@ export class Stage implements Place {
     this.resize();
   }
 
-  ground(x: number, z: number): number { return this.layout.ground?.(x, z) ?? 0; }
+  ground(x: number, z: number, y = 0): number { return this.layout.ground?.(x, z, y) ?? 0; }
   zoom(k: number): void { if (Math.abs(k - this.zoomK) < 0.002) return; this.zoomK = k; this.camera.fov = this.fov / k; this.camera.updateProjectionMatrix(); }
 
   /** The player has seen enough: everybody arrives, nobody says a word, and nothing takes time any more. */
@@ -186,15 +199,17 @@ export class Stage implements Place {
     if (!i || !this.free || m.walking || this.talk.on || this.busy) return;
     const l = Math.hypot(i.x, i.y);
     if (l < 0.12) return;
-    const [x, , z, tx, , tz] = this.layout.cam, d = Math.hypot(tx - x, tz - z) || 1, fx = (tx - x) / d, fz = (tz - z) / d, v = 2.2 * Math.min(1, l);
+    const [x, , z, tx, , tz] = this.layout.cam, d = Math.hypot(tx - x, tz - z) || 1, fx = (tx - x) / d, fz = (tz - z) / d, v = (this.layout.pace ?? 2.2) * Math.min(1, l);
     m.vx = (fx * i.y - fz * i.x) * v; m.vz = (fz * i.y + fx * i.x) * v;
+    if (this.layout.steer) [m.vx, m.vz] = this.layout.steer(m.x, m.z, m.vx, m.vz);
     this.stepT -= dt;
     if (this.stepT <= 0) { this.stepT = 0.42; sfx.step(); }
     const f = this.layout.floor;
     for (const s of [...this.kit.solids, ...this.people()]) if (pushOut(s, m.x, m.z, 0.24, this.wall)) { m.x += this.wall.nx * this.wall.pen; m.z += this.wall.nz * this.wall.pen; }
     m.x = Math.max(f[0] + 0.25, Math.min(f[2] - 0.25, m.x)); m.z = Math.max(f[1] + 0.25, Math.min(f[3] - 0.25, m.z));
+    this.layout.hold?.(m);
   }
-  private people(): Solid[] { return this.actors.filter((a) => a !== this.me && !a.lift).map((a) => ({ x0: a.x - 0.16, x1: a.x + 0.16, z0: a.z - 0.16, z1: a.z + 0.16 })); }
+  private people(): Solid[] { const y = this.me?.p.group.position.y ?? 0; return this.actors.filter((a) => a !== this.me && !a.lift && Math.abs(a.p.group.position.y - y) < 1.2).map((a) => ({ x0: a.x - 0.16, x1: a.x + 0.16, z0: a.z - 0.16, z1: a.z + 0.16 })); }
 
   /** Everybody where they belong before the first picture. */
   settle(): void { for (const a of this.actors) a.update(0); }
@@ -204,6 +219,8 @@ export class Stage implements Place {
     this.stroll(dt);
     for (const a of this.actors) a.update(dt);
     for (const f of this.kit.moving) f(this.time, dt);
+    // the light goes up with him, or there would be no shadows from the third floor on
+    if (this.layout.view && this.me) { const y = this.me.p.group.position.y; this.sun.position.y = this.noon + y; this.sun.target.position.y = y; }
     if (this.eyes) this.eyes(dt); else if (this.wide) { this.shots.show(); this.overview(dt); } else this.shots.update(dt);
     this.labels();
   }
@@ -211,10 +228,10 @@ export class Stage implements Place {
   /** The whole room; on a tall screen it is wider than the picture, which then goes with the player. */
   private overview(dt: number): void {
     const [x, y, z, tx, ty, tz] = this.layout.cam, tall = this.camera.aspect < 0.95, m = this.me;
-    const dx = tall && m ? Math.max(-3, Math.min(3, m.x - tx)) * 0.8 : 0, back = tall ? 1.06 : 1, f = this.layout.follow;
-    if (f && m) { _a.set(m.x * 0.86, f.up * (tall ? 1.16 : 1), Math.min(f.end, m.z + f.back * (tall ? 1.14 : 1))); _b.set(m.x * 0.92, 1.15, m.z - f.ahead); } else { _a.set(tx + (x - tx) * back + dx, y * (tall ? 1.12 : 1), tz + (z - tz) * back); _b.set(tx + dx, ty - (tall ? 0.22 : 0), tz); }
+    const dx = tall && m ? Math.max(-3, Math.min(3, m.x - tx)) * 0.8 : 0, back = tall ? 1.06 : 1, f = this.layout.follow, q = m && this.layout.view?.(m, tall);
+    if (q) { _a.set(q[0], q[1], q[2]); _b.set(q[3], q[4], q[5]); } else if (f && m) { _a.set(m.x * 0.86, f.up * (tall ? 1.16 : 1), Math.min(f.end, m.z + f.back * (tall ? 1.14 : 1))); _b.set(m.x * 0.92, 1.15, m.z - f.ahead); } else { _a.set(tx + (x - tx) * back + dx, y * (tall ? 1.12 : 1), tz + (z - tz) * back); _b.set(tx + dx, ty - (tall ? 0.22 : 0), tz); }
     if (!this.set) { this.eye.copy(_a); this.look.copy(_b); this.set = true; }
-    const k = 1 - Math.exp(-dt * 3);
+    const k = 1 - Math.exp(-dt * (q ? 5 : 3));
     this.eye.lerp(_a, k); this.look.lerp(_b, k);
     this.camera.position.copy(this.eye);
     this.camera.position.x += Math.sin(this.time * 0.4) * 0.03;

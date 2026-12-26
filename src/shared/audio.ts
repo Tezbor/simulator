@@ -183,6 +183,8 @@ export const sfx = {
   tape: () => { noise(0.42, 0.42, 3000, 0.8, 0, 'bandpass'); noise(0.05, 0.4, 5200, 1, 0.44, 'highpass'); },
   /** a telephone that shakes on the dashboard */
   buzz: () => { for (let k = 0; k < 2; k++) for (let i = 0; i < 7; i++) tone(i % 2 ? 168 : 150, 0.034, 'square', 0.12, k * 0.36 + i * 0.036); tone(1175, 0.1, 'sine', 0.12, 0.02); tone(1568, 0.14, 'sine', 0.12, 0.13); },
+  /** a doorbell */
+  bell: () => { tone(784, 0.6, 'sine', 0.24); tone(1568, 0.3, 'sine', 0.05); tone(622, 0.95, 'sine', 0.24, 0.42); tone(1244, 0.4, 'sine', 0.04, 0.42); },
   ring: () => {
     for (let i = 0; i < 2; i++) {
       tone(440, 0.35, 'sine', 0.1, i * 0.9);

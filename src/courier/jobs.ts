@@ -21,6 +21,7 @@ import type { Game, Target } from './game';
 import type { Action } from './hud';
 import { driveDistance, planRoute } from './nav';
 import { Doorstep, deal, lookOf, type Kind, type Role, type Tale } from './doorstep';
+import { flatIn, Flats, flatText, type Flat } from './flats';
 import { loading, timing } from './minigames';
 
 export interface Parcel {
@@ -40,6 +41,8 @@ export interface Parcel {
   cod: number;
   code: string;
   home: boolean;
+  /** where in a block of flats, when he is brought it upstairs (flats.ts) */
+  flat: Flat | null;
   /** how many parcels go to this address, and what they pay together */
   n: number;
   pay: number;
@@ -71,6 +74,8 @@ export interface Job {
 }
 
 const NOTES = 6;
+/** those that make sense on the fourth floor */
+const FLAT_NOTES = [1, 5, 6, 7, 8];
 const round500 = (n: number) => Math.round(n / 500) * 500;
 const delay = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 const mmss = (sec: number) => { const s = Math.max(0, Math.round(sec)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -98,6 +103,7 @@ export class Jobs {
 
   flow = false;
   private step: Doorstep;
+  private flats: Flats;
   /** what comes of it later: he pays after all, or somebody took it from the doorstep */
   private after: { t: number; f: () => void }[] = [];
   private tut = 0;
@@ -106,6 +112,7 @@ export class Jobs {
 
   constructor(private g: Game) {
     this.step = new Doorstep(g, this);
+    this.flats = new Flats(g, this, this.step);
     const m = new THREE.MeshBasicMaterial({ color: 0x1fae4b, transparent: true, opacity: 0.9, depthWrite: false, fog: false });
     this.doorRing = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.0, 24).rotateX(-Math.PI / 2), m);
     this.doorBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 16, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x1fae4b, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, fog: false }));
@@ -117,10 +124,11 @@ export class Jobs {
   // ---- offers ----------------------------------------------------------------------------------
 
   private parcel(to: Address | null, depo: Poi | null, payEach: number, n: number): Parcel {
-    const who = deal(!!depo || !save().courier.tutorialDone);
+    const first = !save().courier.tutorialDone, high = to && !depo && !first ? flatIn(to) : null, who = deal(!!depo || first, !!high), home = !!depo || !!who.tale || Math.random() < 0.88;
     return {
-      to, depo, name: who.name, female: who.female, role: who.role, tale: who.tale, hurt: false, again: false, note: randInt(0, NOTES - 1), kind: depo ? 'plain' : who.kind, cod: randInt(4, 38) * 5_000 + pick([0, 1_000, 2_000, 3_000]),
-      code: String(randInt(1000, 9999)), home: !!depo || !!who.tale || Math.random() < 0.88, n, pay: payEach * n, state: 'todo',
+      flat: who.tale || !home ? null : high,
+      to, depo, name: who.name, female: who.female, role: who.role, tale: who.tale, hurt: false, again: false, note: high ? pick(FLAT_NOTES) : randInt(0, NOTES - 1), kind: depo ? 'plain' : who.kind, cod: randInt(4, 38) * 5_000 + pick([0, 1_000, 2_000, 3_000]),
+      code: String(randInt(1000, 9999)), home, n, pay: payEach * n, state: 'todo',
     };
   }
 
@@ -409,13 +417,13 @@ export class Jobs {
     const b = p.to!, old = save().courier.delivered >= 25;
     const lines = h('div', { class: 'stop-card' },
       h('div', { class: 'stop-name' }, p.name, h('span', { class: 'chip' }, t(p.kind === 'cod' ? 'c.stop.cod' : p.kind === 'code' ? 'c.stop.code' : 'c.stop.plain'))),
-      h('div', { class: 'stop-addr' }, g.city.address(b)),
+      h('div', { class: 'stop-addr' }, g.city.address(b), p.flat ? h('small', null, flatText(p.flat)) : null),
       p.n > 1 ? h('div', { class: 'stop-many' }, t('c.stop.many', p.n, p.name)) : null,
       h('div', { class: 'stop-note' }, h('small', null, t('c.stop.note')), h('p', null, t('c.note.' + p.note))),
       p.kind === 'cod' ? h('div', { class: 'stop-cod' }, t('c.stop.collect'), ' ', h('b', null, som(p.cod))) : null,
     );
     // whoever has done it a few times wants to get to the door, not to read
-    if (old) toast(p.name + ' · ' + (p.kind === 'cod' ? t('c.stop.collect') + ' ' + som(p.cod) : t('c.note.' + p.note)), 'info', 4200);
+    if (old) toast((p.flat ? t('c.fl.goal', p.flat.floor, p.flat.no) + ' · ' : '') + p.name + ' · ' + (p.kind === 'cod' ? t('c.stop.collect') + ' ' + som(p.cod) : t('c.note.' + p.note)), 'info', 4200);
     else {
       const r = await g.choose(t('c.stop.title', j.idx + 1, j.offer.parcels.length), lines, [
         { label: t('c.stop.ack'), cls: 'btn btn-go' },
@@ -464,6 +472,16 @@ export class Jobs {
     j.phase = 'toDrop';
     j.idx = 0;
     this.sync();
+  }
+
+  /** To somebody who lives higher up: he is brought it, or comes down for it. */
+  private async toFlat(up: boolean): Promise<void> {
+    const g = this.g, j = this.job, p = j?.offer.parcels[j.idx];
+    if (!j || !p?.flat || this.flow) return;
+    this.flow = true;
+    g.hud.setHint(null);
+    sfx.tap();
+    try { await g.street.sniff(); await this.flats.go(j, p, up); } finally { this.flow = false; }
   }
 
   private async atDoor(): Promise<void> {
@@ -809,6 +827,11 @@ export class Jobs {
     } else if (g.mode === 'foot' && this.door && Math.hypot(g.foot.x - this.door.x, g.foot.z - this.door.z) < 2.3) {
       // with empty hands there is nothing to hand over
       if (j.phase === 'walkDrop' && !g.foot.loaded) return;
+      const f = j.phase === 'walkDrop' ? j.offer.parcels[j.idx]?.flat : null;
+      if (f) {
+        out.push({ id: 'doorup', label: t('c.act.podyezd', f.floor), run: () => void this.toFlat(true) }, { id: 'doorcall', label: t('c.act.domofon'), run: () => void this.toFlat(false) });
+        return;
+      }
       out.push({ id: 'door' + j.phase, label: t(j.phase === 'walkPickup' ? 'c.act.take' : j.offer.parcels[j.idx]?.depo ? 'c.act.handDepo' : 'c.act.knock'), run: () => void this.atDoor() });
     } else if (g.mode === 'foot' && on && !this.detour) {
       // who likes to run may do the whole way on foot

@@ -120,7 +120,7 @@ addTable({
   'c.stop.cod': ['Naqd to‘lov', 'Оплата наличными', 'Cash on delivery'],
   'c.stop.code': ['Kod bilan', 'По коду', 'By code'],
   'c.stop.collect': ['Olinadigan summa:', 'Получить:', 'Collect:'],
-  'c.note.0': ['3-qavat, 12-xonadon. Domofon ishlamaydi, yetib kelgach qo‘ng‘iroq qiling.', '3 этаж, кв. 12. Домофон не работает, позвоните, когда приедете.', '3rd floor, flat 12. The intercom is broken, call when you arrive.'],
+  'c.note.0': ['Domofon ishlamaydi, yetib kelgach qo‘ng‘iroq qiling.', 'Домофон не работает, позвоните, когда приедете.', 'The entry phone is broken, call me when you arrive.'],
   'c.note.1': ['Bola uxlayapti. Iltimos, eshikni sekin taqillating.', 'Ребёнок спит. Пожалуйста, стучите тихо.', 'The baby is asleep. Please knock quietly.'],
   'c.note.2': ['Hovlida it bor. Darvoza oldida kuting, o‘zim chiqaman.', 'Во дворе собака. Ждите у ворот, я выйду.', 'There is a dog in the yard. Wait at the gate, I will come out.'],
   'c.note.3': ['Men do‘kondaman, birinchi qavat. Kassaga bering.', 'Я в магазине на первом этаже. Отдайте на кассе.', 'I am in the shop on the ground floor. Leave it at the till.'],

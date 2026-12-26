@@ -122,6 +122,7 @@ export const MEDALS: MedalDef[] = [
   { id: 'biz1', tier: 2, icon: 'coin', need: 1, have: (s) => s.biz.length },
   { id: 'biz5', tier: 3, icon: 'coin', need: 5, have: (s) => s.biz.length },
   { id: 'catch', tier: 1, icon: 'box', need: 5, have: (s) => s.caught },
+  { id: 'floors', tier: 2, icon: 'arrow', need: 30, have: (s) => s.life.floors },
   { id: 'stars', tier: 3, icon: 'star', need: 6, have: (s) => s.met.length },
   { id: 'streak3', tier: 1, icon: 'flame', need: 3, have: (s) => s.streak },
   { id: 'streak7', tier: 3, icon: 'flame', need: 7, have: (s) => s.streak },

@@ -73,6 +73,9 @@ Read `README.md` first for what it is and how it runs.
 - `doorstep.ts` is who opens and what goes wrong: every story (`TALES`) is a few lines of script with answers to choose
   from, and ends in stars (counted in `jobs.ts`) that move the pay, the tips and `manner`, how the courier is known at the next doors.
   `throwing.ts` flies a parcel to whoever waits. Every box is made by `src/engine/box.ts`, with the mark of its company.
+- `flats.ts` is the way up to a flat (more than half of the addresses are blocks of three storeys and more): stairs or lift, the
+  right bell, thanks and a tip that grows with the storey, or the entry phone and the recipient comes down. `src/life/podyezd.ts`
+  builds the house anew for every visit. Floors above each other need `ground(x, z, y)`, `view`, `steer` and `hold` of `Layout`.
 - `law.ts` is the talk with an inspector (four characters, one of whom has his camera switched off).
 - `bigmap.ts` is the map on the full screen; a place chosen there is a `Target` like any other, and `nav.ts` finds the way
   by car (`planRoute`) or on foot (`walkRoute`).
@@ -110,7 +113,7 @@ after any change to the map, traffic or navigation, from the console of the cour
 all posters, `lab-cutouts.html` makes the people on them; none of these are in the production build.
 `src/lab/streetbot.ts` plays the scenes in the street (police, passenger, toilet, car wash, lunch) and
 `src/lab/storybot.ts` the story. `quick.ts` starts a shift and steps it by hand (`go`, `run`, `press`, `see`);
-on top of it `door.ts` (a delivery at the door), `ride.ts` (passengers), `doors.ts` (all the stories at the door and the throws), `law.ts` (talks with an inspector), `party.ts` (halls and dances),
+on top of it `door.ts` (a delivery at the door), `flat.ts` (a block of flats: `gate`, `up`), `ride.ts` (passengers), `doors.ts` (all the stories at the door and the throws), `law.ts` (talks with an inspector), `party.ts` (halls and dances),
 `songs.ts` (measures the music), `rest.ts` (map, horn, codes, points, end of the day), `chasebot.ts`,
 `arrest.ts`, `crashbot.ts`, `dents.ts` and `filmtest.ts` (the film) each play one thing.
 

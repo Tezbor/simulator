@@ -6,7 +6,8 @@ import { animatePerson, buildPerson, lookTo, type Person, type PersonLook, type 
 export interface Place {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
-  ground(x: number, z: number): number;
+  /** `y`: how high the one who asks is, where floors lie above each other */
+  ground(x: number, z: number, y?: number): number;
   /** more than 1 is closer */
   zoom(k: number): void;
   /** everybody who might stand in the way of the camera */
@@ -51,6 +52,8 @@ export class Actor {
     this.speed = speed; this.gait = gait;
     return new Promise((r) => { this.there = () => { this.there = null; r(); }; });
   }
+  /** On another storey: from there he finds the floor under his feet. */
+  level(y: number): this { this.p.group.position.y = y + this.lift; this.update(0); return this; }
   get walking(): boolean { return this.way.length > 0; }
   /** There at once. */
   arrive(): void { const q = this.way.pop(); if (!q) return; this.x = q.x; this.z = q.z; this.way.length = 0; this.there?.(); }
@@ -82,9 +85,10 @@ export class Actor {
     }
     this.heading += turnTo(this.heading, this.want) * Math.min(1, dt * 9);
     const g = this.p.group;
-    g.position.set(this.x, this.g.ground(this.x, this.z) + this.lift, this.z);
+    g.position.set(this.x, this.g.ground(this.x, this.z, g.position.y - this.lift) + this.lift, this.z);
     g.rotation.y = this.heading;
-    this.p.pose = v > 0 ? this.gait : this.pose;
+    // whoever carries something goes on carrying it
+    this.p.pose = v > 0 && this.pose !== 'carry' ? this.gait : this.pose;
     if (this.eye) lookTo(this.p, this.eye.x, (this.eye.h ?? 1.62) + g.position.y, this.eye.z, 0.3);
     if (dt > 0) animatePerson(this.p, dt, v);
   }
@@ -122,7 +126,7 @@ export class Shots {
   /** Everybody is back. */
   show(): void { for (const a of this.hid) a.p.group.visible = true; this.hid.length = 0; }
 
-  private ground(p: Spot): number { return this.g.ground(p.x, p.z); }
+  private ground(p: Spot): number { return this.g.ground(p.x, p.z, p instanceof Actor ? p.p.group.position.y - p.lift : 0); }
 
   /** Over the listener's shoulder into the speaker's face. `side` 1 films past the listener's right ear. */
   over(who: Spot, by: Spot, side = 1, tall = 1.62): void {

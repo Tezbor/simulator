@@ -6,7 +6,7 @@ One static site with a start page, one story and three games:
 | Game | Address | What you do |
 |---|---|---|
 | **The story** | `/#/story` | From a room shared with four others to an own flat and a chain of shops: a chance meeting, the Fargo office, parcels, a first Depo+ point. Uses all the games, about an hour. |
-| **Fargo Kuryer** | `/#/kuryer` | Drive round Tashkent in 3D as a Fargo courier: express offers and a same-day route, traffic rules, parcels handed over at the door, a police check or a police chase, passengers on the way, a wedding in the morning, lunch at the choyxona. Get out and walk, run, jump and argue. Earn your way from a shared room to an own home, and from a small Chevrolet to something better. |
+| **Fargo Kuryer** | `/#/kuryer` | Drive round Tashkent in 3D as a Fargo courier: express offers and a same-day route, traffic rules, parcels handed over at the door or carried up the stairs of a block of flats, a police check or a police chase, passengers on the way, a wedding in the morning, lunch at the choyxona. Get out and walk, run, jump and argue. Earn your way from a shared room to an own home, and from a small Chevrolet to something better. |
 | **Depo+** | `/#/depo` | Walk round your own shop with a Depo+ pickup point in it, hire people, open more shops, or be the customer who comes to collect a parcel. |
 | **Tezride** | `/#/tezride` | Post an intercity trip as a driver, agree prices with passengers, skip the taxi-stand chaos and drive the road; plus a short passenger story. |
 

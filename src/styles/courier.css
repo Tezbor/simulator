@@ -656,3 +656,8 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
 .tug-bar { --k: 0.5; position: relative; height: 34px; margin: 0 6px 16px; border-radius: 17px; background: linear-gradient(90deg, #c8553a 0 calc(var(--k) * 100%), #e8ecef calc(var(--k) * 100%)); overflow: hidden; }
 .tug-mark { position: absolute; top: -3px; width: 8px; height: 40px; margin-left: -4px; border-radius: 4px; background: #1b1d22; }
 .tug-go { width: 100%; min-height: 84px; font-size: 24px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+
+/* ---- a block of flats (flats.ts): which door it is, while he climbs ---- */
+.flat-goal { position: absolute; top: calc(var(--safe-t) + 14px); left: 50%; transform: translateX(-50%); z-index: 13; padding: 9px 16px; border-radius: 999px; background: rgba(20, 20, 22, 0.78); color: #fff; font-weight: 700; font-size: 15px; white-space: nowrap; pointer-events: none; transition: background 0.3s; }
+.flat-goal.there { background: #1f8f4b; }
+.stop-addr small { display: block; margin-top: 2px; font-weight: 700; color: #1d1d1f; }

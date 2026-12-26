@@ -42,7 +42,7 @@ export interface CourierSave {
   /** today's counters for the daily goals, and which goals have been paid out */
   daily: DayCount & { date: string; paid: string[]; bonus: boolean };
   /** counters over all shifts, behind the medals */
-  life: { km: number; onTime: number; signals: number; clean: number; calmed: number; goalDays: number; earned: number; sticker: number; rescued: number };
+  life: { km: number; onTime: number; signals: number; clean: number; calmed: number; goalDays: number; earned: number; sticker: number; rescued: number; /** storeys climbed with a parcel */ floors: number };
   /** how often the player has been on foot: the first times come with a word about the keys */
   walks: number;
   /** how many mornings he ate osh at somebody's wedding */
@@ -185,7 +185,7 @@ function freshCourier(money = 300_000): CourierSave {
     damage: 0,
     kind: 0,
     daily: { date: '', paid: [], bonus: false, delivered: 0, onTime: 0, earned: 0, signals: 0, kind: 0, family: 0, km: 0, clean: 0, sight: 0 },
-    life: { km: 0, onTime: 0, signals: 0, clean: 0, calmed: 0, goalDays: 0, earned: 0, sticker: 0, rescued: 0 },
+    life: { km: 0, onTime: 0, signals: 0, clean: 0, calmed: 0, goalDays: 0, earned: 0, sticker: 0, rescued: 0, floors: 0 },
     walks: 0, weddings: 0, met: [], caught: 0, stars: 0, rated: 0, manner: 0, biz: [],
     plate: '01 K 482 HB',
     plates: ['01 K 482 HB'],

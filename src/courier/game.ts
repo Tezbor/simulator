@@ -41,7 +41,7 @@ import { Mouth } from './mouth';
 import type { Place } from '../life/actors';
 import type { HomeId } from '../life/data';
 import { ROOMS, type SetId } from '../life/rooms';
-import { Stage } from '../life/stage';
+import { Stage, type SetOf } from '../life/stage';
 import { SET_OF, visit } from '../life/visit';
 import { COURIER_LOOK, VEST, type PersonLook } from '../engine/people';
 import { Calls } from './calls';
@@ -58,6 +58,7 @@ import { Wreck } from './wreck';
 import './strings';
 import './strings.free';
 import './strings.door';
+import './strings.flats';
 
 export type Mode = 'menu' | 'drive' | 'foot' | 'scene' | 'stage' | 'call';
 
@@ -987,10 +988,10 @@ export class Game {
   standing(out: AiCar[]): void { this.yards.bodies(out); this.street.toy?.bodies(out); }
 
   /** Shows a room; the city stands still meanwhile. */
-  openStage(id: SetId): Stage {
+  openStage(id: SetId | SetOf): Stage {
     this.stage?.close(this.world.scene);
     this.jobs.hush();
-    this.stage = new Stage({ renderer: this.world.renderer, few: this.quality === 'low', el: this.el, sky: this.world.real, input: this.input }, ROOMS[id]);
+    this.stage = new Stage({ renderer: this.world.renderer, few: this.quality === 'low', el: this.el, sky: this.world.real, input: this.input }, typeof id === 'string' ? ROOMS[id] : id);
     this.setMode('stage');
     this.hud.show('scene');
     return this.stage;

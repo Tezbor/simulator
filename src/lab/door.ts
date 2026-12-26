@@ -20,11 +20,11 @@ async function walk(max = 200): Promise<void> {
 const act = (): boolean => { const a: any[] = []; G().jobs.actions(a); a[0]?.run(); return a.length > 0; };
 
 /** Up to the moment somebody has opened the door. `mood` 'rude', 'plain'… for the one who does. */
-export async function knock(kind: 'makeExpress' | 'makeRoute' = 'makeExpress', mood?: string, until?: () => boolean): Promise<unknown> {
+export async function knock(kind: 'makeExpress' | 'makeRoute' = 'makeExpress', mood?: string, until?: () => boolean, fit?: (o: any) => boolean): Promise<unknown> {
   const g = await q.go(), J = (g as any).jobs, sim = (window as any).__sim;
   g.calls.plan.length = 0; g.street.plan.length = 0;
   let o = J[kind]();
-  for (let i = 0; i < 40 && (o?.locked || (kind === 'makeExpress' && !o.parcels[0].home)); i++) o = J[kind]();
+  for (let i = 0; i < 400 && (o?.locked || (kind === 'makeExpress' && !o.parcels[0].home) || (fit && !fit(o))); i++) o = J[kind]();
   if (mood) for (const p of o.parcels) { p.mood = mood; p.home = true; p.kind = p.kind === 'door' ? p.kind : 'plain'; }
   J.accept(o); await q.run(0.5);
   for (let i = 0; i < 400 && J.job; i++) {
@@ -33,7 +33,7 @@ export async function knock(kind: 'makeExpress' | 'makeRoute' = 'makeExpress', m
     if ((g as any).blocking && buttons().length) { buttons()[0].click(); await nap(120); continue; }
     if (J.flow) continue;
     if (g.mode === 'drive' && (J.job?.phase === 'toPickup' || J.job?.phase === 'toDrop')) { if (!(g as any).atTarget()) sim.toTarget(); g.car.v = 0; await q.run(0.3); if (J.job.phase === 'toDrop' && (g as any).blocking) continue; act(); continue; }
-    if (g.mode === 'foot') { await walk(); if (!act() && !J.door && Math.hypot(g.foot.x - g.car.x, g.foot.z - g.car.z) < 3.2) q.press('in'); }
+    if (g.mode === 'foot') { await walk(); if (until?.()) break; if (!act() && !J.door && Math.hypot(g.foot.x - g.car.x, g.foot.z - g.car.z) < 3.2) q.press('in'); }
   }
   return { guest: !!J.guest, phase: J.job?.phase, see: q.see() };
 }
