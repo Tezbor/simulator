@@ -662,6 +662,23 @@ export class City {
     for (const [x, z] of [[420, 1050], [-1050, -420], [-260, 640], [420, 60], [1080, 620], [-1180, 420], [-200, -700], [-620, -60], [900, -300], [-700, 1040]]) this.poiFrom(this.take(low, x, z), 'wash', ['Avtomoyka', 'Автомойка', 'Car wash']);
     const tea: [number, number, [string, string, string]][] = [[260, 480, ['“Do‘stlik” choyxonasi', 'Чайхана «Дружба»', 'Do‘stlik teahouse']], [-480, -420, ['“Navro‘z” choyxonasi', 'Чайхана «Навруз»', 'Navro‘z teahouse']], [960, 480, ['“Sharq” choyxonasi', 'Чайхана «Шарк»', 'Sharq teahouse']]];
     for (const [x, z, name] of tea) this.poiFrom(this.take(low, x, z), 'choyxona', name);
+    // a second round of shops, each where the others are farthest away: nobody crosses the whole town for his next order
+    const more: [string, string, string][] = [
+      ['Optika', 'Оптика', 'Optician'], ['Zoomagazin', 'Зоомагазин', 'Pet shop'], ['Bolalar kiyimi', 'Детская одежда', 'Children’s clothes'], ['Quruq mevalar', 'Сухофрукты', 'Dried fruit'],
+      ['Parda saloni', 'Салон штор', 'Curtain shop'], ['Asal do‘koni', 'Магазин мёда', 'Honey shop'], ['Idish-tovoq', 'Посуда', 'Tableware'], ['Sovg‘alar do‘koni', 'Магазин подарков', 'Gift shop'],
+      ['Poyabzal do‘koni', 'Магазин обуви', 'Shoe shop'], ['Tortlar uyi', 'Дом тортов', 'Cake shop'], ['Soatlar do‘koni', 'Магазин часов', 'Watch shop'], ['Choy va kofe', 'Чай и кофе', 'Tea and coffee'],
+      ['Tikuvchilik ustaxonasi', 'Ателье', 'Tailor'], ['Avto ehtiyot qismlar', 'Автозапчасти', 'Car parts'],
+    ];
+    for (const nm of more) {
+      const have = this.poisOf('shop');
+      let at: Address | null = null, far = -1;
+      for (const b of this.homes) {
+        if (b.poi || b.name || b.kind === 'industrial' || b.kind === 'mahalla') continue;
+        const d = Math.min(...have.map((p) => Math.hypot(p.x - b.x, p.z - b.z)));
+        if (d > far) { far = d; at = b; }
+      }
+      if (at) this.poiFrom(at, 'shop', nm);
+    }
   }
 
   /** The wedding halls, each on the free ground nearest to where it was meant to be. */

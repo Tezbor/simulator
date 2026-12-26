@@ -8,14 +8,14 @@ import { sfx } from '../shared/audio';
 import { toast } from '../shared/ui';
 import { links, openLink } from '../shared/links';
 import { whoOf } from '../talk/talk';
-import { carPlus } from '../life/data';
+import { CAR_LADDER, carPlus } from '../life/data';
 import { buildPerson, animatePerson, randomLook, type Person, type PersonLook } from '../engine/people';
 import type { Address, Poi } from './city';
 import { hasKeys } from '../engine/input';
 import { parcelBox } from '../engine/box';
 import { CURB_H } from './citymesh';
-import { PAY, RANKS, RELIABILITY, SHIFT, SIZE_RANK, rankFor, type SizeClass } from './config';
-import { goalRow } from './garage';
+import { PAY, RANKS, RELIABILITY, RULES, SHIFT, SIZE_RANK, rankFor, runShare, type SizeClass } from './config';
+import { goalRow, mileRow } from './garage';
 import type { Game, Target } from './game';
 import type { Action } from './hud';
 import { driveDistance, planRoute } from './nav';
@@ -138,7 +138,7 @@ export class Jobs {
   /** What the orders pay besides the tariff: less for whom nobody trusts, more for whoever comes in a better car or is liked at the doors. */
   private relK(): number {
     const s = save().courier, q = this.rating;
-    return (s.reliability < RELIABILITY.threshold ? 0.7 : 1) * (1 + carPlus(s.car)) * (s.rated < 5 ? 1 : q >= 4.8 ? 1.1 : q >= 4.5 ? 1.05 : q < 3.5 ? 0.95 : 1);
+    return (s.reliability < RELIABILITY.threshold ? 0.85 : 1) * (1 + carPlus(s.car)) * (s.rated < 5 ? 1 : q >= 4.8 ? 1.1 : q >= 4.5 ? 1.05 : q < 3.5 ? 0.95 : 1);
   }
 
   private makeExpress(): Offer | null {
@@ -148,8 +148,9 @@ export class Jobs {
     const shops = g.city.poisOf('shop').map((p) => ({ p, d: Math.hypot(p.x - px, p.z - pz) })).filter((s) => s.d > 60).sort((a, b) => a.d - b.d).slice(0, 6)
       .map((s) => ({ p: s.p, d: planRoute(g.city, px, pz, g.car.heading, { x: s.p.x, z: s.p.z, front: s.p.front }).total })).sort((a, b) => a.d - b.d);
     if (!shops.length) return null;
-    const from = shops[Math.floor(Math.random() * Math.min(2, shops.length))].p;
-    const homes = this.some(g.city.addressable().filter((b) => { const d = Math.hypot(b.front.cx - from.x, b.front.cz - from.z); return d > 130 && d < 560; }), 12)
+    // the nearest, or the one after it if that is hardly farther
+    const from = shops[shops[1] && shops[1].d < shops[0].d * 1.3 + 60 && Math.random() < 0.5 ? 1 : 0].p;
+    const homes = this.some(g.city.addressable().filter((b) => { const d = Math.hypot(b.front.cx - from.x, b.front.cz - from.z); return d > PAY.expressNear[0] && d < PAY.expressNear[1]; }), 12)
       .map((b) => ({ b, d: driveDistance(g.city, from.x, from.z, { x: b.front.cx, z: b.front.cz, front: b.front }) })).sort((a, b) => a.d - b.d);
     if (!homes.length) return null;
     const fit = homes.filter((q) => q.d > PAY.expressWay[0] && q.d < PAY.expressWay[1]), to = (fit.length ? pick(fit) : homes[0]).b;
@@ -160,12 +161,12 @@ export class Jobs {
     const r = Math.random();
     let size: SizeClass = r < 0.7 ? 'S' : r < 0.92 ? 'M' : 'L';
     // what does not fit into the car is a taste of a bigger one: seldom, never first and never twice running
-    if (SIZE_RANK[size] > SIZE_RANK[g.spec.size] && (!this.fits || Math.random() < 0.6)) size = g.spec.size;
+    if (SIZE_RANK[size] > SIZE_RANK[g.spec.size] && (!this.fits || Math.random() < 0.85)) size = g.spec.size;
     this.fits = SIZE_RANK[size] <= SIZE_RANK[g.spec.size];
     const n = Math.round(randInt(...PAY.bundle[size]) * g.load), each = round500((PAY.expressBase + (PAY.expressPerKm * metres) / 1000) * this.relK());
     const toPickup = driveDistance(g.city, px, pz, { x: from.x, z: from.z, front: from.front });
     // driving at city speed plus the two stops, with some slack
-    const allow = Math.round((((metres + toPickup) / 7.5 + 75) * 1.5) / 10) * 10;
+    const allow = Math.round((((metres + toPickup) / 7 + 90) * 1.6) / 10) * 10;
     return {
       type: 'express', from, parcels: [this.parcel(depo ? null : to, depo, each, n)], price: each * n, km: metres / 1000, size,
       locked: SIZE_RANK[size] > SIZE_RANK[g.spec.size], allow, step: 0, t: 20, stepT: PAY.expressStepSec, code: '',
@@ -199,7 +200,7 @@ export class Jobs {
     const parcels = order.map((b) => this.parcel(b, null, each, Math.round(randInt(PAY.routeBundle[0], PAY.routeBundle[1]) * g.load)));
     return {
       type: 'route', from: hub, parcels, price: parcels.reduce((a, p) => a + p.pay, 0), km: metres / 1000, size: g.spec.size,
-      locked: false, allow: Math.round(((metres + toHub) / 6.5 + n * 45 + 80) / 10) * 10, step: 0, t: 30, stepT: 99, code,
+      locked: false, allow: Math.round(((metres + toHub) / 5.5 + n * 60 + 90) / 10) * 10, step: 0, t: 30, stepT: 99, code,
     };
   }
 
@@ -249,7 +250,7 @@ export class Jobs {
   private decline(): void {
     sfx.tap();
     this.closeCard();
-    this.nextT = 7 + Math.random() * 5;
+    this.nextT = 3 + Math.random() * 3;
   }
 
   accept(o: Offer): void {
@@ -403,7 +404,7 @@ export class Jobs {
       g.hud.setHint(t('c.hint.door'));
       return;
     }
-    const b = p.to!;
+    const b = p.to!, old = save().courier.delivered >= 25;
     const lines = h('div', { class: 'stop-card' },
       h('div', { class: 'stop-name' }, p.name, h('span', { class: 'chip' }, t(p.kind === 'cod' ? 'c.stop.cod' : p.kind === 'code' ? 'c.stop.code' : 'c.stop.plain'))),
       h('div', { class: 'stop-addr' }, g.city.address(b)),
@@ -411,11 +412,15 @@ export class Jobs {
       h('div', { class: 'stop-note' }, h('small', null, t('c.stop.note')), h('p', null, t('c.note.' + p.note))),
       p.kind === 'cod' ? h('div', { class: 'stop-cod' }, t('c.stop.collect'), ' ', h('b', null, som(p.cod))) : null,
     );
-    const r = await g.choose(t('c.stop.title', j.idx + 1, j.offer.parcels.length), lines, [
-      { label: t('c.stop.ack'), cls: 'btn btn-go' },
-      { label: t('c.stop.call'), cls: 'btn' },
-    ]);
-    if (r === 1) await this.callRecipient(p, false);
+    // whoever has done it a few times wants to get to the door, not to read
+    if (old) toast(p.name + ' · ' + (p.kind === 'cod' ? t('c.stop.collect') + ' ' + som(p.cod) : t('c.note.' + p.note)), 'info', 4200);
+    else {
+      const r = await g.choose(t('c.stop.title', j.idx + 1, j.offer.parcels.length), lines, [
+        { label: t('c.stop.ack'), cls: 'btn btn-go' },
+        { label: t('c.stop.call'), cls: 'btn' },
+      ]);
+      if (r === 1) await this.callRecipient(p, false);
+    }
     this.flow = false;
     if (!this.job) return;
     j.phase = 'walkDrop';
@@ -468,8 +473,8 @@ export class Jobs {
       if (j.phase === 'walkPickup') {
         g.mouth.say(this.host, this.npcPos, '', true);
         if (this.npc) this.npc.pose = 'give';
-        const q = await timing(g, t('c.scan.title'), t('c.scan.hint'), t('c.scan.btn'), 'scan');
-        if (q < 0.5) toast(t('c.scan.again'), 'info');
+        // the first few by hand, later the people in the shop have it ready
+        if (save().courier.delivered < 12 || Math.random() < 0.2) { if ((await timing(g, t('c.scan.title'), t('c.scan.hint'), t('c.scan.btn'), 'scan')) < 0.5) toast(t('c.scan.again'), 'info'); } else { await g.wait(0.7); sfx.scan(); }
         if (this.npc) this.npc.pose = 'idle';
         g.foot.carry(true);
         j.phase = 'carry';
@@ -623,14 +628,20 @@ export class Jobs {
     if (s.sticker) amount = Math.round(amount * (1 + PAY.stickerBonus));
     g.pay(amount, 'jobs');
     if (tip > 0) window.setTimeout(() => { g.pay(tip, 'tips', true); sfx.coin(); toast(t('c.tip', som(tip)), 'money'); }, 900);
+    // punctual again: that is worth more every time
+    const run = (g.st.run = late ? 0 : g.st.run + 1), extra = round500(p.pay * runShare(run)), was = s.delivered;
+    if (extra) g.later(1.7, () => { g.pay(extra, 'bonus', true); sfx.coin(); toast(t('c.run', run, Math.round(runShare(run) * 100), som(extra)), 'money', 3400); });
     g.st.delivered += p.n;
     s.delivered += p.n;
+    const car = CAR_LADDER.find((c) => c.at > was && c.at <= s.delivered && !s.cars.includes(c.id));
+    if (car) g.later(4.2, () => { sfx.fanfare(); toast(t('c.newCar', car.name), 'good', 5200); });
     if (s.sticker) s.life.sticker += p.n;
     if (!late) g.st.onTime += p.n;
     g.reliability(late ? RELIABILITY.late : RELIABILITY.onTime);
     g.prog.bump('delivered', p.n);
     if (!late) g.prog.bump('onTime', p.n);
     j.greeted = j.greeted || greeted;
+    g.prog.miles();
     this.afterStop(j, true);
   }
 
@@ -679,7 +690,7 @@ export class Jobs {
     const g = this.g, j = this.job, s = save().courier, had = !!j && j.phase !== 'toPickup' && j.phase !== 'walkPickup';
     const left = had ? j!.offer.parcels.filter((p) => p.state === 'todo') : [], n = left.reduce((a, p) => a + p.n, 0), sum = round500(left.reduce((a, p) => a + p.pay, 0) * PAY.rescued);
     for (const p of left) p.state = 'depo';
-    if (n) { g.pay(sum, 'jobs', true); g.st.delivered += n; s.delivered += n; g.prog.bump('delivered', n); }
+    if (n) { g.pay(sum, 'jobs', true); g.st.delivered += n; s.delivered += n; g.prog.bump('delivered', n); g.prog.miles(); }
     this.flow = false;
     this.endJob(false);
     return sum;
@@ -695,7 +706,7 @@ export class Jobs {
     this.removeNpc();
     g.foot.carry(false);
     g.brawl.unbox();
-    this.nextT = 3 + Math.random() * 3;
+    this.nextT = 1 + Math.random();
     if (j && done) {
       const ok = j.offer.parcels.filter((p) => p.state === 'ok' || p.state === 'depo').length;
       if (j.offer.type === 'route') {
@@ -780,7 +791,7 @@ export class Jobs {
     sfx.lost();
     toast(t('c.offer.lost'), 'info', 2600);
     this.closeCard();
-    this.nextT = 6 + Math.random() * 5;
+    this.nextT = 2 + Math.random() * 3;
   }
 
   actions(out: Action[]): void {
@@ -826,7 +837,7 @@ export class Jobs {
 
   onCrash(impact: number): void {
     const j = this.job;
-    if (j && impact > 9 && j.phase === 'toDrop') { this.shaken(); this.g.reliability(-2); toast(t('c.job.shaken'), 'bad', 3000); }
+    if (j && impact > RULES.crashReport && j.phase === 'toDrop') { this.shaken(); this.g.reliability(-2); toast(t('c.job.shaken'), 'bad', 3000); }
   }
 
   onShiftStart(): void {
@@ -933,7 +944,7 @@ export class Jobs {
     const row = (label: string, v: number, sign = 1) => h('div', { class: 'ph-row' + (sign < 0 && v > 0 ? ' neg' : '') }, h('span', null, label), h('b', null, (sign < 0 && v > 0 ? '−' : '') + som(v)));
     body.append(
       h('div', { class: 'ph-big' }, h('small', null, t('c.ph.today')), h('b', null, som(g.net()))),
-      row(t('c.m.jobs'), s.jobs), row(t('c.m.tips'), s.tips), s.bonus > 0 ? row(t('c.m.bonus'), s.bonus) : '', s.biz ? row(t('c.m.biz'), Math.abs(s.biz), Math.sign(s.biz)) : '', row(t('c.m.fuel'), s.fuel, -1), row(t('c.m.food'), s.food, -1), row(t('c.m.repair'), s.repair, -1), row(t('c.m.fines'), s.fines, -1),
+      row(t('c.m.jobs'), s.jobs), row(t('c.m.tips'), s.tips), s.miles ? row(t('c.m.miles'), s.miles) : '', s.bonus > 0 ? row(t('c.m.bonus'), s.bonus) : '', s.biz ? row(t('c.m.biz'), Math.abs(s.biz), Math.sign(s.biz)) : '', row(t('c.m.fuel'), s.fuel, -1), row(t('c.m.food'), s.food, -1), row(t('c.m.repair'), s.repair, -1), row(t('c.m.fines'), s.fines, -1),
       h('div', { class: 'ph-row' }, h('span', null, t('c.m.delivered')), h('b', null, String(s.delivered))),
       h('div', { class: 'ph-row' }, h('span', null, t('c.m.family')), h('b', null, som(s.family))),
       h('div', { class: 'ph-row' }, h('span', null, t('c.m.rank')), h('b', null, tr(RANKS[rankFor(c.delivered)].name))),

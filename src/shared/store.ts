@@ -24,6 +24,8 @@ export interface CourierSave {
   sticker: boolean;
   logo: 'fargo' | 'tezbor' | 'tezride';
   delivered: number;
+  /** the last bonus for so many parcels that has been paid (MILES in courier/config.ts) */
+  miles: number;
   reliability: number;
   family: number;
   bestShift: number;
@@ -109,6 +111,8 @@ export interface Save {
   /** the secret words he has found, and the moves a code gave him */
   codes: string[];
   emotes: string[];
+  /** which news of the game he has read */
+  told: number;
   settings: Settings;
   courier: CourierSave;
   depo: DepoSave;
@@ -157,7 +161,10 @@ export interface TezrideSave {
 
 const KEY = 'tezbor.simulator.v1';
 
-function freshCourier(money = 150_000): CourierSave {
+/** What has changed since a player was here last is told once (shared/news.ts). */
+export const NEWS = 1;
+
+function freshCourier(money = 300_000): CourierSave {
   return {
     money,
     cars: ['spark'],
@@ -165,6 +172,7 @@ function freshCourier(money = 150_000): CourierSave {
     sticker: true,
     logo: 'fargo',
     delivered: 0,
+    miles: 0,
     reliability: 90,
     family: 0,
     bestShift: 0,
@@ -207,9 +215,9 @@ function freshDepo(money = 300_000): DepoSave {
 
 function fresh(): Save {
   return {
-    v: 3,
+    v: 4,
     lang: null,
-    nick: '', named: false, codes: [], emotes: [],
+    nick: '', named: false, codes: [], emotes: [], told: NEWS,
     settings: { sound: true, quality: 'auto', slow: 0, steer: 'buttons', vibrate: true, voice: true, subs: false },
     courier: freshCourier(),
     depo: freshDepo(),
@@ -268,10 +276,17 @@ function lift(d: Save, from: number): void {
     // the mark sits on the rear window now, where the driver sees it himself: on for everybody, and a tap takes it off
     d.courier.sticker = true;
   }
+  if (from < 4) {
+    // everybody's debts are forgiven once: bills used to grow faster than the pay. The cars that were paid for by the month stay.
+    const st = d.story;
+    for (const p of [d.courier, d.depo.market, st] as { money: number }[]) if (p.money < 0) p.money = 1_000_000;
+    for (const c of [d.courier, st.courier]) { c.damage = 0; c.flat = false; c.reliability = Math.max(c.reliability, 85); }
+    d.told = d.courier.shifts > 0 || !!st.at ? 0 : NEWS;
+  }
   // a garage is never empty
   if (!d.courier.cars.length) d.courier.cars = ['spark'];
   for (const l of [d.courier.home, d.depo.home, d.story.home]) if (!l.cars.length) { l.cars = ['spark']; l.car = 'spark'; }
-  d.v = 3;
+  d.v = 4;
 }
 
 let data: Save = link(fresh());

@@ -1,5 +1,5 @@
 // Mending the car: a mechanic who comes to it and wants more, a tow truck to the workshop, the way there on one's own
-// wheels, or a neighbour with sticky tape for whoever has run out of credit.
+// wheels, or a neighbour with sticky tape for whoever has run out of money.
 import { som, t, tr } from '../shared/i18n';
 import { sfx } from '../shared/audio';
 import { persist, save } from '../shared/store';
@@ -7,7 +7,7 @@ import { toast } from '../shared/ui';
 import { holdIn } from '../engine/people';
 import { LOOKS } from '../life/cast';
 import { held } from '../life/held';
-import { DEBT, PRICES, REPAIR } from './config';
+import { PRICES, REPAIR } from './config';
 import type { Game } from './game';
 import type { Action } from './hud';
 
@@ -23,11 +23,10 @@ export class Repair {
   constructor(private g: Game) {}
 
   /** What the workshop takes for the car as it is. */
-  get base(): number { return Math.max(20_000, round1k(this.g.damage * PRICES.repairPerPoint)) + (save().courier.flat ? REPAIR.tyres : 0); }
+  get base(): number { return Math.max(5_000, round1k(this.g.damage * PRICES.repairPerPoint)) + (save().courier.flat ? REPAIR.tyres : 0); }
   get spot(): number { return round1k(this.base * REPAIR.spot) + REPAIR.call; }
   get tow(): number { return this.base + REPAIR.tow; }
-  /** There is always somebody who lends, up to a point. */
-  can(n: number): boolean { return save().courier.money - n >= -DEBT; }
+  can(n: number): boolean { return save().courier.money >= n; }
   private get needed(): boolean { return this.g.damage >= 35 || save().courier.flat; }
 
   /** Everything is whole again, or at least so much of it. */

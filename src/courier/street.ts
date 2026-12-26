@@ -67,6 +67,13 @@ const FARES: { who: string; pay: number; snack?: number; bag?: Held; films?: boo
 const MOYKA: PersonLook = { shirt: 0x1f6fb0, pants: 0x23262b, skin: 0xc8946a, hair: 0x17120f, outfit: 'tshirt', real: { years: 24, wear: 'polo', cut: 'crop', gear: ['cap'] } };
 const JAY = { o: ['jay.o1', 'jay.o2'], b: ['jay.b1', 'jay.b2'], m: ['jay.m1', 'jay.m2', 'jay.m3', 'jay.m4', 'jay.m5', 'jay.m6', 'jay.m7'], f: ['jay.f1', 'jay.f2', 'jay.f3'] };
 
+/** What a day brings besides parcels: two things and no more, for the parcels are what he is here for. The first day only
+ *  a wedding; then they take turns. When, in minutes of the day, as the first or the second thing: */
+const WHEN: Record<Errand, [number, number][]> = {
+  toy: [[TOY.from, TOY.from + 30]], lunch: [[725, 725]], ride: [[630, 700], [930, 1010]], check: [[630, 700], [930, 1010]], wc: [[630, 700], [930, 1010]],
+};
+const DAYS: Errand[][] = [['toy'], ['ride', 'check'], ['lunch', 'ride'], ['toy', 'wc'], ['check', 'ride'], ['lunch', 'check'], ['toy', 'ride'], ['wc', 'ride']];
+
 export class Street {
   /** people are talking and the car stands: nothing else begins, and the clock waits */
   scene = false;
@@ -116,16 +123,10 @@ export class Street {
   onShiftStart(): void {
     this.clear();
     this.osh = false; this.g.party.seen.clear();
-    const at = (a: number, b: number) => a + Math.random() * (b - a);
-    const first = save().courier.shifts < 1;
-    this.plan = ([
-      // the first morning, and after that every other one
-      ...(save().courier.weddings < 1 || Math.random() < 0.5 ? [{ at: at(TOY.from, TOY.from + 30), what: 'toy' }] : []),
-      { at: at(first ? 640 : 580, 660), what: 'check' }, { at: at(670, 710), what: 'ride' }, { at: 725, what: 'lunch' }, { at: at(800, 860), what: 'wc' },
-      { at: at(890, 940), what: 'ride' }, { at: at(970, 1040), what: 'check' }, { at: at(1090, 1140), what: 'ride' },
-    ] as { at: number; what: Errand }[]);
+    const n = save().courier.shifts, day = DAYS[n < DAYS.length ? n : 1 + ((n - 1) % (DAYS.length - 1))];
+    this.plan = day.map((what) => { const [a, b] = WHEN[what][day.indexOf(what)]; return { at: a + Math.random() * (b - a), what }; });
     this.gap = 12;
-    this.jayT = first ? 40 : 18;
+    this.jayT = n ? 30 : 60;
   }
 
   /** Somebody talks, sits in the car or is in a hurry: no time for offers. */

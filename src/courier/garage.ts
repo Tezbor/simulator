@@ -7,14 +7,14 @@ import { sfx } from '../shared/audio';
 import { ICON, countUp, fargoLogo, langButton, share, soundButton, toast } from '../shared/ui';
 import { links, openLink } from '../shared/links';
 import { askName } from '../shared/name';
+import { showNews } from '../shared/news';
 import { BRANDS, type Brand } from '../engine/brand';
 import { plateCanvas } from '../shared/plate';
-import { CARS, DEBT, FAMILY_GOAL, PAY, RANKS, REWARDS, SHIFT, STARTERS, rankFor, type CarSpec } from './config';
-import { CAR_LADDER, carFee, carPlus, carRank } from '../life/data';
+import { CARS, FAMILY_GOAL, PAY, RANKS, REWARDS, SHIFT, STARTERS, leastOf, nextMile, rankFor, type CarSpec } from './config';
+import { CAR_LADDER, carPlus, carRank } from '../life/data';
 import { closeMonth, takeCar } from '../life/life';
 import { carPicture } from '../life/thumbs';
 import { hasKeys } from '../engine/input';
-import { askReset } from '../shared/setup';
 import { betterCar, byParcels, carFeel, openLife, short, showMonth, type LifeCtx, type Tab } from '../life/ui';
 import type { Game } from './game';
 import { FLAME, GOAL_ICON, MEDALS, TARGET, medalIcon, type Goal } from './progress';
@@ -22,7 +22,16 @@ import { starAlbum } from './stars';
 
 const FUEL_KEY = { petrol: 'c.car.petrol', methane: 'c.car.methane', electric: 'c.car.electric' } as const;
 
+const CUP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.5H4a3.5 3.5 0 0 0 3.5 4M17 5.5h3a3.5 3.5 0 0 1-3.5 4M12 14v4M8 20h8"/></svg>';
 const MEDAL_STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5.5"/><path d="m8.6 13.4-1.600 7.100L12 18l5 2.500-1.600-7.100"/></svg>'.replace(/(\d)\.(\d)00/g, '$1.$2');
+
+/** The next bonus for so many parcels, and how far it still is. */
+export function mileRow(): HTMLElement {
+  const n = save().courier.delivered, m = nextMile(n);
+  return h('div', { class: 'goal mile' }, svg(CUP, 'ico goal-ico'),
+    h('div', { class: 'goal-main' }, h('span', { class: 'goal-text' }, t('c.mile.next', m.at - n)), h('div', { class: 'bar' }, h('i', { style: { width: Math.max(4, ((n - m.from) / (m.at - m.from)) * 100) + '%' } })), h('small', null, `${num(n)} / ${num(m.at)}`)),
+    h('b', { class: 'goal-pay' }, '+' + short(m.sum)));
+}
 
 /** One goal as a row: what to do, how far along, what it pays. */
 export function goalRow(goal: Goal): HTMLElement {
@@ -64,6 +73,7 @@ export class Garage {
     this.draw();
     // the very first time: what is he called, and which car
     void (async () => {
+      await showNews((c, o) => g.modal(c, o));
       if (!save().named) await askName((c, o) => g.modal(c, o));
       if (!s.chosen && g.mode === 'menu') await this.first();
     })();
@@ -80,7 +90,7 @@ export class Garage {
     return new Promise((done) => {
       const el = h('div', { class: 'life-page life-full', role: 'dialog', 'aria-modal': 'true' });
       const take = (id: string): void => {
-        if (carFee(id)) takeCar(s.home, s, s, id);
+        takeCar(s, id);
         s.chosen = true;
         persist();
         sfx.fanfare();
@@ -102,7 +112,7 @@ export class Garage {
             return h('article', { class: 'life-item' }, h('div', { class: 'life-pic car' }, pic),
               h('div', { class: 'life-info' }, h('h3', null, car.make + ' ' + car.name), h('p', null, t('c.pick.' + id)),
                 h('p', { class: 'life-note' }, t(FUEL_KEY[car.fuel]) + ' · ' + t('c.car.parcels', Math.round(PAY.routeStops[car.size] * 6.5))), carFeel(id),
-                h('div', { class: 'life-price' }, carFee(id) ? t('c.pick.cost', short(carFee(id))) : t('c.pick.free')),
+                h('div', { class: 'life-price' }, t('c.pick.free')),
                 btn(t('c.pick.take'), () => take(id), 'btn btn-go')));
           })));
       };
@@ -140,8 +150,8 @@ export class Garage {
         if (!s.tutorialDone) this.how();
       }, 'btn btn-primary btn-lg btn-block');
     } else if (!shut) {
-      // one tap: nothing to pay now, and the old one stays in the yard or goes back to the bank
-      main = btn(t('life.car.take', short(carFee(car.id))), () => this.take(car.id), 'btn btn-go btn-lg btn-block');
+      // one tap, nothing to pay, and the old one stays in the yard
+      main = btn(t('life.car.take'), () => this.take(car.id), 'btn btn-go btn-lg btn-block');
     } else {
       main = h('button', { type: 'button', class: 'g-shut', onclick: () => { sfx.tap(); void this.life('car'); } }, h('span', null, shut.text), h('div', { class: 'bar' }, h('i', { style: { width: Math.round(shut.k * 100) + '%' } })), h('small', null, t('c.g.dealer', short(car.price))));
     }
@@ -157,8 +167,7 @@ export class Garage {
         fargoLogo('g-logo'), h('span', { class: 'g-title' }, 'Kuryer'),
         h('span', { class: 'grow' }), langButton(), soundButton(), btn(svg(ICON.gear), () => g.setup(), 'icon-btn', { 'aria-label': t('ui.settings') })),
       h('div', { class: 'g-row' },
-        h('div', { class: 'g-wallet' + (s.money < 0 ? ' neg' : '') }, h('span', null, t('c.g.wallet')), h('b', null, som(s.money)), h('small', null, `${tr(RANKS[rank].name)} · ${num(s.delivered)} · ${Math.round(s.reliability)}%`),
-          s.money < 0 ? h('button', { type: 'button', class: 'g-again', onclick: () => { sfx.tap(); void askReset('courier', (c, o) => g.modal(c, o)); } }, t('reset.short')) : null),
+        h('div', { class: 'g-wallet' }, h('span', null, t('c.g.wallet')), h('b', null, som(s.money)), h('small', null, `${tr(RANKS[rank].name)} · ${num(s.delivered)} · ${Math.round(s.reliability)}%`)),
         h('div', { class: 'g-side' },
           h('button', { type: 'button', class: 'g-pill' + (doneToday === 3 ? ' full' : ''), onclick: () => this.goals() }, svg(TARGET), h('small', null, t('c.goal.short')), h('b', null, doneToday + ' / 3')),
           h('button', { type: 'button', class: 'g-pill gold', onclick: () => this.medals() }, svg(MEDAL_STAR), h('small', null, t('c.md.title')), h('b', null, s.achievements.length + ' / ' + MEDALS.length)))),
@@ -194,7 +203,7 @@ export class Garage {
   /** Drives the better car from now on. */
   private take(id: string): void {
     const s = save().courier;
-    takeCar(s.home, s, s, id);
+    takeCar(s, id);
     persist();
     sfx.fanfare();
     toast(t('life.carNew'), 'good', 3200);
@@ -206,7 +215,7 @@ export class Garage {
   /** The pages of his life, with his purse, his cars and his numbers. */
   private ctx(): LifeCtx {
     const s = save().courier;
-    return { life: s.home, purse: s, cars: s, shops: false, plates: s, credit: DEBT, look: (id) => this.g.visit(id), wait: byParcels(s.delivered), plus: true, part: 'courier' };
+    return { life: s.home, purse: s, cars: s, shops: false, plates: s, look: (id) => this.g.visit(id), wait: byParcels(s.delivered), plus: true, part: 'courier' };
   }
 
   /** Homes and cars: what the money is for. */
@@ -221,8 +230,8 @@ export class Garage {
   }
 
   /** The shift that is over counts for the whole month: rent, family and bank are paid, and there is time to spend. */
-  private async month(net: number): Promise<void> {
-    const g = this.g, s = save().courier, r = closeMonth(s.home, s, net, DEBT);
+  private async month(): Promise<void> {
+    const g = this.g, s = save().courier, r = closeMonth(s.home, s, g.daily, leastOf(g.st.delivered));
     persist();
     await showMonth(r, s.money, g.el);
     await openLife(this.ctx(), g.el, betterCar(s.car, byParcels(s.delivered)) ? 'car' : 'home');
@@ -238,7 +247,7 @@ export class Garage {
     const list = g.prog.goals();
     const all = list.every((x) => x.done);
     g.modal([
-      h('div', { class: 'goals' }, ...list.map(goalRow)),
+      h('div', { class: 'goals' }, ...list.map(goalRow), mileRow()),
       h('p', { class: 'goal-note' + (all ? ' done' : '') }, all ? t('c.goal.allDone') : t('c.goal.allNote', som(REWARDS.allGoals))),
       h('div', { class: 'goal-streak' }, svg(FLAME, 'ico'), h('span', null, h('b', null, t('c.goal.streak', Math.max(c.streak, 0))), h('small', null, t('c.goal.streakNote')))),
     ], { title: t('c.goal.title'), dismissable: true, cls: 'prog-sheet' });
@@ -296,7 +305,7 @@ export class Garage {
         h('h2', null, t(net >= 900_000 ? 'c.sum.great' : net >= 400_000 ? 'c.sum.good' : net >= 0 ? 'c.sum.ok' : 'c.sum.bad')),
         big,
         h('div', { class: 'sum-rows' },
-          row(t('c.m.jobs'), som(st.jobs)), row(t('c.m.tips'), som(st.tips)), st.bonus > 0 ? row(t('c.m.bonus'), som(st.bonus)) : null, st.biz ? row(t('c.m.biz'), som(st.biz), st.biz < 0 ? 'neg' : '') : null, row(t('c.m.fuel'), minus(st.fuel), 'neg'), row(t('c.m.food'), minus(st.food), 'neg'),
+          row(t('c.m.jobs'), som(st.jobs)), row(t('c.m.tips'), som(st.tips)), st.miles ? row(t('c.m.miles'), som(st.miles)) : null, st.bonus > 0 ? row(t('c.m.bonus'), som(st.bonus)) : null, st.biz ? row(t('c.m.biz'), som(st.biz), st.biz < 0 ? 'neg' : '') : null, row(t('c.m.fuel'), minus(st.fuel), 'neg'), row(t('c.m.food'), minus(st.food), 'neg'),
           row(t('c.m.repair'), minus(st.repair + st.other), 'neg'), row(t('c.m.fines'), minus(st.fines), 'neg')),
         h('div', { class: 'sum-facts' },
           h('div', null, h('b', null, String(st.delivered)), h('small', null, t('c.m.delivered'))),
@@ -311,10 +320,10 @@ export class Garage {
         s.rated ? h('p', { class: 'sum-line' }, '★ ' + t('c.d.avg', dec(g.jobs.rating)) + '. ' + t('c.d.avgHow') + '.') : null,
         up ? this.offerCar(up, isNew) : null,
         won.length ? h('div', { class: 'sum-medals' }, h('small', { class: 'sum-kicker' }, t('c.md.new')), h('div', { class: 'sum-medal-row' }, ...won.map((m) => h('span', { class: 'medal-chip t' + m.tier }, svg(medalIcon(m), 'ico'), t('c.md.' + m.id))))) : null,
-        h('div', { class: 'sum-goals' }, h('small', { class: 'sum-kicker' }, t('c.goal.title') + ' · ' + g.prog.doneToday() + ' / 3'), ...g.prog.goals().map(goalRow)),
+        h('div', { class: 'sum-goals' }, h('small', { class: 'sum-kicker' }, t('c.goal.title') + ' · ' + g.prog.doneToday() + ' / 3'), ...g.prog.goals().map(goalRow), mileRow()),
         h('div', { class: 'sum-cta' }, h('p', null, t('c.cta.text')), btn(t('c.cta.courier'), () => openLink(links.courier()), 'btn btn-primary btn-block')),
         // the page is longer than any screen: the next step stays in sight at its lower edge
-        h('div', { class: 'sum-next' }, btn(t('c.sum.month'), () => { sfx.tap(); void this.month(net); }, 'btn btn-go btn-block')),
+        h('div', { class: 'sum-next' }, btn(t('c.sum.month'), () => { sfx.tap(); void this.month(); }, 'btn btn-go btn-block')),
         h('div', { class: 'sheet-actions' },
           btn([svg(ICON.share), t('ui.share')], () => void share(t('c.sum.share', som(net), st.delivered)), 'btn'),
           btn(t('ui.menu'), () => g.exit(), 'btn btn-ghost')),
@@ -328,7 +337,7 @@ export class Garage {
   private offerCar(id: string, isNew: boolean): HTMLElement {
     const x = CAR_LADDER[carRank(id)], pic = h('img', { alt: x.name, class: 'life-car' });
     void carPicture(id).then((u) => { pic.src = u; });
-    const b = btn(t('life.car.take', short(x.fee)), () => { this.take(id); b.replaceWith(h('b', { class: 'sum-got' }, '✓ ' + t('life.driving'))); }, 'btn btn-go btn-block');
+    const b = btn(t('life.car.take'), () => { this.take(id); b.replaceWith(h('b', { class: 'sum-got' }, '✓ ' + t('life.driving'))); }, 'btn btn-go btn-block');
     return h('div', { class: 'sum-car' }, h('small', { class: 'sum-kicker' }, t(isNew ? 'c.sum.newCar' : 'c.sum.better')), h('div', { class: 'sum-car-row' }, pic, h('div', null, h('b', null, x.name), h('span', null, t('life.car.plus', Math.round(x.plus * 100))))), b);
   }
 

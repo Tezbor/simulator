@@ -5,10 +5,11 @@ import * as THREE from 'three';
 import { h, pick } from '../shared/dom';
 import { som, t } from '../shared/i18n';
 import { sfx, stopSiren } from '../shared/audio';
+import { save } from '../shared/store';
 import { toast } from '../shared/ui';
 import { Builder, mat } from '../engine/geo';
 import { insideSolid, type Solid } from '../engine/solid';
-import { CHASE, FINES, RELIABILITY } from './config';
+import { CHASE, FINES, RELIABILITY, RULES } from './config';
 import type { Game } from './game';
 import { plateFame } from '../life/plates';
 import { Talk } from '../talk/talk';
@@ -18,6 +19,8 @@ import type { Services, Unit, Walker } from './services';
 import { hush, police, type PoliceLine } from './voice';
 
 interface Item { key: string; fine: number; n: number }
+/** What no joke makes good. */
+const GRAVE = ['c.v.ped', 'c.v.cop', 'c.v.assault', 'c.v.ram', 'c.v.car', 'c.v.flee'];
 
 interface Wanted {
   items: Item[];
@@ -492,7 +495,9 @@ export class Chase {
   private async talk(caught: boolean): Promise<void> {
     const w = this.w!, g = this.g, foot = g.foot.active, o = this.s.units.filter((u) => u.kind === 'police').flatMap((u) => u.crew).sort((a, b) => Math.hypot(a.x - this.s.me.x, a.z - this.s.me.z) - Math.hypot(b.x - this.s.me.x, b.z - this.s.me.z))[0];
     w.phase = 'talk';
-    const kind = this.mercy, all = w.items.reduce((a, b) => a + b.fine, 0), total = kind ? Math.round(all / 2000) * 1000 : all, strike = (w.strike || caught) && !kind;
+    const kind = this.mercy, all = w.items.reduce((a, b) => a + b.fine, 0), total = kind ? Math.round(all / 2000) * 1000 : all;
+    // the first few times of a day a joke is enough, unless somebody was hurt
+    const joke = !caught && !kind && g.st.mercies < RULES.mercies && !w.items.some((it) => GRAVE.includes(it.key)), strike = (w.strike || caught) && !kind && !joke;
     // this one has a story to tell, and not at the roadside
     if (caught && w.stars >= CHASE.station && !kind) { this.leave(); void g.station.take(all); return; }
     if (foot) g.foot.hold(true); else { g.car.v = 0; g.setMode('scene'); }
@@ -500,10 +505,10 @@ export class Chase {
     if (w.items.some((it) => it.key === 'c.v.red')) words.push('red');
     if (kind && o) { o.puff = 0; g.mouth.say('m.1', o, '', true); } else police(...words);
     if (o) { o.after = null; o.p.pose = caught ? 'hips' : 'wave'; o.p.group.rotation.y = Math.atan2(this.s.me.x - o.x, this.s.me.z - o.z); }
-    let owed = total, asked = false;
+    let owed = total, asked = false, forgiven = false;
     const list = () => h('div', { class: 'proto' },
       h('p', { class: 'proto-say' }, kind ? t('v.m.1') : words.map((l) => t('c.vp.' + l)).join(' ')),
-      h('p', { class: 'sheet-text' }, t(kind ? 'c.po.kind' : caught ? 'c.po.caught' : plateFame() > 0.4 ? 'c.po.introVip' : 'c.police.intro')),
+      h('p', { class: 'sheet-text' }, t(kind ? 'c.po.kind' : caught ? 'c.po.caught' : joke ? 'c.po.joke' : plateFame() > 0.4 ? 'c.po.introVip' : 'c.police.intro')),
       h('ul', { class: 'proto-list' }, w.items.map((it) => h('li', null, h('span', null, t(it.key), it.n > 1 ? ' ×' + it.n : ''), h('b', null, som(it.fine))))),
       h('div', { class: 'proto-total' }, h('span', null, t(kind ? 'c.po.half' : 'c.police.total')), h('b', null, som(owed))),
       strike ? h('p', { class: 'proto-strike' }, t('c.police.strike')) : null,
@@ -512,7 +517,7 @@ export class Chase {
     const gone = (): boolean => this.w !== w || g.mode === 'menu';
     for (;;) {
       const runs = w.stars < 4, n = await g.choose(t('c.police.title'), list(), [
-        { label: t('c.police.sorry'), cls: 'btn btn-primary' },
+        { label: t(joke ? 'c.police.joke' : 'c.police.sorry'), cls: 'btn btn-primary' },
         { label: t('c.police.argue'), cls: 'btn' },
         ...(runs ? [{ label: t(foot ? 'c.po.run' : 'c.po.gas'), cls: 'btn btn-danger' }] : []),
         ...(asked || kind ? [] : [{ label: t('c.law.ask'), cls: 'btn' }]),
@@ -520,11 +525,23 @@ export class Chase {
       if (gone()) return;
       hush();
       r = n;
-      if (asked || kind || n !== (runs ? 3 : 2)) break;
+      const asks = !asked && !kind && n === (runs ? 3 : 2), sorry = n === 0 && !kind && !caught;
+      if (!asks && !sorry) break;
+      const talk = new Talk(g.el, { wait: (s) => g.wait(s), with: (q) => (q === 'me' ? (foot ? g.foot.person : null) : (o?.p ?? null)), label: (q) => (q === 'me' ? undefined : t('who.police')) });
+      if (sorry) {
+        // another excuse every time; from the fourth on he has heard them all
+        const k = joke ? 1 + ((save().courier.shifts + g.st.mercies) % 3) : 4;
+        if (joke) await talk.say('pm.' + k);
+        if (o && joke) o.p.pose = 'cheer';
+        if (!gone() && (joke || g.st.mercies >= RULES.mercies)) await talk.say('po.' + k);
+        talk.close();
+        if (gone()) return;
+        if (joke) forgiven = true;
+        break;
+      }
       // two questions of his own before he pays
       asked = true;
-      const who = pick([...COPS]), talk = new Talk(g.el, { wait: (s) => g.wait(s), with: (q) => (q === 'me' ? (foot ? g.foot.person : null) : (o?.p ?? null)), label: (q) => (q === 'me' ? undefined : t('who.police')) });
-      const less = await lawAsk(talk, who);
+      const less = await lawAsk(talk, pick([...COPS]));
       talk.close();
       if (gone()) return;
       if (less) owed = Math.round(total / 2000) * 1000;
@@ -538,6 +555,13 @@ export class Chase {
       return;
     }
     if (o) o.p.pose = 'idle';
+    if (forgiven) {
+      const left = RULES.mercies - ++g.st.mercies;
+      sfx.ok();
+      toast(t(left ? 'c.police.let' : 'c.police.last', left), 'good', 4200);
+      this.leave();
+      return;
+    }
     g.pay(-owed, 'fines', true);
     toast(t('c.fine', som(owed)), 'bad', 3200);
     g.reliability(RELIABILITY.violation);

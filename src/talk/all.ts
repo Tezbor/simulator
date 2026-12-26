@@ -6,7 +6,8 @@ import { LAW } from './lines.law';
 import { BIZ_LINES } from './lines.biz';
 import { TOY_LINES } from './lines.toy';
 import { EMO_LINES } from './lines.emo';
+import { LUCK_LINES } from './lines.luck';
 
-export const LINES: Record<string, Line> = { ...OLD, ...DOOR, ...LAW, ...BIZ_LINES, ...TOY_LINES, ...EMO_LINES };
+export const LINES: Record<string, Line> = { ...OLD, ...DOOR, ...LAW, ...BIZ_LINES, ...TOY_LINES, ...EMO_LINES, ...LUCK_LINES };
 export { NAMES };
 export type { Line };

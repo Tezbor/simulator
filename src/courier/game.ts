@@ -20,7 +20,7 @@ import type { DriveInput } from '../engine/vehicle';
 import { World, pickQuality, type Quality } from '../engine/world';
 import { City, type Located, type Node as Crossing, type Poi, type Pose, type Segment } from './city';
 import { CURB_H, buildCityMesh, type CityMesh } from './citymesh';
-import { DEBT, FINES, RELIABILITY, RULES, SHIFT, SIGNALS, STREET, carById, type CarSpec } from './config';
+import { FINES, KNOCK_REST, RELIABILITY, RULES, SHIFT, SIGNALS, STREET, carById, knockCost, type CarSpec } from './config';
 import { Hud, type Action } from './hud';
 import { planRoute, walkRoute, type NavTarget, type Route } from './nav';
 import { BigMap } from './bigmap';
@@ -77,14 +77,21 @@ export interface Stats {
   km: number;
   kind: number;
   violations: number;
-  /** so‘m from daily goals, medals and sights found */
+  /** so‘m from daily goals, medals, sights found and punctual deliveries in a row */
   bonus: number;
+  /** so‘m for so many parcels altogether: once, not every day */
+  miles: number;
+  /** stops in a row that were in time */
+  run: number;
+  /** how often an inspector has turned a blind eye today, and how often a camera has */
+  mercies: number;
+  shots: number;
   /** turns at a crossing made with the indicator on, and without */
   signals: number;
   noSignal: number;
 }
 
-export type MoneyKind = 'jobs' | 'tips' | 'bonus' | 'biz' | 'fines' | 'fuel' | 'food' | 'repair' | 'family' | 'other';
+export type MoneyKind = 'jobs' | 'tips' | 'bonus' | 'miles' | 'biz' | 'fines' | 'fuel' | 'food' | 'repair' | 'family' | 'other';
 
 /** The story takes over what the garage does between shifts. */
 export interface Lead {
@@ -120,7 +127,7 @@ function angle(a: number): number {
   return a;
 }
 
-const freshStats = (): Stats => ({ jobs: 0, tips: 0, biz: 0, fines: 0, fuel: 0, food: 0, repair: 0, other: 0, family: 0, delivered: 0, failed: 0, onTime: 0, km: 0, kind: 0, violations: 0, bonus: 0, signals: 0, noSignal: 0 });
+const freshStats = (): Stats => ({ jobs: 0, tips: 0, biz: 0, fines: 0, fuel: 0, food: 0, repair: 0, other: 0, family: 0, delivered: 0, failed: 0, onTime: 0, km: 0, kind: 0, violations: 0, bonus: 0, miles: 0, run: 0, mercies: 0, shots: 0, signals: 0, noSignal: 0 });
 
 export class Game {
   el: HTMLElement;
@@ -418,7 +425,6 @@ export class Game {
   startShift(): void {
     const s = save().courier;
     carryFor(s.sticker ? s.logo : 'fargo');
-    if (s.money < 0) toast(t('c.start.red', som(s.money)), 'info', 4600);
     if (s.fuel < 0.35) s.fuel = 0.35;
     this.st = freshStats();
     this.reds = [];
@@ -473,7 +479,7 @@ export class Game {
     // a shift with real work in it and not one violation
     if (this.st.violations === 0 && this.st.delivered >= 2) this.prog.bump('clean');
     this.biz.onShiftEnd();
-    const net = this.net();
+    const net = this.daily;
     if (net > s.bestShift) s.bestShift = net;
     this.ind = 0;
     this.prog.check();
@@ -496,8 +502,10 @@ export class Game {
 
   net(): number {
     const s = this.st;
-    return s.jobs + s.tips + s.bonus + s.biz - s.fines - s.fuel - s.food - s.repair - s.other;
+    return s.jobs + s.tips + s.bonus + s.miles + s.biz - s.fines - s.fuel - s.food - s.repair - s.other;
   }
+  /** What an ordinary day like this one brings: without the bonuses that come once in a life. */
+  get daily(): number { return this.net() - this.st.miles; }
 
   setMode(m: Mode): void {
     if (this.mode === 'menu' && m !== 'menu') this.traffic.hideNear(0, 0, 0);
@@ -517,10 +525,10 @@ export class Game {
 
   pay(amount: number, kind: MoneyKind, quiet = false): void {
     const s = save().courier;
-    // a courier may be in debt, but not without end
-    if (amount < 0) amount = -Math.min(-amount, Math.max(0, s.money + DEBT));
+    // nobody gets into debt here: what a purse does not have, it does not pay
+    if (amount < 0) amount = -Math.min(-amount, Math.max(0, s.money));
     s.money += amount;
-    if (kind === 'jobs' || kind === 'tips' || kind === 'bonus' || kind === 'biz') this.st[kind] += amount; else this.st[kind] -= amount;
+    if (kind === 'jobs' || kind === 'tips' || kind === 'bonus' || kind === 'miles' || kind === 'biz') this.st[kind] += amount; else this.st[kind] -= amount;
     this.hud.setMoney(s.money);
     if ((kind === 'jobs' || kind === 'tips') && amount > 0) this.prog.bump('earned', amount);
     else if (kind === 'family' && amount < 0) this.prog.bump('family', -amount);
@@ -713,7 +721,7 @@ export class Game {
   dentMine(x: number, z: number, k: number): void {
     const c = this.car, dx = x - c.x, dz = z - c.z, lx = dx * c.fz - dz * c.fx, lz = dx * c.fx + dz * c.fz, side = Math.abs(lx) / c.spec.wid > Math.abs(lz) / c.spec.len;
     this.carMesh.dent?.(lx, 0.6, lz, side ? -Math.sign(lx) : 0, side ? 0 : -Math.sign(lz), Math.min(1, k), this.ruin(k * 2));
-    this.damage = Math.min(99, this.damage + k * 2);
+    this.damage = Math.min(99, this.damage + k);
   }
 
   /** A dark moment: what happens behind the door stays behind the door. With words: where, and how much later. */
@@ -727,6 +735,7 @@ export class Game {
   cameraFine(kind: keyof typeof FINES, text: string): void {
     sfx.flash();
     this.flash();
+    if (this.st.shots++ < RULES.freeShots) { toast(text + ' — ' + t('c.cam.free'), 'info', 4200); return; }
     this.pay(-FINES[kind], 'fines', true);
     toast(text + ' — ' + t('c.fine', som(FINES[kind])), 'bad', 3600);
     this.reliability(RELIABILITY.violation / 2);
@@ -906,12 +915,13 @@ export class Game {
     const impact = b.impact;
     this.smash(b, other);
     if (this.time < this.crashMute) return;
-    this.crashMute = this.time + 1.1;
+    this.crashMute = this.time + KNOCK_REST;
     const hard = Math.min(1, impact / 13), dead = this.wreck.dead;
-    this.damage = Math.min(100, this.damage + impact * (cop ? 0.5 : other ? 0.72 : 0.62));
+    // a patrol car means it
+    this.damage = Math.min(100, this.damage + knockCost(impact) * (cop ? 1.6 : 1));
     this.flash(impact > 6 ? 'hit' : 'shake');
     if (save().settings.vibrate) vibrate(60 + hard * 160);
-    if (impact > 13 && !this.lucky.lion) this.health = Math.max(0, this.health - (impact - 13) * 5);
+    if (impact > 18 && !this.lucky.lion) this.health = Math.max(0, this.health - (impact - 18) * 4);
     this.jobs.onCrash(impact);
     if (other && this.cool('angry', 7)) this.traffic.scold(other, (x, z, key) => this.hud.bubble(x, 2.5, z, t(key), 3400, 'b-angry'));
     this.temper.hit(other, impact);

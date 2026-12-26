@@ -71,12 +71,12 @@ function apply(id: CheatId, part: Part | null, live?: Live): string {
     return t('cheat.money', som(n));
   }
   if (id === 'debt') {
-    for (const l of [c.home, d.depo.home, d.story.home]) { l.homeLoan = { left: 0, pay: 0 }; l.carLoan = { left: 0, pay: 0 }; }
+    for (const l of [c.home, d.depo.home, d.story.home]) l.homeLoan = { left: 0, pay: 0 };
     for (const p of [c, d.depo.market, d.story]) p.money = Math.max(0, p.money);
     return t('cheat.debt');
   }
   if (id === 'fix') { c.damage = 0; c.fuel = 1; c.flat = false; live?.('fix'); return t('cheat.fix'); }
-  if (id === 'cars') { c.cars = CAR_LADDER.map((x) => x.id); c.home.lease = ''; c.home.carLoan = { left: 0, pay: 0 }; return t('cheat.cars'); }
+  if (id === 'cars') { c.cars = CAR_LADDER.map((x) => x.id); return t('cheat.cars'); }
   if (id === 'party') { d.emotes = EMOTES.map((e) => e.id); live?.('party'); return t('cheat.party'); }
   return t('cheat.' + id);
 }

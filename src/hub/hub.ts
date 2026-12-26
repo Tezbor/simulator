@@ -1,5 +1,6 @@
 // The start page: one story and three games, two taps to play.
 import { donateLink } from '../shared/donate';
+import { showNews } from '../shared/news';
 import { btn, h, svg } from '../shared/dom';
 import { som, t, num } from '../shared/i18n';
 import { save } from '../shared/store';
@@ -249,5 +250,6 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
   );
   root.appendChild(page);
   void openLink;
+  void showNews();
   return () => page.remove();
 }

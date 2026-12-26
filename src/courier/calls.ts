@@ -23,6 +23,9 @@ addTable({
   'c.call.star': ['Besh yulduz! +{0}', 'Пять звёзд! +{0}', 'Five stars! +{0}'],
 });
 
+/** Whoever phones today: one call a day, so that everybody gets round. */
+const DAILY = ['s1', 'r4', 'h1', 's2', 'r1', 'h2', 's4', 'r3', 's6', 'h3', 'r2', 's3'];
+
 export class Calls {
   line: Line;
   /** what is due today: the minute of the day and the call */
@@ -69,10 +72,17 @@ export class Calls {
 
   onShiftStart(): void {
     this.frozen = null; this.missed = 0; this.gap = 14;
-    this.table = save().courier.shifts % 3 === 2;
+    this.table = this.g.street.plan.some((x) => x.what === 'lunch');
     this.g.hud.freeze(null);
-    const n = save().courier.shifts, s = ['s1', 's2', 's4', 's3'][n % 4], r = ['r1', 'r3', 'r2', 'r4'][n % 4], h = ['h1', 'h2', 'h3'][n % 3];
-    this.plan = [{ at: 562, id: s }, { at: 745, id: r }, { at: 872, id: h }, { at: 1052, id: n % 2 ? 's6' : ['s2', 's1', 's3', 's4'][n % 4] }];
+    this.plan = this.table ? [] : [{ at: 830, id: DAILY[save().courier.shifts % DAILY.length] }];
+  }
+
+  /** So many parcels, and so much money for them: it is his at once, and the director wants to say so himself. */
+  cheer(at: number, sum: number): void {
+    sfx.fanfare(); sfx.coin();
+    toast(t('c.mile', at, som(sum)), 'money', 5600);
+    this.plan.unshift({ at: 0, id: CALLS['b' + at] ? 'b' + at : 'b300' });
+    this.gap = Math.max(this.gap, 5);
   }
 
   /** A scene, a door or a question came in between. */
@@ -125,7 +135,7 @@ export class Calls {
       this.gap = 20;
       return false;
     }
-    if (id === 'r4') { g.pay(30_000, 'tips', true); g.reliability(2); toast(t('c.call.star', som(30_000)), 'money', 3200); } else if (id === 'r1' && r.picks[0] === 0) toast(t('c.call.late'), 'info', 3200); else g.reliability(1);
+    if (id === 'r4') { g.pay(30_000, 'tips', true); g.reliability(2); toast(t('c.call.star', som(30_000)), 'money', 3200); } else if (id === 'r1' && r.picks[0] === 0) toast(t('c.call.late'), 'info', 3200); else g.reliability(2);
     return true;
   }
 

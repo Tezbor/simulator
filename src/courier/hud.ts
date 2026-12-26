@@ -8,7 +8,7 @@ import { ICON } from '../shared/ui';
 import type { City } from './city';
 import { CREDIT } from './city';
 import type { Route, Turn } from './nav';
-import { RULES } from './config';
+import { RELIABILITY, RULES } from './config';
 
 export interface Action {
   id: string;
@@ -343,7 +343,7 @@ export class Hud {
     set('car', 1 - damage / 100);
     set('energy', energy / 100);
     this.rel.textContent = Math.round(reliability) + '%';
-    this.rel.parentElement!.classList.toggle('low', reliability < 80);
+    this.rel.parentElement!.classList.toggle('low', reliability < RELIABILITY.threshold);
     // on a phone it is only seen when it has changed
     if (Math.round(reliability) !== this.relWas) { if (this.relWas >= 0) this.relTill = performance.now() + 4500; this.relWas = Math.round(reliability); }
     this.rel.parentElement!.classList.toggle('new', performance.now() < this.relTill);

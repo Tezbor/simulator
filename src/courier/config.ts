@@ -92,8 +92,8 @@ export const SIZE_RANK: Record<SizeClass, number> = { S: 0, M: 1, L: 2 };
 export const SHIFT = {
   startMin: 9 * 60, // 09:00
   endMin: 21 * 60, // 21:00
-  /** game minutes per real second: a 12-hour shift is about 12 minutes of play */
-  minPerSec: 1.0,
+  /** game minutes per real second: a 12-hour shift is about 14 minutes of play */
+  minPerSec: 0.85,
   energyPerMin: 0.105, // energy lost per game minute (0–100)
 };
 
@@ -115,7 +115,10 @@ export const RULES = {
   /** seconds on the wrong side of the road */
   wrongSec: 14,
   /** m/s into another car that needs a report; less is a scratch */
-  crashReport: 10,
+  crashReport: 14,
+  /** how many stops a shift end with a joke and a wave instead of a fine, and how many camera pictures are only a warning */
+  mercies: 3,
+  freeShots: 1,
   strikesToLose: 3,
   /** m/s at which hitting somebody ends the shift; slower, they get up and are angry */
   pedKill: 11,
@@ -147,21 +150,28 @@ export const BRAWL = {
   getsOut: 0.55,
 };
 
+// Small change next to a day's pay: a fine is a wink, not a ruin.
 export const FINES = {
-  speed: 50_000,
-  redLight: 40_000,
-  wrongWay: 50_000,
-  crash: 60_000,
-  fleeing: 100_000,
-  assault: 150_000,
-  noStop: 80_000,
-  belt: 30_000,
+  speed: 20_000,
+  redLight: 15_000,
+  wrongWay: 20_000,
+  crash: 20_000,
+  fleeing: 30_000,
+  assault: 40_000,
+  noStop: 20_000,
+  belt: 10_000,
   /** running into a patrol car; a fist or a tomato for an officer */
-  police: 120_000,
-  cop: 200_000,
+  police: 40_000,
+  cop: 60_000,
   /** somebody was knocked down */
-  ped: 500_000,
+  ped: 120_000,
 };
+
+/** What a knock takes from the hundred percent of the car, by metres a second into the thing it hits: in town one or
+ *  two, whatever it is; only somebody who races (from about 80 km/h) can really bend it. */
+export const knockCost = (v: number): number => (v <= 14 ? 1 : v <= 22 ? 1 + (v - 14) / 8 : 2 + (v - 22) * 0.8);
+/** seconds in which several knocks count as one */
+export const KNOCK_REST = 2.4;
 
 /** Depo+ points of his own (biz.ts). Sums an hour; three lists go by level. */
 export const BIZ = {
@@ -234,16 +244,14 @@ export const WRECK = {
 };
 
 /** Mending: on the spot is dearer, the workshop takes longer, and a neighbour with sticky tape wants nothing at all. */
-export const REPAIR = { spot: 1.8, call: 50_000, tow: 80_000, tyres: 160_000, min: { spot: 25, tow: 60, tape: 90 }, /** damage from which it is offered after a hard knock */ knock: 45, /** what tape leaves of it */ taped: 65 };
-/** So deep in debt a courier may be; after that nobody lends him any more. */
-export const DEBT = 5_000_000;
+export const REPAIR = { spot: 1.5, call: 10_000, tow: 20_000, tyres: 30_000, min: { spot: 25, tow: 60, tape: 90 }, /** damage from which it is offered after a hard knock */ knock: 45, /** what tape leaves of it */ taped: 65 };
 
 /** Life between two parcels: how often, how long, how much. */
 export const STREET = {
   /** seconds of quiet after every scene */
   gapSec: 32,
   /** seconds between two people who cross where they like */
-  jay: [24, 46],
+  jay: [45, 80],
   /** the way to a toilet: metres a second, and seconds to spare */
   rushSpeed: 9.5,
   rushSpare: 20,
@@ -264,8 +272,8 @@ export const PARTY = { tip: 3_000, rest: 240, tuck: 30_000, min: 20 };
 export const LUNCH = { lagmon: 38_000, plov: 140_000 };
 
 /** Out of fuel on the road: another courier brings a can. */
-export const RESCUE = { price: 40_000, fuel: 0.4 };
-/** The three cars a new courier can begin with: his uncle's, or one of the company's by the month. */
+export const RESCUE = { price: 20_000, fuel: 0.4 };
+/** The three cars a new courier can begin with. */
 export const STARTERS = ['spark', 'nexia', 'damas'] as const;
 
 /** Turn indicators: how fast they blink, and how often a driver who forgets them is reminded. */
@@ -275,6 +283,23 @@ export const SIGNALS = { hz: 1.4, cancelDeg: 50, forgetSec: 22, remindSec: 75 };
 
 /** so‘m for finishing all three goals of the day, for finding a sight, and for a medal of each tier */
 export const REWARDS = { allGoals: 100_000, sight: 20_000, medal: [0, 20_000, 50_000, 150_000] };
+
+/** Punctual several times running: the share on top of the pay, by how many stops in a row were in time. */
+export const RUN = [0, 0, 0.1, 0.2, 0.3, 0.4, 0.5];
+export const runShare = (n: number): number => RUN[Math.min(n, RUN.length - 1)];
+/** A month after a day with real work in it leaves at least this much, over all the bills: so much a parcel, up to so much. */
+export const LEAST = { each: 1_000_000, most: 10_000_000 };
+export const leastOf = (parcels: number): number => Math.min(LEAST.most, parcels * LEAST.each);
+/** The director himself phones: so many parcels, so much money. After the last one there is the same again for every further hundred. */
+export const MILES: readonly (readonly [number, number])[] = [[25, 1_000_000], [50, 3_000_000], [100, 10_000_000], [200, 20_000_000]];
+const MORE = { every: 100, sum: 10_000_000 };
+/** The next one after so many parcels, and where the way to it began. */
+export function nextMile(have: number): { from: number; at: number; sum: number } {
+  const i = MILES.findIndex(([at]) => at > have);
+  if (i >= 0) return { from: i ? MILES[i - 1][0] : 0, at: MILES[i][0], sum: MILES[i][1] };
+  const from = Math.floor(have / MORE.every) * MORE.every;
+  return { from, at: from + MORE.every, sum: MORE.sum };
+}
 
 // ---- Fuel (so‘m per unit, and how many units a full tank holds in this compressed city) --------
 
@@ -298,10 +323,12 @@ export const QUEUE = { ahead: { methane: 3, petrol: 2 }, secPerCar: 3 };
 // in Tashkent brings fifty parcels a day, and how a good day comes to about a million so‘m.
 export const PAY = {
   /** one express parcel: the base, and more for every kilometre */
-  expressBase: 21_000,
+  expressBase: 24_000,
   expressPerKm: 7_000,
-  /** metres to drive from the shop to the door */
-  expressWay: [260, 900],
+  /** metres to drive from the shop to the door: near enough for five or six orders in a shift */
+  expressWay: [150, 560],
+  /** and as the crow flies */
+  expressNear: [110, 400],
   /** parcels for one address, by the size of the order */
   bundle: { S: [5, 8], M: [6, 9], L: [8, 12] } as Record<SizeClass, [number, number]>,
   /** so‘m more for each parcel when nobody takes the offer */
@@ -328,17 +355,17 @@ export const PAY = {
 export const RELIABILITY = {
   start: 90,
   onTime: 1,
-  late: -2,
-  failed: -5,
-  violation: -2,
-  crash: -4,
-  rude: -4,
+  late: -1,
+  failed: -3,
+  violation: -1,
+  crash: -1,
+  rude: -3,
   kind: 1,
   /** somebody was knocked down */
-  ped: -8,
-  hit: -25,
-  release: -6,
-  threshold: 80,
+  ped: -6,
+  hit: -15,
+  release: -3,
+  threshold: 70,
 };
 
 export const RANKS: { at: number; name: [string, string, string] }[] = [
@@ -355,11 +382,11 @@ export function rankFor(delivered: number): number {
 }
 
 export const PRICES = {
-  repairPerPoint: 3_000,
+  repairPerPoint: 1_000,
   osh: 38_000,
   somsa: 10_000,
   tea: 5_000,
-  hospital: 300_000,
+  hospital: 60_000,
 };
 
 export const FAMILY_GOAL = 300_000; // so‘m sent home per shift fills the family meter once

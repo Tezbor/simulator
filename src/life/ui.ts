@@ -9,10 +9,10 @@ import { donateHint, donateLink } from '../shared/donate';
 import { ICON, ask, countUp, sheet, toast } from '../shared/ui';
 import type { Part } from '../shared/cheats';
 import { askReset } from '../shared/setup';
-import { BORDER, CAR_LADDER, HOMES, REGIONS, carFee, carPrice, carRank, homeOf, homeRank, type HomeId } from './data';
+import { BORDER, CAR_LADDER, HOMES, REGIONS, carRank, homeOf, homeRank, type HomeId } from './data';
 import { plateCanvas } from '../shared/plate';
 import { CODES, WINDOW, buyPlate, fameOf, parse, priceOf, rude, type Numbers } from './plates';
-import { buyCar, buyHome, carDeposit, carPayment, giveBack, homeDeposit, homePayment, nextHome, openShop, outgoings, rentHome, shopsProfit, takeCar, tradeIn, type LifeSave, type MonthReport, type Purse, type Wheels } from './life';
+import { buyCar, buyHome, homeDeposit, homePayment, nextHome, openShop, outgoings, rentHome, shopsProfit, takeCar, type LifeSave, type MonthReport, type Purse, type Wheels } from './life';
 import { carPicture } from './thumbs';
 
 /** Pictures of the homes, taken in our own rooms. */
@@ -26,13 +26,11 @@ export interface LifeCtx {
   shops: boolean;
   /** the numbers of whoever drives for a living: his page of the shop for number plates */
   plates?: Numbers;
-  /** how far below nothing the purse may go */
-  credit?: number;
   /** shows the home as a place to walk in, when the game can */
   look?: (id: HomeId) => Promise<void>;
   /** what the button at the bottom says; "Off to work" if left out */
   go?: string;
-  /** what is still missing before a car is given out by the month */
+  /** what is still missing before a car is a present */
   wait: (id: string) => Wait;
   /** whoever drives parcels earns more with a better car */
   plus?: boolean;
@@ -78,10 +76,8 @@ export function showMonth(r: MonthReport, purse: number, host: HTMLElement): Pro
       h('h2', null, t('life.month', r.month)), h('p', { class: 'life-note' }, t('life.monthNote')),
       h('div', { class: 'life-lines' }, r.lines.map((x, i) => h('div', { class: 'life-line ' + (x.n < 0 ? 'neg' : 'pos'), style: { animationDelay: 0.15 + i * 0.14 + 's' } }, h('span', null, t('life.l.' + x.id)), h('b', null, (x.n < 0 ? '−' : '+') + som(Math.abs(x.n)))))),
       h('div', { class: 'life-total' }, h('span', null, t('life.saved')), total), h('div', { class: 'life-total big' }, h('span', null, t('life.purse')), left),
-      r.evicted ? h('p', { class: 'life-warn' }, t('life.evicted')) : '',
-      h('div', { class: 'life-next' }, btn(t('life.spend'), () => { sfx.tap(); close(); }, 'btn btn-primary btn-lg btn-block')), r.total > 0 && !r.evicted ? donateHint(r.month) : ''));
+      h('div', { class: 'life-next' }, btn(t('life.spend'), () => { sfx.tap(); close(); }, 'btn btn-primary btn-lg btn-block')), r.total > 0 ? donateHint(r.month) : ''));
     countUp(total, 0, r.total, (n) => (n < 0 ? '−' : '+') + som(Math.abs(n)), 1200);
-    left.classList.toggle('neg', purse < 0);
     countUp(left, purse - r.total, purse, som, 1500);
     if (r.total > 0) sfx.cash();
   });
@@ -101,7 +97,6 @@ export function shopMap(own: readonly string[], spot = ''): string {
 export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'shops' : 'home'): Promise<void> {
   return page(host, 'life-full', (el, close) => {
     const body = h('div', { class: 'life-body' }), tabs = h('div', { class: 'life-tabs' }), money = h('b'), costs = h('small');
-    const credit = c.credit ?? 0;
     // the number being put together
     const mine = { region: '01', digits: '', letters: '' };
     let cur = tab, spot = REGIONS.find((r) => !c.life.shops.includes(r.id))?.id ?? 'tas';
@@ -112,12 +107,12 @@ export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'sh
       toast(say, 'good', 3200);
       draw();
     };
-    const can = (n: number): boolean => c.purse.money + credit >= n;
-    // big money asks once more, and so does money that is not there
-    const sure = async (label: string, now: number): Promise<boolean> => (now < 20_000_000 && c.purse.money >= now)
+    const can = (n: number): boolean => c.purse.money >= n;
+    // big money asks once more
+    const sure = async (label: string, now: number): Promise<boolean> => now < 20_000_000
       || (await ask(label, t('life.sure', som(c.purse.money - now)), [{ label: t('life.sure.yes'), cls: 'btn btn-go' }, { label: t('ui.cancel'), cls: 'btn' }], host)) === 0;
     const buyBtn = (label: string, now: number, run: () => void, cls = 'btn-go'): HTMLElement => {
-      const b = btn(label, () => { if (!can(now)) { sfx.bad(); toast(t(credit && c.purse.money < 0 ? 'life.limit' : 'life.poor', short(now - c.purse.money - credit)), 'bad'); return; } void sure(label, now).then((yes) => { if (yes) run(); }); }, 'btn ' + (can(now) ? cls : 'btn-off'));
+      const b = btn(label, () => { if (!can(now)) { sfx.bad(); toast(t('life.poor', short(now - c.purse.money)), 'bad'); return; } void sure(label, now).then((yes) => { if (yes) run(); }); }, 'btn ' + (can(now) ? cls : 'btn-off'));
       return h('div', { class: 'life-buy' }, b, can(now) ? '' : h('div', { class: 'life-prog' }, h('i', { style: { width: Math.max(0, Math.min(100, (c.purse.money / now) * 100)) + '%' } })));
     };
     const homes = (): HTMLElement[] => HOMES.map((x) => {
@@ -125,32 +120,24 @@ export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'sh
       const see = c.look ? h('button', { type: 'button', class: 'life-see', onclick: async () => { sfx.tap(); el.hidden = true; await c.look!(x.id); el.hidden = false; } }, t('life.lookHome')) : '';
       const acts: (HTMLElement | string)[] = here ? [h('span', { class: 'life-here' }, t('life.here'))]
         : own ? [btn(t('life.moveIn'), () => { c.life.home = x.id; pay(true, t('life.moved')); }, 'btn btn-go')]
-          : x.rent ? [buyBtn(t('life.rent', short(x.rent)), x.rent, () => pay(rentHome(c.life, c.purse, x.id, credit), t('life.moved')))]
-            : [debt ? h('p', { class: 'life-note' }, t('life.oneLoan', short(c.life.homeLoan.left))) : buyBtn(t('life.mortgage', short(homeDeposit(x.id)), short(homePayment(x.id))), homeDeposit(x.id), () => pay(buyHome(c.life, c.purse, x.id, true, credit), t('life.moved'))),
-              can(x.price) ? buyBtn(t('life.cash', short(x.price)), x.price, () => pay(buyHome(c.life, c.purse, x.id, false, credit), t('life.moved')), '') : ''];
+          : x.rent ? [buyBtn(t('life.rent', short(x.rent)), x.rent, () => pay(rentHome(c.life, c.purse, x.id), t('life.moved')))]
+            : [debt ? h('p', { class: 'life-note' }, t('life.oneLoan', short(c.life.homeLoan.left))) : buyBtn(t('life.mortgage', short(homeDeposit(x.id)), short(homePayment(x.id))), homeDeposit(x.id), () => pay(buyHome(c.life, c.purse, x.id, true), t('life.moved'))),
+              can(x.price) ? buyBtn(t('life.cash', short(x.price)), x.price, () => pay(buyHome(c.life, c.purse, x.id, false), t('life.moved')), '') : ''];
       return h('article', { class: 'life-item' + (here ? ' on' : '') }, h('div', { class: 'life-pic home-' + x.id }, PICS[x.id] ? h('img', { src: PICS[x.id], alt: '', class: 'life-home', loading: 'lazy' }) : h('span', null, x.sign), see),
         h('div', { class: 'life-info' }, h('h3', null, t('life.home.' + x.id)), h('p', null, t('life.home.' + x.id + '.d')), h('div', { class: 'life-price' }, x.rent ? t('life.perMonth', som(x.rent)) : som(x.price)), ...acts));
     });
-    const cars = (): HTMLElement[] => {
-      const worth = tradeIn(c.life, c.cars);
-      return CAR_LADDER.map((x) => {
-        const have = c.cars.cars.includes(x.id), on = c.cars.car === x.id, diff = carPrice(x.id) - worth, cost = Math.max(0, diff), pic = h('img', { alt: x.name, class: 'life-car', loading: 'lazy' });
-        void carPicture(x.id).then((u) => { pic.src = u; });
-        const down = carDeposit(cost), hired = c.life.lease === x.id, wait = have ? null : c.wait(x.id), rich = c.purse.money;
-        // for good: with what is in the wallet, or a quarter of it and the bank
-        const whole = diff < 0 || rich >= cost;
-        const buy = x.price && (whole || rich >= down * 1.2) ? buyBtn(diff < 0 ? t('life.swap', short(-diff)) : whole ? t('life.car.own', short(cost)) : t('life.carLoan', short(down), short(carPayment(cost))), whole ? cost : down, () => pay(buyCar(c.life, c.cars, c.purse, x.id, !whole, credit), t('life.carNew')), '') : '';
-        return h('article', { class: 'life-item' + (on ? ' on' : '') + (wait ? ' shut' : ''), 'data-car': x.id }, h('div', { class: 'life-pic car' }, pic),
-          h('div', { class: 'life-info' }, h('h3', null, x.name), h('div', { class: 'life-price' }, x.price ? som(x.price) : t('life.uncle')),
-            c.plus && x.plus ? h('span', { class: 'life-plus' }, t('life.car.plus', Math.round(x.plus * 100))) : '', carFeel(x.id),
-            on ? h('span', { class: 'life-here' }, t('life.driving')) : have ? btn(t('life.drive'), () => { c.cars.car = x.id; pay(true, x.name); }, 'btn btn-go')
-              : wait ? h('div', { class: 'life-buy' }, h('p', { class: 'life-note' }, wait.text), h('div', { class: 'life-prog' }, h('i', { style: { width: Math.round(wait.k * 100) + '%' } })))
-                : btn(t('life.car.take', short(x.fee)), () => { takeCar(c.life, c.cars, c.purse, x.id); pay(true, t('life.carNew')); }, 'btn btn-go'),
-            hired ? h('p', { class: 'life-note' }, t('life.car.fee', short(carFee(x.id)))) : '',
-            have && !hired ? '' : buy, buy && !hired && worth ? h('p', { class: 'life-note' }, t('life.tradeIn', short(worth))) : '',
-            hired ? btn(t('life.car.back'), () => { giveBack(c.life, c.cars); pay(true, t('life.car.backed')); }, 'btn btn-off') : ''));
-      });
-    };
+    const cars = (): HTMLElement[] => CAR_LADDER.map((x) => {
+      const have = c.cars.cars.includes(x.id), on = c.cars.car === x.id, wait = have ? null : c.wait(x.id), pic = h('img', { alt: x.name, class: 'life-car', loading: 'lazy' });
+      void carPicture(x.id).then((u) => { pic.src = u; });
+      return h('article', { class: 'life-item' + (on ? ' on' : '') + (wait ? ' shut' : ''), 'data-car': x.id }, h('div', { class: 'life-pic car' }, pic),
+        h('div', { class: 'life-info' }, h('h3', null, x.name), h('div', { class: 'life-price' }, x.price ? som(x.price) : t('life.uncle')),
+          c.plus && x.plus ? h('span', { class: 'life-plus' }, t('life.car.plus', Math.round(x.plus * 100))) : '', carFeel(x.id),
+          on ? h('span', { class: 'life-here' }, t('life.driving')) : have ? btn(t('life.drive'), () => { c.cars.car = x.id; pay(true, x.name); }, 'btn btn-go')
+            : wait ? h('div', { class: 'life-buy' }, h('p', { class: 'life-note' }, wait.text), h('div', { class: 'life-prog' }, h('i', { style: { width: Math.round(wait.k * 100) + '%' } })))
+              : btn(t('life.car.take'), () => { takeCar(c.cars, x.id); pay(true, t('life.carNew')); }, 'btn btn-go'),
+          // whoever is rich and in a hurry
+          wait && c.purse.money >= x.price ? buyBtn(t('life.car.own', short(x.price)), x.price, () => pay(buyCar(c.cars, c.purse, x.id), t('life.carNew')), '') : ''));
+    });
     const shops = (): HTMLElement[] => {
       const map = h('div', { class: 'life-map', html: shopMap(c.life.shops, spot) });
       map.addEventListener('click', (e) => { const g = (e.target as Element).closest('.dot') as SVGElement | null; if (g) { spot = g.dataset.id!; sfx.tap(); draw(); } });
@@ -165,7 +152,7 @@ export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'sh
       // what stands under a number: it is on the car, it lies in the drawer, or it has a price
       const deal = (text: string): HTMLElement => (own.plate === text ? h('span', { class: 'life-here' }, t('life.pl.on'))
         : own.plates.includes(text) ? btn(t('life.pl.put'), () => { own.plate = text; pay(true, t('life.pl.new', text)); }, 'btn btn-go')
-          : buyBtn(t('life.pl.buy', short(priceOf(text))), priceOf(text), () => pay(buyPlate(text, c.purse, own, credit), t('life.pl.new', text))));
+          : buyBtn(t('life.pl.buy', short(priceOf(text))), priceOf(text), () => pay(buyPlate(text, c.purse, own), t('life.pl.new', text))));
       const field = (key: 'digits' | 'letters', bad: RegExp): HTMLInputElement => h('input', {
         type: 'text', value: mine[key], maxLength: 3, placeholder: t('life.pl.' + key), 'aria-label': t('life.pl.' + key), inputMode: key === 'digits' ? 'numeric' : 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false',
         oninput: (e: Event) => { const i = e.target as HTMLInputElement; i.value = mine[key] = i.value.toUpperCase().replace(bad, ''); show(); },
@@ -197,7 +184,6 @@ export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'sh
     const goalBox = h('div');
     const draw = (): void => {
       money.textContent = som(c.purse.money);
-      money.classList.toggle('neg', c.purse.money < 0);
       costs.textContent = t('life.out', short(outgoings(c.life)));
       clear(tabs); clear(goalBox);
       const names: [Tab, string][] = [['home', t('life.tab.home')], ['car', t('life.tab.car')]];
@@ -207,8 +193,8 @@ export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'sh
       goalBox.append(goal());
       const y = body.scrollTop;
       clear(body);
-      const debts = [c.life.homeLoan, c.life.carLoan].filter((d) => d.left > 0).map((d) => h('p', { class: 'life-note' }, t('life.debt', short(d.left), short(Math.min(d.left, d.pay)))));
-      body.append(...(credit && c.purse.money < 0 ? [h('p', { class: 'life-warn' }, t('life.red', short(-c.purse.money), short(credit)))] : []), ...(c.purse.money < 0 || debts.length ? [btn(t('life.again'), () => { sfx.tap(); void askReset(c.part, (n, o) => sheet(n, { ...o, host })); }, 'btn btn-sm life-again')] : []), ...(cur === 'plate' ? [] : cur === 'car' ? [h('p', { class: 'life-tip' }, t('life.car.top'))] : debts), ...(cur === 'home' ? homes() : cur === 'car' ? cars() : cur === 'plate' ? numbers() : shops()));
+      const debts = [c.life.homeLoan].filter((d) => d.left > 0).map((d) => h('p', { class: 'life-note' }, t('life.debt', short(d.left), short(Math.min(d.left, d.pay)))));
+      body.append(...(debts.length ? [btn(t('life.again'), () => { sfx.tap(); void askReset(c.part, (n, o) => sheet(n, { ...o, host })); }, 'btn btn-sm life-again')] : []), ...(cur === 'plate' ? [] : cur === 'car' ? [h('p', { class: 'life-tip' }, t('life.car.top'))] : debts), ...(cur === 'home' ? homes() : cur === 'car' ? cars() : cur === 'plate' ? numbers() : shops()));
       body.scrollTop = y;
     };
     // the list of cars opens at the one in use: what comes after it is what there is to win

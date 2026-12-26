@@ -73,11 +73,11 @@ export const plateFame = (): number => fameOf(plateNow());
 /** The number on a car and the others in the drawer. */
 export interface Numbers { plate: string; plates: string[] }
 /** Buys a number and screws it on. */
-export function buyPlate(text: string, purse: { money: number }, own: Numbers, credit = 0): boolean {
+export function buyPlate(text: string, purse: { money: number }, own: Numbers): boolean {
   if (!parse(text) || rude(text)) return false;
   if (!own.plates.includes(text)) {
     const n = priceOf(text);
-    if (purse.money + credit < n) return false;
+    if (purse.money < n) return false;
     purse.money -= n;
     own.plates.push(text);
   }

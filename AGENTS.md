@@ -60,7 +60,7 @@ Read `README.md` first for what it is and how it runs.
   about); `temper.ts` decides when he tells somebody off and `mouth.ts` says it. Children are never touched.
 - `chase.ts` is the police: one star at first, then more cars, blocks and nails; `station.ts` what follows an
   arrest, `wreck.ts` going on without a car, `repair.ts` getting it back. Nothing ends the game: there is always
-  a way to go on, down to `DEBT` in the red and a neighbour with sticky tape.
+  a way to go on, down to a neighbour with sticky tape.
 - `src/life/plates.ts` are the number plates, `src/shared/donate.ts` the donation card.
 - Dents (`dentBody` in `src/engine/packcar.ts`) follow the damage: depth and scratches have a limit.
 - **Never switch `castShadow` or change the number of lights while somebody plays**: Three.js then builds every
@@ -111,6 +111,11 @@ on top of it `door.ts` (a delivery at the door), `ride.ts` (passengers), `doors.
 - Uzbek speech is everyday Tashkent speech with humour, never rude about a group of people.
 - `src/life/` holds the money ladder: homes, rent, cars, the month report. One played day stands for a
   month of work. Prices are real ones of Tashkent; change them in `data.ts` only.
+- **Playing pays.** The purse only ever goes up from month to month: no debts, a month brings at least what
+  it costs (`closeMonth`, `leastOf`), cars are a present for parcels (`CAR_LADDER.at`), punctual runs and round
+  numbers of parcels bring bonuses (`runShare`, `MILES`), a knock costs one or two percent (`knockCost`) and the
+  police take a joke three times a day (`RULES.mercies`). A clumsy driver must still end a month 10 million up:
+  drive a few shifts with `src/lab/bot.ts` (`shift`) after changing any of these numbers.
 - `src/story/director.ts` runs the story step by step and lends the courier's and the
   shop's games. A step (`StorySave.at`) must be able to start again after the page was closed.
 - The film before the story is `film.ts` with its own music in `score.ts`; it can be skipped and seen again.

@@ -5,7 +5,7 @@ import { EMOTES, open } from '../shared/emotes';
 import { persist, save, type CourierSave, type DayCount } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { toast } from '../shared/ui';
-import { CARS, FAMILY_GOAL, REWARDS } from './config';
+import { CARS, FAMILY_GOAL, REWARDS, nextMile } from './config';
 import type { Game } from './game';
 
 export type Metric = keyof DayCount;
@@ -220,6 +220,17 @@ export class Progress {
       toast(t('c.goal.all', som(REWARDS.allGoals)), 'money', 5200);
     }
     this.check();
+  }
+
+  /** So many parcels are worth a bonus: the money is his at once, and the director phones about it. */
+  miles(): void {
+    const c = save().courier;
+    let sum = 0, at = c.miles;
+    for (let m = nextMile(at); m.at <= c.delivered; m = nextMile(at)) { at = m.at; sum += m.sum; }
+    if (!sum) return;
+    c.miles = at;
+    this.g.pay(sum, 'miles', true);
+    this.g.calls.cheer(at, sum);
   }
 
   /** Metres driven: counted in steps of 100 m so the save is not rewritten every frame. */

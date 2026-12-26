@@ -16,6 +16,8 @@ export type Step = string | { pick: string[]; then: string[][] };
 export type Caller = 'sodiq' | 'ramil' | 'shukurillo' | 'azamat';
 export interface Script { who: Caller; steps: Step[] }
 const run = (who: Caller, key: string, n: number, from = 1): Script => ({ who, steps: Array.from({ length: n }, (_, i) => `${key}.${from + i}`) });
+const thanks = (key: string): Script => ({ who: 'azamat', steps: [key + '.1', 'b.me'] });
+
 export const CALLS: Record<string, Script> = {
   s1: { who: 'sodiq', steps: ['s1.1', { pick: ['s1.a1', 's1.b1', 's1.c1'], then: [['s1.a2'], ['s1.b2'], ['s1.c2']] }] },
   s2: run('sodiq', 's2', 5), s3: run('sodiq', 's3', 4), s4: run('sodiq', 's4', 5), s5: run('sodiq', 's5', 3), s6: run('sodiq', 's6', 3),
@@ -23,6 +25,8 @@ export const CALLS: Record<string, Script> = {
   r2: run('ramil', 'r2', 3), r3: run('ramil', 'r3', 4), r4: run('ramil', 'r4', 4),
   h1: run('shukurillo', 'h1', 7), h2: run('shukurillo', 'h2', 5), h3: run('shukurillo', 'h3', 4),
   d1: run('azamat', 'd', 3), d2: run('azamat', 'd', 3, 4),
+  // so many parcels, so much money
+  b25: thanks('b25'), b50: thanks('b50'), b100: thanks('b100'), b200: thanks('b200'), b300: thanks('b300'),
   // where have you been?
   y1: run('sodiq', 'y1', 4), y2: run('ramil', 'y2', 3),
 };

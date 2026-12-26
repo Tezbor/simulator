@@ -42,7 +42,8 @@ let last: Tale | null = null;
 
 /** Who gets the next parcel. The very first delivery is a plain one, and nobody knows him from the start. */
 export function deal(plain: boolean): Guest {
-  const drawn = plain || Math.random() < 0.26 ? null : next(), tale = drawn === 'tan' && save().courier.rated < 5 ? null : drawn, T = tale ? TALES[tale] : null, role = pick(T ? T.who : ALL), r = Math.random();
+  // two in five have a story to tell, the others just want their parcel
+  const drawn = plain || Math.random() < 0.6 ? null : next(), tale = drawn === 'tan' && save().courier.rated < 5 ? null : drawn, T = tale ? TALES[tale] : null, role = pick(T ? T.who : ALL), r = Math.random();
   return { role, tale, kind: T?.kind ?? (r < 0.55 ? 'plain' : r < 0.78 ? 'cod' : 'code'), name: pick(NAMES[role]), female: role === 'dq' || role === 'dx' };
 }
 

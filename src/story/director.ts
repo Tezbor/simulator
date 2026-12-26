@@ -16,7 +16,7 @@ import { Game, type Lead } from '../courier/game';
 import type { Action } from '../courier/hud';
 import type { Errand } from '../courier/street';
 import { planRoute } from '../courier/nav';
-import { DEBT, carById } from '../courier/config';
+import { carById, leastOf } from '../courier/config';
 import { pauseText } from '../shared/donate';
 import { Market } from '../depo/market';
 import { SEAT, type Actor } from '../life/actors';
@@ -486,7 +486,7 @@ export class Story implements Lead {
   }
   private garageHow(): void { this.g!.garage.how(['c.how.1', 'c.how.2', 'c.how.3', 'st.how']); }
   private untilOver(): Promise<number> { return this._(new Promise<number>((r) => { this.dayDone = r; })); }
-  dayOver(): void { this.dayDone?.(this.g!.net()); }
+  dayOver(): void { this.dayDone?.(this.g!.daily); }
 
   /** Home, the bills, a phone call, and what to do with the money. */
   private async evening(net: number, what: 'work' | 'shop' | 'fast'): Promise<void> {
@@ -495,14 +495,13 @@ export class Story implements Lead {
     await this.fade();
     let s = this.atHome();
     // whoever drives a parcel himself leaves the shop to a manager
-    const r = closeMonth(l, purse, net + (what === 'work' && this.owner ? (st.shopNet || 9_000_000) * FAST : 0), DEBT);
+    const r = closeMonth(l, purse, net + (what === 'work' && this.owner ? (st.shopNet || 9_000_000) * FAST : 0), what === 'work' ? leastOf(this.g?.st.delivered ?? 0) : 0);
     persist();
     this.barOn(false); this.skipping(null);
     await this.sleep(700);
     await this._(showMonth(r, st.money, this.host));
-    if (r.evicted) s = this.atHome();
     if (!this.saw('d1') && this.g && what === 'work') { this.mark('d1'); await this._(s.wait(0.6)); await this._(this.g.calls.line.call('d1')); }
-    await this._(openLife({ life: l, purse, shops: this.owner, cars, plates: cars, credit: DEBT, plus: true, part: 'story', wait: (id) => { const a = byParcels(cars.delivered)(id), b = byMonths(l.month)(id); return a && b && (this.owner ? b : a); }, look: async (id) => { await visit(this.open(SET_OF[id]), id, this.look); s = this.atHome(); }, go: t('st.on') }, this.host, this.owner ? 'shops' : 'home'));
+    await this._(openLife({ life: l, purse, shops: this.owner, cars, plates: cars, plus: true, part: 'story', wait: (id) => { const a = byParcels(cars.delivered)(id), b = byMonths(l.month)(id); return a && b && (this.owner ? b : a); }, look: async (id) => { await visit(this.open(SET_OF[id]), id, this.look); s = this.atHome(); }, go: t('st.on') }, this.host, this.owner ? 'shops' : 'home'));
     persist();
     if (l.home !== was.home) await this.moved(l.home, was.home);
     if (cars.car !== was.car) await this.newCar();
