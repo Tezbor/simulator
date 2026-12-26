@@ -17,6 +17,7 @@ import { carPicture } from '../life/thumbs';
 import { hasKeys } from '../engine/input';
 import { betterCar, byParcels, carFeel, openLife, short, showMonth, type LifeCtx, type Tab } from '../life/ui';
 import type { Game } from './game';
+import { PEOPLE } from './online';
 import { FLAME, GOAL_ICON, MEDALS, TARGET, medalIcon, type Goal } from './progress';
 import { starAlbum } from './stars';
 
@@ -76,6 +77,7 @@ export class Garage {
       await showNews((c, o) => g.modal(c, o));
       if (!save().named) await askName((c, o) => g.modal(c, o));
       if (!s.chosen && g.mode === 'menu') await this.first();
+      if (g.online?.state.guest && g.mode === 'menu') toast(t('c.tg.friend'), 'good', 5200);
     })();
   }
   /** Something about the player has changed. */
@@ -170,7 +172,8 @@ export class Garage {
         h('div', { class: 'g-wallet' }, h('span', null, t('c.g.wallet')), h('b', null, som(s.money)), h('small', null, `${tr(RANKS[rank].name)} · ${num(s.delivered)} · ${Math.round(s.reliability)}%`)),
         h('div', { class: 'g-side' },
           h('button', { type: 'button', class: 'g-pill' + (doneToday === 3 ? ' full' : ''), onclick: () => this.goals() }, svg(TARGET), h('small', null, t('c.goal.short')), h('b', null, doneToday + ' / 3')),
-          h('button', { type: 'button', class: 'g-pill gold', onclick: () => this.medals() }, svg(MEDAL_STAR), h('small', null, t('c.md.title')), h('b', null, s.achievements.length + ' / ' + MEDALS.length)))),
+          h('button', { type: 'button', class: 'g-pill gold', onclick: () => this.medals() }, svg(MEDAL_STAR), h('small', null, t('c.md.title')), h('b', null, s.achievements.length + ' / ' + MEDALS.length)),
+          this.company())),
       h('div', { class: 'g-spacer' }),
       h('div', { class: 'g-panel' },
         h('div', { class: 'g-car' },
@@ -198,6 +201,16 @@ export class Garage {
     // the car stands where the buttons leave room for it
     const edge = (q: string): DOMRect => el.querySelector(q)!.getBoundingClientRect();
     g.middle = (edge('.g-row').bottom + edge('.g-panel').top) / 2 / Math.max(1, el.clientHeight);
+  }
+
+  /** With the others or alone, and how many are in the streets just now. */
+  private company(): HTMLElement | null {
+    const o = this.g.online;
+    if (!o) return null;
+    const n = h('b', null, ''), b = h('button', { type: 'button', class: 'g-pill crew', onclick: () => o.choose() }, svg(PEOPLE), h('small', null, t(o.state.on ? 'c.tg.together' : 'c.tg.alone')), n);
+    o.pill = () => { const s = o.state; n.textContent = s.on && s.n ? String(s.n) : ''; b.classList.toggle('full', s.on); };
+    o.pill();
+    return b;
   }
 
   /** Drives the better car from now on. */

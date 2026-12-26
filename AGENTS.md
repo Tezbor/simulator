@@ -99,6 +99,24 @@ Read `README.md` first for what it is and how it runs.
 - Try it: in `server/`, `npm ci`, then `STATS_PASSWORD=sinov ORIGINS='*' PORT=5290 npm run dev` (without `TABLE` it forgets
   everything when it stops), and `VITE_LIVE=http://localhost:5290` in `.env.local` of the game. `npm run check`, `npm test`.
 
+## The shared city
+
+Fargo Kuryer can be driven together: up to 20 players in one city, the next city opens when it is full. Everybody has
+their own parcels, money, traffic and police; shared are only the players themselves (car, name, horn, greeting, dance),
+the traffic lights and the five-minute race. The story and the other games stay alone.
+
+- `server/src/wire.ts` is what the two sides say to each other and is used by both. **Any change that an open page would
+  not understand needs a new number in `WIRE`**: old pages are then told to load again. `server/src/rooms.ts` keeps the
+  cities, in memory only; after a restart the pages come back by themselves with the name of their city.
+- `src/courier/line.ts` is the connection (it comes back by itself, with growing waits), `mates.ts` the others (where they
+  are now, worked out from where they were; their cars, people and names), `online.ts` everything the player sees and does.
+- What the others send can be wrong or made up. Nothing of it may touch the player's money, damage or saved progress, and
+  a bump between players costs nothing. The list of the race is for fun: never tie a prize to it.
+- Names come cleaned by the server. There is no typed chat, on purpose.
+- Secret words do not work together (`cheats.ts`), and whoever wants to can play alone (`courier.alone`).
+- `Game.step` must run without the server: `g.online` is null in the story and in a build without `VITE_LIVE`.
+- Test it with two browser windows and `CITY=2`; `server/test/load.ts` fills a city with made-up players.
+
 ## The map of Tashkent
 
 `src/courier/data/tashkent.json` is made from OpenStreetMap (streets, junctions, lights, buildings,

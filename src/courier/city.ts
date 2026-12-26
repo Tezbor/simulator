@@ -372,10 +372,12 @@ export class City {
     return 0;
   }
 
+  /** seconds the lights are ahead of the game's own clock: whoever shares the city sees the same colour */
+  beat = 0;
   /** The light for traffic that arrives at the crossing along `seg`. */
   signal(n: Node, seg: Segment, time: number): 'g' | 'y' | 'r' {
     if (!n.signal) return 'g';
-    const t = (time + n.offset) % n.cycle;
+    const t = (time + this.beat + n.offset) % n.cycle;
     const h0 = n.g0 + SIGNAL.yellow + SIGNAL.allRed;
     if (this.phase(n, seg) === 0) return t < n.g0 ? 'g' : t < n.g0 + SIGNAL.yellow ? 'y' : 'r';
     return t < h0 ? 'r' : t < h0 + n.g1 ? 'g' : t < h0 + n.g1 + SIGNAL.yellow ? 'y' : 'r';
@@ -383,10 +385,24 @@ export class City {
 
   secondsToGreen(n: Node, seg: Segment, time: number): number {
     if (!n.signal) return 0;
-    const t = (time + n.offset) % n.cycle;
+    const t = (time + this.beat + n.offset) % n.cycle;
     const h0 = n.g0 + SIGNAL.yellow + SIGNAL.allRed;
     if (this.phase(n, seg) === 0) return t < n.g0 ? 0 : n.cycle - t;
     return t >= h0 && t < h0 + n.g1 ? 0 : t < h0 ? h0 - t : n.cycle - t + h0;
+  }
+
+  /** Places at the same kerb where a car can stand just as well, up to `n` each way; the one in front of the door first. */
+  kerbside(p: Poi, n: number, step = 6.8): { x: number; z: number; heading: number }[] {
+    const f = p.front, out: { x: number; z: number; heading: number }[] = [], q = this.pose(f.seg, f.s, { x: 0, z: 0, tx: 0, tz: 1 }), off = (f.cz - q.z) * q.tx - (f.cx - q.x) * q.tz;
+    for (let i = 0; i <= n; i++) for (const k of i ? [i, -i] : [0]) {
+      const s = f.s + k * step;
+      if (s < 12 || s > f.seg.len - 12) continue;
+      this.pose(f.seg, s, q);
+      const x = q.x - q.tz * off, z = q.z + q.tx * off, l = this.locate(x, z);
+      if (l.node || l.seg !== f.seg) continue;
+      out.push({ x, z, heading: Math.atan2(q.tx * f.dir, q.tz * f.dir) });
+    }
+    return out;
   }
 
   // ---- where am I? ---------------------------------------------------------------------------------

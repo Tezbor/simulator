@@ -30,6 +30,7 @@ export class Horn {
     if (g.mode !== 'drive' || g.blocking || g.time - this.last < 0.32) return;
     this.last = g.time;
     hornSound(1, 0.34, 0.27);
+    g.online?.did('horn');
     g.traffic.hoot(c.x, c.z, c.heading);
     const p = this.meant();
     if (p) this.heard(p);

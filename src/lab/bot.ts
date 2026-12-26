@@ -280,6 +280,14 @@ export async function work(kind: 'makeExpress' | 'makeRoute', jobs = 1): Promise
   return out;
 }
 
+/** One step on the way up to a flat and down again: the lift, the stairs or the right bell. */
+function climb(g: any): void {
+  const s = g.stage, hots = [...document.querySelectorAll<HTMLButtonElement>('.hot')], hot = (re: RegExp) => hots.find((b) => re.test(b.textContent ?? ''));
+  if (!s?.free || s.busy || !hots.length) return;
+  const f = g.jobs.job?.offer.parcels[g.jobs.job.idx]?.flat;
+  (hot(/▼/) ?? (f?.lift === 1 ? hot(/Lift|Лифт/) : undefined) ?? hot(/▲/) ?? hot(new RegExp('(^|\\D)' + f?.no + '(\\D|$)')))?.click();
+}
+
 /** Plays a whole shift the way a careful courier would, scenes in the street included: what is left at the end? */
 export async function shift(options: { street?: boolean; car?: string; until?: number; quick?: number } = {}): Promise<unknown> {
   const g = (window as any).__sim.g, J = g.jobs;
@@ -295,6 +303,7 @@ export async function shift(options: { street?: boolean; car?: string; until?: n
   if (options.street === false) { g.street.plan.length = 0; g.street.jayT = 1e9; }
   pilot(g, options.quick ?? 1.25);
   const go = g.input.update, end = options.until ?? 21 * 60 - 2, log: string[] = [], jobs: any[] = [];
+  let held = 0, best = 1e9;
   let t = 0, at = 0, had: any = null, idle = 0, fuel = 0, stuck = 0, last = { x: 0, z: 0 }, was = '';
   (window as any).__log = log;
   while (g.clock < end && t < 1500 && g.mode !== 'menu') {
@@ -305,7 +314,7 @@ export async function shift(options: { street?: boolean; car?: string; until?: n
     if (J.job !== had) { if (had) jobs.push({ sec: Math.round(t - at), type: had.offer.type, n: had.offer.parcels.reduce((a: number, p: any) => a + p.n, 0), price: had.offer.price }); had = J.job; at = t; }
     if (!J.job && !g.street.busy) idle += 0.2;
     const ph = J.job ? J.job.phase + J.job.idx + '/' + g.mode + (J.flow ? '*' : '') : 'free/' + g.mode;
-    if (ph !== was) { log.push(ph + '@' + Math.round(t)); was = ph; }
+    if (ph !== was) { log.push(ph + '@' + Math.round(t)); was = ph; held = 0; best = 1e9; }
     if (g.mode === 'drive' && J.job && Math.floor(t / 15) !== Math.floor((t - 0.2) / 15)) log.push(`${g.car.x | 0},${g.car.z | 0}:${g.route ? Math.round(g.route.total) : '-'}/${Math.round(g.car.kmh)}`);
     const ring = document.querySelector<HTMLElement>('.call-card.in .call-yes');
     if (ring && !(ring as any).hit) { (ring as any).hit = true; log.push('call@' + Math.round(t) + ' ' + (document.querySelector('.call-card')?.textContent ?? '').slice(0, 24)); ring.click(); continue; }
@@ -313,6 +322,7 @@ export async function shift(options: { street?: boolean; car?: string; until?: n
     if (talk.length) { talk[0].click(); continue; }
     if (g.blocking) { const b = [...document.querySelectorAll<HTMLButtonElement>('.sheet .btn, .sheet button')].filter((x) => !x.disabled && !x.classList.contains('done')), code = J.job?.offer.code; if (b.length) (b.find((x) => x.classList.contains('load-tile') && x.textContent!.startsWith(code)) ?? b[0]).click(); await new Promise((r) => setTimeout(r, 12)); continue; }
     if (J.offer && !J.job && J.offer.t < (J.offer.type === 'route' ? 28 : 18)) { if (J.offer.locked) J.decline(); else J.accept(J.offer); continue; }
+    if (g.mode === 'stage') { climb(g); continue; }
     const acts: any[] = [];
     J.actions(acts);
     // at the address, or when the police want a word
@@ -322,6 +332,9 @@ export async function shift(options: { street?: boolean; car?: string; until?: n
     if (g.mode === 'foot' && !J.flow) {
       const to = J.door ?? g.car, f = g.foot, dx = to.x - f.x, dz = to.z - f.z, d = Math.hypot(dx, dz);
       if (d > 1.2) { const s = Math.min(d, 0.75); f.x += (dx / d) * s; f.z += (dz / d) * s; }
+      // he knows no way round his own car or a corner: after a while he is simply there
+      held = d < best - 0.3 ? 0 : held + 0.2; if (!held) best = d;
+      if (held > 5) { f.x = to.x + (J.door ? 0 : 2); f.z = to.z; held = 0; best = 1e9; log.push('helped'); }
       if (!J.door && d < 3.2) { const a2: any[] = []; f.actions?.(a2); a2[0]?.run(); }
     }
     // the robot is not a great driver: after half a minute on one spot it is lifted to the target

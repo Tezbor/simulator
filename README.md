@@ -17,6 +17,9 @@ No login. The games run in the browser and progress is kept on the device (`loca
 keyboard on a computer. A small server counts how many people play: it is told a random number of the device,
 the chosen name, the game and how far the player got, and nothing else about a person.
 
+Fargo Kuryer can be played together: up to 20 players share one city, see each other's names, honk, greet,
+race for five minutes and bring a friend with a link. No sign-up and no typed chat, only the name.
+
 ## Run it
 
 Node 22.12 or newer.
@@ -38,8 +41,8 @@ Opens on http://localhost:5183. Other commands:
 | `npm run preview` | Serve the built `dist/` |
 
 Two optional settings in `.env.local`: `VITE_DONATE_CARD=<16 digits>` shows a donation card in the games (without
-it there is no such button), and `VITE_LIVE=<address>` is the server that counts players (without it nothing is
-sent; how to run one is in `AGENTS.md`).
+it there is no such button), and `VITE_LIVE=<address>` is the server that counts players and carries the shared
+city (without it nothing is sent and everybody plays alone; how to run one is in `AGENTS.md`).
 
 ## How it is built
 
@@ -60,7 +63,7 @@ src/talk/             what people say in the scenes, and phone calls on a split 
 src/story/            the story that runs through all the games
 src/lab/              development only: robots that play the games, pages that show the models
 src/styles/           one stylesheet per game, plus base.css (colours, buttons, sheets)
-server/               the small server that counts players, and its page with the numbers
+server/               the small server that counts players and carries the shared city, and the page with the numbers
 public/               files copied as they are (logos, icon, manifest)
 ```
 

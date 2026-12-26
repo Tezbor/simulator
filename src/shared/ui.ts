@@ -180,8 +180,7 @@ export function soundButton(): HTMLButtonElement {
 
 // ---- Share -------------------------------------------------------------------------------------
 
-export async function share(text: string): Promise<void> {
-  const url = links.game();
+export async function share(text: string, url = links.game()): Promise<void> {
   try {
     if (navigator.share) {
       await navigator.share({ text, url, title: document.title });

@@ -103,3 +103,22 @@ test('nonsense is turned away', () => {
   assert.equal(readPing(JSON.stringify({ i: id(1) + '<script>', g: 'depo' })), null);
   assert.deepEqual(readPing(JSON.stringify({ i: id(1), g: 'depo', f: { depo: 99, courier: -3, x: 4 } }))!.f, { depo: 5 });
 });
+
+test('visits to the shared city are counted once a page, and not again after a restart', async () => {
+  const store = new MemoryStore(), clock = { t: Date.UTC(2026, 11, 26, 8) }, a = new Counter(store, () => clock.t);
+  await a.load();
+  a.joined('page-one-1', false); a.joined('page-one-1', true); a.joined('page-two-2', true);
+  assert.equal(a.sums().city, 1);
+  clock.t += 5 * 60_000;
+  a.joined('page-three', true);
+  a.races++;
+  await a.save(true);
+  assert.deepEqual([a.sums().city, a.sums().races], [2, 1]);
+  const b = new Counter(store, () => clock.t);
+  await b.load();
+  b.joined('page-one-1', true);
+  assert.deepEqual([b.sums().city, b.sums().races], [2, 1]);
+  clock.t += 24 * 3600_000;
+  await b.save(true);
+  assert.deepEqual([b.sums().city, b.sums().races, b.past.at(-1)!.city], [0, 0, 2]);
+});

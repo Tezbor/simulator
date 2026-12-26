@@ -62,6 +62,8 @@ export interface CourierSave {
   plates: string[];
   /** the longest slide, metres */
   bestDrift: number;
+  /** would rather have the city to himself than share it with other players (courier/online.ts) */
+  alone: boolean;
   /** has picked his first car */
   chosen: boolean;
   /** the tyres went over a spike strip and nobody has mended them */
@@ -162,11 +164,12 @@ export interface TezrideSave {
 const KEY = 'tezbor.simulator.v1';
 
 /** What has changed since a player was here last is told once (shared/news.ts). */
-export const NEWS = 1;
+export const NEWS = 2;
 
 function freshCourier(money = 300_000): CourierSave {
   return {
     money,
+    alone: false,
     cars: ['spark'],
     car: 'spark',
     sticker: true,

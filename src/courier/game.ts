@@ -2,7 +2,6 @@
 // hands the rest (work, places, police, walking) to its helpers.
 import * as THREE from 'three';
 import { h, vibrate } from '../shared/dom';
-import { reached } from '../shared/count';
 import { som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { audioOut, sfx, speak, startCar, stopEngine, stopSiren } from '../shared/audio';
@@ -15,7 +14,7 @@ import { buildCar, type CarMesh } from '../engine/cars';
 import { Input, hasKeys } from '../engine/input';
 import { Car, type Bang } from '../engine/dynamics';
 import { Fx } from '../engine/fx';
-import { NightLights } from '../engine/nightlights';
+import { NightLights, type LitCar } from '../engine/nightlights';
 import { insideSolid, type Solid } from '../engine/solid';
 import type { DriveInput } from '../engine/vehicle';
 import { World, pickQuality, type Quality } from '../engine/world';
@@ -51,6 +50,8 @@ import { Places } from './places';
 import { Forecourts } from './forecourt';
 import { Foot } from './onfoot';
 import { Garage } from './garage';
+import { Online } from './online';
+import { LIVE, reached } from '../shared/count';
 import { Progress, dayKey, type Sight } from './progress';
 import { Repair } from './repair';
 import { Station } from './station';
@@ -168,6 +169,8 @@ export class Game {
   places: Places;
   foot: Foot;
   garage: Garage;
+  /** the other players; null in the story and without a server */
+  online: Online | null = null;
   prog: Progress;
   map: BigMap;
   /** the sights of the city, named in the player's language */
@@ -217,6 +220,7 @@ export class Game {
   fume: Fx;
   lights: NightLights;
   private mine = { x: 0, z: 0, heading: 0, len: 4, wid: 1.7 };
+  private lit: LitCar[] = [];
   sound: CarSound | null = null;
   private town: StreetSound | null = null;
   private passing: Parameters<StreetSound['update']>[1] = [];
@@ -336,6 +340,7 @@ export class Game {
     }
     this.prog = new Progress(this);
     this.garage = new Garage(this);
+    if (LIVE && !this.lead) this.online = new Online(this);
     this.map = new BigMap(this);
 
     this.offVis = () => { if (document.hidden) { stopEngine(); this.sound = null; stopSiren(); this.town?.stop(); this.town = null; } else { this.last = performance.now(); if (this.mode !== 'menu') this.setMode(this.mode); } };
@@ -451,6 +456,7 @@ export class Game {
     this.setTarget(null);
     this.hud.show('play');
     this.hud.setAlert(null);
+    this.online?.begin();
     this.setMode('drive');
     this.jobs.onShiftStart();
     this.street.onShiftStart();
@@ -617,9 +623,10 @@ export class Game {
       changed: () => { if (this.mode === 'menu') this.garage.refresh(); else this.refreshHud(); },
     });
   }
-  /** What a secret word does to the shift that is being driven. False when there is none. */
-  private cheat(id: CheatId): boolean {
+  /** What a secret word does to the shift that is being driven. False when there is none, a word why not among other players. */
+  private cheat(id: CheatId): boolean | string {
     const on = this.mode === 'drive' || this.mode === 'foot';
+    if (on && this.online?.line.wanted) return t('c.tg.noCheat');
     if (id === 'fix') { this.damage = 0; this.fuel = 1; this.wear(); this.emptyReset(); this.persistT = 1; return true; }
     if (!on) return false;
     if (id === 'lion') { this.lucky.lion = true; this.energy = this.health = 100; }
@@ -850,6 +857,7 @@ export class Game {
   }
 
   /** All four at once: on, and off again only by the same button. */
+  get hazards(): boolean { return this.haz || (this.foot.active && this.mode === 'foot'); }
   hazard(): void {
     if ((this.mode !== 'drive' && this.mode !== 'foot') || this.blocking) return;
     this.haz = !this.haz;
@@ -899,9 +907,10 @@ export class Game {
   }
 
   /** What a hit looks and sounds like, however small. */
-  private smash(b: Bang, other: AiCar | null): void {
+  /** `mild`: it was another player, and that leaves no dents. */
+  private smash(b: Bang, other: AiCar | null, mild = false): void {
     const c = this.car, k = Math.min(1, b.impact / 14), y = c.y + 0.5;
-    if (b.impact > 1.1) this.carMesh.dent?.(b.lx, 0.42 + Math.random() * 0.3, b.lz, b.dx, b.dz, k, this.ruin(k * 10));
+    if (b.impact > 1.1 && !mild) this.carMesh.dent?.(b.lx, 0.42 + Math.random() * 0.3, b.lz, b.dx, b.dz, k, this.ruin(k * 10));
     if (this.time < this.bangT) return;
     this.bangT = this.time + 0.14;
     this.shake = Math.max(this.shake, Math.min(1, b.impact / 11));
@@ -1037,6 +1046,7 @@ export class Game {
 
   /** Advance the game. Split from `frame` so tests can run it without a visible tab. */
   step(dt: number): void {
+    this.online?.update(dt);
     const run = this.blocking === 0;
     this.real = dt;
     dt *= this.tempo;
@@ -1121,7 +1131,9 @@ export class Game {
     }
     const me = this.mine;
     me.x = this.car.x; me.z = this.car.z; me.heading = this.car.heading; me.len = this.spec.len; me.wid = this.spec.wid;
-    this.lights.update(this.world.night, me, this.traffic.cars, this.world.camera, this.world.renderer.domElement.height);
+    let cars: Parameters<NightLights['update']>[2] = this.traffic.cars;
+    if (this.online?.mates.near.length) { this.lit.length = 0; this.online.mates.lit(this.lit); this.lit.push(...this.traffic.cars); cars = this.lit; }
+    this.lights.update(this.world.night, me, cars, this.world.camera, this.world.renderer.domElement.height);
     const foc = this.foot.active ? { x: this.foot.x, z: this.foot.z } : this.car, ahead = this.mode === 'menu' ? 0 : 22;
     this.world.focus.set(foc.x + Math.sin(this.camYaw) * ahead, 0, foc.z + Math.cos(this.camYaw) * ahead);
     const day = 0.5 * (1 - 0.86 * this.world.night);
@@ -1148,6 +1160,7 @@ export class Game {
     this.services.blips(this.blips);
     this.street.blips(this.blips);
     this.wreck.blips(this.blips);
+    this.online?.blips(this.blips);
     return this.blips;
   }
 
@@ -1167,6 +1180,7 @@ export class Game {
     this.wreck.obstacles(ob);
     this.yards.update(dt, this.car.x, this.car.z, this.traffic.cars);
     this.yards.obstacles(ob);
+    if (withPlayer && this.online) { this.online.mates.obstacles(ob); this.online.mates.push(); }
     this.peds.update(dt, this.time, px, pz, withPlayer && this.mode === 'drive' ? this.car : null, ob);
     this.traffic.update(dt, this.time, px, pz, ob);
     if (this.traffic.honked) this.temper.hooted(this.traffic.honkAt.x, this.traffic.honkAt.z, this.time - this.horn.at < 4);
@@ -1200,7 +1214,7 @@ export class Game {
     const hb = c.hitBoxes(boxes);
     this.standing(this.yardCars);
     this.brawl.things.run(c.x, c.z, c.wx, c.wz, this.spec.wid * 0.62);
-    const hc = this.traffic.collide(c, this.yardCars), hp = this.services.units.length ? this.services.meet(c) : null;
+    const hc = this.traffic.collide(c, this.yardCars), hp = this.services.units.length ? this.services.meet(c) : null, hm = this.online?.mates.meet(dt);
     const b = this.city.bounds;
     if (c.x < b.x0 || c.x > b.x1 || c.z < b.z0 || c.z > b.z1) {
       c.x = Math.max(b.x0, Math.min(b.x1, c.x));
@@ -1224,6 +1238,8 @@ export class Game {
       else if (hc.hit.impact > 0.6) this.smash(hc.hit, hc.car);
     }
     if (hp && hp.hit.impact > 0.7) { if (hp.hit.impact > 2.2) this.crash(hp.hit, null, true); else this.smash(hp.hit, null); }
+    // another player's car: it bangs, but nobody is hurt or fined for it
+    if (hm && hm.hit.impact > 0.6) { this.smash(hm.hit, null, true); this.online!.bumped(hm.hit.impact); }
     const ped = this.peds.hitBy(c);
     if (ped) this.hitPed(ped);
     if (this.mode !== 'drive') return;
@@ -1297,6 +1313,7 @@ export class Game {
     }, dt);
     const cam = this.world.camera.position, foot = this.foot.active;
     this.traffic.heard(cam.x, cam.z, foot ? 0 : c.wx, foot ? 0 : c.wz, this.passing);
+    this.online?.mates.heard(cam.x, cam.z, foot ? 0 : c.wx, foot ? 0 : c.wz, this.passing);
     this.town?.update(dt, this.passing, -Math.cos(this.camYaw), Math.sin(this.camYaw), this.world.night, 0.5);
   }
 
@@ -1395,7 +1412,7 @@ export class Game {
       this.hud.setPlace(this.city.streetAt(px, pz).name + ' · ' + this.city.districtAt(px, pz));
       this.hud.setClock(this.clock, this.clock > SHIFT.endMin - 45);
       this.refreshHud();
-      if (this.clock >= SHIFT.endMin && this.blocking === 0 && !this.jobs.busy()) {
+      if (this.clock >= SHIFT.endMin && this.blocking === 0 && !this.jobs.busy() && !this.online?.racing) {
         // the parcel that is already in the car may still be handed over
         if (this.jobs.inHand() && this.clock < SHIFT.endMin + 240) { if (this.cool('last', 90)) toast(t('c.shift.last'), 'info', 4200); } else { toast(t('c.shift.over'), 'info', 3200); this.endShift(); return; }
       }
@@ -1427,6 +1444,7 @@ export class Game {
         this.repair.actions(a);
         this.horn.actions(a);
         this.temper.actions(a);
+        this.online?.actions(a);
       }
       this.hud.setActions(a.slice(0, 3));
     }
@@ -1463,6 +1481,7 @@ export class Game {
     stopEngine();
     stopSiren();
     this.garage.dispose();
+    this.online?.dispose();
     this.wreck.clear();
     this.throwing.dispose();
     this.party.dispose();

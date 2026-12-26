@@ -302,6 +302,15 @@ export class BigMap {
     this.streets(g, s, C, k, X, Y);
     for (const p of this.spots) if (this.seen(p)) this.sign(g, p, C, k, X(p.x), Y(p.z));
     for (const b of this.g.marks()) { g.fillStyle = b.col; g.strokeStyle = '#17130f'; g.lineWidth = 1.5; g.beginPath(); g.arc(X(b.x), Y(b.z), 5.5, 0, 7); g.fill(); g.stroke(); }
+    // the names of the other players, none on top of another
+    const put: [number, number][] = [];
+    for (const q of this.g.online?.mates.near ?? []) {
+      const x = X(q.x), y = Y(q.z) - 8;
+      if (put.some(([a, b]) => Math.abs(a - x) < 52 && Math.abs(b - y) < 13)) continue;
+      put.push([x, y]);
+      g.font = "750 12px 'Inter Variable', Inter, system-ui, sans-serif"; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.strokeStyle = C.halo; g.lineWidth = 3.6;
+      g.strokeText(q.name, x, y); g.fillStyle = C.text; g.fillText(q.name, x, y);
+    }
     const tg = this.g.target;
     if (tg) this.flag(g, X(tg.x), Y(tg.z), this.g.jobs.detour ? '#2f6bff' : '#ed1f2b');
     if (this.pick) this.flag(g, X(this.pick.x), Y(this.pick.z), this.pick.col);

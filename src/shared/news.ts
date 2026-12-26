@@ -11,16 +11,22 @@ addTable({
   'news.2': ['25, 50, 100 va 200-posilka uchun bonus: 1, 3, 10 va 20 million so‘m.', 'Бонус за 25-ю, 50-ю, 100-ю и 200-ю посылку: 1, 3, 10 и 20 миллионов сумов.', 'A bonus at 25, 50, 100 and 200 parcels: 1, 3, 10 and 20 million so‘m.'],
   'news.3': ['Yangi mashinalar sovg‘a: ochildimi, sizniki.', 'Новые машины дарят: открылась — ваша.', 'New cars are a present: once open, they are yours.'],
   'news.4': ['Politsiya hazilni tushunadi, mashina esa ancha mustahkam.', 'Полиция понимает шутки, а машина стала крепче.', 'The police can take a joke, and the car takes a knock.'],
+  'news.5': ['Endi shaharda yolg‘iz emassiz: Fargo Kuryerda boshqa o‘yinchilar bilan birga yurasiz. Ismingizni ular ham ko‘radi.', 'Теперь вы в городе не одни: в Fargo Kuryer ездят и другие игроки. Они видят ваше имя.', 'You are not alone in the city any more: other players drive in Fargo Kuryer too, and they see your name.'],
+  'news.6': ['Do‘stingizga havola yuboring: bitta shaharda uchrashasiz. 5 daqiqalik poyga ham bor.', 'Отправьте другу ссылку: встретитесь в одном городе. Есть и гонка на 5 минут.', 'Send a friend the link and you meet in the same city. There is a 5-minute race too.'],
+  'news.7': ['Posilkani podyezdga kirib, kvartira eshigigacha olib chiqasiz.', 'Посылку теперь поднимаете по подъезду, до самой двери квартиры.', 'You now carry parcels up the stairs, right to the door of the flat.'],
   'news.ok': ['Zo‘r, ketdik!', 'Отлично, поехали!', 'Great, let’s go!'],
 });
 
+/** What came with which update (NEWS), the latest first. */
+const LIST: [number, number[]][] = [[2, [5, 6, 7]], [1, [1, 2, 3, 4]]];
+
 /** Shows it if there is anything he has not read. Resolves when it is closed. */
 export function showNews(open: (c: (Node | string)[], o: SheetOpts) => Sheet = sheet): Promise<void> {
-  const d = save();
+  const d = save(), news = LIST.filter(([n]) => n > d.told).flatMap(([, k]) => k).slice(0, 5);
   if (d.told >= NEWS) return Promise.resolve();
   d.told = NEWS;
   persist();
   return new Promise((done) => {
-    const s = open([h('ul', { class: 'how' }, ...[1, 2, 3, 4].map((n) => h('li', null, t('news.' + n)))), btn(t('news.ok'), () => { sfx.coin(); s.close(); }, 'btn btn-primary btn-lg btn-block')], { title: t('news.title'), onClose: () => done() });
+    const s = open([h('ul', { class: 'how' }, ...news.map((n) => h('li', null, t('news.' + n)))), btn(t('news.ok'), () => { sfx.coin(); s.close(); }, 'btn btn-primary btn-lg btn-block')], { title: t('news.title'), onClose: () => done() });
   });
 }

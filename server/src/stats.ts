@@ -18,7 +18,8 @@ export class Stats {
   private tries = 0;
   private c: Counter;
   private password: string;
-  constructor(c: Counter, password: string) { this.c = c; this.password = password; setInterval(() => { this.tries = 0; }, 60_000).unref(); }
+  private cities: () => number[];
+  constructor(c: Counter, password: string, cities: () => number[] = () => []) { this.c = c; this.password = password; this.cities = cities; setInterval(() => { this.tries = 0; }, 60_000).unref(); }
 
   private sign(until: string): string { return createHmac('sha256', this.password).update('stats ' + until).digest('base64url'); }
   private same(a: string, b: string): boolean { const h = (x: string): Buffer => createHash('sha256').update(x).digest(); return timingSafeEqual(h(a), h(b)); }
@@ -56,7 +57,7 @@ export class Stats {
       on: GAMES.map((_, i) => on.filter((d) => d.game === i).length),
       list: on.slice(0, 80).map((d) => ({ name: d.name, game: d.game, min: Math.floor((now - d.since) / 60_000), phone: d.phone, lang: d.lang, step: d.far[d.game], again: !d.fresh })),
       days: days.slice(-DAYS), since: days[0].day, total: days.reduce((a, d) => a + d.fresh, 0), months: [...months.values()].slice(-12),
-      curve: c.curve, before: c.before,
+      curve: c.curve, before: c.before, cities: this.cities(),
     };
   }
 }

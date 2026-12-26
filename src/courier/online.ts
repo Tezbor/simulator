@@ -1,0 +1,401 @@
+// Together in one city: the other couriers are players too (server/src/rooms.ts). Everybody delivers parcels of his own; they
+// see each other, hoot, greet, dance and race for five minutes. Nothing in the game depends on it: without the server, or
+// when the player would rather be alone, the city is his as before.
+import { CODE, FOOT, GARAGE, INSIDE, LETTERS, SIZE, STATE, WHEEL, read, write, type Down, type Look, type Moment, type Parked, type Race } from '../../server/src/wire';
+import { btn, clear, h, svg } from '../shared/dom';
+import { t } from '../shared/i18n';
+import { persist, save } from '../shared/store';
+import { sfx } from '../shared/audio';
+import { hornSound } from '../shared/carsound';
+import { inTown, onCrowd } from '../shared/count';
+import { EMOTES, type Emote } from '../shared/emotes';
+import { playerName } from '../shared/name';
+import { Music } from '../shared/song';
+import { tidy } from '../shared/tidy';
+import { share, toast, type Sheet } from '../shared/ui';
+import { short } from '../life/ui';
+import { lineOf } from '../talk/talk';
+import { Line } from './line';
+import { DANCE, Mates, stanceOf, type Mate } from './mates';
+import type { Game, Stats } from './game';
+import type { Action } from './hud';
+import './strings.online';
+
+export const PEOPLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.800 19.500a6.200 6.200 0 0 1 12.400 0M15.500 4.900a3.400 3.400 0 0 1 0 6.200M17.300 13.700a6.200 6.200 0 0 1 3.900 5.800"/></svg>';
+/** ms between two pieces of news while something changes, and when nothing does */
+const SEND = 66, SIGN = 4000;
+/** ms a page may lie in the background, and seconds somebody may sit in the garage, before the place in the city is given up */
+const AWAY = 25_000, SIT = 150;
+/** metres: somebody to greet, and a song that can be heard */
+const HAIL = 15, SONG = 26;
+
+const mmss = (ms: number): string => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const newCode = (): string => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => LETTERS[b % LETTERS.length]).join('');
+
+export class Online {
+  line: Line;
+  mates: Mates;
+  /** his own number in the city; parcels and so‘m since he came into it */
+  id = 0;
+  n = 0;
+  m = 0;
+  race: Race | null = null;
+  private till = 0;
+  private result: Race | null = null;
+  private last = false;
+  private city = '';
+  private chip: HTMLElement;
+  private chipT = 0;
+  private st: Stats | null = null;
+  private had = [0, 0];
+  private sum = [0, 0];
+  private sumAt = 0;
+  private buf = new Uint8Array(new ArrayBuffer(SIZE));
+  private view = new DataView(this.buf.buffer);
+  private prev = new Uint8Array(SIZE);
+  private mine: Moment = { id: STATE, where: GARAGE, brake: false, left: false, right: false, full: false, t: 0, x: 0, z: 0, heading: 0, vx: 0, vz: 0, pose: 0, steer: 0 };
+  private sentAt = -1e9;
+  private park: Parked | null = null;
+  private known = '';
+  private knownT = 0;
+  private sat = 0;
+  private held = 0;
+  private away = 0;
+  private lostAt = 0;
+  private cameAt = -1e9;
+  private invited = false;
+  /** came by a friend's link */
+  private guest = false;
+  private told = false;
+  private page: (() => void) | null = null;
+  /** who said hello to him last, and whom he has greeted: until when */
+  private hail: { m: Mate; till: number } | null = null;
+  private greeted = new Map<number, number>();
+  private oops = 0;
+  private band: { m: Mate; pose: number; music: Music } | null = null;
+  private off: (() => void)[] = [];
+
+  constructor(private g: Game) {
+    this.line = new Line(this);
+    this.mates = new Mates(g);
+    const code = /^#\/?kuryer\/([a-z0-9]{5})(?![a-z0-9])/i.exec(location.hash)?.[1].toUpperCase() ?? '';
+    if (CODE.test(code)) { this.line.room = code; this.guest = true; save().courier.alone = false; }
+    this.chip = h('button', { type: 'button', class: 'hud-crew hidden', 'aria-label': t('c.tg.together'), onclick: () => (this.asked ? this.join() : this.open()) }, svg(PEOPLE), h('b', null, ''));
+    g.hud.el.appendChild(this.chip);
+    const vis = (): void => {
+      window.clearTimeout(this.away);
+      this.away = 0;
+      if (document.hidden) { if (this.line.wanted) { this.tell(performance.now()); this.away = window.setTimeout(() => { this.away = -1; this.line.close(); }, AWAY); } }
+      else if (this.wants && !this.line.wanted) this.line.open(); else this.line.check();
+    };
+    document.addEventListener('visibilitychange', vis);
+    this.off.push(() => document.removeEventListener('visibilitychange', vis), onCrowd(() => { if (g.mode === 'menu') this.pill?.(); }));
+  }
+
+  /** He would like company, and there is somebody who can arrange it. */
+  get together(): boolean { return !save().courier.alone && !this.line.old; }
+  /** somebody calls a race, and he has not said yes yet */
+  private get asked(): boolean { return this.line.up && this.race?.s === 'call' && !this.race.in.includes(this.id); }
+  /** in a race that is running: the working day waits for its end */
+  get racing(): boolean { return this.line.up && this.race?.s === 'run' && this.race.in.includes(this.id); }
+  /** a shift is on, so there should be a line */
+  private wants = false;
+  /** the garage's little button, when it is on the page */
+  pill: (() => void) | null = null;
+
+  // ---- coming and going ---------------------------------------------------------------------------
+
+  /** A shift begins. */
+  begin(): void {
+    if (!this.together) return;
+    const g = this.g;
+    this.wants = true;
+    this.greeted.clear();
+    this.mates.haze();
+    // not on top of somebody else who has just come out of the same door
+    const near = this.mates.near, free = g.city.kerbside(g.city.home, 8, 13).filter((p) => !near.some((m) => Math.hypot(m.car.x - p.x, m.car.z - p.z) < 6.5)), p = free[Math.floor(Math.random() * free.length)];
+    if (p) { g.car.place(p.x, p.z, p.heading); g.refreshCar(); }
+    if (!this.line.wanted) { this.st = g.st; this.had = [0, 0]; }
+    this.line.open();
+  }
+  /** Alone from now on. */
+  quit(): void {
+    this.wants = false;
+    this.line.close();
+    this.mates.clear();
+    this.race = this.result = null;
+    this.guest = false;
+    this.quiet();
+  }
+
+  look(): Look {
+    const s = save().courier;
+    return { name: playerName(), car: this.g.spec.id, logo: s.sticker ? s.logo : '', plate: s.plate };
+  }
+
+  // ---- what the server says -----------------------------------------------------------------------
+
+  heard(m: Down): void {
+    const all = this.mates.list, g = this.g;
+    if (m.t === 'in') {
+      if (m.room !== this.city) this.mates.clear();
+      this.city = m.room;
+      this.id = m.id;
+      const here = new Set(m.who.map((w) => w.id));
+      for (const id of [...all.keys()]) if (!here.has(id)) this.mates.drop(id);
+      for (const w of m.who) { const q = all.get(w.id); if (q) { q.be(w); q.n = w.n; q.m = w.m; q.park = w.park; } else this.mates.put(w); }
+      // everything is told anew
+      this.prev.fill(0); this.sentAt = -1e9; this.park = null; this.sum = [0, 0]; this.known = JSON.stringify(this.look());
+      this.setRace(m.race);
+      if (m.full) toast(t('c.tg.full'), 'info', 5200);
+      else if (!this.told) toast(m.who.length ? t('c.tg.in', m.who.length) : t('c.tg.first'), 'info', 5200);
+      this.told = true;
+      this.guest = false;
+    } else if (m.t === 'new') {
+      const old = all.get(m.who.id);
+      if (old) { old.be(m.who); old.park = m.who.park; } else this.mates.put(m.who);
+      const now = performance.now();
+      if (!m.back && g.mode !== 'menu' && (this.invited || (!tidy() && now - this.cameAt > 20_000))) { this.cameAt = now; toast(t('c.tg.came', this.mates.list.get(m.who.id)!.name), 'info', 2600); if (this.invited) sfx.coin(); }
+    } else if (m.t === 'bye') this.mates.drop(m.id);
+    else if (m.t === 'me') all.get(m.id)?.be(m);
+    else if (m.t === 'park') { const q = all.get(m.id); if (q) q.park = m.at; }
+    else if (m.t === 'do') this.act(m.id, m.k);
+    else if (m.t === 'sum') { for (const [id, n, sum] of m.list) { const q = all.get(id); if (q) { q.n = n; q.m = sum; } } }
+    else if (m.t === 'race') this.setRace(m.race);
+    else if (m.t === 'old') toast(t('c.tg.old'), 'info', 7000);
+    this.chipT = 0;
+    this.page?.();
+  }
+  moved(d: DataView): void {
+    const now = performance.now();
+    for (let at = 1; at + SIZE <= d.byteLength; at += SIZE) { const m = read(d, at); this.mates.list.get(m.id)?.news(m, now, this.line.rtt); }
+  }
+  lost(): void { this.lostAt = performance.now(); this.chipT = 0; this.page?.(); }
+
+  /** Something to be heard or seen of somebody near by. */
+  private act(id: number, k: string): void {
+    const m = this.mates.list.get(id), g = this.g;
+    if (!m || (g.mode !== 'drive' && g.mode !== 'foot')) return;
+    if (k === 'horn') { hornSound(0.86 + (id % 7) * 0.05, 0.34, 0.3 * Math.min(1, 12 / (6 + m.far)), g.pan(m.x, m.z)); m.said = performance.now() + 700; return; }
+    if (!/^(em|tg)\.[a-z]+\.\d$/.test(k) || lineOf(k) === 'v.' + k || m.far > 45) return;
+    if (g.mouth.say(k, m, 'b-mate')) m.said = performance.now() + 2600;
+    if (/salom|\.hi\./.test(k) && m.far < 30) this.hail = { m, till: performance.now() + 9000 };
+  }
+
+  // ---- what this player tells ----------------------------------------------------------------------
+
+  /** Seen or heard by those near by: a horn, or a recorded line by its name. */
+  did(k: string): void { if (this.line.up && this.mates.near.some((m) => m.far < 150)) this.line.send({ t: 'do', k }); }
+
+  private tell(now: number): void {
+    const g = this.g, c = g.car, f = g.foot, m = this.mine, stop = g.blocking > 0;
+    this.held = stop ? this.held || now : 0;
+    const where = g.mode === 'menu' ? GARAGE : g.mode === 'stage' || g.mode === 'call' || document.hidden ? INSIDE : f.active ? FOOT : stop && now - this.held > 2500 ? INSIDE : WHEEL;
+    // the car stays where he left it
+    if (where === FOOT || where === INSIDE) {
+      const p = this.park;
+      if (!p || Math.hypot(p[0] - c.x, p[1] - c.z) > 0.3 || Math.abs(p[2] - c.heading) > 0.05) { this.park = [Math.round(c.x * 100) / 100, Math.round(c.z * 100) / 100, Math.round(c.heading * 1000) / 1000]; this.line.send({ t: 'park', at: this.park }); }
+    } else this.park = null;
+    const on = where === FOOT, go = !stop && (g.mode === 'drive' || g.mode === 'foot') && where !== INSIDE, hz = g.hazards;
+    m.where = where;
+    m.x = on ? f.x : c.x; m.z = on ? f.z : c.z; m.heading = on ? f.heading : c.heading;
+    m.vx = go ? (on ? Math.sin(f.heading) * f.pace : c.wx) : 0; m.vz = go ? (on ? Math.cos(f.heading) * f.pace : c.wz) : 0;
+    m.brake = !on && !!g.carMesh.brake.visible; m.left = hz || g.ind < 0; m.right = hz || g.ind > 0;
+    m.full = on && f.loaded; m.pose = on && f.person ? stanceOf(f.person) : 0; m.steer = on ? 0 : c.steerAngle;
+    m.t = Math.floor(now) & 0xffff;
+    write(this.view, 0, m);
+    let same = true;
+    for (let i = 0; i < SIZE; i++) if (i !== 2 && i !== 3 && this.buf[i] !== this.prev[i]) { same = false; break; }
+    if (now - this.sentAt < (same ? SIGN : SEND)) return;
+    this.prev.set(this.buf);
+    this.sentAt = now;
+    this.line.move(this.buf);
+  }
+
+  /** What he has earned since he came: wages and tips, no bonuses, so that nobody starts ahead. */
+  private tally(now: number): void {
+    const st = this.g.st, n = st.delivered, m = st.jobs + st.tips;
+    if (st !== this.st) { this.st = st; this.had = [0, 0]; }
+    if (n > this.had[0]) { this.n += n - this.had[0]; this.had[0] = n; }
+    if (m > this.had[1]) { this.m += m - this.had[1]; this.had[1] = m; }
+    if ((this.n !== this.sum[0] || this.m !== this.sum[1]) && now - this.sumAt > 1500) { this.sumAt = now; this.sum = [this.n, this.m]; this.line.send({ t: 'sum', n: this.n, m: Math.round(this.m) }); }
+    if (now < this.knownT || this.g.mode === 'menu') return;
+    this.knownT = now + 1500;
+    const l = this.look(), s = JSON.stringify(l);
+    if (s !== this.known) { this.known = s; this.line.send({ t: 'me', ...l }); }
+  }
+
+  // ---- every picture ------------------------------------------------------------------------------
+
+  /** Also while a question has stopped this player's own world: the others drive on. */
+  update(dt: number): void {
+    const g = this.g, now = performance.now(), foot = g.foot.active, px = foot ? g.foot.x : g.car.x, pz = foot ? g.foot.z : g.car.z;
+    // who sits in the garage for long leaves the place to somebody else
+    if (g.mode === 'menu') { this.sat += dt; if (this.sat > SIT && this.line.wanted) { this.wants = false; this.line.close(); } } else this.sat = 0;
+    if (this.line.up) { this.tell(now); this.tally(now); g.city.beat = this.beat(now); }
+    else if (this.mates.list.size && now - this.lostAt > 5000) this.mates.clear();
+    if (this.mates.list.size) this.mates.update(dt, px, pz);
+    this.listen(dt);
+    const r = this.race;
+    if (r?.s === 'run' && !this.last && this.till - now < 60_000) { this.last = true; if (this.racing) { sfx.nav(); toast(t('c.tg.raceLast'), 'info', 2600); } }
+    if (this.result && g.blocking === 0 && (g.mode === 'drive' || g.mode === 'foot' || g.mode === 'menu')) { const x = this.result; this.result = null; this.podium(x); }
+    this.chipT -= dt;
+    if (this.chipT <= 0) { this.chipT = 0.25; this.badge(now); if (r) this.page?.(); }
+  }
+  /** One clock for the traffic lights of everybody in the city: how far it is ahead of this player's own. */
+  private beat(now: number): number {
+    const want = ((now + this.line.clock) / 1000) % 86_400 - this.g.time, d = want - this.g.city.beat;
+    // small differences are caught up with unseen; after a dialog the lights have moved on
+    return Math.abs(d) > 0.8 ? want : this.g.city.beat + d * 0.02;
+  }
+
+  private badge(now: number): void {
+    const c = this.chip, on = this.line.wanted && this.g.mode !== 'menu', r = this.race, b = c.lastElementChild!;
+    c.classList.toggle('hidden', !on);
+    if (!on) return;
+    const racing = this.racing, at = racing ? r!.list.findIndex(([id]) => id === this.id) + 1 : 0;
+    c.classList.toggle('lost', !this.line.up);
+    // while an offer rings this is the only place left to say yes to a race
+    c.classList.toggle('race', racing || this.asked);
+    c.classList.toggle('asks', this.asked);
+    const s = this.asked ? `${t('c.tg.raceAsk')} ${Math.max(0, Math.ceil((this.till - now) / 1000))}` : racing ? `${at || '–'} · ${mmss(this.till - now)}` : this.line.up ? String(this.mates.list.size + 1) : '…';
+    if (b.textContent !== s) b.textContent = s;
+  }
+
+  // ---- meeting ------------------------------------------------------------------------------------
+
+  /** Things to do here because of somebody else. */
+  actions(out: Action[]): void {
+    if (!this.line.up) return;
+    const now = performance.now(), g = this.g;
+    if (this.asked) out.splice(Math.min(out.length, 2), 0, { id: 'race', label: t('c.tg.join'), cls: 'btn-race', run: () => this.join() });
+    if (this.hail && (now > this.hail.till || this.hail.m.far > 40)) this.hail = null;
+    if (this.hail) { const m = this.hail.m; out.push({ id: 'reply' + m.id, label: t('c.tg.reply', m.name), cls: 'btn-dark', run: () => this.greet(m, true) }); return; }
+    if (g.mode === 'drive' && g.car.kmh > 45) return;
+    const m = this.mates.near[0];
+    if (m && m.far < HAIL && (this.greeted.get(m.id) ?? 0) < now && m.where !== INSIDE) out.push({ id: 'hail' + m.id, label: t('c.tg.hello', m.name), cls: 'btn-dark', run: () => this.greet(m, false) });
+  }
+
+  /** With the hand and out loud; from the car through the window. */
+  private greet(m: Mate, back: boolean): void {
+    const g = this.g, f = g.foot;
+    this.greeted.set(m.id, performance.now() + 45_000);
+    this.hail = null;
+    const id = back ? g.mouth.next('tg.re.1', 'tg.re.2', 'tg.re.3') : g.mouth.next('tg.hi.1', 'tg.hi.2', 'tg.hi.3', 'em.salom.3');
+    if (f.active && f.free && !f.loaded) { f.turnTo(m.x, m.z); f.pose('wave'); g.later(1.8, () => { if (!g.party.on) f.pose('idle'); }); }
+    if (g.mouth.say(id, f.active ? { get x() { return f.x; }, get z() { return f.z; }, get y() { return f.y; }, p: f.person } : g.car, 'b-me', true)) this.did(id);
+  }
+
+  /** Bumped into somebody: nobody is hurt, and nothing is broken. */
+  bumped(impact: number): void {
+    const now = performance.now(), g = this.g;
+    if (impact < 2.4 || now < this.oops) return;
+    this.oops = now + 14_000;
+    const id = g.mouth.next('tg.oops.1', 'tg.oops.2', 'tg.oops.3');
+    if (g.mouth.say(id, g.car, 'b-me')) this.did(id);
+  }
+
+  /** Somebody near dances: his song, as loud as he is near, and he moves to it. */
+  private listen(dt: number): void {
+    const g = this.g, b = this.band;
+    let m: Mate | null = null, e: Emote | null = null;
+    if ((g.mode === 'drive' || g.mode === 'foot') && !g.party.on) for (const q of this.mates.near) {
+      if (q.far > SONG) break;
+      const x = q.where === FOOT && q.last!.pose >= DANCE ? EMOTES[q.last!.pose - DANCE] : null;
+      if (x && x.kind !== 'say') { m = q; e = x; break; }
+    }
+    if (b && (b.m !== m || b.pose !== m.last!.pose)) this.quiet();
+    if (!m || !e) return;
+    this.band ??= { m, pose: m.last!.pose, music: new Music(e.song ?? e.id, 'me', 0) };
+    this.band.music.tick(dt);
+    this.band.music.set(0.42 * Math.max(0, 1 - m.far / SONG), g.pan(m.x, m.z) * 0.6);
+    m.beat = this.band.music.beat;
+  }
+  private quiet(): void { this.band?.music.stop(); this.band = null; }
+
+  blips(out: { x: number; z: number; col: string }[]): void { for (const m of this.mates.near) if (m.car.on || m.man.on) out.push({ x: m.x, z: m.z, col: '#35d0ff' }); }
+
+  // ---- the race -----------------------------------------------------------------------------------
+
+  private nameOf(id: number): string { return id === this.id ? playerName() || t('c.tg.noname', id) : this.mates.list.get(id)?.name ?? t('c.tg.noname', id); }
+  private join(): void { sfx.ok(); this.line.send({ t: 'join' }); toast(t('c.tg.joined'), 'good', 2600); }
+  private setRace(r: Race | null): void {
+    const was = this.race, mine = (x: Race | null): boolean => !!x?.in.includes(this.id), busy = this.g.mode === 'menu';
+    if (r?.s === 'off') { if (mine(was)) toast(t('c.tg.raceOff'), 'info', 3600); r = null; }
+    this.race = r;
+    this.till = r ? performance.now() + r.left : 0;
+    if (!r || r.s === was?.s) return;
+    this.last = false;
+    if (r.s === 'call') {
+      if (r.by === this.id) toast(t('c.tg.raceMine'), 'good', 3600); else if (!busy) { sfx.raise(); toast(t('c.tg.raceCall', this.nameOf(r.by)), 'info', 5600); }
+    } else if (r.s === 'run' && mine(r)) { sfx.fanfare(); toast(t('c.tg.raceGo'), 'good', 4200); }
+    else if (r.s === 'end' && mine(r) && was) this.result = r;
+  }
+
+  /** One player as a row: place, name, what he drives, what he has earned. */
+  private row(place: number, id: number, name: string, sub: string, m: number): HTMLElement {
+    return h('div', { class: 'crew-row' + (id === this.id ? ' me' : '') + (place === 1 ? ' first' : '') }, h('i', null, String(place)), h('div', null, h('b', null, name, id === this.id ? h('small', null, t('c.tg.you')) : null), h('span', null, sub)), h('em', null, short(m)));
+  }
+  private podium(r: Race): void {
+    const g = this.g, at = r.list.findIndex(([id]) => id === this.id) + 1, name = (id: number): string => r.names?.[id] || this.nameOf(id);
+    if (at === 1) sfx.fanfare(); else sfx.ok();
+    const s = g.modal([h('p', { class: 'goal-note' }, t('c.tg.raceOver')), h('div', { class: 'crew-list' }, ...r.list.map(([id, n, m], i) => this.row(i + 1, id, name(id), t('c.tg.parcels', n), m))), btn(t('ui.ok'), () => s.close(), 'btn btn-primary btn-lg btn-block')],
+      { title: at === 1 ? t('c.tg.won') : t('c.tg.place', at || r.list.length), cls: 'crew-sheet' });
+    if (at > 0) { const id = at === 1 ? 'tg.win.1' : 'tg.lose.1'; g.later(0.3, () => { if (g.mouth.say(id, g.foot.active ? g.foot : g.car, 'b-me')) this.did(id); }); }
+  }
+
+  // ---- pages --------------------------------------------------------------------------------------
+
+  /** Everybody in the city, with the buttons for a friend and for a race. */
+  open(): void {
+    const g = this.g;
+    if (g.blocking) return;
+    sfx.tap();
+    const list = h('div', { class: 'crew-list' }), note = h('p', { class: 'goal-note' });
+    const ask = btn('', () => { const r = this.race; if (r?.s === 'call') this.join(); else { sfx.ok(); this.line.send({ t: 'race' }); } s.close(); }, 'btn btn-race');
+    const s: Sheet = g.modal([note, list, btn([svg(PEOPLE), t('c.tg.invite')], () => this.invite(), 'btn btn-go'), ask, btn(t('c.tg.leave'), () => { save().courier.alone = true; persist(); s.close(); this.quit(); }, 'btn btn-ghost')],
+      { title: t('c.tg.crew', this.mates.list.size + 1), dismissable: true, cls: 'crew-sheet', onClose: () => { this.page = null; } });
+    const title = s.el.querySelector('h2')!;
+    this.page = () => {
+      const r = this.race, run = r?.s === 'run', left = mmss(this.till - performance.now()), up = this.line.up, all = [...this.mates.list.values()];
+      title.textContent = run ? `${t('c.tg.race')} · ${left}` : t('c.tg.crew', all.length + 1);
+      note.textContent = !up ? t('c.tg.lost') : run || r?.s === 'call' ? t('c.tg.raceNote') : all.length ? t('c.tg.inviteNote') : t('c.tg.raceAlone');
+      const me = { id: this.id, name: playerName() || t('c.tg.noname', this.id), n: this.n, m: this.m, car: g.spec.name };
+      const rows = run ? r.list.map(([id, n, m]) => ({ id, name: this.nameOf(id), n, m, car: '' })) : [me, ...all.map((q) => ({ id: q.id, name: q.name, n: q.n, m: q.m, car: q.spec.name }))].sort((a, b) => b.m - a.m || b.n - a.n);
+      clear(list);
+      list.append(...rows.map((q, i) => this.row(i + 1, q.id, q.name, [q.car, t('c.tg.parcels', q.n)].filter(Boolean).join(' · '), q.m)));
+      ask.textContent = r?.s === 'call' ? `${t('c.tg.join')} · ${left}` : t('c.tg.race');
+      ask.hidden = !up || run || (r?.s === 'call' && r.in.includes(this.id)) || r?.s === 'end';
+      ask.disabled = !all.length;
+    };
+    this.page();
+  }
+
+  /** The link that leads into this very city. */
+  private invite(): void {
+    this.line.room ||= newCode();
+    this.invited = true;
+    void share(t('c.tg.inviteText'), `${location.origin}${location.pathname}#/kuryer/${this.line.room}`);
+  }
+
+  /** In the garage: with the others or alone. */
+  choose(): void {
+    const g = this.g, c = save().courier, now = inTown();
+    sfx.tap();
+    const pick = (alone: boolean): void => { c.alone = alone; persist(); if (alone) this.quit(); sfx.ok(); s.close(); g.garage.refresh(); };
+    const opt = (alone: boolean, name: string, note: string): HTMLElement => h('button', { type: 'button', class: 'crew-opt' + (!!c.alone === alone ? ' on' : ''), 'aria-pressed': String(!!c.alone === alone), onclick: () => pick(alone) }, h('b', null, t(name)), h('span', null, t(note)));
+    const s: Sheet = g.modal([opt(false, 'c.tg.all', 'c.tg.allNote'), opt(true, 'c.tg.one', 'c.tg.oneNote'), now ? h('p', { class: 'goal-note' }, t('c.tg.now', now)) : '',
+      btn([svg(PEOPLE), t('c.tg.invite')], () => { c.alone = false; persist(); this.invite(); s.close(); g.garage.refresh(); }, 'btn btn-go btn-block')], { title: t('c.tg.how'), dismissable: true, cls: 'crew-sheet' });
+  }
+  /** What the garage shows of it. */
+  get state(): { on: boolean; n: number; guest: boolean } { return { on: this.together, n: this.line.up ? this.mates.list.size + 1 : inTown(), guest: this.guest }; }
+
+  dispose(): void {
+    window.clearTimeout(this.away);
+    for (const f of this.off) f();
+    this.line.close();
+    this.quiet();
+    this.mates.dispose();
+    this.chip.remove();
+  }
+}

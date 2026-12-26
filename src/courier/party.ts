@@ -139,6 +139,7 @@ export class Party {
       if (near) { g.foot.turnTo(near.x, near.z); g.peds.watch(near, e.id === 'salom' ? 'heart' : 'wave', 2.6); near.heading = Math.atan2(g.foot.x - near.x, g.foot.z - near.z); }
       const ids = [1, 2, 3].map((i) => `em.${e.id}.${i}`).filter((id) => lineOf(id) !== 'v.' + id && id !== this.last), id = ids[Math.floor(Math.random() * ids.length)];
       this.last = id;
+      g.online?.did(id);
       time ||= 3.4;
       void voice(id, { p }).then((s) => { if (this.e === e && !sec) this.left = Math.max(2.4, s + 0.5); });
       if (!heard(id)) g.hud.bubble(g.foot.x, 2.35, g.foot.z, lineOf(id), 3200, 'b-me', g.foot);

@@ -16,6 +16,9 @@ let game: GameId = 'hub';
 let sent = false, input = Date.now(), soon = 0;
 /** how many play at this moment, all games together; 0 while nobody knows */
 export let crowd = 0;
+let town = 0;
+/** how many of them drive in the shared city of Fargo Kuryer */
+export const inTown = (): number => town;
 const told = new Set<(n: number) => void>();
 
 function known(): Me {
@@ -46,8 +49,9 @@ function send(leaving = false): void {
   const m = known(), body = JSON.stringify({ i: m.i, g: game, n: playerName(), l: getLang(), p: matchMedia('(pointer: coarse)').matches ? 1 : 0, f: m.f, o: leaving ? 1 : 0 });
   sent = !leaving;
   if (leaving) { navigator.sendBeacon?.(LIVE + '/ping', body); return; }
-  fetch(LIVE + '/ping', { method: 'POST', body, keepalive: true }).then((r) => r.json()).then((r: { on?: number }) => {
+  fetch(LIVE + '/ping', { method: 'POST', body, keepalive: true }).then((r) => r.json()).then((r: { on?: number; city?: number }) => {
     crowd = Number(r.on) || 0;
+    town = Number(r.city) || 0;
     told.forEach((f) => f(crowd));
   }).catch(() => { /* no net, no number: the game does not mind */ });
 }

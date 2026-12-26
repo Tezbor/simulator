@@ -6,8 +6,8 @@ import { CAR_LADDER } from '../life/data';
 import { EMOTES } from './emotes';
 
 export type Part = 'courier' | 'depo' | 'tezride' | 'story';
-/** What a code does to a shift that is being driven; false when it could do nothing. */
-export type Live = (id: CheatId) => boolean;
+/** What a code does to a shift that is being driven; false when it could do nothing, a text when it may not. */
+export type Live = (id: CheatId) => boolean | string;
 export type CheatId = 'money' | 'rich' | 'debt' | 'fix' | 'cars' | 'lion' | 'police' | 'turbo' | 'party';
 
 /** the word, and whether it only works behind the wheel or on foot */
@@ -49,7 +49,9 @@ const plain = (s: string): string => s.toUpperCase().replace(/[^A-Z]/g, '');
 export function typeCheat(text: string, part: Part | null, live?: Live): { ok: boolean; say: string } {
   const c = CHEATS.find((x) => x.code === plain(text)), d = save();
   if (!c) return { ok: false, say: t('cheat.bad') };
-  if (c.live && !live?.(c.id)) return { ok: false, say: t('cheat.live') };
+  const now = c.live || c.id === 'fix' ? live?.(c.id) : true;
+  if (typeof now === 'string') return { ok: false, say: now };
+  if (c.live && !now) return { ok: false, say: t('cheat.live') };
   const say = apply(c.id, part, live);
   if (!d.codes.includes(c.id)) d.codes = [...d.codes, c.id];
   persist();
@@ -75,7 +77,7 @@ function apply(id: CheatId, part: Part | null, live?: Live): string {
     for (const p of [c, d.depo.market, d.story]) p.money = Math.max(0, p.money);
     return t('cheat.debt');
   }
-  if (id === 'fix') { c.damage = 0; c.fuel = 1; c.flat = false; live?.('fix'); return t('cheat.fix'); }
+  if (id === 'fix') { c.damage = 0; c.fuel = 1; c.flat = false; return t('cheat.fix'); }
   if (id === 'cars') { c.cars = CAR_LADDER.map((x) => x.id); return t('cheat.cars'); }
   if (id === 'party') { d.emotes = EMOTES.map((e) => e.id); live?.('party'); return t('cheat.party'); }
   return t('cheat.' + id);
