@@ -1,5 +1,6 @@
 // Films scenes of the games for a video: every scene of scenes.mjs becomes one clip with the game's own sound.
 //   PLAYWRIGHT=<path to a playwright package> node tools/video/record.mjs <out dir> <scene> [scene…]
+// REEL=1: upright, 1080 × 1920, for short videos on a phone. BASE: where the dev server is.
 // Needs the dev server (port 5183), ffmpeg and Chrome. Nothing is heard while it films. FAST=1: every fifth
 // picture only, small, to see whether a scene does what it should.
 import { createRequire } from 'node:module';
@@ -10,6 +11,7 @@ import { SCENES } from './scenes.mjs';
 
 const [dir, ...names] = process.argv.slice(2);
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT);
+const REEL = !!process.env.REEL, BASE = process.env.BASE ?? 'http://localhost:5183';
 const FAST = !!process.env.FAST, FPS = 30, MS = 1000 / FPS;
 const out = resolve(dir);
 mkdirSync(out, { recursive: true });
@@ -18,22 +20,23 @@ const inPage = readFileSync(join(import.meta.dirname, 'page.js'), 'utf8');
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--mute-audio', '--force-color-profile=srgb'] });
 
 async function film(name) {
-  const s = SCENES[name], phone = s.view === 'phone' || !!process.env.PHONE;
-  const view = phone ? { width: 390, height: 844 } : { width: 1280, height: 720 };
-  const dpr = FAST ? (phone ? 0.75 : 0.625) : phone ? 2 : 1.5;
+  const s = SCENES[name], phone = s.view === 'phone' || REEL || !!process.env.PHONE;
+  const view = REEL ? { width: 432, height: 768 } : phone ? { width: 390, height: 844 } : { width: 1280, height: 720 };
+  const dpr = REEL ? (FAST ? 0.75 : 2.5) : FAST ? (phone ? 0.75 : 0.625) : phone ? 2 : 1.5;
   const ctx = await browser.newContext({ viewport: view, deviceScaleFactor: dpr, hasTouch: phone, isMobile: phone, locale: 'en-GB' });
   const page = await ctx.newPage(), errors = [], t0 = Date.now();
   page.on('pageerror', (e) => errors.push(String(e.stack ?? e).slice(0, 300)));
   await page.addInitScript(([sec, seed]) => { window.__recMax = sec; window.__seed = seed; }, [s.max ?? 150, +(process.env.SEED ?? s.seed ?? 7)]);
   await page.addInitScript(inPage);
+  if (s.friends) { await page.addInitScript((f) => { window.__friends = f; }, s.friends); await page.addInitScript(readFileSync(join(import.meta.dirname, 'friends.js'), 'utf8')); }
   await page.addInitScript(([k, patch]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(patch)); }, ['tezbor.simulator.v1', save(s)]);
   const cdp = await ctx.newCDPSession(page);
   // the window of a browser without a screen is smaller than the page is told: this makes both the same
   const fit = () => cdp.send('Emulation.setDeviceMetricsOverride', { ...view, deviceScaleFactor: dpr, mobile: phone, screenWidth: view.width, screenHeight: view.height });
   await fit();
-  await page.goto('http://localhost:5183/?film=' + name + '#/' + (s.route ?? 'kuryer'));
+  await page.goto(BASE + '/?film=' + name + '#/' + (s.route ?? 'kuryer'));
   await fit();
-  await page.addStyleTag({ content: '.toasts:empty{display:none} vite-error-overlay{display:none}' + (s.css ?? '') });
+  await page.addStyleTag({ content: '.toasts:empty{display:none} vite-error-overlay{display:none}' + (REEL ? '.ctl,.hud .controls,.controls,.hud-tip,.tip{opacity:0!important}' : '') + (s.css ?? '') });
 
   // getting there: time passes, nothing is filmed
   const pass = async (sec) => { for (let i = 0; i < sec * FPS; i++) await page.evaluate((ms) => window.__rec.pass(ms), MS); };

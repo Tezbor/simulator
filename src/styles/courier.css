@@ -621,7 +621,8 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
   .tidy .hud-speed { left: 50%; bottom: calc(12px + var(--safe-b)); transform: translateX(-50%); }
   .tidy .hud-toots { left: 50%; bottom: calc(60px + var(--safe-b)); transform: translateX(-50%); }
   .tidy .hud-bottom, .tidy .courier[data-mode='foot'] .hud-bottom { bottom: calc(122px + var(--safe-b)); flex-direction: column; justify-content: flex-end; align-items: flex-end; max-width: 40vw; }
-  .tidy .courier[data-mode='foot'] .hud-bottom { right: calc(180px + var(--safe-r)); bottom: calc(16px + var(--safe-b)); }
+  /* beside the four round buttons, the dance one included */
+  .tidy .courier[data-mode='foot'] .hud-bottom { right: calc(232px + var(--safe-r)); max-width: 34vw; bottom: calc(16px + var(--safe-b)); }
 }
 /* tiny screens: the camera button goes to the left, the actions lie side by side */
 @media (max-aspect-ratio: 1/1) and (max-height: 600px) {

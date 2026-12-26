@@ -171,7 +171,7 @@ export const SCENES = {
     car: 'cobalt', max: 200,
     setup: async () => {
       const H = await import('/tools/video/help.js'); window.H = H;
-      const g = await H.shift(10 * 60 + 40), S = g.street; S.used.p = ['pn'];
+      const g = await H.shift(10 * 60 + 40), S = g.street; (await import('/src/shared/store.ts')).save().courier.decks = { 'st.p': ['pn'] };
       let ok = false; for (let i = 0; i < 24 && !ok; i++) { if (i % 6 === 0) { H.far(i / 6); await H.nap(500); } ok = S.setPost(); if (!ok) await H.nap(250); }
       const at = S.post.at; S.post.fast = false;
       H.beside(at, 40, 8); await H.says(['lm.id', 'lm.snap', 'lm.cam', 'lm.ok'], 1.4); await H.pilot(0.8);
@@ -543,6 +543,54 @@ export const SCENES = {
       await window.__tz.skip(); window.__tz.auto(true, 0); window.__tz.teleport(window.__AT ?? 0.52); await H.nap(5000);
     },
     play: async (r) => { await r.frames(SEC || 14); r.log = await r.ev(() => ({ cars: window.__cars, st: window.__tz.state().drive })); },
+  },
+  /** A race with four others on the closed track. */
+  race: {
+    car: 'm5', max: 200, friends: [{ name: 'Jasur', car: 'cobalt', logo: 'tezbor' }, { name: 'Malika', car: 'lacetti' }, { name: 'Bekzod', car: 'nexia', logo: 'tezride' }, { name: 'Dilnoza', car: 'spark' }],
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H; const g = await H.shift(17 * 60 + 30), C = await import('/src/courier/circuit.ts'), F = window.__fr, tr = window.__sim;
+      await H.until(() => g.online?.line.up, 9000);
+      const ids = [2, 3, 1, 4, 5]; let run = 0;
+      const dist = (i, t) => { const top = [26, 26.6, 0, 25.4, 24.6][i], q = Math.max(0, t); return top * (q - 2.6 * (1 - Math.exp(-q / 2.6))) + Math.sin(q * 0.37 + i * 2) * Math.min(9, q * 1.2); };
+      F.all.forEach((f, k) => { const i = ids.indexOf(f.id), s = C.grid(i); f.at = () => { const t = run ? (performance.now() - run) / 1000 : -1, d = dist(i, t), v = (dist(i, t + 0.05) - d) / 0.05, w = Math.min(1, Math.max(0, t / 4)), p = C.placeAt(s.s + d, s.off * (1 - w) + w * (Math.sin(t * 0.45 + k * 1.9) * 3.1)); return { x: p.x, z: p.z, heading: p.heading, vx: Math.sin(p.heading) * v, vz: Math.cos(p.heading) * v }; }; f.d = () => (run ? dist(i, (performance.now() - run) / 1000) + s.s : s.s); });
+      const names = { 1: 'Qudrat' }; for (const f of F.all) names[f.id] = f.who.name;
+      const say = (s, left, l = []) => F.ws.down({ t: 'heat', heat: { s, by: 2, left, in: ids, list: l, names } });
+      window.__go = () => { say('grid', 6000); setTimeout(() => { run = performance.now(); say('run', 300000, ids.map((id) => [id, 0, 0])); }, 6000); };
+      say('call', 20000); await H.nap(1200); window.__say = say; window.__ids = ids;
+      window.__go(); await H.until(() => g.derby, 9000);
+      const up = g.input.update.bind(g.input); g.input.update = (dt) => { up(dt); g.derby?.steer(g.input.drive, 31, Math.sin(performance.now() / 2600) * 2.4); };
+      await H.nap(1500);
+    },
+    play: async (r) => {
+      r.mark('grid'); await r.frames(5.2); r.mark('go'); await r.frames(SEC || 34);
+      r.mark('win'); await r.ev(() => { const g = window.__sim.g, l = [[1, 96400, 1800], [3, 97900, 1800], [2, 99100, 1800], [4, 0, 1700], [5, 0, 1650]]; window.__say('end', 8000, l); });
+      await r.frames(6);
+    },
+  },
+  /** Two couriers on foot who do not agree. */
+  fight: {
+    car: 'cobalt', max: 160, css: '.toasts,.hud-actions,.hud .map,.hud-map{display:none!important}', friends: [{ name: 'Jasur', car: 'cobalt' }],
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H; const g = await H.shift(15 * 60), F = window.__fr, f = F.all[0];
+      await H.until(() => g.online?.line.up, 9000); g.foot.enter(); await H.nap(500);
+      const M = g.foot, S = ['idle', 'walk', 'carry', 'wave', 'angry', 'punch', 'fallen', 'hips', 'phone', 'ask', 'cheer', 'shake', 'give', 'flex', 'fold', 'fright', 'jab', 'kick'];
+      const P = (window.__him = { x: M.x + Math.sin(M.heading) * 1.35, z: M.z + Math.cos(M.heading) * 1.35, pose: 'angry', till: 0, vx: 0, vz: 0 });
+      f.at = () => { const now = performance.now(); if (now > P.till && P.pose !== 'fallen') P.pose = P.rest ?? 'angry'; const a = Math.atan2(M.x - P.x, M.z - P.z); return { where: 1, x: P.x, z: P.z, heading: a, pose: S.indexOf(P.pose) }; };
+      window.__do = (pose, ms = 400) => { P.pose = pose; P.till = performance.now() + ms; };
+      window.__strike = (k = 0.8) => { window.__do('punch', 380); setTimeout(() => F.ws.down({ t: 'hit', id: 2, k }), 130); };
+      F.onhit = (m) => { f.hp = Math.max(0, f.hp - 17 * m.k); F.ws.down({ t: 'hp', id: 2, hp: Math.round(f.hp) }); if (f.hp <= 0) { P.pose = 'fallen'; P.till = 1e12; } else window.__do('fright', 260); };
+      await H.nap(400);
+      setInterval(() => { for (const p of g.peds.list) if (Math.hypot(p.x - M.x, p.z - M.z) < 9) { p.x += 60; p.z += 60; } }, 100);
+      window.__cam = (side) => H.camera((t) => { const a = M.heading + Math.PI / 2 * side + Math.sin(t * 0.25) * 0.25, cx = (M.x + P.x) / 2, cz = (M.z + P.z) / 2; return [cx + Math.sin(a) * 2.9, M.y + 1.55, cz + Math.cos(a) * 2.9, cx, M.y + 0.95, cz]; });
+      window.__cam(1); g.foot.turnTo(P.x, P.z);
+    },
+    play: async (r) => {
+      const hit = () => r.ev(() => window.__sim.g.brawl.tap('hit')), his = () => r.ev(() => window.__strike());
+      r.mark('stare'); await r.frames(1.6); r.mark('first'); await his(); await r.frames(0.9); await hit(); await r.frames(0.6); await hit(); await r.frames(0.7); await his(); await r.frames(0.6);
+      for (let i = 0; i < 9; i++) { await hit(); await r.frames(0.52); if (i === 3) { await his(); await r.frames(0.4); } if (await r.ev(() => window.__fr.all[0].hp <= 0)) break; }
+      r.mark('down'); await r.frames(1.2); await r.ev(() => window.__sim.g.foot.pose('flex')); await r.frames(2.2);
+      r.mark('up'); await r.ev(() => { const F = window.__fr; F.all[0].hp = 50; window.__him.pose = 'shake'; window.__him.rest = 'idle'; F.ws.down({ t: 'hp', id: 2, hp: 50, safe: true }); window.__sim.g.foot.pose('shake'); }); await r.frames(2.6);
+    },
   },
   /** Over the avenue in the evening light, for the title. */
   city: {

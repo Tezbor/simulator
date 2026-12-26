@@ -236,7 +236,8 @@ export class Mates {
     let n = 0;
     this.placed.length = 0;
     for (const m of this.sorted) {
-      let vis = play && n < most && m.far < reach && m.car.on;
+      // a car too close to the eye is not drawn, and then its name would hang on his own car
+      let vis = play && n < most && m.far < reach && m.car.on && (m.where !== WHEEL || !m.mesh || m.mesh.group.visible);
       if (vis) {
         const foot = m.where === FOOT;
         this.v.set(m.x, m.y + (foot ? 2.05 : m.spec.hgt + 0.55), m.z).project(cam);
