@@ -125,3 +125,6 @@ export const HEAT = { call: 25_000, hurry: 4_000, grid: 11_000, run: 300_000, wa
 export const CODE = /^[BCDFGHJKMNPQRTVXZ2346789]{5}$/, LETTERS = 'BCDFGHJKMNPQRTVXZ2346789';
 /** How the line was closed: moved to another page, too much noise, the server starts anew. */
 export const SHUT = { taken: 4000, noise: 4001, again: 1012 };
+
+/** A message of the chat, as one reader sees it. */
+export interface Shown { id: number; t: number; by: string; name: string; n: number; text: string; /** votes for it minus votes against */ up: number; /** what this reader voted: 1, -1 or 0 */ my: number; faces: number[]; face: number; hid?: true; re?: number; adm?: true; pin?: true }

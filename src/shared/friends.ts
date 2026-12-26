@@ -58,9 +58,9 @@ export function friendsCard(): HTMLElement | string {
   const count = h('small', { hidden: true });
   const show = (): void => { count.hidden = !news.came; count.textContent = t('fr.count', num(news.came), num(news.done)); };
   show();
-  const off = onCrowd(() => { if (!box.isConnected && shown) off(); else { shown = shown || box.isConnected; show(); } });
   let shown = false;
   const box = h('section', { class: 'fr-card' }, h('h3', null, t('fr.title')), h('p', null, t('fr.text', som(SHARED), som(FRIEND))), btn([svg(ICON.share), t('fr.go')], () => { sfx.tap(); void invite(); }, 'btn btn-go btn-block'), count, groupLink());
+  const off = onCrowd(() => { if (!box.isConnected && shown) off(); else { shown = shown || box.isConnected; show(); } });
   return box;
 }
 export const openFriends = (): void => { sfx.tap(); const c = friendsCard(); if (c) sheet([c], { title: '', dismissable: true }); };

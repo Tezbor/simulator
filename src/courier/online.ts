@@ -13,7 +13,8 @@ import { playerName } from '../shared/name';
 import { Music } from '../shared/song';
 import { tidy } from '../shared/tidy';
 import { invite } from '../shared/friends';
-import { levelOf } from './levels';
+import { badge, levelOf } from './levels';
+import { chatButton, openChat } from '../shared/chat';
 import { ICON, share, toast, type Sheet } from '../shared/ui';
 import { short } from '../life/ui';
 import { lineOf } from '../talk/talk';
@@ -474,8 +475,8 @@ export class Online {
   cheer(won: boolean): void { const g = this.g, id = won ? 'tg.win.1' : 'tg.lose.1'; if (g.mouth.say(id, g.foot.active ? g.foot : g.car, 'b-me')) this.did(id); }
 
   /** One player as a row: place, name, what he drives, what he has earned. */
-  private row(place: number, id: number, name: string, sub: string, m: number): HTMLElement {
-    return h('div', { class: 'crew-row' + (id === this.id ? ' me' : '') + (place === 1 ? ' first' : '') }, h('i', null, String(place)), h('div', null, h('b', null, name, id === this.id ? h('small', null, t('c.tg.you')) : null), h('span', null, sub)), h('em', null, short(m)));
+  private row(place: number, id: number, name: string, sub: string, m: number, lv = 0): HTMLElement {
+    return h('div', { class: 'crew-row' + (id === this.id ? ' me' : '') + (place === 1 ? ' first' : '') }, h('i', null, String(place)), h('span', { class: 'crew-lv', html: badge(lv) }), h('div', null, h('b', null, name, id === this.id ? h('small', null, t('c.tg.you')) : null), h('span', null, sub)), h('em', null, short(m)));
   }
   // ---- pages --------------------------------------------------------------------------------------
 
@@ -486,18 +487,18 @@ export class Online {
     sfx.tap();
     const list = h('div', { class: 'crew-list' }), note = h('p', { class: 'goal-note' });
     const ask = btn('', () => { if (this.heat?.s === 'call') this.join(); else { sfx.ok(); this.line.send({ t: 'heat' }); } s.close(); }, 'btn btn-race');
-    const s: Sheet = g.modal([note, list, btn([svg(PEOPLE), t('c.tg.invite')], () => this.invite(), 'btn btn-go'), ask, this.talk.hears ? btn(t('c.tk.leave'), () => { save().settings.talk = false; persist(); s.close(); this.silence(true); }, 'btn') : '', btn(t('c.tg.leave'), () => { save().courier.alone = true; persist(); s.close(); this.quit(); }, 'btn btn-ghost')],
+    const s: Sheet = g.modal([note, list, btn([svg(PEOPLE), t('c.tg.invite')], () => this.invite(), 'btn btn-go'), chatButton('crew-chat', () => { s.close(); openChat((c, o) => g.modal(c, o)); }) ?? '', ask, this.talk.hears ? btn(t('c.tk.leave'), () => { save().settings.talk = false; persist(); s.close(); this.silence(true); }, 'btn') : '', btn(t('c.tg.leave'), () => { save().courier.alone = true; persist(); s.close(); this.quit(); }, 'btn btn-ghost')],
       { title: t('c.tg.crew', this.mates.list.size + 1), dismissable: true, cls: 'crew-sheet', onClose: () => { this.page = null; } });
     const title = s.el.querySelector('h2')!;
     this.page = () => {
       const r = this.heat, left = mmss(this.till - performance.now()), up = this.line.up, all = [...this.mates.list.values()];
       title.textContent = t('c.tg.crew', all.length + 1);
       note.textContent = !up ? t('c.tg.lost') : r?.s === 'call' ? t('c.tg.raceNote') : all.length ? t('c.tg.inviteNote') : t('c.tg.raceAlone');
-      const me = { id: this.id, name: playerName() || t('c.tg.noname', this.id), n: this.n, m: this.m, car: g.spec.name };
-      const rows = [me, ...all.map((q) => ({ id: q.id, name: q.name, n: q.n, m: q.m, car: q.spec.name }))].sort((a, b) => b.m - a.m || b.n - a.n);
+      const me = { id: this.id, name: playerName() || t('c.tg.noname', this.id), n: this.n, m: this.m, car: g.spec.name, lv: levelOf(save().courier.delivered) };
+      const rows = [me, ...all.map((q) => ({ id: q.id, name: q.name, n: q.n, m: q.m, car: q.spec.name, lv: q.lv }))].sort((a, b) => b.m - a.m || b.n - a.n);
       clear(list);
       list.append(...rows.map((q, i) => {
-        const el = this.row(i + 1, q.id, q.name, [q.car, t('c.tg.parcels', q.n)].filter(Boolean).join(' · '), q.m), o = this.mates.list.get(q.id);
+        const el = this.row(i + 1, q.id, q.name, [q.car, t('c.tg.parcels', q.n)].filter(Boolean).join(' · '), q.m, q.lv), o = this.mates.list.get(q.id);
         if (o?.mic && this.talk.hears) el.append(btn(svg(o.deaf ? ICON.mute : ICON.sound), () => { sfx.tap(); o.deaf = !o.deaf; if (o.deaf) this.talk.drop(o.id); this.page?.(); }, 'crew-mute' + (o.deaf ? ' on' : ''), { 'aria-label': t(o.deaf ? 'c.tk.hear' : 'c.tk.mute', o.name) }));
         return el;
       }));

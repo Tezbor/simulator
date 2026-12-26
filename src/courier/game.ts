@@ -47,6 +47,7 @@ import type { Tune } from '../engine/cars';
 import { dress, gain, tuneOf } from './parts';
 import { levelOf } from './levels';
 import { LevelSign } from './sign';
+import { onGift } from '../shared/friends';
 import { hurry } from '../talk/talk';
 import { Calls } from './calls';
 import { Street } from './street';
@@ -317,6 +318,7 @@ export class Game {
 
     const home = this.city.home;
     this.sign = new LevelSign(this.world.scene);
+    this.offGift = onGift((n) => { this.pay(n, 'bonus', true); if (this.mode === 'menu') this.garage.refresh(); });
     this.setCar(save().courier.car);
     this.parkAt(home);
     this.traffic = new Traffic(this.world.scene, this.city, this.quality, this.car.x, this.car.z);
@@ -410,6 +412,7 @@ export class Game {
   get kit(): string[] { return this.trying ?? save().courier.on; }
   private look(spec: CarSpec): { color: number; tune: Tune } { const own = this.trying || save().courier.cars.includes(spec.id); return tuneOf(own ? this.kit : [], spec.color); }
   private sign!: LevelSign;
+  private offGift: () => void = () => undefined;
   /** The driver beside his car, dressed in what he is trying on. */
   private fit(dt: number): boolean {
     const c = this.car, s = this.world.scene, key = this.fitting ? this.kit.join() + save().courier.logo + save().courier.sticker : '';
@@ -1619,6 +1622,7 @@ export class Game {
   }
 
   dispose(): void {
+    this.offGift();
     this.derby?.dispose();
     this.gone = true;
     this.map.close();

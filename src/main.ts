@@ -13,6 +13,7 @@ import { mountHub } from './hub/hub';
 import { origin, playing } from './shared/count';
 import { startCloud } from './shared/cloud';
 import { startFriends } from './shared/friends';
+import { openChat } from './shared/chat';
 
 type Unmount = () => void;
 type Route = 'hub' | 'kuryer' | 'depo' | 'tezride' | 'story';
@@ -52,6 +53,9 @@ async function render(): Promise<void> {
 
   if (route === 'hub') {
     unmount = mountHub(app, go);
+    // where the admin of the chat signs in, and a link straight to the chat
+    const page = /^#\/(admin|chat)\b/.exec(location.hash)?.[1];
+    if (page) { history.replaceState(null, '', location.pathname + '#/'); openChat(undefined, page === 'admin'); }
     return;
   }
   app.appendChild(h('div', { class: 'boot' }, h('div', { class: 'boot-spin' }), h('p', null, t('ui.loading'))));

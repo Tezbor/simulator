@@ -10,6 +10,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { refOf } from './friends.ts';
 import { cleanName, plain, rude } from './names.ts';
 import type { Item, Store } from './store.ts';
+import type { Shown } from './wire.ts';
 
 export const FACES = ['❤️', '😂', '🔥', '👏', '😮'] as const;
 /** parcels until one may vote and react, write, and until his vote weighs three */
@@ -21,7 +22,6 @@ const LONG = 160, KEEP = 200, GAP = 4000, BURST = 8, SPAN = 5 * 60_000, STRIKES 
 
 export interface Speaker { id: string; name: string; parcels: number; sec: number }
 interface Msg { id: number; t: number; by: string; name: string; n: number; text: string; re: number; votes: Map<string, number>; faces: Map<string, number>; /** written by the admin; when it was pinned (0: not); taken away by the admin */ adm: boolean; pin: number; off: boolean }
-export interface Shown { id: number; t: number; by: string; name: string; n: number; text: string; /** votes for it minus votes against */ up: number; /** what this reader voted: 1, -1 or 0 */ my: number; faces: number[]; face: number; hid?: true; re?: number; adm?: true; pin?: true }
 
 /** No telephone numbers, cards or links: many of the players are children. */
 const PRIVATE = /https?:|www\.|t\.me|@\w{3}|\b[a-z0-9-]+\.(uz|ru|com|net|org|me|io|gg|ly|tv)\b/i;

@@ -12,6 +12,7 @@ import { showNews } from '../shared/news';
 import { BRANDS, type Brand } from '../engine/brand';
 import { plateCanvas } from '../shared/plate';
 import { CARS, FAMILY_GOAL, PAY, REWARDS, SHIFT, STARTERS, leastOf, nextMile, type CarSpec } from './config';
+import { chatButton, openChat } from '../shared/chat';
 import { LEVELS, badge, levelName, levelOf } from './levels';
 import { TUNE_ICON, TuneShop, restore } from './shop';
 import { CAR_LADDER, carPlus, carRank } from '../life/data';
@@ -179,7 +180,7 @@ export class Garage {
         h('div', { class: 'g-side' },
           h('button', { type: 'button', class: 'g-pill' + (doneToday === 3 ? ' full' : ''), onclick: () => this.goals() }, svg(TARGET), h('small', null, t('c.goal.short')), h('b', null, doneToday + ' / 3')),
           h('button', { type: 'button', class: 'g-pill gold', onclick: () => this.medals() }, svg(MEDAL_STAR), h('small', null, t('c.md.title')), h('b', null, s.achievements.length + ' / ' + MEDALS.length)),
-          this.company())),
+          this.company(), chatButton('g-pill chat-pill', () => openChat((c, o) => g.modal(c, o))))),
       h('div', { class: 'g-spacer' }),
       this.shopping && owned ? this.shop.panel(() => { this.shopping = false; this.draw(); }, marks) : h('div', { class: 'g-panel' },
         h('div', { class: 'g-car' },
