@@ -37,6 +37,12 @@ Read `README.md` first for what it is and how it runs.
 - **Games load lazily** from `src/main.ts`. Keep the start page free of Three.js.
 - **Only our own art in this repository.** Draw in code (Three.js shapes, canvas, inline SVG).
   Brand logos come from the product repos. No car makers' badges and no other firm's logo.
+- **The Fargo logo is one colour**: all white on dark or red, red and graphite on white (`lf-ink`, `lf-red`).
+- **What a game loads first** is kept small: `src/engine/preload.ts` and `src/courier/need.ts` name what must be
+  there before play, everything else follows while the player is already driving. Do not import a scene, a voice or a car
+  into the first load without need.
+- **Recorded music** (`src/shared/recorded.ts`) comes from OHANG.UZ, is not in this repository and is credited in the
+  settings. Without the files the games play their own tunes, which `tools/video` always uses (`TAPES=1`: the recordings).
 - **The picture pack is optional.** Detailed cars, people and surfaces are read from `public/td/`
   (ignored by git, not ours to publish) through `src/engine/pack.ts` and `asset()` in
   `src/shared/asset.ts`. Never commit a file from it, and give every use of it a stand-in drawn in
