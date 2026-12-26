@@ -1,14 +1,14 @@
 // The courier's day: one object that owns the 3D world, the car, the clock and the rules, and
 // hands the rest (work, places, police, walking) to its helpers.
 import * as THREE from 'three';
-import { h, vibrate } from '../shared/dom';
+import { btn, h, svg, vibrate } from '../shared/dom';
 import { som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { audioOut, sfx, speak, startCar, stopEngine, stopSiren } from '../shared/audio';
 import { openSetup } from '../shared/setup';
 import type { CheatId } from '../shared/cheats';
 import { StreetSound, crashSound, hornSound, kerbSound, prepareCrashes, type CarSound, type CarState } from '../shared/carsound';
-import { ask, sheet, toast, type Sheet, type SheetOpts } from '../shared/ui';
+import { ICON, ask, sheet, toast, type Sheet, type SheetOpts } from '../shared/ui';
 import { getLang } from '../shared/i18n';
 import { buildCar, type CarMesh } from '../engine/cars';
 import { Input, hasKeys } from '../engine/input';
@@ -43,6 +43,7 @@ import { ROOMS, type SetId } from '../life/rooms';
 import { Stage, type SetOf } from '../life/stage';
 import { SET_OF, visit } from '../life/visit';
 import { COURIER_LOOK, VEST, type PersonLook } from '../engine/people';
+import { hurry } from '../talk/talk';
 import { Calls } from './calls';
 import { Street } from './street';
 import { Jobs } from './jobs';
@@ -106,6 +107,8 @@ export interface Lead {
   tick?: (dt: number) => void;
   /** things to do that only the story knows */
   actions?: (out: Action[]) => void;
+  /** a film or a scene of its own is on, with its own way out */
+  films?: () => boolean;
 }
 
 export interface Target extends NavTarget {
@@ -283,7 +286,7 @@ export class Game {
   constructor(private root: HTMLElement, public exit: () => void, public lead: Lead | null = null) {
     this.quality = pickQuality();
     this.view = h('div', { class: 'c-view' });
-    this.el = h('div', { class: 'courier game-ui' }, this.view, this.fx);
+    this.el = h('div', { class: 'courier game-ui' }, this.view, this.fx, this.skipB);
     root.appendChild(this.el);
     this.world = new World(this.view, this.quality, this.quality === 'low' ? 120 : 170, this.quality === 'low' ? 420 : 620);
     this.mesh = buildCityMesh(this.city, this.quality);
@@ -574,7 +577,51 @@ export class Game {
 
   /** Wait in game time (it stops while a question is open). */
   wait(sec: number): Promise<void> {
-    return new Promise((r) => this.waits.push({ t: sec, r }));
+    return new Promise((r) => this.waits.push({ t: this.hasty ? 0 : sec, r }));
+  }
+
+  // ---- a way out of every scene ----------------------------------------------------------------------
+
+  /** The player has seen enough: until the scene is over nobody says a word and nothing takes time. Whoever writes a scene
+   *  need not know about it, except where the first answer of a choice would cost something. */
+  hasty = false;
+  private skipOn = false;
+  private skipB = btn([h('span', null, t('c.skip')), svg(ICON.next)], () => this.skipScene(), 'st-skip scene-skip hidden');
+  private seen = 0;
+  /** People talk or something is shown, and the player can only watch. */
+  private get watching(): boolean {
+    const m = this.mode;
+    return m === 'scene' || m === 'stage' || (m === 'foot' && (this.jobs.flow || this.foot.held));
+  }
+  private skipScene(): void {
+    sfx.whoosh();
+    const s = this.stage;
+    if (s?.free) { s.out?.(); return; }
+    this.hasty = true;
+    hurry(true);
+    for (const w of this.waits) w.t = 0;
+    this.el.querySelectorAll('.curtain').forEach((e) => e.remove());
+    this.el.classList.add('hasty');
+    s?.hurry(true);
+  }
+  /** From here on everything takes its time again. */
+  calm(): void {
+    if (!this.hasty) return;
+    this.hasty = false;
+    hurry(false);
+    this.stage?.hurry(false);
+    this.el.classList.remove('hasty');
+  }
+  private watch(dt: number): void {
+    const on = this.watching;
+    if (!on && this.hasty) this.calm();
+    this.seen = on ? this.seen + dt : 0;
+    const s = this.stage;
+    const show = on && !this.hasty && this.seen >= 0.5 && this.blocking <= 0 && !this.lead?.films?.() && !(this.mode === 'stage' && !!s?.free && !s.out);
+    if (show === this.skipOn) return;
+    this.skipOn = show;
+    this.skipB.classList.toggle('hidden', !show);
+    this.el.classList.toggle('can-skip', show);
   }
 
   /** The same, for something small. */
@@ -695,7 +742,7 @@ export class Game {
 
   // ---- rules of the road -------------------------------------------------------------------------
 
-  private cool(key: string, sec: number): boolean {
+  cool(key: string, sec: number): boolean {
     if ((this.mute[key] ?? -1) > this.time) return false;
     this.mute[key] = this.time + sec;
     return true;
@@ -738,6 +785,7 @@ export class Game {
 
   /** A dark moment: what happens behind the door stays behind the door. With words: where, and how much later. */
   curtain(sec: number, title?: string, sub?: string): void {
+    if (this.hasty) return;
     const el = h('div', { class: 'curtain', style: { animationDuration: sec + 's' } }, title ? h('b', null, title) : null, sub ? h('span', null, sub) : null);
     el.addEventListener('animationend', () => el.remove());
     this.el.appendChild(el);
@@ -1004,6 +1052,7 @@ export class Game {
     this.stage = new Stage({ renderer: this.world.renderer, few: this.quality === 'low', el: this.el, sky: this.world.real, input: this.input }, typeof id === 'string' ? ROOMS[id] : id);
     this.setMode('stage');
     this.hud.show('scene');
+    if (this.hasty) this.stage.hurry(true);
     return this.stage;
   }
   /** Engine off, while people stand next to the car and talk. */
@@ -1052,6 +1101,7 @@ export class Game {
     this.real = dt;
     dt *= this.tempo;
     this.input.update(dt);
+    this.watch(dt);
     if (this.calls.live) {
       if (run) { this.time += dt; this.tickWaits(dt); this.calls.line.update(dt); }
       return;
@@ -1457,6 +1507,7 @@ export class Game {
         this.horn.actions(a);
         this.temper.actions(a);
         this.online?.actions(a);
+        this.jobs.asks(a);
       }
       this.hud.setActions(a.slice(0, 3));
     }

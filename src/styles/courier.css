@@ -740,3 +740,28 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
 .crew-opt b { font-size: 16px; }
 .crew-opt span { font-size: 13.5px; line-height: 1.35; opacity: 0.75; }
 .crew-opt.on { border-color: var(--go); background: rgba(31, 174, 75, 0.1); }
+
+/* ---- leaving out a scene ------------------------------------------------------------------------ */
+.scene-skip { display: flex; align-items: center; gap: 8px; padding: 0 14px 0 17px; border-radius: 23px; font-size: 14px; font-weight: 700; position: absolute; z-index: 24; top: calc(8px + var(--safe-t)); right: calc(10px + var(--safe-r)); min-height: 46px; border: 0; background: rgba(15, 15, 18, 0.66); color: #fff; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: auto; }
+.scene-skip.hidden { display: none; }
+.scene-skip .ico, .scene-skip svg { width: 16px; height: 16px; display: block; }
+.courier.can-skip .hud-top, .courier.can-skip .hud-map { visibility: hidden; }
+/* what is hurried through is not shown; should it take longer, one sees that something goes on */
+.courier.hasty::after { content: ''; position: absolute; inset: 0; z-index: 23; background: #000; pointer-events: none; animation: hasty 2.4s linear both; }
+@keyframes hasty { 0% { opacity: 0; } 8%, 60% { opacity: 1; } 100% { opacity: 0.55; } }
+
+/* ---- orders on pause ------------------------------------------------------------------------------ */
+.offer-actions .offer-calm { flex: 0 0 50px; width: 50px; min-width: 50px; padding: 0; }
+.offer-calm .ico, .offer-calm svg { width: 23px; height: 23px; display: block; margin: auto; }
+.hud-calm { display: none; position: absolute; right: -5px; bottom: -5px; width: 23px; height: 23px; padding: 4px; border-radius: 50%; background: #1b1d22; color: #ffd166; box-sizing: border-box; }
+.hud.calm .hud-calm { display: block; }
+.hud-calm svg { width: 100%; height: 100%; display: block; }
+.ph-bell { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; border-radius: 16px; background: #f1f5f2; color: #0e1712; }
+.ph-bell.off { background: #fff4dd; }
+.ph-bell > .ico { width: 26px; height: 26px; flex: none; color: var(--go-dark); }
+.ph-bell.off > .ico { color: #8a5300; }
+.ph-bell .grow { display: flex; flex-direction: column; min-width: 0; }
+.ph-bell small { color: #55615a; font-size: 12.5px; line-height: 1.3; }
+.ph-bells { display: flex; gap: 6px; width: 100%; }
+.ph-bells .btn { flex: 1 1 auto; min-height: 44px; padding: 0 10px; font-size: 13.5px; line-height: 1.15; background: #fff; color: #0e1712; }
+.ph-bells .btn-go { background: var(--go); color: #fff; }

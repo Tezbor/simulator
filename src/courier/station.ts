@@ -62,7 +62,7 @@ export class Station {
     g.refreshHud();
     await g.wait(1.2);
     if (!ok()) return;
-    toast(t(exam ? (k < 1 ? 'c.st.passed' : 'c.st.failed') : 'c.st.out', som(sum)), k < 1 ? 'good' : 'bad', 5200);
+    toast(t(exam && k !== 1 ? (k < 1 ? 'c.st.passed' : 'c.st.failed') : 'c.st.out', som(sum)), k < 1 ? 'good' : 'bad', 5200);
     void g.calls.flood('y1');
   }
 
@@ -137,9 +137,12 @@ export class Station {
     await st.wait(2.1);
     await st.say('b.l1', 'b.l2', 'b.x1');
     const a = await st.pick('b.x1a', 'b.x1b', 'b.x1c');
+    // whoever skips the exam pays what it costs, neither less nor more
+    if (this.g.hasty) return 1;
     if (a === 1) sfx.ok(); else { sfx.bad(); this.laugh(st); await st.wait(0.6); }
     await st.say('b.x2');
     const b = await st.pick('b.x2a', 'b.x2b', 'b.x2c');
+    if (this.g.hasty) return 1;
     const good = a === 1 && b === 1;
     if (b === 1) sfx.ok(); else sfx.bad();
     await st.say(good ? 'b.y1' : 'b.y2');

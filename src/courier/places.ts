@@ -189,6 +189,7 @@ export class Places {
     const q = this.q;
     if (!q) return;
     const g = this.g;
+    if (g.hasty) dt *= 14;
     const st = q.st;
     // every car rolls up to its slot
     for (let i = q.cars.length - 1; i >= 0; i--) {
@@ -230,7 +231,7 @@ export class Places {
         g.addTime(2);
         if (q.slot <= 0) { q.slot = 0; q.phase = 'out'; g.hud.setAlert(null); void this.atPump(); return; }
         g.hud.setAlert(t('c.queue.ahead', q.slot), 'info');
-        if (q.slot === q.eventAt) void this.queueEvent();
+        if (q.slot === q.eventAt && !g.hasty) void this.queueEvent();
       }
     } else if (q.phase === 'fill') {
       q.fillT += dt;
@@ -288,7 +289,7 @@ export class Places {
   private async atPump(): Promise<void> {
     const g = this.g;
     const q = this.q!;
-    if (q.grade === 'methane') await g.choose(t('c.queue.rule.title'), t('c.queue.rule.text'), [{ label: t('c.queue.rule.ok'), cls: 'btn btn-go' }]);
+    if (q.grade === 'methane' && !g.hasty) await g.choose(t('c.queue.rule.title'), t('c.queue.rule.text'), [{ label: t('c.queue.rule.ok'), cls: 'btn btn-go' }]);
     if (!this.q) return;
     sfx.door();
     const me = buildPerson(g.me);

@@ -42,6 +42,11 @@ export async function voice(id: string, o: SayOpts = {}, mute?: () => void): Pro
 export const heard = (id: string): boolean => heardOnly() && !!FILES[`./voice/${id}.mp3`];
 export const hush = stopClips;
 
+/** The player has seen enough of a scene: until it is over nobody says a word, and whoever is asked gives the first answer. */
+let haste = false;
+const live = new Set<Talk>();
+export function hurry(on: boolean): void { haste = on; if (on) for (const q of live) q.stop(); }
+
 export interface TalkOpts {
   /** seconds on the game's own clock, which stops while the game does */
   wait: (sec: number) => Promise<void>;
@@ -78,6 +83,7 @@ export class Talk {
     this.el.addEventListener('click', () => this.skip?.());
     this.el.hidden = true;
     host.appendChild(this.el);
+    live.add(this);
   }
 
   /** Somebody is talking, or an answer is expected. */
@@ -105,6 +111,7 @@ export class Talk {
   /** Lines one after another. A tap goes on to the next. */
   async say(...ids: string[]): Promise<void> {
     const mine = ++this.turn;
+    if (haste) return this.o.wait(0);
     for (const id of ids) {
       if (this.gone || mine !== this.turn) return;
       const who = whoOf(id);
@@ -132,6 +139,7 @@ export class Talk {
   /** Buttons only: resolves with the one pressed. */
   choose(labels: string[]): Promise<number> {
     if (this.gone) return Promise.resolve(0);
+    if (haste) return this.o.wait(0).then(() => 0);
     // whoever has to answer sees what he was asked
     this.quiet(false);
     this.words.hidden = true;
@@ -150,6 +158,7 @@ export class Talk {
   stop(): void { this.turn++; this.skip?.(); this.cancel?.(); hush(); this.hide(); }
   close(): void {
     this.gone = true;
+    live.delete(this);
     this.skip?.();
     this.cancel?.();
     hush();

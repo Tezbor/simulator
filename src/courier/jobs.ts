@@ -1,12 +1,12 @@
 // The work itself, the way the Fargo driver app does it: offers with a price, first to accept
 // gets the job; express parcels shop → door, and a same-day route loaded at the sorting centre.
 import * as THREE from 'three';
-import { btn, clear, h, pick, randInt } from '../shared/dom';
+import { btn, clear, h, pick, randInt, svg } from '../shared/dom';
 import { reached } from '../shared/count';
 import { clock, dec, km, num, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
-import { toast } from '../shared/ui';
+import { ICON, toast } from '../shared/ui';
 import { links, openLink } from '../shared/links';
 import { whoOf } from '../talk/talk';
 import { CAR_LADDER, carPlus } from '../life/data';
@@ -77,6 +77,11 @@ const NOTES = 6;
 /** those that make sense on the fourth floor */
 const FLAT_NOTES = [1, 5, 6, 7, 8];
 const round500 = (n: number) => Math.round(n / 500) * 500;
+/** seconds until the next order rings after one, two, three … he did not want */
+const OFFER_GAP = [6, 12, 25, 45, 70];
+/** hours the bell can be switched off for; 0: until he wants it again */
+const CALM = [1, 2, 0];
+const FOREVER = 9e15;
 const delay = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 const mmss = (sec: number) => { const s = Math.max(0, Math.round(sec)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
@@ -92,6 +97,12 @@ export class Jobs {
   private nextT = 6;
   /** no offers for now */
   rest = false;
+  /** how many in a row he did not want: after each it stays quiet for longer */
+  private no = 0;
+  /** he asked for one himself, though the bell is off */
+  private wanted = false;
+  /** The player has switched the bell off: no orders ring and nobody at Fargo phones. The first shift is there to learn it. */
+  get calm(): boolean { return save().settings.calm > Date.now() && save().courier.tutorialDone; }
   private routeDone = false;
   private listed: Offer[] = [];
   private door: { x: number; z: number } | null = null;
@@ -240,7 +251,7 @@ export class Jobs {
       h('div', { class: 'offer-meta' }, t('c.offer.meta', km(away), km(o.km * 1000))),
       h('div', { class: 'offer-money' }, this.priceEl, this.eachEl, this.upEl),
       o.locked ? h('p', { class: 'offer-locked' }, t('c.offer.locked', o.size)) : null,
-      h('div', { class: 'offer-actions' }, btn(t(o.locked ? 'ui.close' : 'c.offer.decline'), () => this.decline(), 'btn'), accept),
+      h('div', { class: 'offer-actions' }, save().courier.tutorialDone ? btn(svg(ICON.calm), () => void this.askCalm(), 'btn offer-calm', { 'aria-label': t('c.calm.title') }) : null, btn(t(o.locked ? 'ui.close' : 'c.offer.decline'), () => this.decline(), 'btn'), accept),
     );
     g.el.appendChild(this.card);
     g.hud.setBadge(1);
@@ -259,7 +270,36 @@ export class Jobs {
   private decline(): void {
     sfx.tap();
     this.closeCard();
-    this.nextT = 3 + Math.random() * 3;
+    this.unwanted();
+  }
+  /** Not this one: the next takes longer to ring, and longer still after that. */
+  private unwanted(): void {
+    this.nextT = OFFER_GAP[Math.min(this.no++, OFFER_GAP.length - 1)] * (0.9 + Math.random() * 0.2);
+    if (this.no === 2 && !this.calm && this.g.cool('bell', 600)) toast(t('c.calm.tip'), 'info', 5200);
+  }
+
+  // ---- peace and quiet -----------------------------------------------------------------------------
+
+  /** For how long the bell stays off. */
+  private async askCalm(): Promise<void> {
+    sfx.tap();
+    const n = await this.g.choose(t('c.calm.title'), t('c.calm.text'), [...CALM.map((h) => ({ label: h ? t('c.calm.h', h) : t('c.calm.off'), cls: 'btn' })), { label: t('ui.cancel'), cls: 'btn btn-ghost' }]);
+    if (n < CALM.length) this.setCalm(CALM[n]);
+  }
+  /** So many hours of the player's own day, 0: until he wants them again. `null`: the bell is on. */
+  private setCalm(hours: number | null): void {
+    save().settings.calm = hours === null ? 0 : hours ? Date.now() + hours * 3_600_000 : FOREVER;
+    persist();
+    if (hours === null) { sfx.ok(); this.no = 0; this.nextT = 3; toast(t('c.calm.on'), 'good', 2800); } else { sfx.whoosh(); if (this.offer) this.closeCard(); toast(t('c.calm.done'), 'good', 5200); }
+    this.g.hud.setCalm(this.calm);
+  }
+  /** "58 minutes", or that it stays so. */
+  private calmLeft(): string { const m = Math.ceil((save().settings.calm - Date.now()) / 60_000); return m > 1440 ? t('c.calm.ever') : t('c.calm.left', m > 60 ? t('c.calm.hm', Math.floor(m / 60), m % 60) : t('c.calm.m', m)); }
+  /** One order, please. Below everything else there is to do. */
+  asks(out: Action[]): void {
+    const g = this.g;
+    if (!this.calm || this.job || this.offer || this.wanted || this.flow || this.rest || g.mode !== 'drive' || g.services.busy() || g.street.busy) return;
+    out.push({ id: 'find', label: t('c.calm.find'), cls: 'btn-dark', run: () => { sfx.nav(); this.wanted = true; this.nextT = 0.8; } });
   }
 
   accept(o: Offer): void {
@@ -267,6 +307,7 @@ export class Jobs {
     if (this.job || o.locked) return;
     reached('courier', 3);
     sfx.ok();
+    this.no = 0;
     this.closeCard();
     this.phoneClose?.();
     this.listed = this.listed.filter((x) => x !== o);
@@ -788,14 +829,14 @@ export class Jobs {
         }
       }
       if (o.t <= 0) { if (o.type === 'express' && !o.locked) this.lost(); else this.decline(); }
-    } else if (!this.job && !g.services.busy() && !this.rest && !g.street.busy && !g.calls.on && g.mode === 'drive') {
+    } else if (!this.job && !g.services.busy() && !this.rest && (!this.calm || this.wanted) && !g.street.busy && !g.calls.on && g.mode === 'drive') {
       this.nextT -= dt;
       if (this.nextT <= 0) {
         const first = !save().courier.tutorialDone;
         // the day's route is offered once, early; otherwise express work keeps coming
         const wantRoute = !this.routeDone && !first && g.clock < SHIFT.startMin + 200 && Math.random() < 0.45;
         const made = wantRoute ? this.makeRoute() : this.makeExpress();
-        if (made) { if (first) made.locked = false; this.ring(made); if (this.tut === 0) this.tut = 1; } else this.nextT = 3;
+        if (made) { if (first) made.locked = false; this.wanted = false; this.ring(made); if (this.tut === 0) this.tut = 1; } else this.nextT = 3;
       }
     }
 
@@ -812,9 +853,9 @@ export class Jobs {
 
   private lost(): void {
     sfx.lost();
-    toast(t('c.offer.lost'), 'info', 2600);
+    if (!this.no) toast(t('c.offer.lost'), 'info', 2600);
     this.closeCard();
-    this.nextT = 2 + Math.random() * 3;
+    this.unwanted();
   }
 
   actions(out: Action[]): void {
@@ -874,6 +915,8 @@ export class Jobs {
     this.routeDone = false;
     this.listed = [];
     this.nextT = save().courier.tutorialDone ? 5 : 9;
+    this.no = 0; this.wanted = false;
+    this.g.hud.setCalm(this.calm);
     this.tut = save().courier.tutorialDone ? 9 : 0;
     this.moved = 0;
     this.after.length = 0;
@@ -925,6 +968,7 @@ export class Jobs {
   private tabOffers(body: HTMLElement): void {
     const g = this.g;
     if (save().courier.reliability < RELIABILITY.threshold) body.appendChild(h('p', { class: 'ph-warn' }, t('c.ph.lowRel')));
+    if (save().courier.tutorialDone) body.appendChild(this.bell(() => { clear(body); this.tabOffers(body); }));
     if (this.job) { body.appendChild(h('p', { class: 'ph-empty' }, t('c.ph.busy'))); return; }
     if (!this.listed.length) {
       if (!this.routeDone) { const r = this.makeRoute(); if (r) this.listed.push(r); }
@@ -941,6 +985,13 @@ export class Jobs {
         h('div', { class: 'row-between' }, h('small', { class: 'muted' }, o.locked ? t('c.offer.locked', o.size) : km(o.km * 1000) + ' · ' + t('c.offer.till', mmss(o.allow))), b)));
     }
     body.appendChild(h('p', { class: 'ph-foot' }, t('c.ph.how')));
+  }
+
+  /** The bell in the phone: on, or off and for how long. */
+  private bell(again: () => void): HTMLElement {
+    const off = this.calm, set = (n: number | null) => (): void => { this.setCalm(n); again(); };
+    return h('div', { class: 'ph-bell' + (off ? ' off' : '') }, svg(off ? ICON.calm : ICON.bell), h('div', { class: 'grow' }, h('b', null, t(off ? 'c.calm.isOff' : 'c.calm.isOn')), h('small', null, off ? this.calmLeft() : t('c.calm.text'))),
+      h('div', { class: 'ph-bells' }, off ? btn(t('c.calm.turnOn'), set(null), 'btn btn-go') : CALM.map((n) => btn(n ? t('c.calm.h', n) : t('c.calm.off'), set(n), 'btn'))));
   }
 
   private tabJob(body: HTMLElement, close: () => void): void {

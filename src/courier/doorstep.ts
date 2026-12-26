@@ -56,6 +56,9 @@ interface Mark { star: number; tip: number; greeted: boolean; quick: boolean; to
 /** how it goes on: the parcel is handed over; it is handed over already; it goes back, to a point, to another house, comes again, flies */
 type Turn = 'go' | 'done' | 'back' | 'lost' | 'depo' | 'moved' | 'later' | 'throw';
 
+/** Where the first answer is not the one that costs nothing. */
+const SAFE: Record<string, number> = { 'c.d.it.a': 1, 'c.d.key.a': 1, 'c.d.ez.a': 1, 'c.d.tug.a': 1 };
+
 export class Doorstep {
   private talk!: Talk;
   private j!: Job;
@@ -70,7 +73,8 @@ export class Doorstep {
   /** The one at the door says his version of a line. */
   private them(line: string): Promise<void> { return this.say(`d.${line}.${this.p.role}`); }
   private one(...ids: string[]): string { return this.g.mouth.next(...ids); }
-  private ask(...keys: string[]): Promise<number> { return this.talk.choose(keys.map((k) => t(k))); }
+  /** Skipped, he gives the answer that costs nothing. */
+  private async ask(...keys: string[]): Promise<number> { const n = await this.talk.choose(keys.map((k) => t(k))); return this.g.hasty ? SAFE[keys[0]] ?? 0 : n; }
   /** So many minutes later. */
   private async pass(min: number, title?: string): Promise<void> {
     const g = this.g;
@@ -159,6 +163,7 @@ export class Doorstep {
   /** The stories. */
   private async tell(tale: Tale, p: Parcel, m: Mark): Promise<Turn> {
     const g = this.g, r = p.role, chance = (k: number): boolean => Math.random() < k;
+    if (g.hasty) return 'go';
     switch (tale) {
       case 'pul': {
         this.pose('ask'); await this.say(`d.pul.${r}1`); this.pose('idle');

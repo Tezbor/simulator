@@ -107,6 +107,7 @@ addTable({
   // loading at the hub
   'c.load.title': ['Yuklash', 'Загрузка', 'Loading'],
   'c.load.hint': ['Faqat {0} marshrutining posilkalarini skanerlang', 'Сканируйте только посылки маршрута {0}', 'Scan only the parcels of route {0}'],
+  'c.load.skip': ['O‘zi yuklansin', 'Загрузить без меня', 'Load it for me'],
   'c.load.code': ['Marshrut', 'Маршрут', 'Route'],
   'c.load.done': ['{0} ta posilka yuklandi. Yo‘lga!', 'Загружено посылок: {0}. В путь!', '{0} parcels loaded. Off you go!'],
   'c.load.mistake': ['Boshqa marshrut posilkasini oldingiz', 'Вы взяли посылку с чужого маршрута', 'You picked a parcel from another route'],

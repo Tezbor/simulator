@@ -55,7 +55,6 @@ const PACE = 2.4, LOAD = 2.4;
 const SHARE = 15_000_000, FAST = 0.75;
 const LUXURY = ['li', 'm5', 'g63'];
 const PI = Math.PI;
-const NEXT = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 5.2v13.6a1 1 0 0 0 1.55.83L15 14v4.8a1 1 0 0 0 2 0V5.2a1 1 0 0 0-2 0V10L6.55 4.37A1 1 0 0 0 5 5.2z"/></svg>';
 
 interface Day { street: { at: number; what: Errand }[]; calls: { at: number; id: string }[]; table?: boolean }
 /** Every month has its own little adventures; after the eighth they come at random. */
@@ -91,7 +90,7 @@ export class Story implements Lead {
 
   constructor(private root: HTMLElement, private exit: () => void) {
     this.cut.catch(() => undefined);
-    this.skipBtn = btn([h('span', null, t('st.skip')), svg(NEXT)], () => { const f = this.skip; this.skipping(null); sfx.whoosh(); f?.(); }, 'st-skip');
+    this.skipBtn = btn([h('span', null, t('st.skip')), svg(ICON.next)], () => { const f = this.skip; this.skipping(null); sfx.whoosh(); f?.(); }, 'st-skip');
     this.bar = h('div', { class: 'st-bar', hidden: true }, btn(svg(ICON.back), () => this.leave(), 'icon-btn', { 'aria-label': t('ui.menu') }), h('span', { class: 'grow' }), this.skipBtn);
   }
 
@@ -184,6 +183,7 @@ export class Story implements Lead {
   /** Shows the way out of a scene while there is one. */
   private skipping(f: (() => void) | null): void { this.skip = f; this.bar.hidden = !f && !this.showBar; this.skipBtn.hidden = !f; }
   private showBar = false;
+  films(): boolean { return !this.bar.hidden; }
   private barOn(on: boolean): void { this.showBar = on; this.bar.hidden = !on && !this.skip; }
 
   // ---- the beginning --------------------------------------------------------------------------------
@@ -252,7 +252,8 @@ export class Story implements Lead {
   private async walkOut(s: Stage, id: HomeId, label: string): Promise<void> {
     const d = DOOR[id];
     if (!this.saw('roam')) { toast(t('st.roam'), 'info', 5200); this.mark('roam'); }
-    await this._(new Promise<void>((r) => { s.hasty = false; s.roam([...thingsAt(s, id), { x: d.x, z: d.z, y: 2.2, at: d.at, label: t(label), main: true, run: () => { sfx.door(); r(); } }]); }));
+    await this._(new Promise<void>((r) => { s.hasty = false; this.skipping(r); s.roam([...thingsAt(s, id), { x: d.x, z: d.z, y: 2.2, at: d.at, label: t(label), main: true, run: () => { sfx.door(); r(); } }]); }));
+    this.skipping(null);
   }
 
   /** Outside stands a car that costs more than the whole block, and somebody who once smelled of socks. */

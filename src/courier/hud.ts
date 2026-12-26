@@ -150,7 +150,7 @@ export class Hud {
         h('div', { class: 'pill hud-clock' }, this.clk),
         this.delta,
         h('span', { class: 'grow' }),
-        h('button', { type: 'button', class: 'icon-btn hud-btn hud-phone', 'aria-label': t('c.phone'), onclick: on.phone }, svg(IC.phone), this.badge),
+        h('button', { type: 'button', class: 'icon-btn hud-btn hud-phone', 'aria-label': t('c.phone'), onclick: on.phone }, svg(IC.phone), this.badge, svg(ICON.calm, 'hud-calm')),
       ),
       h('div', { class: 'hud-gauges' }, gauge('fuel', IC.fuel, t('c.g.fuel')), gauge('car', IC.car, t('c.g.car')), gauge('energy', IC.cup, t('c.g.energy')), gauge('health', IC.heart, t('c.g.health')),
         h('div', { class: 'gauge g-rel', title: t('c.g.rel') }, svg(IC.star), this.rel), this.strikes),
@@ -410,6 +410,8 @@ export class Hud {
 
   setPlace(text: string): void { if (this.place.textContent !== text) this.place.textContent = text; }
 
+  /** The bell is off: one sees it on the phone. */
+  setCalm(on: boolean): void { this.el.classList.toggle('calm', on); }
   setBadge(n: number): void {
     this.badge.classList.toggle('hidden', n <= 0);
     this.badge.textContent = String(n);

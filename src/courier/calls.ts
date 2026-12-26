@@ -96,6 +96,8 @@ export class Calls {
   update(dt: number): void {
     const p = this.plan[0], g = this.g;
     this.gap -= dt;
+    // whoever wants peace has it from the office as well; what it is about is done all the same
+    if (g.jobs.calm) return;
     if (!p || this.gap > 0 || g.clock < p.at || !this.free()) return;
     this.plan.shift();
     this.gap = 45;
@@ -144,19 +146,22 @@ export class Calls {
   /** Nobody rings for so many seconds. */
   quiet(sec: number): void { this.gap = Math.max(this.gap, sec); }
   private epoch = 0;
+  /** he has waved the callers away */
+  private enough = false;
   /** Back from the station or the hospital: first Fargo (`id`), then one customer after another. */
   async flood(id: string): Promise<void> {
     const g = this.g, mine = ++this.epoch, gone = (): boolean => mine !== this.epoch || g.mode === 'menu';
     this.gap = 60;
     await g.wait(1.4);
     for (let i = 0; i < 20 && !gone() && (g.blocking > 0 || this.line.on || (g.mode !== 'drive' && g.mode !== 'foot')); i++) await g.wait(0.5);
-    if (gone()) return;
+    if (gone() || g.jobs.calm) return;
     await this.take(id);
-    const list = ['fl.1', 'fl.2', 'fl.3', 'fl.4', 'fl.5'].sort(() => Math.random() - 0.5).slice(0, 4);
+    this.enough = false;
+    const list = ['fl.1', 'fl.2', 'fl.3', 'fl.4', 'fl.5'].sort(() => Math.random() - 0.5).slice(0, 2);
     for (const k of list) {
       await g.wait(0.5);
       for (let i = 0; i < 12 && !gone() && (this.line.on || g.street.talks || g.blocking > 0); i++) await g.wait(0.6);
-      if (gone() || g.services.hunted) return;
+      if (gone() || g.services.hunted || this.enough) return;
       await this.buzz(k);
     }
     if (!gone()) toast(t('c.st.go'), 'info', 4200);
@@ -167,8 +172,9 @@ export class Calls {
     const g = this.g, who = t('who.' + whoOf(id)).split(' · ')[0];
     let off = (): void => undefined;
     const tapped = new Promise<void>((r) => { off = r; });
-    const el = h('button', { type: 'button', class: 'call-card buzz', onclick: () => { sfx.tap(); g.hud.bubble(g.wreck.me.x, 2.3, g.wreck.me.z, t('c.call.onWay'), 1800, 'b-me', g.wreck.me); off(); } },
+    const card = h('button', { type: 'button', class: 'call-card buzz', onclick: () => { sfx.tap(); g.hud.bubble(g.wreck.me.x, 2.3, g.wreck.me.z, t('c.call.onWay'), 1800, 'b-me', g.wreck.me); off(); } },
       h('div', { class: 'call-face' }, h('span', null, who[0])), h('div', { class: 'call-name' }, h('b', null, who), h('small', null, lineOf(id))));
+    const el = h('div', { class: 'buzz-row' }, card, h('button', { type: 'button', class: 'buzz-x', 'aria-label': t('ui.close'), onclick: () => { sfx.tap(); this.enough = true; off(); } }, '×'));
     g.el.appendChild(el);
     sfx.buzz();
     vibrate([90, 60, 90]);

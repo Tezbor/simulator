@@ -16,6 +16,8 @@ export interface Settings {
   talk: boolean;
   /** how often he has been told that he can talk with whoever is near */
   near: number;
+  /** no orders and no calls before this moment (ms since 1970); far away: until the player wants them again */
+  calm: number;
 }
 
 /** One Depo+ point: which of the map's, its cells, staff and advertising, 2 to 5 stars, all it has earned, what was put into it, and the last days. */
@@ -233,7 +235,7 @@ function fresh(): Save {
     v: 4,
     lang: null,
     nick: '', named: false, codes: [], emotes: [], told: NEWS,
-    settings: { sound: true, quality: 'auto', slow: 0, steer: 'buttons', vibrate: true, voice: true, subs: false, talk: false, near: 0 },
+    settings: { sound: true, quality: 'auto', slow: 0, steer: 'buttons', vibrate: true, voice: true, subs: false, talk: false, near: 0, calm: 0 },
     courier: freshCourier(),
     depo: freshDepo(),
     tezride: {

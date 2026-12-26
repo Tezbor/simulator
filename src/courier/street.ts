@@ -162,6 +162,7 @@ export class Street {
 
   update(dt: number): void {
     const g = this.g;
+    if (g.hasty && this.scene) for (const a of this.actors) a.arrive();
     for (const a of this.actors) a.update(dt);
     if (g.mode === 'drive') {
       this.gap -= dt;

@@ -22,6 +22,9 @@ export const ICON = {
   people: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.800 19.500a6.200 6.200 0 0 1 12.400 0M15.500 4.900a3.400 3.400 0 0 1 0 6.200M17.300 13.700a6.200 6.200 0 0 1 3.900 5.800"/></svg>',
   one: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.7"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
   mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.8" width="6" height="11.4" rx="3" fill="currentColor"/><path d="M5.4 11.4a6.6 6.6 0 0 0 13.2 0M12 18v3.2"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6.3 2 7.5H4c0-1.200 2-2.500 2-7.500z"/><path d="M10 20.200a2.200 2.200 0 0 0 4 0"/></svg>',
+  calm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.200 5a6 6 0 0 1 9.800 4.500c0 1.900.3 3.200.7 4.200M6.200 8.300c-.6 5.600-2.200 7.200-2.200 8.700h12.500"/><path d="M10 20.200a2.200 2.200 0 0 0 4 0M4 3.500l16.500 17"/></svg>',
+  next: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 5.2v13.6a1 1 0 0 0 1.55.83L15 14v4.8a1 1 0 0 0 2 0V5.2a1 1 0 0 0-2 0V10L6.55 4.37A1 1 0 0 0 5 5.2z"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l13-7.5a1 1 0 0 0 0-1.72l-13-7.5A1 1 0 0 0 7 4.5z"/></svg>',
 };
 

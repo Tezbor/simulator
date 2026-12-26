@@ -293,7 +293,7 @@ export class Wedding {
       this.band.set(0.2, 0, 0);
       await s.say('ty.6');
       mezbon.pose = 'idle'; me.pose = 'idle';
-      const list = ['ty.d1', 'ty.e1', 'ty.f1'].filter((_, i) => i === 2 || g.repair.can(TOY.gift[i])), id = list[await s.pick(...list)];
+      const list = ['ty.d1', 'ty.e1', 'ty.f1'].filter((_, i) => i === 2 || g.repair.can(TOY.gift[i])), n = await s.pick(...list), id = g.hasty ? 'ty.f1' : list[n];
       const gift = id === 'ty.d1' ? TOY.gift[0] : id === 'ty.e1' ? TOY.gift[1] : 0;
       if (gift) { me.pose = 'give'; holdIn(me.p, 'R', held('cash')); await s.wait(0.7); holdIn(me.p, 'R', null); me.pose = 'idle'; g.pay(-gift, 'other'); toast(`${t('c.ty.gift')} · ${som(gift)}`, 'money', 3000); sfx.paper(); }
       if (id === 'ty.e1') { mezbon.pose = 'give'; holdIn(mezbon.p, 'R', held('bag')); }

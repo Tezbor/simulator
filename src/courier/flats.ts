@@ -87,7 +87,9 @@ export class Flats {
     const extra = this.neighbour(s, at, f.lift > 0);
     const aside = (id: string, a?: Actor): void => { const show = (): void => toast(lineOf(id), 'info', 3400); if (!heard(id)) show(); void voice(id, { p: a?.p ?? null }, heard(id) ? show : undefined); };
 
+    let skip = (): void => undefined;
     const ring = new Promise<void>((go) => {
+      skip = () => { done = true; go(); };
       const list = (n: number): Hot[] => {
         const out: Hot[] = [], ly = n * H + 1.62;
         if (n < at) out.push({ x: A + 0.1, z: 0.7, y: n * H + 1.5, at: { x: A - 0.1, z: 0.62 }, label: '▲ ' + t('c.fl.up', n + 2), main: true, run: () => me.walk(wayUp(), 3.3) });
@@ -122,7 +124,7 @@ export class Flats {
         if (extra && !extra.said && Math.abs(extra.a.p.group.position.y - me.p.group.position.y) < 1 && Math.hypot(extra.a.x - me.x, extra.a.z - me.z) < 1.9) { extra.said = true; extra.a.eye = me; aside(extra.line, extra.a); }
       });
     });
-    s.roam(list0(), true);
+    s.roam(list0(), true, skip);
     near = -1;
     if (c.life.floors < 6) { toast(t('c.fl.how'), 'info', 3600); aside('f.me.up', me); } else if (f.lift === 2 && Math.random() < 0.5) aside('f.me.lift', me);
     await Promise.race([ring, gone(s)]);
@@ -132,7 +134,7 @@ export class Flats {
     s.free = false; s.offer([]);
     goal.remove();
     const q = standAt(f.door), who = s.add(p.role, lookOf(p.role), q.inX + 0.05, STAIR.back - 0.7, 0).level(y);
-    me.x = q.x; me.z = q.z; me.face(q.inX, -2, true);
+    me.arrive(); me.x = q.x; me.z = q.z; me.level(y); me.face(q.inX, -2, true);
     s.cut(q.x + 1.35, y + 1.72, q.z + 1.75, q.inX + 0.15, y + 1.28, -0.95, 1.05);
     sfx.bell();
     await s.wait(1.0);
@@ -185,7 +187,7 @@ export class Flats {
       s.roam([
         { x: -1.5, z: 0.75, y: y + 0.75, at: { x: A - 0.5, z: -0.5 }, label: '▼ ' + t('c.fl.down'), main: true, run: () => r(false) },
         { x: A + 0.75, z: -0.4, y: y + 0.95, at: { x: A - 0.32, z: -0.42 }, label: t('c.fl.slide'), run: () => r(true) },
-      ], true);
+      ], true, () => r(false));
       void gone(s).then(() => r(false));
     });
     if (s.gone) return;

@@ -125,6 +125,8 @@ export class Foot {
   get loaded(): boolean { return this.carrying; }
   pose(p: Pose): void { this.forced = p === 'idle' ? null : p; }
   /** Nothing keeps him from doing as he likes. */
+  /** somebody talks to him, or he is busy with something */
+  get held(): boolean { return this.active && this.talking; }
   get free(): boolean { return this.active && !this.talking && this.down <= 0 && this.g.mode === 'foot'; }
   get flying(): boolean { return this.air; }
   get pace(): number { return this.speed; }

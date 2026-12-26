@@ -55,6 +55,24 @@ addTable({
   'c.k.hit': ['Musht', 'Удар', 'Punch'],
   'c.k.grab': ['Olish, otish', 'Взять, бросить', 'Pick up, throw'],
   'c.k.run': ['Yugurish', 'Бег', 'Run'],
+
+  'c.skip': ['O‘tkazib yuborish', 'Пропустить', 'Skip'],
+
+  'c.calm.title': ['Buyurtmalar bezovta qilmasin', 'Не беспокоить заказами', 'Pause the orders'],
+  'c.calm.text': ['Buyurtma va qo‘ng‘iroqlar kelmay turadi, shaharda bemalol yuring.', 'Заказы и звонки не приходят, катайтесь спокойно.', 'No orders and no calls while you enjoy the city.'],
+  'c.calm.h': ['{0} soat', '{0} ч', '{0} h'],
+  'c.calm.hm': ['{0} soat {1} daqiqa', '{0} ч {1} мин', '{0} h {1} min'],
+  'c.calm.m': ['{0} daqiqa', '{0} мин', '{0} min'],
+  'c.calm.off': ['O‘zim yoqquncha', 'Пока не включу', 'Until I turn them on'],
+  'c.calm.done': ['Tinchlik! Ish kerak bo‘lsa «Buyurtma topish»ni bosing', 'Тишина! Нужна работа — нажмите «Найти заказ»', 'Peace! Tap “Find an order” when you want work'],
+  'c.calm.on': ['Buyurtmalar yana keladi', 'Заказы снова приходят', 'Orders are coming in again'],
+  'c.calm.tip': ['Bezovta qilyaptimi? Buyurtmadagi qo‘ng‘iroqcha ularni to‘xtatib turadi', 'Надоело? Колокольчик на заказе ставит их на паузу', 'Too many? The bell on an order pauses them'],
+  'c.calm.left': ['Yana {0}', 'Ещё {0}', '{0} left'],
+  'c.calm.ever': ['O‘zingiz yoqquncha', 'Пока вы не включите', 'Until you turn them on'],
+  'c.calm.find': ['Buyurtma topish', 'Найти заказ', 'Find an order'],
+  'c.calm.isOn': ['Buyurtmalar kelyapti', 'Заказы приходят', 'Orders are on'],
+  'c.calm.isOff': ['Buyurtmalar to‘xtatilgan', 'Заказы на паузе', 'Orders are paused'],
+  'c.calm.turnOn': ['Yoqish', 'Включить', 'Turn on'],
 });
 
 /** For whoever has a keyboard: the key, and the text of what it does. */

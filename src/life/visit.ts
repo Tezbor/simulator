@@ -111,5 +111,5 @@ export function thingsAt(s: Stage, id: HomeId): Hot[] {
 export function visit(s: Stage, id: HomeId, look: PersonLook): Promise<void> {
   const d = DOOR[id], c = s.layout.cam;
   s.add('me', look, d.at.x * 0.8, Math.min(1.2, d.at.z + 0.8), Math.atan2(c[0] - d.at.x, c[2] - d.at.z));
-  return new Promise((done) => s.roam([...thingsAt(s, id), { x: d.x, z: d.z, y: 2.2, at: d.at, label: t('visit.door'), main: true, run: () => { sfx.door(); done(); } }]));
+  return new Promise((done) => s.roam([...thingsAt(s, id), { x: d.x, z: d.z, y: 2.2, at: d.at, label: t('visit.door'), main: true, run: () => { sfx.door(); done(); } }], true, done));
 }

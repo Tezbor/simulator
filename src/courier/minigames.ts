@@ -14,6 +14,7 @@ const boxMark = (): HTMLElement => {
 
 /** A marker runs along a bar; stop it in the green. Resolves with how well (0–1). */
 export function timing(g: Game, title: string, hint: string, button: string, kind: 'scan' | 'photo' | 'push'): Promise<number> {
+  if (g.hasty) return Promise.resolve(1);
   return new Promise((resolve) => {
     const mark = h('i', { class: 'tm-mark' });
     const zone = h('i', { class: 'tm-zone' });
@@ -60,6 +61,7 @@ export function timing(g: Game, title: string, hint: string, button: string, kin
 
 /** Pick the right one of three (the change to give back, the code the recipient says). */
 export function pickOne(g: Game, title: string, text: string | Node, options: string[], right: number): Promise<boolean> {
+  if (g.hasty) return Promise.resolve(true);
   return new Promise((resolve) => {
     let tries = 0;
     const row = h('div', { class: 'pick-row' });
@@ -108,6 +110,7 @@ export function codeOptions(code: string): { opts: string[]; right: number } {
 
 /** Arm against arm: she pushes all the time, and only quick taps push back. Four and a bit a second win, one thumb can do it. */
 export function tug(g: Game, title: string, hint: string, button: string): Promise<boolean> {
+  if (g.hasty) return Promise.resolve(false);
   return new Promise((resolve) => {
     const mark = h('i', { class: 'tug-mark' }), bar = h('div', { class: 'tug-bar' }, mark);
     let k = 0.5, t0 = performance.now(), last = t0, raf = 0, on = true;
@@ -131,6 +134,7 @@ export function tug(g: Game, title: string, hint: string, button: string): Promi
 
 /** Loading at the sorting centre: scan your own parcels, leave the ones of another route. */
 export function loading(g: Game, routeCode: string, count: number): Promise<number> {
+  if (g.hasty) return Promise.resolve(0);
   return new Promise((resolve) => {
     let left = count;
     let mistakes = 0;
@@ -145,6 +149,7 @@ export function loading(g: Game, routeCode: string, count: number): Promise<numb
       h('p', { class: 'sheet-text' }, t('c.load.hint', routeCode)),
       h('div', { class: 'load-head' }, h('span', null, t('c.load.code')), h('b', { class: 'load-code' }, routeCode), h('span', { class: 'grow' }), counter),
       grid,
+      btn(t('c.load.skip'), () => { sfx.tap(); s.close(); resolve(mistakes); }, 'btn btn-ghost btn-block'),
     ], { title: t('c.load.title'), cls: 'phone-sheet' });
     for (const tile of tiles) {
       const b = btn([h('i', { class: 'load-bar' }), h('span', null, tile.label)], () => {

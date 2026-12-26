@@ -88,7 +88,7 @@ export async function lunch(g: Game): Promise<void> {
   if (s.gone) return;
   s.cut(-0.2, 1.75, 2.1, me.x, 1.35, me.z, 1.15);
   me.face(-0.2, 2.1);
-  const friends = (await s.talk.choose([t('c.lu.friends'), t('c.lu.alone')])) === 0;
+  const friends = !g.hasty && (await s.talk.choose([t('c.lu.friends'), t('c.lu.alone')])) === 0 && !g.hasty;
   if (friends) {
     me.pose = 'phone'; holdIn(me.p, 'R', held('call'));
     me.shot = [-0.2, 1.7, 1.9, me.x, 1.5, me.z, 1.5];

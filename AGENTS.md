@@ -156,6 +156,10 @@ on top of it `door.ts` (a delivery at the door), `flat.ts` (a block of flats: `g
   numbers of parcels bring bonuses (`runShare`, `MILES`), a knock costs one or two percent (`knockCost`) and the
   police take a joke three times a day (`RULES.mercies`). A clumsy driver must still end a month 10 million up:
   drive a few shifts with `src/lab/bot.ts` (`shift`) after changing any of these numbers.
+- **Every scene can be left out.** `Game.watch` shows one button whenever the player only watches; `skipScene` then hurries:
+  waits last no time, lines are not said, `pick` takes an answer by itself. So a scene waits with `g.wait`/`s.wait` only,
+  a loop that waits for something also ends when `g.hasty`, and nobody pays more, or gets less, because he skipped.
+- Orders can be paused (`jobs.calm`, `settings.calm`: real time, survives a reload). Whatever rings or calls asks it first.
 - `src/story/director.ts` runs the story step by step and lends the courier's and the
   shop's games. A step (`StorySave.at`) must be able to start again after the page was closed.
 - **Fargo has one person.** The city and the story both play `Save.story` (`useSlot('story')`, so `save().courier` is

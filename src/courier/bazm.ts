@@ -176,7 +176,7 @@ export async function bazm(g: Game, hall: number, back: 'drive' | 'foot'): Promi
   };
   g.el.classList.add('can-dance');
   g.danceHere = () => { if (s.free && !s.talk.on && !show && !g.blocking) void wheelOf(Math.abs(me.x) < BAZM.floor.x && me.z < 2.2); };
-  const again = (): void => { if (!s.gone && !left) { s.talk.hide(); s.roam(list(), false); s.whole(); } };
+  const again = (): void => { if (!s.gone && !left) { s.talk.hide(); g.calm(); s.roam(list(), false, () => out(true)); s.whole(); } };
   const once = (id: string, f: () => Promise<void>): (() => Promise<void>) => async () => { did.add(id); s.offer([]); await f(); again(); };
   let left = false, out: (ok: boolean) => void = () => undefined;
 
@@ -196,9 +196,9 @@ export async function bazm(g: Game, hall: number, back: 'drive' | 'foot'): Promi
   const gift = once('gift', async () => {
     mezbon.face(me.x, me.z); mezbon.shot = [1.2, 1.7, 6.9, 3.9, 1.5, 5.75, 1.2];
     s.two('me', 'mezbon', -1, 0.4);
-    const can = TOY.gift.filter((n) => g.repair.can(n)), n = await s.talk.choose([...can.map(som), t('c.bz.gift.no')]);
+    const can = TOY.gift.filter((n) => g.repair.can(n)), n = g.hasty ? 99 : await s.talk.choose([...can.map(som), t('c.bz.gift.no')]);
     s.talk.hide();
-    if (n >= can.length) { did.delete('gift'); return; }
+    if (n >= can.length || g.hasty) { did.delete('gift'); return; }
     day1.add('gift');
     me.pose = 'give'; holdIn(me.p, 'R', held('cash')); await s.wait(0.8); holdIn(me.p, 'R', null); me.pose = 'idle';
     g.pay(-can[n], 'other'); sfx.paper(); toast(`${t('c.ty.gift')} · ${som(can[n])}`, 'money', 2600);
