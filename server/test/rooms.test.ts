@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Rooms, type Line, type Player } from '../src/rooms.ts';
-import { CODE, FOOT, GARAGE, RACE, SIZE, STATE, STATES, WHEEL, WIRE, read, write, type Down, type Moment } from '../src/wire.ts';
+import { CODE, FOOT, GARAGE, RACE, SIZE, SPEECH, STATE, STATES, VOICE, WHEEL, WIRE, read, write, type Down, type Moment } from '../src/wire.ts';
 
 let clock = 1_000_000;
 class Fake implements Line {
-  got: Down[] = []; packs: Moment[][] = []; closed = 0; waiting = 0;
+  got: Down[] = []; packs: Moment[][] = []; closed = 0; waiting = 0; words: number[] = [];
   send(d: string | Uint8Array): void {
     if (typeof d === 'string') { this.got.push(JSON.parse(d) as Down); return; }
+    if (d[0] === VOICE) { assert.equal(d.length, SPEECH.size); this.words.push(d[1]); return; }
     assert.equal(d[0], STATES); assert.equal((d.length - 1) % SIZE, 0);
     const v = new DataView(d.buffer, d.byteOffset, d.length), l: Moment[] = [];
     for (let i = 1; i < d.length; i += SIZE) l.push(read(v, i));
@@ -170,4 +171,44 @@ test('an old game is told to load the page again', () => {
   const l = new Fake();
   assert.equal(make().hello(l, { t: 'hi', v: 0, key: 'key-of-page' }), null);
   assert.equal(l.got[0].t, 'old');
+});
+
+test('talking is heard by the nearest three who want to, and by nobody else', () => {
+  const r = make(), all = Array.from({ length: 7 }, (_, i) => come(r, 'P' + i)), say = (p: Player): void => { const d = new Uint8Array(SPEECH.size); d[0] = VOICE; d[1] = 99; r.moved(p, d); };
+  // side by side, three and a half metres apart; the last is far away
+  all.forEach(([p], i) => r.moved(p, moment(i === 6 ? 500 : i * 3.5, 0)));
+  const heard = (): number[] => all.map(([, l]) => l.words.length);
+  // nobody has switched it on: not even he who speaks
+  say(all[0][0]);
+  assert.deepEqual(heard(), [0, 0, 0, 0, 0, 0, 0]);
+  for (const i of [0, 2, 3, 4, 5, 6]) r.said(all[i][0], { t: 'mic', on: true });
+  assert.deepEqual(all[1][1].got.filter((m) => m.t === 'mic').map((m) => m.t === 'mic' && m.id), [1, 3, 4, 5, 6, 7]);
+  say(all[0][0]);
+  // the second hears nothing, the fourth-nearest neither, and nobody can speak in another's name
+  assert.deepEqual(heard(), [0, 0, 1, 1, 1, 0, 0]);
+  assert.deepEqual(all[2][1].words, [all[0][0].id]);
+  // whoever comes now is told who talks
+  assert.equal(come(r, 'Yangi', all[0][1].last('in').room)[1].last('in').who.filter((w) => w.mic).length, 6);
+  // in the garage nobody listens, and after switching off nobody hears him
+  r.moved(all[2][0], moment(7, 0, { where: GARAGE }));
+  say(all[0][0]);
+  assert.deepEqual(heard(), [0, 0, 1, 2, 2, 1, 0]);
+  r.said(all[0][0], { t: 'mic', on: false });
+  say(all[0][0]);
+  assert.deepEqual(heard(), [0, 0, 1, 2, 2, 1, 0]);
+});
+
+test('speech cannot flood a city, and does not stand in the way of driving', () => {
+  const r = make(), [a] = come(r, 'A'), [b, lb] = come(r, 'B');
+  for (const p of [a, b]) { r.moved(p, moment(0, 0)); r.said(p, { t: 'mic', on: true }); }
+  const d = new Uint8Array(SPEECH.size); d[0] = VOICE;
+  for (let i = 0; i < 400; i++) r.moved(a, d);
+  assert.ok(lb.words.length <= 24, String(lb.words.length));
+  assert.equal(lb.closed, 0);
+  r.moved(a, moment(3, 0));
+  assert.equal(a.x, 3);
+  // at the usual pace nothing is lost
+  lb.words.length = 0;
+  for (let s = 0; s < 5; s++) { r.second(); for (let i = 0; i < 17; i++) r.moved(a, d); }
+  assert.equal(lb.words.length, 85);
 });

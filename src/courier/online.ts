@@ -1,7 +1,7 @@
 // Together in one city: the other couriers are players too (server/src/rooms.ts). Everybody delivers parcels of his own; they
 // see each other, hoot, greet, dance and race for five minutes. Nothing in the game depends on it: without the server, or
 // when the player would rather be alone, the city is his as before.
-import { CODE, FOOT, GARAGE, INSIDE, LETTERS, SIZE, STATE, WHEEL, read, write, type Down, type Look, type Moment, type Parked, type Race } from '../../server/src/wire';
+import { CODE, FOOT, GARAGE, INSIDE, LETTERS, SIZE, SPEECH, STATE, WHEEL, read, write, type Down, type Look, type Moment, type Parked, type Race } from '../../server/src/wire';
 import { btn, clear, h, svg } from '../shared/dom';
 import { t } from '../shared/i18n';
 import { persist, save } from '../shared/store';
@@ -17,6 +17,7 @@ import { short } from '../life/ui';
 import { lineOf } from '../talk/talk';
 import { Line } from './line';
 import { DANCE, Mates, stanceOf, type Mate } from './mates';
+import { Talkie } from './talkie';
 import type { Game, Stats } from './game';
 import type { Action } from './hud';
 import './strings.online';
@@ -28,6 +29,10 @@ const SEND = 66, SIGN = 4000;
 const AWAY = 25_000, SIT = 150;
 /** metres: somebody to greet, and a song that can be heard */
 const HAIL = 15, SONG = 26;
+/** how loud somebody is who talks so many metres away: as he is up to six, a quarter where speech ends */
+const loud = (far: number): number => 1 - 0.75 * Math.min(1, Math.max(0, (far - 6) / (SPEECH.reach - 6)));
+/** pages inside these apps get no microphone on many phones */
+const INAPP = /Instagram|FBA[NV]|Telegram|TikTok|musical_ly|Bytedance/i;
 
 const mmss = (ms: number): string => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const newCode = (): string => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => LETTERS[b % LETTERS.length]).join('');
@@ -76,6 +81,12 @@ export class Online {
   private oops = 0;
   private band: { m: Mate; pose: number; music: Music } | null = null;
   private off: (() => void)[] = [];
+  /** talking with those right beside him: only after he has switched it on himself */
+  private talk = new Talkie((b) => this.line.speak(b), () => this.line.up && this.ears.length > 0);
+  private may = false;
+  private mic: HTMLElement;
+  /** those who hear him now */
+  private ears: Mate[] = [];
 
   constructor(private g: Game) {
     this.line = new Line(this);
@@ -84,9 +95,14 @@ export class Online {
     if (CODE.test(code)) { this.line.room = code; this.guest = true; save().courier.alone = false; }
     this.chip = h('button', { type: 'button', class: 'hud-crew hidden', 'aria-label': t('c.tg.together'), onclick: () => (this.asked ? this.join() : this.open()) }, svg(PEOPLE), h('b', null, ''));
     g.hud.el.appendChild(this.chip);
+    this.mic = h('button', { type: 'button', class: 'hud-mic hidden', 'aria-label': t('c.tk.stop'), onclick: () => { sfx.tap(); this.silence(true); } }, svg(ICON.mic), h('b', null, ''));
+    g.hud.el.appendChild(this.mic);
+    this.talk.lost = () => this.silence(true);
     const vis = (): void => {
       window.clearTimeout(this.away);
       this.away = 0;
+      // nobody is listened to who does not look at the game
+      if (document.hidden && this.talk.state === 'on') this.silence(true);
       if (document.hidden) { if (this.line.wanted) { this.tell(performance.now()); this.away = window.setTimeout(() => { this.away = -1; this.line.close(); }, AWAY); } }
       else if (this.wants && !this.line.wanted) this.line.open(); else this.line.check();
     };
@@ -130,6 +146,7 @@ export class Online {
   /** Alone from now on. */
   quit(): void {
     this.wants = false;
+    this.silence();
     this.line.close();
     this.mates.clear();
     this.race = this.result = null;
@@ -152,7 +169,9 @@ export class Online {
       this.id = m.id;
       const here = new Set(m.who.map((w) => w.id));
       for (const id of [...all.keys()]) if (!here.has(id)) this.mates.drop(id);
-      for (const w of m.who) { const q = all.get(w.id); if (q) { q.be(w); q.n = w.n; q.m = w.m; q.park = w.park; } else this.mates.put(w); }
+      for (const w of m.who) { const q = all.get(w.id); if (q) { q.be(w); q.n = w.n; q.m = w.m; q.park = w.park; q.mic = !!w.mic; } else this.mates.put(w); }
+      this.may = !!m.talk;
+      if (this.talk.state === 'on') this.line.send({ t: 'mic', on: true });
       // everything is told anew
       this.prev.fill(0); this.sentAt = -1e9; this.park = null; this.sum = [0, 0]; this.known = JSON.stringify(this.look());
       this.setRace(m.race);
@@ -165,7 +184,8 @@ export class Online {
       if (old) { old.be(m.who); old.park = m.who.park; } else this.mates.put(m.who);
       const now = performance.now();
       if (!m.back && g.mode !== 'menu' && (this.invited || (!tidy() && now - this.cameAt > 20_000))) { this.cameAt = now; toast(t('c.tg.came', this.mates.list.get(m.who.id)!.name), 'info', 2600); if (this.invited) sfx.coin(); }
-    } else if (m.t === 'bye') this.mates.drop(m.id);
+    } else if (m.t === 'bye') { this.talk.drop(m.id); this.mates.drop(m.id); }
+    else if (m.t === 'mic') { const q = all.get(m.id); if (q) q.mic = m.on; if (!m.on) this.talk.drop(m.id); }
     else if (m.t === 'me') all.get(m.id)?.be(m);
     else if (m.t === 'park') { const q = all.get(m.id); if (q) q.park = m.at; }
     else if (m.t === 'do') this.act(m.id, m.k);
@@ -178,6 +198,12 @@ export class Online {
   moved(d: DataView): void {
     const now = performance.now();
     for (let at = 1; at + SIZE <= d.byteLength; at += SIZE) { const m = read(d, at); this.mates.list.get(m.id)?.news(m, now, this.line.rtt); }
+  }
+  spoke(d: DataView): void {
+    const m = this.mates.list.get(d.getUint8(1));
+    if (!m || m.deaf || this.talk.state !== 'on') return;
+    m.talks();
+    this.talk.hear(m.id, d, loud(m.far), this.g.pan(m.x, m.z) * 0.7);
   }
   lost(): void { this.lostAt = performance.now(); this.chipT = 0; this.page?.(); }
 
@@ -245,6 +271,7 @@ export class Online {
     else if (this.mates.list.size && now - this.lostAt > 5000) this.mates.clear();
     if (this.mates.list.size) this.mates.update(dt, px, pz);
     this.listen(dt);
+    this.voices();
     // where the others stand is known only now: whoever came later makes room, unless he has driven off already
     if (this.fresh > 0) {
       const was = this.fresh;
@@ -287,10 +314,67 @@ export class Online {
     const now = performance.now(), g = this.g;
     if (this.asked) out.splice(Math.min(out.length, 2), 0, { id: 'race', label: t('c.tg.join'), cls: 'btn-race', run: () => this.join() });
     if (this.hail && (now > this.hail.till || this.hail.m.far > 40)) this.hail = null;
+    if (g.mode === 'drive' && g.car.kmh > 45 && !this.hail) return;
+    const by = this.may && this.talk.state === 'off' ? this.mates.near.filter((q) => q.far < HAIL) : [], who = by.find((q) => q.mic) ?? by[0];
+    if (who) out.push({ id: 'talk' + who.id, label: who.mic ? t('c.tk.asks', who.name) : t('c.tk.talk'), cls: who.mic ? 'btn-talk' : 'btn-dark', icon: ICON.mic, run: () => this.speakUp() });
     if (this.hail) { const m = this.hail.m; out.push({ id: 'reply' + m.id, label: t('c.tg.reply', m.name), cls: 'btn-dark', run: () => this.greet(m, true) }); return; }
-    if (g.mode === 'drive' && g.car.kmh > 45) return;
     const m = this.mates.near[0];
     if (m && m.far < HAIL && (this.greeted.get(m.id) ?? 0) < now && m.where !== INSIDE) out.push({ id: 'hail' + m.id, label: t('c.tg.hello', m.name), cls: 'btn-dark', run: () => this.greet(m, false) });
+  }
+
+  // ---- talking ------------------------------------------------------------------------------------
+
+  /** The first time he is told who will hear him; then the browser asks for the microphone. */
+  private speakUp(): void {
+    const g = this.g, x = save().settings;
+    if (this.talk.state !== 'off' || g.blocking) return;
+    sfx.tap();
+    if (x.talk) { void this.start(); return; }
+    const s = g.modal([h('p', { class: 'talk-how' }, t('c.tk.how')), h('p', { class: 'talk-how' }, t('c.tk.rules')),
+      btn([svg(ICON.mic), t('c.tk.on')], () => { x.talk = true; persist(); s.close(); void this.start(); }, 'btn btn-go btn-lg btn-block'), btn(t('c.tk.later'), () => s.close(), 'btn btn-ghost btn-block')], { title: t('c.tk.title'), dismissable: true, cls: 'crew-sheet' });
+  }
+  private async start(): Promise<void> {
+    const g = this.g, r = await this.talk.on();
+    if (r === 'gone') return;
+    if (r === 'ok') {
+      if (!this.line.up || g.mode === 'menu' || document.hidden) { this.silence(); return; }
+      this.line.send({ t: 'mic', on: true });
+      sfx.ok();
+      this.voices();
+      const by = this.mates.near.find((m) => m.far < SPEECH.reach);
+      toast(this.ears.length ? t('c.tk.live', this.ears.map((m) => m.name).join(', ')) : by ? t('c.tk.wait', by.name) : t('c.tk.alone'), 'good', 5200);
+      return;
+    }
+    const app = INAPP.test(navigator.userAgent), s = g.modal([h('p', { class: 'talk-how' }, t(app ? 'c.tk.app' : r === 'no' ? 'c.tk.no' : 'c.tk.none')),
+      app ? btn(t('c.tk.copy'), () => { void share('', location.origin + location.pathname); s.close(); }, 'btn btn-go btn-block') : '', btn(t('ui.ok'), () => s.close(), 'btn btn-primary btn-block')], { title: t('c.tk.noTitle'), dismissable: true, cls: 'crew-sheet' });
+  }
+  private silence(tell = false): void {
+    const was = this.talk.state === 'on';
+    this.talk.off();
+    this.ears.length = 0;
+    this.mic.classList.add('hidden');
+    if (!was) return;
+    this.line.send({ t: 'mic', on: false });
+    if (tell) toast(t('c.tk.off'), 'info', 2200);
+  }
+  /** Every picture: who hears him, how loud each of them is to him, and the button that shows it. */
+  private voices(): void {
+    const k = this.talk, g = this.g, c = this.mic;
+    if (k.state !== 'on') return;
+    if (g.mode === 'menu') { this.silence(); return; }
+    this.ears.length = 0;
+    for (const m of this.mates.near) {
+      if (m.far > SPEECH.reach + 8) break;
+      if (!m.mic) continue;
+      if (m.far < SPEECH.reach && this.ears.length < 3) this.ears.push(m);
+      k.place(m.id, loud(m.far), g.pan(m.x, m.z) * 0.7);
+    }
+    k.tick();
+    const n = String(this.ears.length), b = c.lastElementChild!;
+    if (b.textContent !== n) b.textContent = n;
+    c.classList.remove('hidden');
+    c.classList.toggle('none', !this.ears.length);
+    c.style.setProperty('--l', this.ears.length ? k.level.toFixed(2) : '0');
   }
 
   /** With the hand and out loud; from the car through the window. */
@@ -380,7 +464,11 @@ export class Online {
       const me = { id: this.id, name: playerName() || t('c.tg.noname', this.id), n: this.n, m: this.m, car: g.spec.name };
       const rows = run ? r.list.map(([id, n, m]) => ({ id, name: this.nameOf(id), n, m, car: '' })) : [me, ...all.map((q) => ({ id: q.id, name: q.name, n: q.n, m: q.m, car: q.spec.name }))].sort((a, b) => b.m - a.m || b.n - a.n);
       clear(list);
-      list.append(...rows.map((q, i) => this.row(i + 1, q.id, q.name, [q.car, t('c.tg.parcels', q.n)].filter(Boolean).join(' · '), q.m)));
+      list.append(...rows.map((q, i) => {
+        const el = this.row(i + 1, q.id, q.name, [q.car, t('c.tg.parcels', q.n)].filter(Boolean).join(' · '), q.m), o = this.mates.list.get(q.id);
+        if (o?.mic && this.talk.state === 'on') el.append(btn(svg(o.deaf ? ICON.mute : ICON.sound), () => { sfx.tap(); o.deaf = !o.deaf; if (o.deaf) this.talk.drop(o.id); this.page?.(); }, 'crew-mute' + (o.deaf ? ' on' : ''), { 'aria-label': t(o.deaf ? 'c.tk.hear' : 'c.tk.mute', o.name) }));
+        return el;
+      }));
       ask.textContent = r?.s === 'call' ? `${t('c.tg.join')} · ${left}` : t('c.tg.race');
       ask.hidden = !up || run || (r?.s === 'call' && r.in.includes(this.id)) || r?.s === 'end';
       ask.disabled = !all.length;
@@ -410,9 +498,11 @@ export class Online {
   dispose(): void {
     window.clearTimeout(this.away);
     for (const f of this.off) f();
+    this.silence();
     this.line.close();
     this.quiet();
     this.mates.dispose();
     this.chip.remove();
+    this.mic.remove();
   }
 }

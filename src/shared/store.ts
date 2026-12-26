@@ -12,6 +12,8 @@ export interface Settings {
   voice: boolean;
   /** on a phone: write down what is said as well */
   subs: boolean;
+  /** knows who hears him when he talks with other players */
+  talk: boolean;
 }
 
 /** One Depo+ point: which of the map's, its cells, staff and advertising, 2 to 5 stars, all it has earned, what was put into it, and the last days. */
@@ -170,7 +172,7 @@ const KEY = 'tezbor.simulator.v1';
 const ONE = 'one';
 
 /** What has changed since a player was here last is told once (shared/news.ts). */
-export const NEWS = 3;
+export const NEWS = 4;
 
 /** what anybody starts with */
 const START = 300_000;
@@ -229,7 +231,7 @@ function fresh(): Save {
     v: 4,
     lang: null,
     nick: '', named: false, codes: [], emotes: [], told: NEWS,
-    settings: { sound: true, quality: 'auto', slow: 0, steer: 'buttons', vibrate: true, voice: true, subs: false },
+    settings: { sound: true, quality: 'auto', slow: 0, steer: 'buttons', vibrate: true, voice: true, subs: false, talk: false },
     courier: freshCourier(),
     depo: freshDepo(),
     tezride: {
@@ -308,7 +310,7 @@ function join(d: Save): void {
   st.seen = [...st.seen.filter((x) => x !== ONE), ONE];
   st.day = tale ? st.home.month : 1;
   if (!city) {
-    if (!tale) { st.money = Math.max(st.money, START); if (d.told === NEWS - 1) d.told = NEWS; }
+    if (!tale) { st.money = Math.max(st.money, START); if (d.told > 1) d.told = NEWS; }
     return;
   }
   // purse and home go with it: the story's courier has no others (`link`)

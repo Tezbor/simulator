@@ -679,14 +679,28 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
 .hud-crew.race .ico { color: inherit; }
 .hud-crew.asks { animation: ind-want 0.9s ease-in-out infinite; }
 .hud:not([data-mode='play']) .hud-crew, .hud:not([data-mode='play']) .mates { display: none; }
+/* his microphone is on: red, breathing with his voice, pale while nobody hears him */
+.hud-mic { --l: 0; position: absolute; top: calc(236px + var(--safe-t)); right: calc(134px + var(--safe-r)); display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px 0 7px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.45); background: #d3232e; color: #fff; font: 800 13.5px/1 var(--display); pointer-events: auto; box-shadow: 0 0 0 calc(var(--l) * 8px) rgba(255, 82, 92, 0.42); transition: box-shadow 0.09s linear; }
+.hud-mic::before { content: ''; position: absolute; inset: -9px -8px; }
+.hud-mic .ico { width: 16px; height: 16px; }
+.hud-mic.none { background: rgba(92, 24, 28, 0.92); }
+.hud[data-mode='menu'] .hud-mic { display: none; }
+.mate.mic::before { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 5px 1px 0; border-radius: 50%; background: #ff5a64; }
+.btn-talk, .hud-actions .btn.btn-talk { background: #d3232e; border-color: rgba(255, 255, 255, 0.4); color: #fff; animation: ind-want 1.2s ease-in-out infinite; }
+.hud-actions .btn .ico { width: 18px; height: 18px; margin-right: 6px; }
+.talk-how { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
+.crew-mute { flex: none; width: 44px; height: 44px; margin: -4px -6px -4px 2px; border: 0; border-radius: 12px; background: rgba(0, 0, 0, 0.07); color: inherit; display: grid; place-items: center; }
+.crew-mute.on { background: #d3232e; color: #fff; }
 .btn-race { background: #ffd23f; color: #221a00; }
 .hud-actions .btn.btn-race { background: #ffd23f; color: #221a00; }
-@media (min-aspect-ratio: 1/1) { .hud-crew { top: calc(118px + var(--safe-t)); right: calc(150px + var(--safe-r)); } }
+@media (min-aspect-ratio: 1/1) { .hud-crew { top: calc(118px + var(--safe-t)); right: calc(150px + var(--safe-r)); } .hud-mic { top: calc(154px + var(--safe-t)); right: calc(150px + var(--safe-r)); } }
 .tidy .hud-crew { top: calc(126px + var(--safe-t)); right: calc(70px + var(--safe-r)); height: 26px; font-size: 13px; }
+.tidy .hud-mic { top: calc(126px + var(--safe-t)); right: calc(134px + var(--safe-r)); height: 26px; font-size: 13px; z-index: 6; }
 /* in a race it is wider and would lie under the messages: then it goes below the little map, if an order card leaves room there */
 @media (max-aspect-ratio: 1/1) and (min-height: 620px) { .tidy .hud-crew.race { top: calc(174px + var(--safe-t)); right: calc(9px + var(--safe-r)); } }
 @media (min-aspect-ratio: 1/1) and (max-height: 460px) {
   .tidy .hud-crew { top: calc(62px + var(--safe-t)); right: calc(102px + var(--safe-r)); }
+  .tidy .hud-mic { top: calc(62px + var(--safe-t)); right: calc(172px + var(--safe-r)); }
   .g-side { flex-wrap: wrap; max-width: calc(100vw - 400px); }
 }
 .g-pill.crew .ico { color: #35d0ff; }

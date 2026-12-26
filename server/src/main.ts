@@ -14,6 +14,8 @@ const counter = new Counter(env.TABLE ? new TableStore(env.TABLE) : new MemorySt
 const rooms = new Rooms(Number(env.CITY) || 20);
 rooms.onJoin = (key, named) => counter.joined(key, named);
 rooms.onRace = () => { counter.races++; };
+rooms.onMic = () => { counter.mics++; };
+rooms.talk = env.TALK !== 'off';
 const stats = new Stats(counter, env.STATS_PASSWORD ?? '', () => rooms.sizes);
 
 export const allowed = (origin: string | undefined): boolean => ORIGINS.includes('*') || (!!origin && ORIGINS.includes(origin));

@@ -3,7 +3,7 @@
 // after a restart the games come back by themselves and bring the name of their city along.
 import { randomInt } from 'node:crypto';
 import { cleanName } from './names.ts';
-import { CODE, GARAGE, LETTERS, RACE, SHUT, SIZE, STATE, STATES, WIRE, type Down, type Look, type Parked, type Race, type Score, type Who } from './wire.ts';
+import { CODE, GARAGE, LETTERS, RACE, SHUT, SIZE, SPEECH, STATE, STATES, VOICE, WIRE, type Down, type Look, type Parked, type Race, type Score, type Who } from './wire.ts';
 
 /** One player's connection. `waiting`: bytes that have not gone out yet. */
 export interface Line { send(data: string | Uint8Array): void; close(code: number): void; readonly waiting: number }
@@ -14,6 +14,8 @@ const NEAR = 180, EARSHOT = 150;
 const KEEP = 60_000, SILENT = 20_000;
 /** places in every city that only a friend's link can fill */
 const FRIENDS = 4;
+/** how many hear somebody who talks: the nearest, never a whole crowd */
+const EARS = 3;
 
 export class Player {
   id = 0; key = ''; name = ''; car = ''; logo = ''; plate = ''; n = 0; m = 0;
@@ -25,7 +27,9 @@ export class Player {
   seen = new Uint32Array(256);
   heard = 0;
   /** what he may still send in this second */
-  left = 40; does = 4;
+  left = 40; does = 4; words = 24;
+  /** he talks with those beside him, and hears them */
+  mic = false;
   told = true;
   room: Room | null = null;
   line: Line;
@@ -33,7 +37,7 @@ export class Player {
   get x(): number { return this.view.getInt16(4) / 16; }
   get z(): number { return this.view.getInt16(6) / 16; }
   get where(): number { return this.view.getUint8(1) & 3; }
-  who(): Who { return { id: this.id, name: this.name, car: this.car, logo: this.logo, plate: this.plate, n: this.n, m: this.m, park: this.park }; }
+  who(): Who { return { id: this.id, name: this.name, car: this.car, logo: this.logo, plate: this.plate, n: this.n, m: this.m, park: this.park, ...(this.mic ? { mic: true } : {}) }; }
 }
 
 interface Gone { id: number; n: number; m: number; at: number }
@@ -52,6 +56,9 @@ export class Rooms {
   /** for the numbers: somebody has come in (with the name of a city or without), a race has begun */
   onJoin: (key: string, named: boolean) => void = () => {};
   onRace: () => void = () => {};
+  onMic: () => void = () => {};
+  /** the one switch for all microphones: when it is off, nobody is offered the button */
+  talk = true;
   private n = 0;
   private moves = 0;
   private now: () => number;
@@ -87,7 +94,7 @@ export class Rooms {
     room.empty = 0;
     this.say(room, { t: 'new', who: p.who(), back: !!again || !!was });
     room.list.set(p.id, p);
-    this.tell(p, { t: 'in', id: p.id, room: room.code, max: this.max, full, who: [...room.list.values()].filter((q) => q !== p).map((q) => q.who()), race: this.raceOf(room), now: this.now() });
+    this.tell(p, { t: 'in', id: p.id, room: room.code, max: this.max, full, who: [...room.list.values()].filter((q) => q !== p).map((q) => q.who()), race: this.raceOf(room), now: this.now(), talk: this.talk });
     this.onJoin(key, !!code);
     return p;
   }
@@ -134,8 +141,9 @@ export class Rooms {
 
   // ---- what they send -----------------------------------------------------------------------------
 
-  /** Where he is now. */
+  /** Where he is now, or something he says. */
   moved(p: Player, d: Uint8Array): void {
+    if (d[0] === VOICE) { this.spoke(p, d); return; }
     if (d.length !== SIZE || d[0] !== STATE || !this.allow(p)) return;
     p.heard = this.now();
     p.state.set(d);
@@ -166,8 +174,24 @@ export class Rooms {
       p.n = Math.max(p.n, whole(x.n, 9999)); p.m = Math.max(p.m, whole(x.m, 1e10));
       p.told = false;
       if (r.race?.s === 'run' && r.race.in.has(p.id)) r.race.dirty = true;
+    } else if (x.t === 'mic') {
+      const on = !!x.on && this.talk;
+      if (p.mic === on) return;
+      p.mic = on;
+      if (p.mic) this.onMic();
+      this.say(r, { t: 'mic', id: p.id, on: p.mic }, p);
     } else if (x.t === 'race') this.call(r, p);
     else if (x.t === 'join' && r.race?.s === 'call' && !r.race.in.has(p.id)) { r.race.in.add(p.id); this.spread(r); }
+  }
+  /** A piece of speech: at once to the nearest few who want to talk, and then it is gone. */
+  spoke(p: Player, d: Uint8Array): void {
+    const r = p.room;
+    if (!r || !p.mic || d.length !== SPEECH.size || --p.words < 0) return;
+    p.heard = this.now();
+    const near: [number, Player][] = [];
+    for (const q of r.list.values()) { if (q === p || !q.mic || q.where === GARAGE) continue; const a = this.apart(p, q); if (a < SPEECH.reach) near.push([a, q]); }
+    d[1] = p.id;
+    for (const [, q] of near.sort((a, b) => a[0] - b[0]).slice(0, EARS)) if (q.line.waiting < 6000) q.line.send(d);
   }
   /** Nobody may drown the others: a game sends about twenty things a second. */
   private allow(p: Player): boolean {
@@ -257,6 +281,7 @@ export class Rooms {
       for (const p of [...r.list.values()]) {
         p.left = Math.min(80, Math.max(0, p.left) + 40);
         p.does = 4;
+        p.words = Math.min(36, Math.max(0, p.words) + 18);
         if (t - p.heard > SILENT) { this.leave(p); p.line.close(1001); }
       }
       for (const [key, g] of r.gone) if (t - g.at > KEEP) r.gone.delete(key);

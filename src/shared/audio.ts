@@ -5,10 +5,14 @@ import { CarSound, Siren, crashSound, hornSound, voiceOf } from './carsound';
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let limiter: AudioNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
+/** players talk with each other: then there is sound even if the game itself is silent */
+let speech = false, low = 1;
+const LOUD = 0.82;
 
-function ac(): AudioContext | null {
-  if (!save().settings.sound) return null;
+function ac(): AudioContext | null { return save().settings.sound ? make() : null; }
+function make(): AudioContext | null {
   if (!ctx) {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return null;
@@ -18,18 +22,38 @@ function ac(): AudioContext | null {
       return null;
     }
     master = ctx.createGain();
-    master.gain.value = 0.82;
+    master.gain.value = LOUD;
     // loud moments are held down together instead of crackling
     const limit = ctx.createDynamicsCompressor();
     limit.threshold.value = -10; limit.ratio.value = 7; limit.knee.value = 9; limit.attack.value = 0.004; limit.release.value = 0.16;
     master.connect(limit).connect(ctx.destination);
+    limiter = limit;
     const len = ctx.sampleRate * 3;
     noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   }
-  if (ctx.state === 'suspended') void ctx.resume();
+  // a phone also stops the sound by itself, when a call comes in or the microphone is switched on
+  if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume();
   return ctx;
+}
+
+/** Where speech between players goes: past the game's own volume, and also while the game is silent. Call it from a tap. */
+export function speechOut(): { ctx: AudioContext; out: AudioNode } | null {
+  const c = make();
+  speech = !!c;
+  return c && limiter ? { ctx: c, out: limiter } : null;
+}
+export function speechOver(): void {
+  speech = false;
+  hush(1);
+  if (!save().settings.sound && ctx?.state === 'running') void ctx.suspend();
+}
+/** The game's own sounds, 1 as always, less while somebody speaks. */
+export function hush(k: number): void {
+  if (!ctx || !master || low === k) return;
+  low = k;
+  master.gain.setTargetAtTime(LOUD * k, ctx.currentTime, k < 1 ? 0.06 : 0.35);
 }
 
 /** Where sounds are made and mixed, or null while the sound is off. */
@@ -48,7 +72,7 @@ export function setSound(on: boolean): void {
   if (!on) {
     stopEngine();
     stopSiren();
-    if (ctx && ctx.state === 'running') void ctx.suspend();
+    if (ctx && ctx.state === 'running' && !speech) void ctx.suspend();
   } else {
     ac();
   }

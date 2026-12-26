@@ -4,7 +4,7 @@
 export const GAMES = ['hub', 'courier', 'depo', 'tezride', 'story'] as const;
 export type GameId = (typeof GAMES)[number];
 
-export const GAME_NAMES: Record<GameId, string> = { hub: 'Start page', courier: 'Fargo Kuryer', depo: 'Depo+', tezride: 'Tezride', story: 'Story' };
+export const GAME_NAMES: Record<GameId, string> = { hub: 'Start page', courier: 'Fargo with others', depo: 'Depo+', tezride: 'Tezride', story: 'Fargo alone' };
 
 export const STEPS: Record<GameId, readonly string[]> = {
   hub: [],

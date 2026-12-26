@@ -52,13 +52,21 @@ export function read(d: DataView, at: number): Moment {
   };
 }
 
+// ---- speech ---------------------------------------------------------------------------------------------
+
+/** A piece of what somebody says into his microphone: VOICE, who, its number, the state of the packer (two bytes and its
+ *  step), then two samples in every byte (src/courier/talkie.ts packs and unpacks them). Only somebody who has switched
+ *  talking on sends any, and only the few right beside him who have done the same get it. Nobody keeps it. */
+export const VOICE = 3;
+export const SPEECH = { rate: 12_000, samples: 720, head: 6, size: 6 + 360, /** metres it carries */ reach: 20 };
+
 // ---- everything else is rare and goes as text (JSON) --------------------------------------------------
 
 /** Where a car was left: x, z, heading. */
 export type Parked = [number, number, number];
 export interface Look { name: string; car: string; logo: string; plate: string }
 /** A player as the others know him; `n` parcels and `m` so‘m since he came into the city. */
-export interface Who extends Look { id: number; n: number; m: number; park: Parked | null }
+export interface Who extends Look { id: number; n: number; m: number; park: Parked | null; mic?: boolean }
 /** Number, parcels, so‘m. */
 export type Score = [number, number, number];
 
@@ -72,11 +80,13 @@ export type Up =
   | { t: 'sum'; n: number; m: number }
   | { t: 'race' }
   | { t: 'join' }
+  /** talking with those beside him, on or off */
+  | { t: 'mic'; on: boolean }
   | { t: 'echo'; c: number };
 
 export type Down =
   /** `full`: the city asked for had no room left, this is another one */
-  | { t: 'in'; id: number; room: string; max: number; full: boolean; who: Who[]; race: Race | null; now: number }
+  | { t: 'in'; id: number; room: string; max: number; full: boolean; who: Who[]; race: Race | null; now: number; /** players may talk with each other */ talk?: boolean }
   | { t: 'new'; who: Who; back: boolean }
   | { t: 'bye'; id: number }
   | ({ t: 'me'; id: number } & Look)
@@ -84,6 +94,7 @@ export type Down =
   | { t: 'do'; id: number; k: string }
   | { t: 'sum'; list: Score[] }
   | { t: 'race'; race: Race | null }
+  | { t: 'mic'; id: number; on: boolean }
   /** `now`: the server's clock, by which the traffic lights of a city go */
   | { t: 'echo'; c: number; now: number }
   | { t: 'old' };

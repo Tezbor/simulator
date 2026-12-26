@@ -35,8 +35,8 @@ export interface DaySums {
   /** devices that came to each step for the first time */
   reach: number[][];
   peak: number; peakAt: string;
-  /** visits to the shared city, and races there */
-  city: number; races: number;
+  /** visits to the shared city, races there, and how often somebody switched talking on */
+  city: number; races: number; mics: number;
 }
 
 const N = GAMES.length, MIN = 60_000;
@@ -70,9 +70,10 @@ export class Counter {
   peakAt = '';
   /** how many are in each game (GAMES), as of the last look */
   on: number[] = zeros(N);
-  /** the shared city today: visits and races */
+  /** the shared city today: visits, races and microphones */
   city = 0;
   races = 0;
+  mics = 0;
   private came = new Set<string>();
   private start = 0;
   private prev = new Map<string, Dev>();
@@ -89,6 +90,7 @@ export class Counter {
     this.past = days.filter((x) => x.sk < this.day).map((x) => sums(x));
     this.city = Number(today?.city) || 0;
     this.races = Number(today?.races) || 0;
+    this.mics = Number(today?.mics) || 0;
     for (const x of await this.store.all('day#' + this.day)) { const d = fromRow(x); this.devs.set(d.id, d); }
     const c = await this.store.get('curve', this.day);
     this.curve = nums(c?.v, SLOTS);
@@ -163,7 +165,7 @@ export class Counter {
   get crowd(): number { return this.on.reduce((a, x) => a + x, 0); }
 
   sums(): DaySums {
-    const s: DaySums = { day: this.day, uniq: 0, fresh: 0, month: 0, visits: 0, phone: 0, lang: zeros(LANGS.length), sec: zeros(N), who: zeros(N), reach: GAMES.map((g) => zeros(STEPS[g].length)), peak: this.peak, peakAt: this.peakAt, city: this.city, races: this.races };
+    const s: DaySums = { day: this.day, uniq: 0, fresh: 0, month: 0, visits: 0, phone: 0, lang: zeros(LANGS.length), sec: zeros(N), who: zeros(N), reach: GAMES.map((g) => zeros(STEPS[g].length)), peak: this.peak, peakAt: this.peakAt, city: this.city, races: this.races, mics: this.mics };
     for (const d of this.devs.values()) {
       s.uniq++;
       if (d.fresh) s.fresh++;
@@ -209,7 +211,7 @@ export class Counter {
     this.curve = zeros(SLOTS);
     this.peak = 0;
     this.peakAt = '';
-    this.city = this.races = 0;
+    this.city = this.races = this.mics = 0;
     this.came.clear();
     await this.store.put([...rows, { pk: 'days', sk: day, ...done }, { pk: 'curve', sk: day, v: curve, peak: done.peak, peakAt: done.peakAt }]);
   }
@@ -217,7 +219,7 @@ export class Counter {
 
 const sums = (x: Item): DaySums => ({
   day: x.sk, uniq: Number(x.uniq) || 0, fresh: Number(x.fresh) || 0, month: Number(x.month) || 0, visits: Number(x.visits) || 0, phone: Number(x.phone) || 0, lang: nums(x.lang, LANGS.length),
-  sec: nums(x.sec, N), who: nums(x.who, N), reach: GAMES.map((g, i) => nums((x.reach as unknown[] | undefined)?.[i], STEPS[g].length)), peak: Number(x.peak) || 0, peakAt: String(x.peakAt ?? ''), city: Number(x.city) || 0, races: Number(x.races) || 0,
+  sec: nums(x.sec, N), who: nums(x.who, N), reach: GAMES.map((g, i) => nums((x.reach as unknown[] | undefined)?.[i], STEPS[g].length)), peak: Number(x.peak) || 0, peakAt: String(x.peakAt ?? ''), city: Number(x.city) || 0, races: Number(x.races) || 0, mics: Number(x.mics) || 0,
 });
 
 function toRows(d: Dev, day: string, t: number): Item[] {

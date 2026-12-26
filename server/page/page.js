@@ -83,7 +83,7 @@ function draw() {
     tile('Players today', num(day.uniq), num(day.fresh) + ' new' + (was ? ' · yesterday ' + num(was.uniq) : '')),
     tile('Most at once today', num(day.peak), day.peakAt ? 'at ' + day.peakAt : 'nobody yet'),
     tile('Time per player today', dur(sum(day.sec) / Math.max(1, day.uniq)), num(day.visits) + ' visits'),
-    tile('Together in Fargo Kuryer', num(sum(d.cities)), (d.cities.length > 1 ? 'in ' + d.cities.length + ' cities · ' : 'now · ') + num(day.city ?? 0) + (day.city === 1 ? ' visit, ' : ' visits, ') + num(day.races ?? 0) + (day.races === 1 ? ' race today' : ' races today')),
+    tile('Together in the city', num(sum(d.cities)), (d.cities.length > 1 ? 'in ' + d.cities.length + ' cities · ' : 'now · ') + num(day.city ?? 0) + (day.city === 1 ? ' visit, ' : ' visits, ') + num(day.races ?? 0) + (day.races === 1 ? ' race, ' : ' races, ') + num(day.mics ?? 0) + (day.mics === 1 ? ' microphone today' : ' microphones today')),
     tile('Players this month', num(month.uniq), num(d.total) + ' since ' + dayName(d.since)),
   );
   drawCurve();

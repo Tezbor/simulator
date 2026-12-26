@@ -14,6 +14,7 @@ export interface Action {
   id: string;
   label: string;
   cls?: string;
+  icon?: string;
   run: () => void;
 }
 
@@ -459,7 +460,7 @@ export class Hud {
     if (key === this.actionKey) return;
     this.actionKey = key;
     clear(this.actionsEl);
-    for (const a of list) this.actionsEl.appendChild(btn(a.label, () => a.run(), 'btn btn-lg ' + (a.cls ?? 'btn-go')));
+    for (const a of list) this.actionsEl.appendChild(btn(a.icon ? [svg(a.icon), a.label] : a.label, () => a.run(), 'btn btn-lg ' + (a.cls ?? 'btn-go')));
   }
 
   /** The first action, for the E key. */

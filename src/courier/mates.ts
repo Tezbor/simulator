@@ -10,7 +10,7 @@ import { buildCar, type CarMesh } from '../engine/cars';
 import type { LitCar } from '../engine/nightlights';
 import type { Brand } from '../engine/brand';
 import type { Bang, Loose } from '../engine/dynamics';
-import { COURIER_LOOK, VEST, animatePerson, buildPerson, type Person, type Pose as Stance } from '../engine/people';
+import { COURIER_LOOK, VEST, animatePerson, buildPerson, speak, type Person, type Pose as Stance } from '../engine/people';
 import { CURB_H } from './citymesh';
 import { carById, type CarSpec } from './config';
 import { moveOf } from './party';
@@ -54,6 +54,9 @@ export class Mate {
   ghost = true;
   /** until when (performance.now) he is being heard: his name lights up */
   said = 0;
+  /** has his microphone on; this player would rather not hear him */
+  mic = false;
+  deaf = false;
   /** seconds the two cars have been leaning on each other */
   lean = 0;
   /** until when (performance.now) he cannot push this player's car again */
@@ -69,7 +72,7 @@ export class Mate {
   private skin = '';
 
   constructor(w: Who) {
-    this.id = w.id; this.n = w.n; this.m = w.m; this.park = w.park;
+    this.id = w.id; this.n = w.n; this.m = w.m; this.park = w.park; this.mic = !!w.mic;
     this.body = { x: 0, z: 0, heading: 0, len: 4, wid: 1.7, mass: 1500, vx: 0, vz: 0, w: 0, v: 0, loose: false, mesh: undefined } as unknown as AiCar & Loose;
     this.be(w);
   }
@@ -85,6 +88,8 @@ export class Mate {
   get z(): number { return this.where === FOOT ? this.man.z : this.car.z; }
   get y(): number { return this.where === FOOT ? this.man.y : this.car.y; }
   get p(): Person | null { return this.where === FOOT ? this.person : null; }
+  /** A word of his has just arrived. */
+  talks(): void { this.said = performance.now() + 380; if (this.person) speak(this.person, 0.4); }
   get speed(): number { const m = this.last; return m && m.where === WHEEL ? m.vx * Math.sin(m.heading) + m.vz * Math.cos(m.heading) : 0; }
 
   /** `rtt`: how long this phone's news takes there and back; his takes about as long to get here. */
@@ -232,9 +237,10 @@ export class Mates {
       if (m.tag.textContent !== text) m.tag.textContent = text;
       m.tag.hidden = false;
       m.tag.classList.toggle('says', m.said > now);
+      m.tag.classList.toggle('mic', m.mic);
       m.tag.style.opacity = String(Math.min(1, 1.25 - m.far / reach));
       // the nearest keeps his place, and whoever stands behind him in the picture has his name above
-      const size = Math.max(0.78, 1.05 - m.far / 260), x = ((this.v.x + 1) / 2) * w, half = (text.length * 7 + 18) * size / 2;
+      const size = Math.max(0.78, 1.05 - m.far / 260), x = ((this.v.x + 1) / 2) * w, half = (text.length * 7 + (m.mic ? 32 : 18)) * size / 2;
       let y = ((1 - this.v.y) / 2) * hgt;
       for (const o of this.placed) if (Math.abs(o.x - x) < o.half + half && Math.abs(o.y - y) < 23) y = o.y - 23;
       this.placed.push({ x, y, half });

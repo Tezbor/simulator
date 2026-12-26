@@ -1,9 +1,9 @@
 // The line to the shared city (server/src/rooms.ts). It opens when it is wanted, comes back by itself when it breaks, and
 // brings the name of the city along, so that everybody finds the same people again.
-import { SHUT, WIRE, type Down, type Look, type Up } from '../../server/src/wire';
+import { SHUT, VOICE, WIRE, type Down, type Look, type Up } from '../../server/src/wire';
 import { LIVE } from '../shared/count';
 
-export interface Ears { look(): Look; heard(m: Down): void; moved(d: DataView): void; lost(): void }
+export interface Ears { look(): Look; heard(m: Down): void; moved(d: DataView): void; spoke(d: DataView): void; lost(): void }
 
 export class Line {
   /** in a city at this moment */
@@ -56,6 +56,8 @@ export class Line {
   }
   /** Where he is. Skipped when the last ones have not even left yet: old news is worth nothing. */
   move(b: Uint8Array<ArrayBuffer>): void { if (this.up && this.ws!.bufferedAmount < 1500) this.ws!.send(b); }
+  /** What he says; a line that cannot keep up leaves some out. */
+  speak(b: Uint8Array<ArrayBuffer>): void { if (this.up && this.ws!.bufferedAmount < 4000) this.ws!.send(b); }
 
   private drop(): void {
     const was = this.up;
@@ -76,7 +78,7 @@ export class Line {
     ws.onmessage = (e: MessageEvent<string | ArrayBuffer>) => {
       if (ws !== this.ws) return;
       this.heardAt = performance.now();
-      if (typeof e.data !== 'string') { this.ears.moved(new DataView(e.data)); return; }
+      if (typeof e.data !== 'string') { const d = new DataView(e.data); if (d.getUint8(0) === VOICE) this.ears.spoke(d); else this.ears.moved(d); return; }
       const m = JSON.parse(e.data) as Down;
       if (m.t === 'old') { this.old = true; this.want = false; }
       else if (m.t === 'in') {
