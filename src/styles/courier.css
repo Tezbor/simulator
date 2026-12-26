@@ -721,7 +721,7 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
 }
 .g-pill.crew .ico { color: #35d0ff; }
 /* upright there is no room for three in a row: beside the wallet */
-@media (max-aspect-ratio: 1/1) { .g-side .g-pill:not(.crew) small { display: none; } .g-wide, .g-panel:not(.sh-panel) > .g-marks { display: none; } }
+@media (max-aspect-ratio: 1/1) { .g-side .g-pill small { display: none; } .g-side { gap: 4px; } .g-side .g-pill { padding: 0 10px; gap: 4px; } .g-side .crew b:empty { display: none; } .g-wide, .g-panel:not(.sh-panel) > .g-marks { display: none; } }
 .g-pill.crew:not(.full) { opacity: 0.85; }
 .g-pill.crew:not(.full) .ico { color: rgba(255, 255, 255, 0.6); }
 .crew-list { display: flex; flex-direction: column; gap: 6px; max-height: min(46vh, 380px); overflow-y: auto; }
@@ -814,3 +814,4 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
 @media (prefers-reduced-motion: reduce) { .lv-up { animation: none; } }
 @media (max-height: 460px) { .sh-panel { max-height: none; } .sh-item { min-height: 84px; } .g-lv { width: 46px; height: 46px; } }
 .sh-panel .g-marks { padding: 0 12px; }
+@media (max-width: 350px) { .g-side .chat-pill b { display: none; } }
