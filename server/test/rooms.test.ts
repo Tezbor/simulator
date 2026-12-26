@@ -279,3 +279,14 @@ test('speech cannot flood a city, and does not stand in the way of driving', () 
   for (let s = 0; s < 5; s++) { r.second(); for (let i = 0; i < 17; i++) r.moved(a, d); }
   assert.equal(lb.words.length, 85);
 });
+
+test('the badge and the tuning reach the others, cleaned', () => {
+  const r = new Rooms(), a = new Fake(), b = new Fake(), hi = (l: Fake, key: string, x: object) => r.hello(l, { t: 'hi', v: WIRE, key, room: '', name: 'Aziz', car: 'cobalt', logo: 'fargo', plate: '', ...x })!;
+  const first = hi(a, 'key-of-page-badge-1', { lv: 5, kit: 's3.n1' });
+  hi(b, 'key-of-page-badge-2', { lv: 999, kit: '<b>' });
+  const all = (l: Fake): string => JSON.stringify(l);
+  assert.match(all(b), /\\"lv\\":5,\\"kit\\":\\"s3\.n1\\"|"lv":5,"kit":"s3\.n1"/);
+  assert.match(all(a), /\\"lv\\":20,\\"kit\\":\\"\\"|"lv":20,"kit":""/);
+  r.said(first, { t: 'me', name: 'Aziz', car: 'cobalt', logo: '', plate: '', lv: 6, kit: 'p2' });
+  assert.match(all(b), /\\"lv\\":6,\\"kit\\":\\"p2\\"|"lv":6,"kit":"p2"/);
+});

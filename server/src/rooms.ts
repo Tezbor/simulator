@@ -23,7 +23,7 @@ const FRIENDS = 4;
 const EARS = 3;
 
 export class Player {
-  id = 0; key = ''; name = ''; car = ''; logo = ''; plate = ''; n = 0; m = 0;
+  id = 0; key = ''; name = ''; car = ''; logo = ''; plate = ''; lv = 0; kit = ''; n = 0; m = 0;
   park: Parked | null = null;
   state = new Uint8Array(SIZE);
   view = new DataView(this.state.buffer);
@@ -51,7 +51,7 @@ export class Player {
   get x(): number { return this.view.getInt16(4) / 16; }
   get z(): number { return this.view.getInt16(6) / 16; }
   get where(): number { return this.view.getUint8(1) & 3; }
-  who(): Who { return { id: this.id, name: this.name, car: this.car, logo: this.logo, plate: this.plate, n: this.n, m: this.m, park: this.park, ...(this.mic ? { mic: true, still: this.still } : {}) }; }
+  who(): Who { return { id: this.id, name: this.name, car: this.car, logo: this.logo, plate: this.plate, lv: this.lv, kit: this.kit, n: this.n, m: this.m, park: this.park, ...(this.mic ? { mic: true, still: this.still } : {}) }; }
 }
 
 interface Gone { id: number; n: number; m: number; at: number }
@@ -175,7 +175,7 @@ export class Rooms {
     if (x.t === 'me') {
       Object.assign(p, look(x));
       p.name = this.unlike(r, p);
-      this.say(r, { t: 'me', id: p.id, name: p.name, car: p.car, logo: p.logo, plate: p.plate }, p);
+      this.say(r, { t: 'me', id: p.id, name: p.name, car: p.car, logo: p.logo, plate: p.plate, lv: p.lv, kit: p.kit }, p);
     } else if (x.t === 'park') {
       p.park = spot(x.at);
       this.say(r, { t: 'park', id: p.id, at: p.park }, p);
