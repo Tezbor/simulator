@@ -1,18 +1,21 @@
 // Made-up players on a real server: node test/load.ts [ws://localhost:8080] [players] [seconds]. They drive in circles and
 // send as much as a game does; at the end it says how old the news was and how much came over the line.
+import { randomInt } from 'node:crypto';
 import { WebSocket } from 'ws';
-import { RACE, SIZE, STATE, WHEEL, WIRE, read, write } from '../src/wire.ts';
+import { LETTERS, RACE, SIZE, STATE, WHEEL, WIRE, read, write } from '../src/wire.ts';
 
 const url = (process.argv[2] ?? 'ws://localhost:8080').replace(/\/$/, '') + '/city', N = Number(process.argv[3] ?? 100), SEC = Number(process.argv[4] ?? 20), origin = process.env.ORIGIN ?? 'http://localhost:5190';
 const age: number[] = [], rooms = new Map<string, number>();
 let bytes = 0, packs = 0, seen = 0, up = 0, closed = 0, failed = 0;
 const now = (): number => performance.now();
+// OWN=1: cities of their own, so that nobody who really plays meets them
+const OWN = !!process.env.OWN, tag = randomInt(LETTERS.length ** 3), own = (i: number): string => { let n = tag * 100 + Math.floor(i / 20), s = ''; for (let k = 0; k < 5; k++) { s += LETTERS[n % LETTERS.length]; n = Math.floor(n / LETTERS.length); } return s; };
 const start = (i: number): Promise<WebSocket | null> => new Promise((done) => {
   const ws = new WebSocket(url, { origin, perMessageDeflate: false }), b = new Uint8Array(SIZE), d = new DataView(b.buffer);
   // half of them close together, as at the start of a shift, the others all over the town
   const cx = i % 2 ? 0 : ((i * 397) % 2400) - 1200, cz = i % 2 ? 0 : ((i * 211) % 1800) - 900, v = 12, rad = 40 + (i % 7) * 12;
   let timer: NodeJS.Timeout | undefined;
-  ws.on('open', () => ws.send(JSON.stringify({ t: 'hi', v: WIRE, key: 'load-' + i + '-' + process.pid, room: '', name: 'Sinov', car: 'cobalt', logo: 'fargo', plate: '' })));
+  ws.on('open', () => ws.send(JSON.stringify({ t: 'hi', v: WIRE, key: 'load-' + i + '-' + process.pid, room: OWN ? own(i) : '', name: 'Sinov', car: 'cobalt', logo: 'fargo', plate: '' })));
   ws.on('message', (m: Buffer, bin: boolean) => {
     bytes += m.length;
     if (!bin) { const x = JSON.parse(m.toString()) as { t: string; room?: string }; if (x.t === 'in') { rooms.set(x.room!, (rooms.get(x.room!) ?? 0) + 1); up++; done(ws); timer = setInterval(() => {

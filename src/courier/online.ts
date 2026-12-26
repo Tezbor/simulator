@@ -45,6 +45,8 @@ export class Online {
   private last = false;
   private city = '';
   private chip: HTMLElement;
+  /** seconds left in which the car may still be moved to a free place */
+  private fresh = 0;
   private chipT = 0;
   private st: Stats | null = null;
   private had = [0, 0];
@@ -112,11 +114,15 @@ export class Online {
     this.wants = true;
     this.greeted.clear();
     this.mates.haze();
-    // not on top of somebody else who has just come out of the same door
-    const near = this.mates.near, free = g.city.kerbside(g.city.home, 8, 13).filter((p) => !near.some((m) => Math.hypot(m.car.x - p.x, m.car.z - p.z) < 6.5)), p = free[Math.floor(Math.random() * free.length)];
-    if (p) { g.car.place(p.x, p.z, p.heading); g.refreshCar(); }
+    this.settle();
+    this.fresh = 5;
     if (!this.line.wanted) { this.st = g.st; this.had = [0, 0]; }
     this.line.open();
+  }
+  /** A place at the kerb near the house, but not on top of somebody else who has just come out of the same door. */
+  private settle(): void {
+    const g = this.g, free = g.city.kerbside(g.city.home, 8, 13).filter((p) => !this.mates.near.some((m) => m.car.on && Math.hypot(m.car.x - p.x, m.car.z - p.z) < 6.5)), p = free[Math.floor(Math.random() * Math.min(5, free.length))];
+    if (p) { g.car.place(p.x, p.z, p.heading); g.refreshCar(); }
   }
   /** Alone from now on. */
   quit(): void {
@@ -236,6 +242,14 @@ export class Online {
     else if (this.mates.list.size && now - this.lostAt > 5000) this.mates.clear();
     if (this.mates.list.size) this.mates.update(dt, px, pz);
     this.listen(dt);
+    // where the others stand is known only now: whoever came later makes room, unless he has driven off already
+    if (this.fresh > 0) {
+      const was = this.fresh;
+      this.fresh -= dt;
+      if (g.mode === 'menu' || foot || Math.abs(g.car.v) > 0.5) this.fresh = 0;
+      // a look round every 0.7 s: somebody else may have chosen the same way out
+      else if (Math.floor(was / 0.7) !== Math.floor(this.fresh / 0.7) && this.mates.near.some((m) => m.id < this.id && m.car.on && Math.hypot(m.car.x - g.car.x, m.car.z - g.car.z) < 5.5)) this.settle();
+    }
     const r = this.race;
     if (r?.s === 'run' && !this.last && this.till - now < 60_000) { this.last = true; if (this.racing) { sfx.nav(); toast(t('c.tg.raceLast'), 'info', 2600); } }
     if (this.result && g.blocking === 0 && (g.mode === 'drive' || g.mode === 'foot' || g.mode === 'menu')) { const x = this.result; this.result = null; this.podium(x); }
