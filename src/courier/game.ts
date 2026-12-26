@@ -1331,6 +1331,9 @@ export class Game {
     else cam.setViewOffset(cw, ch, Math.min(190, cw * fx), ch * fy, cw, ch);
   }
 
+  private camPull = 0;
+  private camLag = 0;
+  private camRoom = 1;
   private camDrive(dt: number): void {
     const c = this.car, cam = this.world.camera, portrait = cam.aspect < 1, sp = Math.hypot(c.v, c.vy);
     this.camKmh += (c.kmh - this.camKmh) * Math.min(1, dt * 2.2);
@@ -1348,8 +1351,12 @@ export class Game {
     this.camYaw += angle(c.heading + drift - this.camYaw) * (1 - Math.exp(-dt * (2.4 + Math.min(2.6, sp * 0.16))));
     this.camYaw = angle(this.camYaw);
     const far = this.camView === 1 ? 1.5 : 1, big = this.spec.len - 4.2 + (this.spec.hgt - 1.5) * 1.6;
-    // pulling away the car runs ahead a little, braking it comes back
-    let back = ((portrait ? 7.7 : 6.1) + big * 0.8 + this.camKmh * 0.013 + Math.max(-0.5, Math.min(0.7, c.accelNow * 0.07))) * far;
+    // pulling away the car runs ahead a little, braking it comes back. Never straight from one picture to the next: a crash
+    // and the end of a hard stop change the speed at once, and the car would seem to hop to and fro
+    this.camPull += (Math.max(-0.32, Math.min(0.45, c.accelNow * 0.05)) - this.camPull) * (1 - Math.exp(-dt * 4));
+    this.camLag += (this.camPull - this.camLag) * (1 - Math.exp(-dt * 6));
+    const full = ((portrait ? 7.7 : 6.1) + big * 0.8 + this.camKmh * 0.013 + this.camLag) * far;
+    let back = full;
     const up = ((portrait ? 3.5 : 2.35) + big * 0.35) * (far > 1 ? 1.75 : 1);
     const bx = Math.sin(this.camYaw), bz = Math.cos(this.camYaw);
     for (let i = 0; i < 4; i++) {
@@ -1358,6 +1365,10 @@ export class Game {
       if (!bs.some((b) => insideSolid(b, cx, cz, 0.8))) break;
       back *= 0.68;
     }
+    // a wall behind him brings the camera near quickly, and it goes back slowly
+    const room = back / full;
+    this.camRoom += (room - this.camRoom) * (1 - Math.exp(-dt * (room < this.camRoom ? 14 : 3)));
+    back = full * this.camRoom;
     cam.position.set(c.x - bx * back + jx, c.y * 0.5 + up + jy, c.z - bz * back);
     cam.lookAt(c.x + bx * 5, c.y * 0.5 + 1.15, c.z + bz * 5);
   }
