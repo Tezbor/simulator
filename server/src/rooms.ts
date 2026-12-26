@@ -61,7 +61,7 @@ interface Room { code: string; list: Map<number, Player>; gone: Map<string, Gone
 
 const text = (x: unknown, re: RegExp): string => (typeof x === 'string' && re.test(x) ? x : '');
 const whole = (x: unknown, most: number): number => { const n = Math.round(Number(x)); return n > 0 ? Math.min(n, most) : 0; };
-const look = (x: Record<string, unknown>): Look => ({ name: cleanName(typeof x.name === 'string' ? x.name.slice(0, 60) : ''), car: text(x.car, /^[a-z0-9_-]{1,16}$/i), logo: text(x.logo, /^[a-z]{1,10}$/), plate: text(x.plate, /^[0-9A-Z ]{1,14}$/) });
+const look = (x: Record<string, unknown>): Look => ({ name: cleanName(typeof x.name === 'string' ? x.name.slice(0, 60) : ''), car: text(x.car, /^[a-z0-9_-]{1,16}$/i), logo: text(x.logo, /^[a-z]{1,10}$/), plate: text(x.plate, /^[0-9A-Z ]{1,14}$/), lv: Math.max(0, Math.min(20, Math.floor(Number(x.lv)) || 0)), kit: text(x.kit, /^[a-z0-9.]{1,80}$/) });
 const spot = (x: unknown): Parked | null => (Array.isArray(x) && x.length === 3 && x.every((n) => typeof n === 'number' && Math.abs(n) < 4000) ? [x[0], x[1], x[2]] : null);
 
 export class Rooms {

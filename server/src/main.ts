@@ -4,13 +4,18 @@
 // (without it there is no page), ORIGINS (the sites that may talk to it, by commas; * for all), CITY (players in one city).
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { Chat } from './chat.ts';
 import { readPing, Counter } from './count.ts';
+import { Friends, refOf } from './friends.ts';
+import { LARGEST, Saves } from './saves.ts';
 import { Rooms, type Line, type Player } from './rooms.ts';
 import { MemoryStore, TableStore } from './store.ts';
 import { Stats } from './stats.ts';
 
 const env = process.env, PORT = Number(env.PORT ?? 8080), ORIGINS = (env.ORIGINS ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-const counter = new Counter(env.TABLE ? new TableStore(env.TABLE) : new MemoryStore());
+const store = env.TABLE ? new TableStore(env.TABLE) : new MemoryStore();
+const counter = new Counter(store), friends = new Friends(store), saves = new Saves(store), chat = new Chat(store);
+counter.friends = friends;
 const rooms = new Rooms(Number(env.CITY) || 20);
 rooms.onJoin = (key, named) => counter.joined(key, named);
 rooms.onRace = () => { counter.races++; };
@@ -34,6 +39,32 @@ const body = (req: IncomingMessage, most: number): Promise<string> => new Promis
   req.on('error', bad);
 });
 
+/** What a device is told about itself: the name of its links, and the friends it has brought. */
+const mine = (id: string): object => { const ref = refOf(id), h = friends.of(ref); return { ref, ...(h ? { came: h.came, done: h.done } : {}) }; };
+
+/** One request of the chat: something to do, perhaps, and what there is to read afterwards. */
+function talk(x: Record<string, unknown>): object {
+  const d = typeof x.i === 'string' ? counter.devs.get(x.i) : undefined;
+  // only somebody the counter knows from today can say anything; reading is free
+  const p = d ? { id: d.id, name: typeof x.n === 'string' ? x.n : d.name, parcels: d.parcels, sec: d.sec0 + d.sec.reduce((a, v) => a + v, 0) } : null, id = Number(x.id) || 0;
+  let did = '', pass: string | undefined;
+  const boss = !!d && chat.admin(d.id, x.k);
+  if (x.do) {
+    const text = String(x.text ?? '');
+    if (!d || !p) did = 'few';
+    else if (x.do === 'enter') { pass = chat.enter(d.id, text.slice(0, 100)); did = pass ? 'ok' : 'wrong'; }
+    else if (boss && x.do === 'say') did = chat.announce(d.id, text.slice(0, 800), !!x.pin, Number(x.re) || 0);
+    else if (boss && x.do === 'pin') did = chat.pin(id, !!x.v);
+    else if (boss && x.do === 'off') did = chat.remove(id, !!x.v);
+    else if (x.do === 'say') did = chat.write(p, text.slice(0, 600), Number(x.re) || 0);
+    else if (x.do === 'vote') did = chat.vote(p, id, Number(x.v) || 0);
+    else if (x.do === 'face') did = chat.react(p, id, Number(x.v));
+    if (x.do === 'say' && did === 'ok') counter.chat++;
+  }
+  const me = p ? refOf(p.id) : '', high = boss || !!pass;
+  return { did, me, n: p?.parcels ?? 0, elder: !!p && Chat.elder(p), silent: me ? chat.silent(me) : 0, list: chat.read(me, high), ...(high ? { boss: true } : {}), ...(pass ? { pass } : {}) };
+}
+
 async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://x'), path = url.pathname, origin = req.headers.origin;
   if (path === '/health') return void res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
@@ -42,9 +73,20 @@ async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const p = readPing(await body(req, 800));
     if (!p) return void res.writeHead(400).end();
     await counter.ping(p);
-    return void res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': origin ?? '*', vary: 'origin', 'cache-control': 'no-store' }).end(JSON.stringify({ on: Math.max(1, counter.crowd), city: rooms.players }));
+    return void res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': origin ?? '*', vary: 'origin', 'cache-control': 'no-store' }).end(JSON.stringify({ on: Math.max(1, counter.crowd), city: rooms.players, chat: chat.last, ...mine(p.i) }));
   }
-  if (path === '/stats' || path.startsWith('/stats/')) return stats.answer(req, res, path, () => body(req, 400));
+  // what the games ask for with a sent text: the saved game, and the chat
+  if (req.method === 'POST' && ['/save', '/load', '/chat'].includes(path)) {
+    if (!allowed(origin) || flood(from(req))) return void res.writeHead(403).end();
+    const say = (code: number, x: object): void => void res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': origin ?? '*', vary: 'origin', 'cache-control': 'no-store' }).end(JSON.stringify(x));
+    let x: Record<string, unknown>;
+    try { x = JSON.parse(await body(req, path === '/save' ? LARGEST + 400 : 1200)) as Record<string, unknown>; } catch { return say(400, { no: 'form' }); }
+    if (!x || typeof x !== 'object') return say(400, { no: 'form' });
+    if (path === '/chat') return say(200, talk(x));
+    const r = path === '/save' ? await saves.put(x) : await saves.get(x, from(req));
+    return say(r.code, r.body);
+  }
+  if (path === '/stats' || path.startsWith('/stats/')) return stats.answer(req, res, path, () => body(req, 400), url.searchParams);
   res.writeHead(404, { 'content-type': 'text/plain' }).end('not found');
 }
 
@@ -79,10 +121,15 @@ function welcome(ws: WebSocket): void {
 
 let ready = false;
 const every = (ms: number, f: () => unknown): void => void setInterval(async () => { try { await f(); } catch (e) { console.error('later:', (e as Error).message); } }, ms);
-await counter.load();
+await Promise.all([counter.load(), friends.load(), chat.load()]);
 ready = true;
 every(10_000, () => counter.look());
 every(60_000, () => counter.save());
+/** Links and messages: a few rows, soon after they change. */
+const keep = async (): Promise<void> => { const r = [...friends.rows(), ...chat.rows()]; if (r.length) await store.put(r); };
+every(15_000, keep);
+every(60_000, () => chat.minute());
+every(3600_000, () => saves.hour());
 every(50, () => rooms.tick());
 every(1000, () => rooms.second());
 server.listen(PORT, () => console.log('listening on ' + PORT + (env.TABLE ? '' : ', numbers only in memory')));
@@ -93,6 +140,7 @@ async function stop(): Promise<void> {
   console.log('closing');
   server.close();
   rooms.shut();
+  await keep().catch((e: Error) => console.error('last words lost:', e.message));
   await counter.save(true).catch((e: Error) => console.error('last save failed:', e.message));
   process.exit(0);
 }

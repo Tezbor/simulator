@@ -13,6 +13,8 @@ export const links = {
   openPoint: () => fargo('open-pickup-point'),
   fargo: () => fargo(''),
   telegram: () => 'https://t.me/fargouz',
+  /** Where the players talk with each other. */
+  group: () => 'https://t.me/TezborSim',
   tezbor: () => 'https://tezbor.uz',
   /** Tezride's site: Uzbek at the root, /ru and /en beside it. */
   tezride: () => 'https://tezride.uz/' + (getLang() === 'uz' ? '' : getLang()),

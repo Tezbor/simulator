@@ -12,6 +12,7 @@ import { EMOTES, type Emote } from '../shared/emotes';
 import { playerName } from '../shared/name';
 import { Music } from '../shared/song';
 import { tidy } from '../shared/tidy';
+import { invite } from '../shared/friends';
 import { ICON, share, toast, type Sheet } from '../shared/ui';
 import { short } from '../life/ui';
 import { lineOf } from '../talk/talk';
@@ -511,7 +512,7 @@ export class Online {
   private invite(): void {
     this.line.room ||= newCode();
     this.invited = true;
-    void share(t('c.tg.inviteText'), `${location.origin}${location.pathname}#/kuryer/${this.line.room}`);
+    void invite(t('c.tg.inviteText'), '#/kuryer/' + this.line.room);
   }
 
   /** In the garage: with the others or alone. */

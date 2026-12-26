@@ -4,7 +4,8 @@ import { btn, clear, h, svg } from '../shared/dom';
 import { dec, km, num, onLang, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
-import { ICON, countUp, fargoLogo, langButton, share, soundButton, toast } from '../shared/ui';
+import { invite } from '../shared/friends';
+import { ICON, countUp, fargoLogo, langButton, soundButton, toast } from '../shared/ui';
 import { links, openLink } from '../shared/links';
 import { askName } from '../shared/name';
 import { showNews } from '../shared/news';
@@ -338,7 +339,7 @@ export class Garage {
         // the page is longer than any screen: the next step stays in sight at its lower edge
         h('div', { class: 'sum-next' }, btn(t('c.sum.month'), () => { sfx.tap(); void this.month(); }, 'btn btn-go btn-block')),
         h('div', { class: 'sheet-actions' },
-          btn([svg(ICON.share), t('ui.share')], () => void share(t('c.sum.share', som(net), st.delivered)), 'btn'),
+          btn([svg(ICON.share), t('ui.share')], () => void invite(t('c.sum.share', som(net), st.delivered)), 'btn'),
           btn(t('ui.menu'), () => g.exit(), 'btn btn-ghost')),
       ));
     g.el.appendChild(this.el);

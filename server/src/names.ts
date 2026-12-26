@@ -15,3 +15,12 @@ export function cleanName(s: string): string {
   const p = plain(n);
   return whole.has(p) || parts.some((x) => p.includes(x)) ? '' : n;
 }
+
+/** Whether a sentence has a rude word in it. Word by word, so that the end of one and the start of the next make none; letters written one by one are read together. */
+export function rude(s: string): boolean {
+  const words = s.split(/[^\p{L}\p{N}'`’ʻʼ‘@$*]+/u).filter(Boolean), one: string[] = [];
+  let run = '';
+  for (const w of words) { if ([...w].length <= 2) run += w; else { if (run) one.push(run); run = ''; one.push(w); } }
+  if (run) one.push(run);
+  return one.some((w) => { const p = plain(w); return p.length > 1 && (whole.has(p) || parts.some((x) => p.includes(x))); });
+}

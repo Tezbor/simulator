@@ -10,7 +10,9 @@ import { detectLang, onLang, setLang, t } from './shared/i18n';
 import { loadSave, persist, save } from './shared/store';
 import { stopEngine, stopSiren, unlockAudio } from './shared/audio';
 import { mountHub } from './hub/hub';
-import { playing } from './shared/count';
+import { origin, playing } from './shared/count';
+import { startCloud } from './shared/cloud';
+import { startFriends } from './shared/friends';
 
 type Unmount = () => void;
 type Route = 'hub' | 'kuryer' | 'depo' | 'tezride' | 'story';
@@ -71,6 +73,10 @@ async function render(): Promise<void> {
 const s = loadSave();
 setLang(detectLang(s.lang));
 persist();
+
+origin();
+startFriends();
+startCloud(() => current === 'hub' || current === null);
 
 window.addEventListener('hashchange', () => void render());
 onLang(() => {

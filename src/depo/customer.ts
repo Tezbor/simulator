@@ -4,7 +4,8 @@ import { btn, clear, h, pick, randInt, svg, vibrate } from '../shared/dom';
 import { km, onLang, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
-import { ICON, share } from '../shared/ui';
+import { invite } from '../shared/friends';
+import { ICON } from '../shared/ui';
 import { links } from '../shared/links';
 import { DISTRICTS, ITEMS, MAP_HOME, MAP_POINTS, NAMES, SEND_ROUTES, kg, pointId, type Item, type MapPoint, type SendRoute } from './data';
 import { COURIER_LOOK, FRIEND_LOOK, I, ITEM_ART, MAP_BASE, STAFF_LOOK, YOU_LOOK, parcelSvg, personSvg, randomLook, unboxSvg, type Look } from './art';
@@ -768,7 +769,7 @@ export function mountCustomer(stage: HTMLElement, nav: Nav): () => void {
       ),
       btn([svg(ICON.share), t('ui.share')], () => {
         sfx.tap();
-        void share(t('dp.cu.end.share', tr(st.item.name), have, ITEMS.length));
+        void invite(t('dp.cu.end.share', tr(st.item.name), have, ITEMS.length));
       }, 'dp-link'),
     );
   };

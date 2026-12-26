@@ -4,7 +4,8 @@ import { reached } from '../shared/count';
 import { num, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
-import { ICON, countUp, share } from '../shared/ui';
+import { invite } from '../shared/friends';
+import { ICON, countUp } from '../shared/ui';
 import { links } from '../shared/links';
 import { DAYS, DISTRICTS, RANKS, districtOf, pointId, rankOf, rankProgress, rating, type Day } from './data';
 import { I } from './art';
@@ -244,7 +245,7 @@ function resultScreen(
             { class: 'res-two' },
             btn([svg(ICON.share), t('ui.share')], () => {
               sfx.tap();
-              void share(t('dp.res.share', d.pointName, r.handed, rating(r.stars)));
+              void invite(t('dp.res.share', d.pointName, r.handed, rating(r.stars)));
             }, 'btn'),
             btn(t('dp.res.customer'), () => {
               sfx.tap();

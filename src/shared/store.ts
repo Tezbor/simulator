@@ -374,6 +374,29 @@ export function restartStory(): void {
   persist();
 }
 
+/** The game as it goes to another phone: without what belongs to this one (language, settings) and the purse nobody uses any more. */
+export function packed(): string {
+  const { settings: _s, lang: _l, courier: _c, ...rest } = data;
+  return JSON.stringify(rest);
+}
+/** Goes on with a game that was played elsewhere. The page has to be loaded anew afterwards: the games hold on to the old one. */
+export function adopt(raw: string): boolean {
+  try {
+    const got = JSON.parse(raw) as Partial<Save>;
+    if (!got?.story?.courier) return false;
+    data = link({ ...merge(fresh(), got), settings: data.settings, lang: data.lang });
+    lift(data, got.v ?? 4);
+    persist();
+    return true;
+  } catch { return false; }
+}
+/** The purse of Fargo, whichever way it is played. */
+export function earn(n: number): void { data.story.money += n; persist(); }
+/** Parcels handed over so far: what levels, cars and the chat go by. */
+export const parcels = (): number => data.story.courier.delivered;
+/** Is there anything worth keeping. */
+export const begun = (): boolean => data.story.courier.delivered > 0 || data.story.home.month > 1 || data.depo.market.day > 1 || data.depo.shopShifts > 0 || data.tezride.trips > 0;
+
 export function persist(): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(data));

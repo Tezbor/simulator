@@ -186,20 +186,22 @@ export function soundButton(): HTMLButtonElement {
 
 // ---- Share -------------------------------------------------------------------------------------
 
-export async function share(text: string, url = links.game()): Promise<void> {
+export async function share(text: string, url = links.game()): Promise<boolean> {
   try {
     if (navigator.share) {
       await navigator.share({ text, url, title: document.title });
-      return;
+      return true;
     }
   } catch {
-    return; // the player closed the share sheet
+    return false; // the player closed the share sheet
   }
   try {
     await navigator.clipboard.writeText(text + ' ' + url);
     toast(t('ui.copied'), 'good');
+    return true;
   } catch {
     toast(url, 'info', 5000);
+    return false;
   }
 }
 

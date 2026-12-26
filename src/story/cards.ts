@@ -2,7 +2,8 @@
 import { btn, h, svg } from '../shared/dom';
 import { num, som, t } from '../shared/i18n';
 import { sfx, unlockAudio } from '../shared/audio';
-import { ICON, ask, countUp, depoLogo, fargoLogo, langButton, share, soundButton } from '../shared/ui';
+import { invite } from '../shared/friends';
+import { ICON, ask, countUp, depoLogo, fargoLogo, langButton, soundButton } from '../shared/ui';
 import { links, openLink } from '../shared/links';
 import { setupButton } from '../shared/setup';
 import { asset } from '../engine/pack';
@@ -69,7 +70,7 @@ export const endCard = (host: HTMLElement, d: { months: number; parcels: number;
   const list = h('ul', null, [1, 2, 3, 4, 5, 6, 7, 8].map((i) => h('li', { style: { animationDelay: 1.2 + i * 0.75 + 's' } }, t('st.end.' + i))));
   return [h('div', { class: 'st-card' }, h('h1', null, t('st.end.title')), h('p', { class: 'st-note' }, t('st.end.sub')), h('div', { class: 'life-map', html: shopMap(['tas', ...d.shops.filter((x) => x !== 'tas')]) }), h('p', null, h('b', null, t('st.end.stats', d.months, num(d.parcels), d.shops.length + 1))), list,
     btn(t('st.end.free'), () => pick(undefined), 'btn btn-primary btn-lg btn-block'),
-    btn([svg(ICON.share), t('ui.share')], () => void share(t('st.end.share', d.months, d.shops.length + 1)), 'btn btn-block'),
+    btn([svg(ICON.share), t('ui.share')], () => void invite(t('st.end.share', d.months, d.shops.length + 1)), 'btn btn-block'),
     h('p', { class: 'st-note' }, t('st.end.cta')),
     h('div', { class: 'st-ctas' }, btn(t('hub.cta.courier'), () => openLink(links.courier()), 'btn btn-ghost'), btn(t('hub.cta.point'), () => openLink(links.openPoint()), 'btn btn-ghost')))];
 });

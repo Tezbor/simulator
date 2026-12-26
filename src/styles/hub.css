@@ -293,3 +293,14 @@
   .hub-brand span { font-size: 11px; letter-spacing: 0.06em; }
 }
 @media (max-width: 345px) { .hub-brand span { display: none; } }
+/* ---- bringing friends, and the code of the saved game ---- */
+.fr-card { display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 20px; background: linear-gradient(135deg, #17442a, #1b1815 70%); border: 1px solid #2c6b45; }
+.fr-card h3 { margin: 0; font: 800 19px/1.25 var(--display); text-wrap: balance; }
+.fr-card p { margin: 0; font-size: 14.5px; line-height: 1.45; opacity: .9; }
+.fr-card small { text-align: center; font-weight: 700; color: #ffd23f; font-size: 13.5px; }
+.tg-link svg { color: #37aee2; }
+.fg-code { margin-top: -4px; }
+.cl-mine { display: flex; flex-direction: column; gap: 10px; }
+.cl-mine small { opacity: .7; font-size: 13px; line-height: 1.4; }
+.cl-code { display: block; padding: 16px 10px; border-radius: 16px; background: var(--surface-2); text-align: center; font: 850 clamp(24px, 8vw, 32px)/1.1 var(--display); letter-spacing: .04em; color: #ffd23f; user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; }
+.cl-have { margin: 18px 0 8px; font-size: 15.5px; }

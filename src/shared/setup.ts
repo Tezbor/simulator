@@ -3,6 +3,8 @@ import { hasTapes } from './recorded';
 import '../styles/setup.css';
 import { addTable, t } from './i18n';
 import { btn, clear, h, svg } from './dom';
+import { code, openCloud } from './cloud';
+import { LIVE } from './count';
 import { persist, resetGame, resetProgress, save } from './store';
 import { setSound, sfx } from './audio';
 import { askName, playerName } from './name';
@@ -96,6 +98,7 @@ export function openSetup(o: SetupOpts): void {
     clear(box);
     box.append(
       row(t('set.name'), playerName() || t('set.noName'), () => void askName(open).then(() => { draw(); o.changed?.(); })),
+      ...(LIVE ? [row(t('cl.row'), code() || '›', () => openCloud(open))] : []),
       row(t('set.cheats'), '›', () => { sfx.tap(); openCheats(o); }),
       flip(t('set.sound'), () => set.sound, setSound),
       flip(t('set.voices'), () => set.voice, (on) => { set.voice = on; }),

@@ -1,5 +1,7 @@
 // The start page: Fargo, which first asks with whom to play, and two more games.
 import { donateLink } from '../shared/donate';
+import { code, openCloud } from '../shared/cloud';
+import { friendsCard } from '../shared/friends';
 import { showNews } from '../shared/news';
 import { LIVE, inTown, onCrowd } from '../shared/count';
 import { btn, h, svg } from '../shared/dom';
@@ -184,6 +186,7 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
       LIVE ? way('hub-with', ICON.people, t('hub.with'), here, () => { me.alone = false; persist(); play('kuryer'); }) : way('hub-with', ICON.people, t('hub.free'), h('small', null, t('hub.free.sub')), () => play('kuryer')),
       way('hub-solo', ICON.one, t('hub.solo'), h('small', null, st.at ? t('hub.solo.go', st.home.month) : t('hub.solo.sub')), () => play('story')),
       h('p', { class: 'fg-note' }, t('hub.same')),
+      LIVE ? h('button', { type: 'button', class: 'don-link fg-code', onclick: () => openCloud() }, code() ? t('cl.title') + ': ' + code() : t('cl.have')) : '',
     ),
   );
 
@@ -197,6 +200,7 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
       h('div', { class: 'row' }, langButton(), soundButton(), setupButton({ part: null, changed: () => go('hub') })),
     ),
     fargo,
+    friendsCard(),
     h('h3', { class: 'hub-more' }, t('hub.more')),
     h(
       'section',
