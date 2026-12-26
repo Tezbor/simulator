@@ -151,13 +151,13 @@ export function coatMaterial(b: Body, color: number, fine: boolean, side: THREE.
   const m = (fine ? new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: 0.035 }) : new THREE.MeshStandardMaterial()) as THREE.MeshStandardMaterial & { u: CoatUniforms };
   m.u = {
     uPaint: { value: new THREE.Color(color) }, uBrake: { value: 0 }, uLamps: { value: 0 }, uInd: { value: new THREE.Vector2() },
-    uSide: { value: side ?? blank() }, uSideOn: { value: side ? 1 : 0 },
+    uSide: { value: side ?? blank() }, uSideOn: { value: side ? (side.userData.two ? 2 : 1) : 0 },
     uTail: { value: blank() }, uTailOn: { value: 0 }, uTailBox: { value: new THREE.Vector4(0, 1, 0, 1) },
   };
   const box = b.geometry.boundingBox!, info = b.info;
   const place = { uBox: { value: new THREE.Vector4(box.min.z, box.max.z, box.min.y, box.max.y) }, uLampX: { value: new THREE.Vector2(Math.abs(info.head[0]) + 0.02, Math.abs(info.tail[0]) + 0.01) } };
   m.envMapIntensity = fine ? 1.15 : 1;
-  m.customProgramCacheKey = () => 'coat-7' + (fine ? 'f' : '');
+  m.customProgramCacheKey = () => 'coat-8' + (fine ? 'f' : '');
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, m.u, place, { uShape: { value: b.maps[0] }, uTint: { value: b.maps[1] }, uFinish: { value: b.maps[2] } });
     s.vertexShader = 'attribute float wear;varying float vWear;varying vec2 vSkin;varying vec3 vCar,vBase;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWear=wear;vSkin=uv;vCar=position;vBase=normal;');
@@ -179,7 +179,7 @@ gPaint=clamp(shapeT.b*2.-1.,0.,1.);
 gGlass=step(shapeT.b,.13);
 gOcc=finT.g;
 vec3 coat=uPaint;
-if(uSideOn>.5&&abs(vBase.x)>.45){float u=(vCar.z-uBox.x)/(uBox.y-uBox.x);if(vCar.x>0.)u=1.-u;vec4 pic=texture2D(uSide,vec2(u,(vCar.y-uBox.z)/(uBox.w-uBox.z)));coat=mix(coat,pic.rgb,pic.a);}
+if(uSideOn>.5&&abs(vBase.x)>.45){float u=(vCar.z-uBox.x)/(uBox.y-uBox.x);if(vCar.x>0.)u=1.-u;float up=(vCar.y-uBox.z)/(uBox.w-uBox.z);if(uSideOn>1.5)up=up*.5+(vCar.x>0.?0.:.5);vec4 pic=texture2D(uSide,vec2(u,up));coat=mix(coat,pic.rgb,pic.a);}
 float coatK=mix(.86,.72,smoothstep(.35,.8,dot(uPaint,vec3(.2126,.7152,.0722))));
 diffuseColor.rgb=tintT+coat*coatK*gPaint*(1.-scratch)*(1.-.22*rub)+mix(vec3(.30,.295,.285),vec3(.07,.065,.062),smoothstep(.62,.95,rub)*chips)*scratch*gPaint;
 gBright=smoothstep(.22,.55,tintT.g)*smoothstep(.17,.13,finT.r);

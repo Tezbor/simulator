@@ -3,7 +3,8 @@
 // a car takes what is loaded and changes to the better one when it arrives.
 import * as THREE from 'three';
 import { RATIO, markTexture, paintMark, plateTexture, type Brand } from './brand';
-import type { CarDims, CarLook, CarMesh } from './cars';
+import type { CarDims, CarLook, CarMesh, Tune } from './cars';
+import { paintArt, tuneParts } from './tuning';
 import { AXLES, bodyNow, coatMaterial, loadBody, type Body, type CoatUniforms, type Lod } from './bodies';
 import { COACH_AXLES, coachGlass, coachMaterial, coachNow, loadCoach, type CoachId } from './coach';
 import { canvasTexture } from './geo';
@@ -81,8 +82,26 @@ function sidePicture(look: CarLook): THREE.CanvasTexture | null {
   if (look.lightbar === 'ambulance') return sideTexture('ambulance', (g, w, h) => { g.fillStyle = '#d42027'; g.fillRect(0, h * 0.5, w, h * 0.1); g.font = `900 64px ${FONT}`; g.textAlign = 'center'; g.fillText('103', w * 0.55, h * 0.46); });
   // white lettering on dark paint
   const c = look.color, dark = ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11 < 105;
-  if (look.brand) {
-    const b = look.brand, wide = b === 'fargo' ? 300 : 236, t: THREE.CanvasTexture = sideTexture(b + dark, (g, w, h) => paintMark(g, b, dark, (w - wide) / 2, h * 0.54 - wide / RATIO[b] / 2, wide, () => { t.needsUpdate = true; }));
+  const art = look.tune?.art, b = look.brand, wide = b === 'fargo' ? 300 : 236;
+  // the picture has a front and a back, the lettering has not: each side of the car gets its own half
+  if (art) {
+    const key = [art, b, dark].join(), had = sides.get(key);
+    if (had) return had;
+    const x: THREE.CanvasTexture = canvasTexture(1024, 768, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      for (const k of [0, 1]) {
+        g.save(); g.beginPath(); g.rect(0, k * 384, w, 384); g.clip();
+        if (k) { g.translate(w, 384); g.scale(-1, 1); }
+        paintArt(g, w, 384, art, dark);
+        g.restore();
+        if (b) paintMark(g, b, dark, (w - wide) / 2, k * 384 + 384 * 0.42 - wide / RATIO[b] / 2, wide, () => { x.needsUpdate = true; });
+      }
+    }, false);
+    x.anisotropy = 8; x.userData.two = true; sides.set(key, x);
+    return x;
+  }
+  if (b) {
+    const t: THREE.CanvasTexture = sideTexture(b + dark, (g, w, h) => paintMark(g, b, dark, (w - wide) / 2, h * 0.54 - wide / RATIO[b] / 2, wide, () => { t.needsUpdate = true; }));
     return t;
   }
   if (look.taxi) return sideTexture('taxi', (g, w, h) => { for (let i = 0; i < 64; i++) for (let k = 0; k < 2; k++) { g.fillStyle = (i + k) % 2 ? '#111' : '#fff'; g.fillRect(i * 16, h * 0.5 + k * 13, 16, 13); } });
@@ -298,11 +317,12 @@ export function buildPackCar(d: CarDims, look: CarLook, shadow: () => THREE.Mesh
   // our sizes and the body's own differ by a few centimetres; the Li is a bigger car on a smaller one's body
   const box = first.geometry.boundingBox!, stretch = d.model === 'li' && id === 'song' ? new THREE.Vector3(1.06, 1.085, 1.09) : new THREE.Vector3(1, 1, 1);
   mesh.scale.copy(stretch);
-  const wheels = new WheelSet({ ...ax, f: ax.f * stretch.z, r: ax.r * stretch.z, x: ax.x * stretch.x, wr: ax.wr * stretch.y }, fine);
+  const wheels = new WheelSet({ ...ax, f: ax.f * stretch.z, r: ax.r * stretch.z, x: ax.x * stretch.x, wr: ax.wr * stretch.y }, fine, look.tune?.rims);
   group.add(wheels.mesh);
   const pl = plates(first, (look.color * 7 + id.length * 13 + id.charCodeAt(0) + (look.plate ?? 0)) % (sheet?.count ?? 1), look.number);
   if (pl) { pl.scale.copy(stretch); chassis.add(pl); }
   blob(d, shadow(), group);
+  if (look.tune) tuneParts(first.geometry, id, look.tune as Tune, look.color, stretch, group, chassis);
   const out: CarMesh = {
     group, chassis, wheels: [], dims: d, wheelbase: (ax.f - ax.r) * stretch.z,
     indL: flag((on) => { mat.u.uInd.value.x = on ? 1 : 0; }), indR: flag((on) => { mat.u.uInd.value.y = on ? 1 : 0; }), brake: flag((on) => { mat.u.uBrake.value = on ? 1 : 0; }),

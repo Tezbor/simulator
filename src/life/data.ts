@@ -62,13 +62,13 @@ export const CAR_LADDER: readonly CarPrice[] = [
   { id: 'spark', name: 'Chevrolet Spark', price: 0, feel: [185, 11.4, 0], at: 0, plus: 0 },
   { id: 'nexia', name: 'Chevrolet Nexia', price: 78_000_000, feel: [195, 10.2, 0], at: 0, plus: 0.05 },
   { id: 'damas', name: 'Chevrolet Damas', price: 95_000_000, feel: [135, 14.2, 0], at: 0, plus: 0.1 },
-  { id: 'cobalt', name: 'Chevrolet Cobalt', price: 152_000_000, feel: [195, 9.4, 0.15], at: 25, plus: 0.15 },
-  { id: 'lacetti', name: 'Chevrolet Lacetti', price: 190_000_000, feel: [215, 8.2, 0.3], at: 60, plus: 0.25 },
-  { id: 'song', name: 'BYD Song Plus', price: 420_000_000, feel: [220, 6.3, 0.42], at: 110, plus: 0.4 },
-  { id: 'han', name: 'BYD Han', price: 560_000_000, feel: [240, 4.0, 0.6], at: 170, plus: 0.55 },
-  { id: 'li', name: 'Li L9', price: 850_000_000, feel: [260, 3.6, 0.72], at: 240, plus: 0.75 },
-  { id: 'm5', name: 'BMW M5', price: 1_900_000_000, feel: [350, 3.0, 1], at: 320, plus: 1.2 },
-  { id: 'g63', name: 'Mercedes G63', price: 3_200_000_000, feel: [325, 3.3, 0.9], at: 400, plus: 1.6 },
+  { id: 'cobalt', name: 'Chevrolet Cobalt', price: 152_000_000, feel: [195, 9.4, 0.15], at: 5, plus: 0.15 },
+  { id: 'lacetti', name: 'Chevrolet Lacetti', price: 190_000_000, feel: [215, 8.2, 0.3], at: 30, plus: 0.25 },
+  { id: 'song', name: 'BYD Song Plus', price: 420_000_000, feel: [220, 6.3, 0.42], at: 60, plus: 0.4 },
+  { id: 'han', name: 'BYD Han', price: 560_000_000, feel: [240, 4.0, 0.6], at: 95, plus: 0.55 },
+  { id: 'li', name: 'Li L9', price: 850_000_000, feel: [260, 3.6, 0.72], at: 130, plus: 0.75 },
+  { id: 'm5', name: 'BMW M5', price: 1_900_000_000, feel: [350, 3.0, 1], at: 165, plus: 1.2 },
+  { id: 'g63', name: 'Mercedes G63', price: 3_200_000_000, feel: [325, 3.3, 0.9], at: 200, plus: 1.6 },
 ];
 export const carRank = (id: string): number => CAR_LADDER.findIndex((c) => c.id === id);
 export const carPlus = (id: string): number => CAR_LADDER.find((c) => c.id === id)?.plus ?? 0;

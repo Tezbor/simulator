@@ -29,7 +29,10 @@ export interface CarDims {
   model?: string;
 }
 
+/** What the tuning shop has done to a car (courier/parts.ts); only the real bodies of the picture pack can wear it. */
+export interface Tune { wing: 0 | 1 | 2 | 3; neon?: number; rims?: number; art?: 'stripes' | 'flames' | 'atlas' | 'chequers' | 'stars' | 'bolt' }
 export interface CarLook {
+  tune?: Tune;
   color: number;
   stripe?: number;
   lightbar?: 'police' | 'ambulance' | 'fire';

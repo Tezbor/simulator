@@ -66,7 +66,7 @@ export const THIN = { rate: 8_000, samples: 480, size: 6 + 240 };
 
 /** Where a car was left: x, z, heading. */
 export type Parked = [number, number, number];
-export interface Look { name: string; car: string; logo: string; plate: string; /** his level by parcels (courier/levels.ts), and what he has put on the car and on himself (courier/tune.ts) */ lv?: number; kit?: string }
+export interface Look { name: string; car: string; logo: string; plate: string; /** his level by parcels (courier/levels.ts), and what he has put on the car and on himself (courier/parts.ts) */ lv?: number; kit?: string }
 /** A player as the others know him; `n` parcels and `m` so‘m since he came into the city. */
 export interface Who extends Look { id: number; n: number; m: number; park: Parked | null; /** talks with those beside him; `still`: only listens for now */ mic?: boolean; still?: boolean }
 /** Number, parcels, so‘m. */

@@ -135,8 +135,8 @@ export function openLife(c: LifeCtx, host: HTMLElement, tab: Tab = c.shops ? 'sh
           on ? h('span', { class: 'life-here' }, t('life.driving')) : have ? btn(t('life.drive'), () => { c.cars.car = x.id; pay(true, x.name); }, 'btn btn-go')
             : wait ? h('div', { class: 'life-buy' }, h('p', { class: 'life-note' }, wait.text), h('div', { class: 'life-prog' }, h('i', { style: { width: Math.round(wait.k * 100) + '%' } })))
               : btn(t('life.car.take'), () => { takeCar(c.cars, x.id); pay(true, t('life.carNew')); }, 'btn btn-go'),
-          // whoever is rich and in a hurry
-          wait && c.purse.money >= x.price ? buyBtn(t('life.car.own', short(x.price)), x.price, () => pay(buyCar(c.cars, c.purse, x.id), t('life.carNew')), '') : ''));
+          // whoever is rich and in a hurry; a courier's cars come with the parcels only
+          wait && !c.plus && c.purse.money >= x.price ? buyBtn(t('life.car.own', short(x.price)), x.price, () => pay(buyCar(c.cars, c.purse, x.id), t('life.carNew')), '') : ''));
     });
     const shops = (): HTMLElement[] => {
       const map = h('div', { class: 'life-map', html: shopMap(c.life.shops, spot) });

@@ -15,11 +15,13 @@ import type { Address, Poi } from './city';
 import { hasKeys } from '../engine/input';
 import { parcelBox } from '../engine/box';
 import { CURB_H } from './citymesh';
-import { PAY, RANKS, RELIABILITY, RULES, SHIFT, SIZE_RANK, rankFor, runShare, type SizeClass } from './config';
+import { PAY, RELIABILITY, RULES, SHIFT, SIZE_RANK, runShare, type SizeClass } from './config';
+import { badge, levelName, levelOf } from './levels';
 import { goalRow, mileRow } from './garage';
 import type { Game, Target } from './game';
 import type { Action } from './hud';
 import { driveDistance, planRoute } from './nav';
+import { chapterOf } from './tales';
 import { Doorstep, deal, lookOf, type Kind, type Role, type Tale } from './doorstep';
 import { flatIn, Flats, flatText, type Flat } from './flats';
 import { loading, timing } from './minigames';
@@ -134,8 +136,11 @@ export class Jobs {
 
   // ---- offers ----------------------------------------------------------------------------------
 
+  /** chapters given to a parcel of the round that is being put together */
+  private dealt = new Set<string>();
   private parcel(to: Address | null, depo: Poi | null, payEach: number, n: number): Parcel {
-    const first = !save().courier.tutorialDone, high = to && !depo && !first ? flatIn(to) : null, who = deal(!!depo || first, !!high), home = !!depo || !!who.tale || Math.random() < 0.88;
+    const first = !save().courier.tutorialDone, high = to && !depo && !first ? flatIn(to) : null, who = deal(!!depo || first, !!high, (id) => !!this.job?.offer.parcels.some((q) => q.tale === id) || !!this.offer?.parcels.some((q) => q.tale === id) || this.listed.some((x) => x.parcels.some((q) => q.tale === id)) || this.dealt.has(id)), home = !!depo || !!who.tale || Math.random() < 0.88;
+    if (chapterOf(who.tale)) this.dealt.add(who.tale!);
     return {
       flat: who.tale || !home ? null : high,
       to, depo, name: who.name, female: who.female, role: who.role, tale: who.tale, hurt: false, again: false, note: high ? pick(FLAT_NOTES) : randInt(0, NOTES - 1), kind: depo ? 'plain' : who.kind, cod: randInt(4, 38) * 5_000 + pick([0, 1_000, 2_000, 3_000]),
@@ -162,6 +167,7 @@ export class Jobs {
   }
 
   private makeExpress(): Offer | null {
+    this.dealt.clear();
     const g = this.g;
     const px = g.car.x, pz = g.car.z;
     // near by the streets, not by the ruler: one-way streets make long ways round
@@ -170,6 +176,7 @@ export class Jobs {
     if (!shops.length) return null;
     // the nearest, or the one after it if that is hardly farther
     const from = shops[shops[1] && shops[1].d < shops[0].d * 1.3 + 60 && Math.random() < 0.5 ? 1 : 0].p;
+    if (!save().courier.tutorialDone) { const f = this.makeFirst(shops[0].p); if (f) return f; }
     const homes = this.some(g.city.addressable().filter((b) => { const d = Math.hypot(b.front.cx - from.x, b.front.cz - from.z); return d > PAY.expressNear[0] && d < PAY.expressNear[1]; }), 12)
       .map((b) => ({ b, d: driveDistance(g.city, from.x, from.z, { x: b.front.cx, z: b.front.cz, front: b.front }) })).sort((a, b) => a.d - b.d);
     if (!homes.length) return null;
@@ -193,7 +200,18 @@ export class Jobs {
     };
   }
 
+  /** The first order of his life: a house round the corner. */
+  private makeFirst(from: Poi): Offer | null {
+    const g = this.g, x = g.car.x, z = g.car.z;
+    const to = g.city.addressable().map((b) => ({ b, r: Math.hypot(b.front.cx - x, b.front.cz - z) })).filter((q) => q.r > 70 && q.r < 260).sort((a, b) => a.r - b.r).slice(0, 14)
+      .map((q) => ({ b: q.b, d: planRoute(g.city, x, z, g.car.heading, { x: q.b.front.cx, z: q.b.front.cz, front: q.b.front }).total })).filter((q) => q.d > 110).sort((a, b) => a.d - b.d)[0];
+    if (!to) return null;
+    const n = 5, each = round500(PAY.expressBase * 1.5);
+    return { type: 'express', from, parcels: [{ ...this.parcel(to.b, null, each, n), home: true }], price: each * n, km: to.d / 1000, size: 'S', locked: false, allow: 420, step: 99, t: 90, stepT: 1e9, code: '' };
+  }
+
   private makeRoute(): Offer | null {
+    this.dealt.clear();
     const g = this.g;
     const n = Math.max(3, Math.round(PAY.routeStops[g.spec.size] / Math.sqrt(g.load)));
     const hub = g.city.hub;
@@ -312,10 +330,13 @@ export class Jobs {
     this.phoneClose?.();
     this.listed = this.listed.filter((x) => x !== o);
     if (o.type === 'route') this.routeDone = true;
-    this.job = { offer: o, phase: 'toPickup', idx: 0, deadline: g.time + o.allow, greeted: false };
+    // the very first parcel is in the car already: nothing but a short way to somebody who is glad to get it
+    const ready = !save().courier.tutorialDone && o.type === 'express';
+    this.job = { offer: o, phase: ready ? 'toDrop' : 'toPickup', idx: 0, deadline: g.time + o.allow, greeted: false };
+    if (ready) reached('courier', 4);
     this.detour = null;
     this.sync();
-    toast(t(o.type === 'route' ? 'c.job.goHub' : 'c.job.goShop'), 'good', 3200);
+    toast(t(o.type === 'route' ? 'c.job.goHub' : ready ? 'c.job.inCar' : 'c.job.goShop'), 'good', ready ? 5200 : 3200);
     if (this.tut === 1) this.tut = 2;
   }
 
@@ -478,7 +499,7 @@ export class Jobs {
     g.setTarget(null);
     this.setDoor(b.doorX - b.front.ix * 1.4, b.doorZ - b.front.iz * 1.4);
     // at home, but inside until the courier knocks
-    if (p.home) { this.spawnNpc(b.doorX, b.doorZ, lookOf(p.role), b.front.cx, b.front.cz); this.npc!.group.visible = false; }
+    if (p.home) { this.spawnNpc(b.doorX, b.doorZ, lookOf(p.role, chapterOf(p.tale) ? p.name : undefined), b.front.cx, b.front.cz); this.npc!.group.visible = false; }
     g.foot.enter();
     g.foot.carry(true);
     g.hud.setHint(t('c.hint.door'));
@@ -699,6 +720,8 @@ export class Jobs {
     reached('courier', s.delivered >= 100 ? 8 : 5);
     const car = CAR_LADDER.find((c) => c.at > was && c.at <= s.delivered && !s.cars.includes(c.id));
     if (car) g.later(4.2, () => { sfx.fanfare(); toast(t('c.newCar', car.name), 'good', 5200); });
+    const lv = levelOf(s.delivered);
+    if (lv > levelOf(was)) g.later(car ? 6.4 : 3.6, () => { sfx.fanfare(); g.banner(badge(lv), t('lv.new', levelName(lv))); });
     if (s.sticker) s.life.sticker += p.n;
     if (!late) g.st.onTime += p.n;
     g.reliability(late ? RELIABILITY.late : RELIABILITY.onTime);
@@ -811,7 +834,7 @@ export class Jobs {
     const o = this.offer;
     if (o && this.card) {
       o.t -= dt;
-      const total = o.type === 'route' ? 30 : 20;
+      const total = o.type === 'route' ? 30 : o.step === 99 ? 90 : 20;
       if (this.barEl) this.barEl.style.width = Math.max(0, (o.t / total) * 100) + '%';
       if (o.type === 'express' && !o.locked) {
         o.stepT -= dt;
@@ -914,7 +937,7 @@ export class Jobs {
     this.detour = null;
     this.routeDone = false;
     this.listed = [];
-    this.nextT = save().courier.tutorialDone ? 5 : 9;
+    this.nextT = save().courier.tutorialDone ? 5 : 2.5;
     this.no = 0; this.wanted = false;
     this.g.hud.setCalm(this.calm);
     this.tut = save().courier.tutorialDone ? 9 : 0;
@@ -1026,7 +1049,7 @@ export class Jobs {
       row(t('c.m.jobs'), s.jobs), row(t('c.m.tips'), s.tips), s.miles ? row(t('c.m.miles'), s.miles) : '', s.bonus > 0 ? row(t('c.m.bonus'), s.bonus) : '', s.biz ? row(t('c.m.biz'), Math.abs(s.biz), Math.sign(s.biz)) : '', row(t('c.m.fuel'), s.fuel, -1), row(t('c.m.food'), s.food, -1), row(t('c.m.repair'), s.repair, -1), row(t('c.m.fines'), s.fines, -1),
       h('div', { class: 'ph-row' }, h('span', null, t('c.m.delivered')), h('b', null, String(s.delivered))),
       h('div', { class: 'ph-row' }, h('span', null, t('c.m.family')), h('b', null, som(s.family))),
-      h('div', { class: 'ph-row' }, h('span', null, t('c.m.rank')), h('b', null, tr(RANKS[rankFor(c.delivered)].name))),
+      h('div', { class: 'ph-row' }, h('span', null, t('c.m.rank')), h('b', null, levelName(levelOf(c.delivered)))),
       h('div', { class: 'ph-goals' }, h('b', null, t('c.goal.title')), ...g.prog.goals().map(goalRow)),
       btn(t('c.cta.courier'), () => openLink(links.courier()), 'btn btn-primary btn-block'),
     );

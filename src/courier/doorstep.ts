@@ -2,27 +2,32 @@
 // somebody only wants to talk. What the courier says and does decides the stars he gets, what he earns, and how
 // he is greeted the next time. The words are in talk/lines.door.ts.
 import { pick, randInt } from '../shared/dom';
+import { held } from '../life/held';
+import { seeded } from './progress';
 import { som, t } from '../shared/i18n';
 import { nameIndex } from '../shared/name';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { toast } from '../shared/ui';
-import { randomLook, type Person, type PersonLook } from '../engine/people';
+import { holdIn, randomLook, type Person, type PersonLook } from '../engine/people';
 import { Talk } from '../talk/talk';
 import { PAY, RELIABILITY } from './config';
 import type { Game } from './game';
 import type { Job, Jobs, Parcel } from './jobs';
+import { chapterOf, drawDoor, due, sceneOf, turned, type Scene } from './tales';
 import { changeOptions, codeOptions, pickOne, timing } from './minigames';
 
 /** a young man, an older man, a young woman, an older woman */
 export type Role = 'dy' | 'da' | 'dq' | 'dx';
-export type Tale = 'pul' | 'rad' | 'kod' | 'niz' | 'uy' | 'key' | 'ada' | 'ez' | 'du' | 'yo' | 'it' | 'tug' | 'kiy' | 'tan' | 'sav' | 'tel' | 'ja';
+/** the older stories, told here one by one; all others are lists in tales.ts */
+type Old = 'pul' | 'rad' | 'kod' | 'niz' | 'uy' | 'key' | 'ada' | 'ez' | 'du' | 'yo' | 'it' | 'tug' | 'kiy' | 'tan' | 'sav' | 'tel' | 'ja';
+export type Tale = Old | (string & {});
 export type Kind = 'plain' | 'cod' | 'code';
 export interface Guest { role: Role; tale: Tale | null; kind: Kind; name: string; female: boolean }
 
 const ALL: Role[] = ['dy', 'da', 'dq', 'dx'];
 /** who can be in which story, and what kind of parcel it needs */
-const TALES: Record<Tale, { who: Role[]; kind?: Kind }> = {
+const TALES: Record<Old, { who: Role[]; kind?: Kind }> = {
   pul: { who: ['dy', 'dx'], kind: 'cod' }, rad: { who: ['da'], kind: 'plain' }, kod: { who: ['dx'], kind: 'code' }, niz: { who: ['dq'], kind: 'plain' }, uy: { who: ['da'], kind: 'plain' },
   key: { who: ['dq'], kind: 'plain' }, ada: { who: ['da'], kind: 'plain' }, ez: { who: ['dy', 'dq'], kind: 'plain' }, du: { who: ['dq'], kind: 'plain' }, yo: { who: ['dx'], kind: 'plain' }, it: { who: ['da'], kind: 'plain' },
   tug: { who: ['dq'], kind: 'plain' }, kiy: { who: ['dy'], kind: 'plain' }, tan: { who: ['dy', 'da', 'dx'] }, sav: { who: ['da'], kind: 'cod' }, tel: { who: ['dy'] }, ja: { who: ALL },
@@ -32,24 +37,22 @@ const NAMES: Record<Role, string[]> = {
   dq: ['Dilnoza', 'Malika', 'Shahlo', 'Madina', 'Sevara', 'Zilola', 'Kamola', 'Nilufar'], dx: ['Gulnora opa', 'Nodira opa', 'Feruza opa', 'Nigora opa', 'Karomat xola', 'Saodat xola'],
 };
 
-const deck: Tale[] = [];
-/** The next story: none comes twice before all the others had their turn. */
-function next(): Tale {
-  if (!deck.length) { deck.push(...(Object.keys(TALES) as Tale[]).sort(() => Math.random() - 0.5)); if (deck[deck.length - 1] === last) deck.unshift(deck.pop()!); }
-  return (last = deck.pop()!);
-}
-let last: Tale | null = null;
 
 /** Who gets the next parcel. The very first delivery is a plain one, and nobody knows him from the start. */
 /** in a block of flats it is an old lady more often than not, and she has fewer stories to tell */
 const UPSTAIRS: Role[] = ['dx', 'dx', 'dx', 'da', 'dy', 'dq'];
-export function deal(plain: boolean, high = false): Guest {
-  // two in five have a story to tell, the others just want their parcel
-  const drawn = plain || Math.random() < (high ? 0.8 : 0.6) ? null : next(), tale = drawn === 'tan' && save().courier.rated < 5 ? null : drawn, T = tale ? TALES[tale] : null, role = pick(T ? T.who : high ? UPSTAIRS : ALL), r = Math.random();
+export function deal(plain: boolean, high = false, taken: (id: string) => boolean = () => false): Guest {
+  const part = plain ? null : due(taken);
+  if (part) return { role: part.who, tale: part.id, kind: 'plain', name: chapterOf(part.id)!.tale.people[part.who]!, female: part.who === 'dq' || part.who === 'dx' };
+  // most have a story to tell, some just want their parcel
+  const drawn = plain || Math.random() < (high ? 0.5 : 0.22) ? null : drawDoor(Object.keys(TALES)), scene = sceneOf(drawn);
+  if (scene) return { role: scene.who, tale: scene.id, kind: 'plain', name: pick(NAMES[scene.who]), female: scene.who === 'dq' || scene.who === 'dx' };
+  const tale = drawn === 'tan' && save().courier.rated < 5 ? null : drawn, T = tale ? TALES[tale as Old] : null, role = pick(T ? T.who : high ? UPSTAIRS : ALL), r = Math.random();
   return { role, tale, kind: T?.kind ?? (r < 0.55 ? 'plain' : r < 0.78 ? 'cod' : 'code'), name: pick(NAMES[role]), female: role === 'dq' || role === 'dx' };
 }
 
-export const lookOf = (role: Role): PersonLook => randomLook(Math.random, { female: role === 'dq' || role === 'dx', age: role === 'da' || role === 'dx' ? 'elder' : 'adult' });
+/** Whoever comes back in a long tale looks the same every time. */
+export const lookOf = (role: Role, name?: string): PersonLook => randomLook(name ? seeded(name) : Math.random, { female: role === 'dq' || role === 'dx', age: role === 'da' || role === 'dx' ? 'elder' : 'adult' });
 
 /** What this visit is worth so far. */
 interface Mark { star: number; tip: number; greeted: boolean; quick: boolean; told: boolean }
@@ -163,6 +166,8 @@ export class Doorstep {
   /** The stories. */
   private async tell(tale: Tale, p: Parcel, m: Mark): Promise<Turn> {
     const g = this.g, r = p.role, chance = (k: number): boolean => Math.random() < k;
+    const scene = sceneOf(tale);
+    if (scene) return this.scene(scene, m);
     if (g.hasty) return 'go';
     switch (tale) {
       case 'pul': {
@@ -282,6 +287,33 @@ export class Doorstep {
       }
       default: return 'go';
     }
+  }
+
+  /** One of the many in tales.ts: what is said to him, his answer, and what that brings. */
+  private async scene(s: Scene, m: Mark): Promise<Turn> {
+    const g = this.g, n = this.jobs.npc, part = chapterOf(s.id);
+    const act = (p: Scene['ask']): void => { if (n) { const [pose, thing] = Array.isArray(p) ? p : [p, null]; n.pose = pose; holdIn(n, 'R', thing && held(thing)); } };
+    if (part) { sfx.nav(); g.banner('', t('ta.part', t('ta.' + part.tale.id), part.n + 1)); }
+    if (s.first) (sfx[s.first] as () => void)();
+    act(s.ask);
+    await this.say(s.id + '.1');
+    const k = g.hasty ? 0 : await this.talk.pick(s.id + '.a', s.id + '.b'), mine = s.me?.[k], snd = s.snd?.[k];
+    if (snd) (sfx[snd] as () => void)();
+    act(k ? s.b : s.a);
+    if (mine) { g.foot.pose(mine); if (!g.hasty) await g.wait(0.9); }
+    await this.say(s.id + (k ? '.b2' : '.a2'));
+    if (mine) g.foot.pose('carry');
+    act('idle');
+    m.star = 5; m.greeted = true;
+    if (s.tip?.[k]) m.tip = s.tip[k] * 1000;
+    if (s.rest) g.rest(s.rest);
+    g.kind(); this.manner(1);
+    if (part) {
+      const end = turned(s.id);
+      if (end) g.later(3.4, () => { sfx.fanfare(); g.pay(end, 'bonus', true); toast(t('ta.end', som(end)), 'money', 5200); });
+      else g.later(2.6, () => toast(t('ta.more'), 'info', 2600));
+    }
+    return 'go';
   }
 
   /** Somebody who washes her hair just now. */

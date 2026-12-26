@@ -42,7 +42,11 @@ import type { HomeId } from '../life/data';
 import { ROOMS, type SetId } from '../life/rooms';
 import { Stage, type SetOf } from '../life/stage';
 import { SET_OF, visit } from '../life/visit';
-import { COURIER_LOOK, VEST, type PersonLook } from '../engine/people';
+import { COURIER_LOOK, VEST, animatePerson, buildPerson, type Person, type PersonLook } from '../engine/people';
+import type { Tune } from '../engine/cars';
+import { dress, gain, tuneOf } from './parts';
+import { levelOf } from './levels';
+import { LevelSign } from './sign';
 import { hurry } from '../talk/talk';
 import { Calls } from './calls';
 import { Street } from './street';
@@ -312,6 +316,7 @@ export class Game {
     });
 
     const home = this.city.home;
+    this.sign = new LevelSign(this.world.scene);
     this.setCar(save().courier.car);
     this.parkAt(home);
     this.traffic = new Traffic(this.world.scene, this.city, this.quality, this.car.x, this.car.z);
@@ -389,7 +394,7 @@ export class Game {
     const old = this.car;
     if (this.carMesh) { this.world.scene.remove(this.carMesh.group); this.carMesh.free?.(); }
     this.spec = spec;
-    this.carMesh = buildCar({ body: spec.body, model: spec.model, len: spec.len, wid: spec.wid, hgt: spec.hgt, wheelR: spec.wheelR }, { color: spec.color, brand: sticker ? s.logo : undefined, number: s.cars.includes(id) ? s.plate : undefined, liveWheels: true });
+    this.carMesh = buildCar({ body: spec.body, model: spec.model, len: spec.len, wid: spec.wid, hgt: spec.hgt, wheelR: spec.wheelR }, { ...this.look(spec), brand: sticker ? s.logo : undefined, number: s.cars.includes(id) ? s.plate : undefined, liveWheels: true });
     this.world.scene.add(this.carMesh.group);
     this.car = new Car({ len: spec.len, wid: spec.wid, wheelbase: this.carMesh.wheelbase, top: spec.top / 3.6, accel: spec.accel, grip: spec.grip }, spec.model);
     if (old) { this.car.place(old.x, old.z, old.heading); this.car.yf = this.car.yr = old.y; }
@@ -398,10 +403,34 @@ export class Game {
     this.worn = this.outfit(id);
   }
   private worn = '';
+  /** in the tuning shop: what is being tried on, and whether the driver is on show instead of the car */
+  trying: string[] | null = null;
+  fitting = false;
+  private model: Person | null = null; private modelKey = '';
+  get kit(): string[] { return this.trying ?? save().courier.on; }
+  private look(spec: CarSpec): { color: number; tune: Tune } { const own = this.trying || save().courier.cars.includes(spec.id); return tuneOf(own ? this.kit : [], spec.color); }
+  private sign!: LevelSign;
+  /** The driver beside his car, dressed in what he is trying on. */
+  private fit(dt: number): boolean {
+    const c = this.car, s = this.world.scene, key = this.fitting ? this.kit.join() + save().courier.logo + save().courier.sticker : '';
+    if (key !== this.modelKey) { if (this.model) s.remove(this.model.group); this.model = null; this.modelKey = key; if (this.fitting) { this.model = buildPerson(this.me); s.add(this.model.group); } }
+    if (!this.model) return false;
+    const a = Math.atan2(c.fz, -c.fx), x = c.x + Math.sin(a) * 1.75, z = c.z + Math.cos(a) * 1.75, g = this.model.group;
+    g.position.set(x, this.city.heightAt(x, z, CURB_H), z);
+    g.rotation.y = a + Math.sin(this.menuAng * 2.2) * 0.75;
+    animatePerson(this.model, dt, 0);
+    return true;
+  }
+  /** Something to be proud of: a badge and a line, for a few seconds. */
+  banner(picture: string, text: string): void {
+    const el = h('div', { class: 'lv-up' }, picture ? h('span', { html: picture }) : null, h('b', null, text));
+    this.el.appendChild(el);
+    window.setTimeout(() => el.classList.add('out'), 3800); window.setTimeout(() => el.remove(), 4300);
+  }
   /** in the garage: how far down the free part of the screen has its middle, and for how long to look at the car from behind */
   middle = 0.5; fromBehind = 0;
   private behindK = 0;
-  private outfit(id: string): string { const s = save().courier; return [id, s.plate, s.sticker && s.logo, s.cars.includes(id)].join(); }
+  private outfit(id: string): string { const s = save().courier; return [id, s.plate, s.sticker && s.logo, s.cars.includes(id), this.kit].join(); }
   /** The same, but only when the car, its number or its mark has changed. */
   showCar(id: string): void { if (this.worn !== this.outfit(id)) this.setCar(id); }
 
@@ -1062,7 +1091,7 @@ export class Game {
   /** 0–1: how loud the player's car is, so that people in a film can be heard */
   quietCar(k: number): void { this.sound?.level(k); }
   /** What the player looks like: in the shirt with the logo or not. */
-  get me(): PersonLook { return this.dress ?? (save().courier.sticker ? VEST[save().courier.logo] : COURIER_LOOK); }
+  get me(): PersonLook { return this.dress ?? dress(save().courier.sticker ? VEST[save().courier.logo] : COURIER_LOOK, this.kit); }
   /** in a hall where one may dance: what the button for it does */
   danceHere: (() => void) | null = null;
   /** other clothes, for the story */
@@ -1099,6 +1128,8 @@ export class Game {
   /** Advance the game. Split from `frame` so tests can run it without a visible tab. */
   step(dt: number): void {
     this.online?.update(dt);
+    const menu = this.mode === 'menu', still = (menu && !this.fitting) || (!this.derby && !this.stage && this.mode === 'drive' && this.camView < 2 && this.car.kmh < 4);
+    this.sign.update(dt, levelOf(save().courier.delivered), this.car.x, this.carMesh.group.position.y + this.spec.hgt, this.car.z, still, menu ? 0.72 : 0.5);
     const run = this.blocking === 0;
     this.real = dt;
     dt *= this.tempo;
@@ -1131,8 +1162,14 @@ export class Game {
       const k = (this.behindK += ((this.fromBehind > 0 ? 1 : 0) - this.behindK) * Math.min(1, dt * 3.2));
       const side = Math.atan2(this.car.fz, -this.car.fx), back = Math.atan2(-this.car.fx, -this.car.fz) - side;
       const ang = side + Math.sin(this.menuAng) * 1.05 * (1 - k) + Math.atan2(Math.sin(back), Math.cos(back)) * 0.86 * k;
+      if (this.fit(dt)) {
+        const m = this.model!.group.position, q = portrait ? 4.6 : 3.9;
+        cam.position.set(m.x + Math.sin(side) * q, m.y + 1.5, m.z + Math.cos(side) * q);
+        cam.lookAt(m.x, m.y + 0.95, m.z);
+      } else {
       cam.position.set(this.car.x + Math.sin(ang) * r, 2.6, this.car.z + Math.cos(ang) * r);
       cam.lookAt(this.car.x, portrait ? 0.8 : 0.5, this.car.z);
+      }
       this.ambient(dt, px, pz, false);
       this.traffic.hideNear(this.car.x, this.car.z, 26);
     } else if (run) {
@@ -1283,8 +1320,9 @@ export class Game {
     if (this.wreck.dead) { d.throttle = 0; if (c.v < 0.4) d.brake = 0; c.v -= c.v * Math.min(1, dt * 0.4); }
     // a tired driver reacts late
     if (this.energy < 12) { this.tired += dt; d.steer += Math.sin(this.tired * 1.3) * 0.12; }
-    c.powerK = (1 - (this.damage / 100) * 0.4) * (this.energy < 12 ? 0.8 : 1) * this.octane * (this.lucky.turbo ? 2.2 : 1);
-    c.gripK = this.lucky.turbo ? 1.5 : 1;
+    const extra = gain(save().courier.on);
+    c.powerK = extra.power * (1 - (this.damage / 100) * 0.4) * (this.energy < 12 ? 0.8 : 1) * this.octane * (this.lucky.turbo ? 2.2 : 1);
+    c.gripK = extra.grip * (this.lucky.turbo ? 1.5 : 1);
     // on the rims: slow, loose and noisy
     c.flat = save().courier.flat;
     if (c.flat && c.kmh > 6) { d.steer += Math.sin(this.time * 8.3) * 0.07; if (Math.random() < dt * c.kmh * 0.4) { const k = Math.random() < 0.5 ? 1 : -1, r = Math.random() < 0.5 ? 1.2 : -1.2; this.fume.sparks(c.x + c.fx * r + c.fz * k * 0.7, 0.06, c.z + c.fz * r - c.fx * k * 0.7, 0, 0, c.wx, c.wz, 2); } }

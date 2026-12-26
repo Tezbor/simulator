@@ -43,6 +43,8 @@ addTable({
   'c.shift.over': ['Soat 21:00. Smena tugadi', '21:00. Смена окончена', '21:00. The shift is over'],
 
   // first shift
+  'c.job.inCar': ['Birinchi posilka mashinangizda tayyor! Qizil chiziq bo‘ylab eshikkacha boring', 'Первая посылка уже в машине! Езжайте по красной линии до двери', 'Your first parcel is already in the car! Follow the red line to the door'],
+  'c.dr.prize': ['Sovrin: +{0}', 'Приз: +{0}', 'Prize: +{0}'],
   'c.tut.keys': ['W yoki ↑ — gaz, A va D yoki ← → — rul, probel — qo‘l tormozi', 'W или ↑ — газ, A и D или ← → — руль, пробел — ручник', 'W or ↑ for gas, A and D or ← → to steer, Space for the handbrake'],
   'c.tut.drive': ['GAZni bosing. Chap va o‘ng tugmalar — rul', 'Жмите ГАЗ. Кнопки влево и вправо — руль', 'Press GAS. Left and right buttons steer'],
   'c.tut.wait': ['Hozir taklif keladi…', 'Сейчас придёт предложение…', 'An offer is on its way…'],

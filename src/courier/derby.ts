@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import { HEAT, type Heat } from '../../server/src/wire';
 import { btn, h, svg } from '../shared/dom';
-import { t } from '../shared/i18n';
+import { som, t } from '../shared/i18n';
+import { save } from '../shared/store';
+import { RACE } from './config';
 import { sfx, setSirenVolume } from '../shared/audio';
 import { ICON, type Sheet } from '../shared/ui';
 import type { DriveInput } from '../engine/vehicle';
@@ -296,12 +298,22 @@ export class Derby {
     const g = this.g, at = r.list.findIndex((l) => l[0] === this.id) + 1;
     this.ui.classList.add('over');
     if (at === 1 && !this.mine) sfx.fanfare();
+    const prize = this.prize(at, r.list.length);
     const s = (this.sheet = g.modal([
+      prize ? h('p', { class: 'dr-prize' }, t('c.dr.prize', som(prize))) : '',
       h('div', { class: 'crew-list' }, ...r.list.map(([id, ms], i) => h('div', { class: 'crew-row' + (id === this.id ? ' me' : '') + (i === 0 ? ' first' : '') }, h('i', null, String(i + 1)), h('div', null, h('b', null, r.names?.[id] || this.hooks.name(id), id === this.id ? h('small', null, t('c.tg.you')) : null)), h('em', null, ms ? lapTime(ms) : i === 0 ? t('c.dr.alone') : t('c.dr.out'))))),
       h('p', { class: 'goal-note' }, t('c.dr.back')), btn(t('c.dr.town'), () => s.close(), 'btn btn-primary btn-lg btn-block'),
-    ], { title: at === 1 ? t('c.dr.won') : at ? t('c.dr.mine', at) : t('c.dr.over'), cls: 'crew-sheet', onClose: () => { this.sheet = null; this.leave(at); } }));
+    ], { title: at === 1 ? t('c.dr.won') : at ? t('c.dr.mine', at) : t('c.dr.over'), cls: 'crew-sheet', onClose: () => { this.sheet = null; this.leave(at); if (prize) g.later(1.4, () => g.pay(prize, 'bonus')); } }));
     // whoever puts the telephone down does not stand here for ever
     window.setTimeout(() => { if (this.sheet === s) s.close(); }, 20_000);
+  }
+
+  /** Money for whoever came home, if there was somebody to race against. */
+  private prize(at: number, of: number): number {
+    if (!at || of < 2) return 0;
+    const s = save().courier, day = new Date().toLocaleDateString('en-CA'), [was, n] = s.raced.split(' '), k = was === day ? Number(n) || 0 : 0;
+    s.raced = day + ' ' + (k + 1);
+    return RACE.prize[Math.min(at, 3) - 1] / (k < RACE.full ? 1 : 10);
   }
 
   private gone = false;

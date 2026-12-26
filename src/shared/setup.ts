@@ -72,7 +72,7 @@ export function openCheats(o: SetupOpts): void {
   const known = h('div', { class: 'cheat-known' }), said = h('p', { class: 'cheat-say', 'aria-live': 'polite' });
   const list = (): void => {
     clear(known);
-    const have = CHEATS.filter((c) => save().codes.includes(c.id));
+    const have = CHEATS.filter((c) => save().codes.includes(c.id) && !['money', 'rich', 'cars'].includes(c.id));
     if (have.length) known.append(h('small', null, t('cheat.found')), h('div', null, have.map((c) => btn(c.code, () => go(c.code), 'name-chip'))));
     else known.append(h('small', null, t('cheat.hint')));
   };

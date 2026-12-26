@@ -12,6 +12,7 @@ import type { Game } from './game';
 import type { Action } from './hud';
 import { draw } from './skits';
 import { MORE_CALLS } from '../talk/lines.scenes';
+import { DRIVE_CALLS } from '../talk/lines.tales';
 
 addTable({
   'c.call.frozen': ['Ilova qotib qoldi! Shukurilloga telefon qiling', 'Приложение зависло! Позвоните Шукурилло', 'The app is frozen! Phone Shukurillo'],
@@ -96,9 +97,22 @@ export class Calls {
     return (g.mode === 'drive' || (g.mode === 'foot' && !g.jobs.flow)) && g.blocking === 0 && !g.stage && !this.line.on && !g.jobs.offer && !g.jobs.flow && !g.street.busy && !g.services.busy() && !g.camScene;
   }
 
+  /** till the next customer rings, while he is on the way to one */
+  private ringT = 70;
+  private ring(dt: number): void {
+    const g = this.g, j = g.jobs.job;
+    if (!j || j.phase !== 'toDrop' || g.mode !== 'drive' || !save().courier.tutorialDone || g.jobs.calm || g.services.hunted) return;
+    this.ringT -= dt;
+    if (this.ringT > 0 || this.gap > 0 || g.blocking > 0 || this.line.on || g.street.talks || g.street.busy) return;
+    this.ringT = 150 + Math.random() * 90;
+    this.gap = Math.max(this.gap, 14);
+    void this.buzz(draw('fd', DRIVE_CALLS));
+  }
+
   update(dt: number): void {
     const p = this.plan[0], g = this.g;
     this.gap -= dt;
+    this.ring(dt);
     // whoever wants peace has it from the office as well; what it is about is done all the same
     if (g.jobs.calm) return;
     if (!p || this.gap > 0 || g.clock < p.at || !this.free()) return;

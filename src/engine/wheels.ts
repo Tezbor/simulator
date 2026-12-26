@@ -127,12 +127,24 @@ export function finishMaterial(): THREE.MeshStandardMaterial {
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 
 /** The four wheels of a car: front left, front right, rear left, rear right. */
+/** The same wheel with coloured metal: whatever is bright and shines is the rim, the rest is rubber. */
+function painted(ax: Axles, fine: boolean, rims: number): THREE.BufferGeometry {
+  const key = 'paint|' + [ax.rim, ax.ww, ax.wr, fine, rims].join();
+  let g = cache.get(key);
+  if (g) return g;
+  g = wheelGeometry(ax.rim, ax.ww, ax.wr, fine).clone();
+  const c = g.getAttribute('color').array as Float32Array, f = g.getAttribute('finish').array as Float32Array, to = new THREE.Color(rims);
+  for (let i = 0; i < c.length / 3; i++) if (f[i * 2] > 0.45 && c[i * 3] > 0.05) { const l = Math.min(1.15, 0.55 + c[i * 3] * 0.8); c[i * 3] = to.r * l; c[i * 3 + 1] = to.g * l; c[i * 3 + 2] = to.b * l; f[i * 2] = 0.55; }
+  cache.set(key, g);
+  return g;
+}
+
 export class WheelSet {
   mesh: THREE.InstancedMesh;
   /** how far each wheel hangs above or below its place, metres */
   drop = [0, 0, 0, 0];
-  constructor(private ax: Axles, fine: boolean) {
-    this.mesh = new THREE.InstancedMesh(wheelGeometry(ax.rim, ax.ww, ax.wr, fine), finishMaterial(), 4);
+  constructor(private ax: Axles, fine: boolean, rims?: number) {
+    this.mesh = new THREE.InstancedMesh(rims === undefined ? wheelGeometry(ax.rim, ax.ww, ax.wr, fine) : painted(ax, fine, rims), finishMaterial(), 4);
     this.mesh.castShadow = true;
     this.mesh.frustumCulled = false;
     this.pose(0, 0, 0);

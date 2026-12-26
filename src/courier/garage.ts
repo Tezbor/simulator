@@ -11,7 +11,9 @@ import { askName } from '../shared/name';
 import { showNews } from '../shared/news';
 import { BRANDS, type Brand } from '../engine/brand';
 import { plateCanvas } from '../shared/plate';
-import { CARS, FAMILY_GOAL, PAY, RANKS, REWARDS, SHIFT, STARTERS, leastOf, nextMile, rankFor, type CarSpec } from './config';
+import { CARS, FAMILY_GOAL, PAY, REWARDS, SHIFT, STARTERS, leastOf, nextMile, type CarSpec } from './config';
+import { LEVELS, badge, levelName, levelOf } from './levels';
+import { TUNE_ICON, TuneShop, restore } from './shop';
 import { CAR_LADDER, carPlus, carRank } from '../life/data';
 import { closeMonth, takeCar } from '../life/life';
 import { carPicture } from '../life/thumbs';
@@ -50,10 +52,13 @@ export class Garage {
   private el: HTMLElement | null = null;
   private idx = 0;
   private off: (() => void) | null = null;
+  private shopping = false;
+  private shop: TuneShop;
 
-  constructor(private g: Game) {}
+  constructor(private g: Game) { this.shop = new TuneShop(g, () => this.draw()); }
 
   private close(): void {
+    if (this.shopping) { this.shopping = false; this.shop.close(); }
     this.el?.remove();
     this.el = null;
     this.off?.();
@@ -135,8 +140,8 @@ export class Garage {
     const owned = s.cars.includes(car.id);
     clear(el);
     const move = (d: number) => { sfx.tap(); this.idx = (this.idx + d + list.length) % list.length; this.draw(); };
-    const rank = rankFor(s.delivered);
-    const nextRank = RANKS[rank + 1];
+    const rank = levelOf(s.delivered);
+    const nextRank = LEVELS[rank + 1];
     g.prog.roll();
     const doneToday = g.prog.doneToday();
 
@@ -150,7 +155,6 @@ export class Garage {
         sfx.ok();
         this.close();
         g.startShift();
-        if (!s.tutorialDone) this.how();
       }, 'btn btn-primary btn-lg btn-block');
     } else if (!shut) {
       // one tap, nothing to pay, and the old one stays in the yard
@@ -170,13 +174,14 @@ export class Garage {
         fargoLogo('g-logo'), h('span', { class: 'g-title' }, 'Kuryer'),
         h('span', { class: 'grow' }), langButton(), soundButton(), btn(svg(ICON.gear), () => g.setup(), 'icon-btn', { 'aria-label': t('ui.settings') })),
       h('div', { class: 'g-row' },
-        h('div', { class: 'g-wallet' }, h('span', null, t('c.g.wallet')), h('b', null, som(s.money)), h('small', null, `${tr(RANKS[rank].name)} · ${num(s.delivered)} · ${Math.round(s.reliability)}%`)),
+        h('div', { class: 'g-who' }, h('button', { type: 'button', class: 'g-lv', 'aria-label': t('lv.title') + ': ' + levelName(rank), html: badge(rank), onclick: () => this.levels() }),
+          h('div', { class: 'g-wallet' }, h('span', null, levelName(rank)), h('b', null, som(s.money)), h('small', null, `${num(s.delivered)} · ${Math.round(s.reliability)}%`))),
         h('div', { class: 'g-side' },
           h('button', { type: 'button', class: 'g-pill' + (doneToday === 3 ? ' full' : ''), onclick: () => this.goals() }, svg(TARGET), h('small', null, t('c.goal.short')), h('b', null, doneToday + ' / 3')),
           h('button', { type: 'button', class: 'g-pill gold', onclick: () => this.medals() }, svg(MEDAL_STAR), h('small', null, t('c.md.title')), h('b', null, s.achievements.length + ' / ' + MEDALS.length)),
           this.company())),
       h('div', { class: 'g-spacer' }),
-      h('div', { class: 'g-panel' },
+      this.shopping && owned ? this.shop.panel(() => { this.shopping = false; this.draw(); }, marks) : h('div', { class: 'g-panel' },
         h('div', { class: 'g-car' },
           btn(svg(ICON.back), () => move(-1), 'icon-btn', { 'aria-label': 'prev' }),
           h('div', { class: 'g-name' }, h('small', null, car.make), h('b', null, car.name), owned ? h('button', { type: 'button', class: 'g-plate', 'aria-label': t('life.pl.shop'), onclick: () => { sfx.tap(); void this.life('plate'); } }, plateCanvas(s.plate), h('i', null, t('life.tab.plate'))) : h('span', { class: 'g-own' }, som(car.price))),
@@ -194,11 +199,12 @@ export class Garage {
         main,
         h('div', { class: 'g-stats' },
           h('div', null, h('b', null, num(s.delivered)), h('small', null, t('c.m.delivered'))),
-          h('div', null, h('b', null, tr(RANKS[rank].name)), h('small', null, nextRank ? t('c.g.nextRank', nextRank.at - s.delivered) : t('c.g.topRank'))),
+          h('div', null, h('b', null, levelName(rank)), h('small', null, nextRank ? t('c.g.nextRank', nextRank.at - s.delivered) : t('c.g.topRank'))),
           h('div', null, h('b', null, Math.round(s.reliability) + '%'), h('small', null, t('c.g.rel')))),
-        h('div', { class: 'g-links' }, btn(t('life.title'), () => { sfx.tap(); void this.life('home'); }, 'btn btn-ghost'), btn(t('c.g.how'), () => this.how(), 'btn btn-ghost'), btn(t('c.cta.courier'), () => openLink(links.courier()), 'btn btn-ghost')),
+        h('div', { class: 'g-links' }, owned ? btn([svg(TUNE_ICON), t('sh.title')], () => { sfx.tap(); this.shopping = true; this.draw(); }, 'btn g-tune') : null, btn(t('life.title'), () => { sfx.tap(); void this.life('home'); }, 'btn btn-ghost'), btn(t('c.g.how'), () => this.how(), 'btn btn-ghost g-wide'), btn(t('c.cta.courier'), () => openLink(links.courier()), 'btn btn-ghost g-wide')),
       ),
     );
+    restore(el);
     // the car stands where the buttons leave room for it
     const edge = (q: string): DOMRect => el.querySelector(q)!.getBoundingClientRect();
     g.middle = (edge('.g-row').bottom + edge('.g-panel').top) / 2 / Math.max(1, el.clientHeight);
@@ -265,6 +271,18 @@ export class Garage {
       h('p', { class: 'goal-note' + (all ? ' done' : '') }, all ? t('c.goal.allDone') : t('c.goal.allNote', som(REWARDS.allGoals))),
       h('div', { class: 'goal-streak' }, svg(FLAME, 'ico'), h('span', null, h('b', null, t('c.goal.streak', Math.max(c.streak, 0))), h('small', null, t('c.goal.streakNote')))),
     ], { title: t('c.goal.title'), dismissable: true, cls: 'prog-sheet' });
+  }
+
+  /** The ten levels: his, those behind him and those to come. */
+  levels(): void {
+    const n = save().courier.delivered, lv = levelOf(n), up = LEVELS[lv + 1];
+    sfx.tap();
+    this.g.modal([
+      h('p', { class: 'goal-note' }, t('lv.text')),
+      up ? h('div', { class: 'goal' }, h('div', { class: 'goal-main' }, h('span', { class: 'goal-text' }, t('lv.next', up.at - n, levelName(lv + 1))), h('div', { class: 'bar' }, h('i', { style: { width: Math.max(4, ((n - LEVELS[lv].at) / (up.at - LEVELS[lv].at)) * 100) + '%' } })))) : null,
+      h('div', { class: 'lv-list' }, LEVELS.map((x, i) => h('div', { class: 'lv-row' + (i === lv ? ' now' : i > lv ? ' shut' : '') }, h('span', { html: badge(i) }), h('b', null, levelName(i)), h('small', null, t('lv.at', num(x.at)))))),
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '12px' } }, btn(t('c.g.how'), () => this.how(), 'btn btn-ghost btn-block'), btn(t('c.cta.courier'), () => openLink(links.courier()), 'btn btn-ghost btn-block')),
+    ].filter((x): x is HTMLDivElement => !!x), { title: t('lv.title'), dismissable: true, cls: 'prog-sheet' });
   }
 
   /** Every medal: the ones won, and how far the others are. */

@@ -13,6 +13,7 @@ import { playerName } from '../shared/name';
 import { Music } from '../shared/song';
 import { tidy } from '../shared/tidy';
 import { invite } from '../shared/friends';
+import { levelOf } from './levels';
 import { ICON, share, toast, type Sheet } from '../shared/ui';
 import { short } from '../life/ui';
 import { lineOf } from '../talk/talk';
@@ -169,7 +170,7 @@ export class Online {
 
   look(): Look {
     const s = save().courier;
-    return { name: playerName(), car: this.g.spec.id, logo: s.sticker ? s.logo : '', plate: s.plate };
+    return { name: playerName(), car: this.g.spec.id, logo: s.sticker ? s.logo : '', plate: s.plate, lv: levelOf(s.delivered), kit: s.on.join('.') };
   }
 
   // ---- what the server says -----------------------------------------------------------------------

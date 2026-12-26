@@ -77,6 +77,15 @@ export interface CourierSave {
   flat: boolean;
   /** shuffled scenes that have not come up yet, by kind */
   decks?: Record<string, string[]>;
+  /** parts and clothes he owns, and those that are on (courier/parts.ts) */
+  kit: string[];
+  on: string[];
+  /** the long tale he is in, its next chapter, and at how many parcels that comes (courier/tales.ts) */
+  tale: string;
+  chapter: number;
+  taleAt: number;
+  /** paid races today, "2026-12-27 3" */
+  raced: string;
   /** visits to the police station */
   station: number;
   /** the sights of Tashkent the courier has found */
@@ -211,6 +220,7 @@ function freshCourier(money = START): CourierSave {
     bestDrift: 0,
     chosen: false,
     flat: false,
+    kit: [], on: [], tale: '', chapter: 0, taleAt: 0, raced: '',
     station: 0,
     sights: [],
     home: freshLife(),

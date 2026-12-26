@@ -371,18 +371,8 @@ export const RELIABILITY = {
   threshold: 70,
 };
 
-export const RANKS: { at: number; name: [string, string, string] }[] = [
-  { at: 0, name: ['Yangi kuryer', 'Новый курьер', 'New courier'] },
-  { at: 40, name: ['Tajribali kuryer', 'Опытный курьер', 'Seasoned courier'] },
-  { at: 150, name: ['Usta kuryer', 'Курьер-мастер', 'Master courier'] },
-  { at: 400, name: ['Fargo yulduzi', 'Звезда Fargo', 'Fargo star'] },
-];
-
-export function rankFor(delivered: number): number {
-  let r = 0;
-  for (let i = 0; i < RANKS.length; i++) if (delivered >= RANKS[i].at) r = i;
-  return r;
-}
+/** What a race with others pays: first, second, everybody else who comes home. After so many in a day only a tenth. */
+export const RACE = { prize: [1_000_000, 300_000, 50_000], full: 10 };
 
 export const PRICES = {
   repairPerPoint: 1_000,

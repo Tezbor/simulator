@@ -16,6 +16,8 @@ import { CURB_H } from './citymesh';
 import { carById, type CarSpec } from './config';
 import { moveOf } from './party';
 import type { Game } from './game';
+import { badge } from './levels';
+import { dress, parse, tuneOf } from './parts';
 import type { AiCar, Obstacle } from './traffic';
 
 /** What a courier on foot may be seen doing. The number of a move is DANCE + its place in EMOTES. New ones go at the end. */
@@ -39,6 +41,8 @@ const nowhere = (): Shown => ({ x: 0, z: 0, y: 0, heading: 0, ex: 0, ez: 0, eh: 
 
 export class Mate {
   id: number; name = ''; n: number; m: number; plate = ''; logo = '';
+  /** his level, and what he has on */
+  lv = 0; kit: string[] = [];
   spec!: CarSpec;
   park: Parked | null;
   /** the latest news, and the moment on this phone's clock that it speaks of */
@@ -77,6 +81,8 @@ export class Mate {
   private spin = 0;
   private steer = 0;
   private skin = '';
+  private clothes = '';
+  tagLv = -1;
 
   constructor(w: Who) {
     this.id = w.id; this.n = w.n; this.m = w.m; this.park = w.park; this.mic = !!w.mic; this.still = !!w.still;
@@ -84,7 +90,8 @@ export class Mate {
     this.be(w);
   }
   /** Name, car and mark. */
-  be(w: { name: string; car: string; logo: string; plate: string }): void {
+  be(w: { name: string; car: string; logo: string; plate: string; lv?: number; kit?: string }): void {
+    this.lv = w.lv ?? 0; this.kit = parse(w.kit ?? '');
     this.name = w.name || t('c.tg.noname', this.id);
     this.spec = carById(w.car); this.logo = w.logo; this.plate = w.plate;
     this.body.len = this.spec.len; this.body.wid = this.spec.wid;
@@ -170,20 +177,20 @@ export class Mate {
 
   /** Has what is to be seen of him ready, or puts it away. */
   show(g: Game, on: boolean): void {
-    const skin = [this.spec.id, this.logo, this.plate].join();
+    const skin = [this.spec.id, this.logo, this.plate, this.kit].join();
     if (this.mesh && (!on || this.skin !== skin || this.mesh.better?.())) { g.world.scene.remove(this.mesh.group); this.mesh.free?.(); this.mesh = null; }
     if (on && !this.mesh) {
       const c = this.spec;
       if (c.model) void anyBody(c.model);
-      this.mesh = buildCar({ body: c.body, model: c.model, len: c.len, wid: c.wid, hgt: c.hgt, wheelR: c.wheelR }, { color: c.color, brand: (['fargo', 'tezbor', 'tezride'] as string[]).includes(this.logo) ? this.logo as Brand : undefined, number: this.plate || undefined });
+      this.mesh = buildCar({ body: c.body, model: c.model, len: c.len, wid: c.wid, hgt: c.hgt, wheelR: c.wheelR }, { ...tuneOf(this.kit, c.color), brand: (['fargo', 'tezbor', 'tezride'] as string[]).includes(this.logo) ? this.logo as Brand : undefined, number: this.plate || undefined });
       this.skin = skin;
       g.world.scene.add(this.mesh.group);
     }
     if (this.mesh) this.mesh.group.visible = this.where !== GARAGE && this.car.on;
     this.body.mesh = this.mesh as CarMesh;
     const foot = on && this.where === FOOT;
-    if (this.person && !foot) { g.world.scene.remove(this.person.group); this.person = null; }
-    if (foot && !this.person) { this.person = buildPerson(VEST[this.logo as 'fargo'] ?? COURIER_LOOK); g.world.scene.add(this.person.group); }
+    if (this.person && (!foot || this.clothes !== this.kit.join() + this.logo)) { g.world.scene.remove(this.person.group); this.person = null; }
+    if (foot && !this.person) { this.clothes = this.kit.join() + this.logo; this.person = buildPerson(this.kit.length ? dress(VEST[this.logo as 'fargo'] ?? COURIER_LOOK, this.kit) : VEST[this.logo as 'fargo'] ?? COURIER_LOOK); g.world.scene.add(this.person.group); }
   }
   gone(g: Game): void { this.show(g, false); this.tag?.remove(); this.tag = null; }
 }
@@ -245,9 +252,11 @@ export class Mates {
       }
       if (!vis) { if (m.tag) m.tag.hidden = true; continue; }
       n++;
-      if (!m.tag) this.host.appendChild((m.tag = h('div', { class: 'mate' })));
+      if (!m.tag) { this.host.appendChild((m.tag = h('div', { class: 'mate' }, h('i', { class: 'mate-lv' }), h('span')))); m.tagLv = -1; }
+      if (m.tagLv !== m.lv) { m.tagLv = m.lv; m.tag.firstElementChild!.innerHTML = m.lv ? badge(m.lv) : ''; }
       const at = race?.placeOf(m.id) ?? 0, text = (at ? at + ' · ' : '') + m.name + (m.where === WHEEL || m.where === FOOT ? '' : ' · ' + t('c.tg.inside'));
-      if (m.tag.textContent !== text) m.tag.textContent = text;
+      const word = m.tag.lastElementChild!;
+      if (word.textContent !== text) word.textContent = text;
       m.tag.hidden = false;
       m.tag.classList.toggle('first', at === 1);
       m.tag.classList.toggle('says', m.said > now);
