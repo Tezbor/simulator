@@ -683,6 +683,8 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
 .hud-actions .btn.btn-race { background: #ffd23f; color: #221a00; }
 @media (min-aspect-ratio: 1/1) { .hud-crew { top: calc(118px + var(--safe-t)); right: calc(150px + var(--safe-r)); } }
 .tidy .hud-crew { top: calc(126px + var(--safe-t)); right: calc(70px + var(--safe-r)); height: 26px; font-size: 13px; }
+/* in a race it is wider and would lie under the messages: then it goes below the little map, if an order card leaves room there */
+@media (max-aspect-ratio: 1/1) and (min-height: 620px) { .tidy .hud-crew.race { top: calc(174px + var(--safe-t)); right: calc(9px + var(--safe-r)); } }
 @media (min-aspect-ratio: 1/1) and (max-height: 460px) {
   .tidy .hud-crew { top: calc(62px + var(--safe-t)); right: calc(102px + var(--safe-r)); }
   .g-side { flex-wrap: wrap; max-width: calc(100vw - 400px); }

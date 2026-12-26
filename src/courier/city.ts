@@ -564,6 +564,9 @@ export class City {
 
   private makeStations(): void {
     const pose: Pose = { x: 0, z: 0, tx: 0, tz: 0 };
+    // the ground stays as it is while the stations find their places, and they keep far apart from one another:
+    // every place is looked at once for each size, not again for each station
+    const seen = new Map<string, number>();
     const take = (type: Station['type'], w: number, d: number, near?: { x: number; z: number }): void => {
       let best: Station | null = null, score = Infinity;
       for (const seg of this.segs) {
@@ -576,14 +579,10 @@ export class City {
           const far = near ? Math.hypot(near.x - x, near.z - z) : 0;
           if (near && far > 220) continue;
           if (this.stations.some((q) => Math.hypot(q.x - x, q.z - z) < (q.type === type ? 430 : 150))) continue;
-          let ok = true, green = 0;
-          for (let u = -w / 2; u <= w / 2 && ok; u += 3.5) for (let v = -1; v <= d; v += 3.5) {
-            const px = x + pose.tx * u + vx * v, pz = z + pose.tz * u + vz * v;
-            const loc = this.locate(px, pz);
-            if ((v > 0 && (loc.seg || loc.node)) || this.cell(this.solidGrid, px, pz).some((q) => insideSolid(q, px, pz, 1))) { ok = false; break; }
-            if (this.areas.some((a) => (a.kind !== 'p') && px > a.poly.x0 && px < a.poly.x1 && inPoly(a.poly.pts, px, pz))) green++;
-          }
-          if (!ok) continue;
+          const key = `${w}/${seg.id}/${s}`;
+          let green = seen.get(key);
+          if (green === undefined) seen.set(key, (green = this.forecourt(x, z, pose, w, d)));
+          if (green < 0) continue;
           const sc = far + green * 14 + (near ? 0 : this.rnd() * 60) + (seg.road.cls === 0 ? 0 : 40);
           if (sc >= score) continue;
           score = sc;
@@ -608,6 +607,23 @@ export class City {
     for (let i = 0; i < 6; i++) { take('petrol', 44, 15); take('methane', 58, 15); }
     const ch = metres(MAP.chargers);
     for (let i = 0; i < ch.length && this.stations.filter((s) => s.type === 'charger').length < 4; i += 2) take('charger', 14, 7, { x: ch[i], z: ch[i + 1] });
+  }
+
+  /** How many spots of green a forecourt at this place beside a street would take away; -1 where something stands in its way. */
+  private forecourt(x: number, z: number, p: Pose, w: number, d: number): number {
+    const spots: number[] = [], inner: number[] = [];
+    // buildings first: that is quick to see and rules most places out
+    for (let u = -w / 2; u <= w / 2; u += 3.5) for (let v = -1; v <= d; v += 3.5) {
+      const px = x + p.tx * u - p.tz * v, pz = z + p.tz * u + p.tx * v;
+      if (this.cell(this.solidGrid, px, pz).some((q) => insideSolid(q, px, pz, 1))) return -1;
+      spots.push(px, pz);
+      if (v > 0) inner.push(px, pz);
+    }
+    for (let i = 0; i < inner.length; i += 2) { const l = this.locate(inner[i], inner[i + 1]); if (l.seg || l.node) return -1; }
+    const r = polyOf(spots), green = this.areas.filter((a) => a.kind !== 'p' && a.poly.x1 > r.x0 && a.poly.x0 < r.x1 && a.poly.z1 >= r.z0 && a.poly.z0 <= r.z1);
+    let n = 0;
+    for (let i = 0; i < spots.length; i += 2) if (green.some((a) => spots[i] > a.poly.x0 && spots[i] < a.poly.x1 && inPoly(a.poly.pts, spots[i], spots[i + 1]))) n++;
+    return n;
   }
 
   /** A rectangle on the forecourt as an outline in world metres. */
