@@ -2,7 +2,7 @@
 // Tashkent) and a crown of branch pictures that point outwards, lit as one round crown and moved by the wind.
 import * as THREE from 'three';
 import { mulberry32 } from '../shared/dom';
-import { packTexture } from './pack';
+import { improve, packTexture } from './pack';
 import { SURF } from './surface';
 import { THIN, gone } from './melt';
 
@@ -21,12 +21,14 @@ const KINDS: Kind[] = [
 /** how far a crown reaches and how high it stands, for shadows drawn flat on the ground */
 export const CROWN: [number, number][] = [[3.6, 5.6], [1.6, 6.5], [1.9, 3], [3.3, 5], [2.9, 4.4], [1.1, 0.6]];
 
-let map: THREE.Texture | null = null, relief: THREE.Texture | null = null;
-export async function loadTrees(small: boolean): Promise<void> {
-  if (map) return;
-  const e = small ? '-s.webp' : '.webp';
-  const [a, b] = await Promise.all([packTexture('surfaces/tree' + e, { srgb: true, aniso: 2 }), packTexture('surfaces/tree-n' + e, { aniso: 2 })]);
-  map = a; relief = b;
+let map: THREE.Texture | null = null, relief: THREE.Texture | null = null, first: Promise<void> | null = null, fine: Promise<void> | null = null;
+const leaves = (e: string): Promise<THREE.Texture | null> => packTexture(`surfaces/tree${e}.webp`, { srgb: true, aniso: 2 }), bumps = (e: string): Promise<THREE.Texture | null> => packTexture(`surfaces/tree-n${e}.webp`, { aniso: 2 });
+/** The small pictures; `fineTrees` puts the large ones in their place on a large screen. */
+export function loadTrees(): Promise<void> {
+  return (first ??= Promise.all([leaves('-s'), bumps('-s')]).then(([a, b]) => { map = a; relief = b; }));
+}
+export function fineTrees(): Promise<void> {
+  return (fine ??= (async () => { await loadTrees(); improve(map, await leaves('')); improve(relief, await bumps('')); })());
 }
 export const hasTrees = (): boolean => !!map && !!relief;
 

@@ -1,7 +1,7 @@
 // Other cars: they keep to their lane, stop at red, give way at small crossings and brake for
 // whatever is in front of them, including the player.
 import type * as THREE from 'three';
-import { SERVICE, TRAFFIC_COLORS, TRAFFIC_MIX, buildCar, type CarMesh } from '../engine/cars';
+import { SERVICE, TRAFFIC_COLORS, TRAFFIC_MIX, buildCar, type CarDims, type CarLook, type CarMesh } from '../engine/cars';
 import { driveOf, type Bang, type Car } from '../engine/dynamics';
 import { pushOut, type Push, type Solid } from '../engine/solid';
 import { turnAngle, type City, type Node, type Pose, type Segment } from './city';
@@ -37,6 +37,8 @@ export interface Obstacle {
 
 export interface AiCar {
   mesh: CarMesh;
+  /** what it is, to build it anew when its own body has arrived */
+  make?: { d: CarDims; look: CarLook };
   len: number;
   wid: number;
   seg: Segment;
@@ -177,10 +179,10 @@ export class Traffic {
       if (pickD.d.body === 'bus' && ++buses > 2) pickD = TRAFFIC_MIX[0];
       const bus = pickD.d.body === 'bus';
       const color = bus ? SERVICE.bus.look.color : pickD.taxi ? 0xf2c318 : TRAFFIC_COLORS[Math.floor(this.rnd() * TRAFFIC_COLORS.length)];
-      const mesh = buildCar(pickD.d, { color, taxi: pickD.taxi });
+      const make = { d: pickD.d, look: { color, taxi: pickD.taxi } }, mesh = buildCar(make.d, make.look);
       scene.add(mesh.group);
       const car: AiCar = {
-        mesh, len: pickD.d.len, wid: pickD.d.wid, seg: city.segs[0], dir: 1, lane: 0, s: 0, v: 0,
+        mesh, make, len: pickD.d.len, wid: pickD.d.wid, seg: city.segs[0], dir: 1, lane: 0, s: 0, v: 0,
         vmax: bus ? 9.5 : 10.5 + this.rnd() * 4, x: 0, z: 0, heading: 0, plan: null, turn: null, hold: 0, waited: 0, honk: 0, bus, side: 0, passEnd: null, passOff: 0, passX: 0, passZ: 0, stuck: 0, gave: 0, jam: 0, held: false,
         mass: bus ? 9000 : driveOf(pickD.d.model).mass, vx: 0, vz: 0, w: 0, loose: false, rest: 0, upset: 0, ox: 0, oz: 0, oh: 0, spin: 0, steer: 0, pitch: bus ? 0.72 : 0.88 + this.rnd() * 0.34,
       };
@@ -385,8 +387,22 @@ export class Traffic {
     return false;
   }
 
+  /** Some cars started out in the body of another model. One after the other they get their own, far enough away that nobody sees it. */
+  private renewAt = 0; private renewT = 1;
+  private renew(px: number, pz: number): void {
+    const c = this.cars[this.renewAt = (this.renewAt + 1) % Math.max(1, this.cars.length)];
+    if (!c?.make || c.loose || !c.mesh.better?.() || Math.hypot(c.x - px, c.z - pz) < 60) return;
+    const old = c.mesh;
+    this.scene.remove(old.group); old.free?.();
+    c.mesh = buildCar(c.make.d, c.make.look);
+    c.mesh.group.visible = old.group.visible;
+    this.scene.add(c.mesh.group);
+    this.place(c, 0);
+  }
+
   update(dt: number, time: number, px: number, pz: number, obstacles: Obstacle[]): void {
     const cars = this.cars, pl = this.pl;
+    if ((this.renewT -= dt) <= 0) { this.renewT = 0.2; this.renew(px, pz); }
     if (dt > 0) {
       const near = Math.hypot(px - pl.x, pz - pl.z) < 4;
       pl.vx = near ? (px - pl.x) / dt : 0; pl.vz = near ? (pz - pl.z) / dt : 0; pl.v = Math.hypot(pl.vx, pl.vz); pl.x = px; pl.z = pz;

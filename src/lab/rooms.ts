@@ -1,8 +1,8 @@
 // Development only: looks at the rooms. ?set=shared … choyxona, cam=x,y,z,tx,ty,tz, who=1 puts people in, t=seconds
 import '../styles/base.css';
-import { loadFolk } from '../engine/folk';
+import { restOfFolk } from '../engine/folk';
 import { packReady } from '../engine/pack';
-import { loadTrees } from '../engine/trees';
+import { fineTrees } from '../engine/trees';
 import { World } from '../engine/world';
 import { COURIER_LOOK, randomLook } from '../engine/people';
 import { mulberry32 } from '../shared/dom';
@@ -11,7 +11,7 @@ import { Stage } from '../life/stage';
 
 const q = new URLSearchParams(location.search), app = document.getElementById('app')!;
 await packReady();
-await Promise.all([loadFolk(false), loadTrees(false)]);
+await Promise.all([restOfFolk(false), fineTrees()]);
 const w = new World(app, 'high');
 w.setTime(12 * 60 + 30);
 await new Promise((r) => setTimeout(r, 1200));

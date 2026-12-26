@@ -9,10 +9,13 @@ import { persist, restartStory, save, type StorySave } from '../shared/store';
 import { ICON, ask, sheet, toast } from '../shared/ui';
 import { askName } from '../shared/name';
 import { openSetup } from '../shared/setup';
-import { FIRST_CARS, MORE_CARS } from '../engine/cars';
+import { allFolk, restOfFolk } from '../engine/folk';
 import { holdIn, type PersonLook } from '../engine/people';
 import { hasKeys } from '../engine/input';
 import { preload } from '../engine/preload';
+import { pickQuality } from '../engine/world';
+import { bootScreen } from '../shared/boot';
+import { cityNeed } from '../courier/need';
 import { Game, type Lead } from '../courier/game';
 import type { Action } from '../courier/hud';
 import type { Errand } from '../courier/street';
@@ -137,9 +140,11 @@ export class Story implements Lead {
   private async city(): Promise<Game> {
     if (this.g) return this.g;
     this.closeShop();
-    const own = carById(save().courier.car).model ?? 'spark', first = this.st.at ? [] : ['li'];
+    const need = cityNeed(save().courier.car);
+    // the first thing in the story is people, not his car; and soon a Li will stand before the house
+    if (!this.st.at) need.later = ['li', ...(need.later ?? [])];
     return this._(new Promise<Game>((done) => {
-      this.giveUp = preload(this.root, { cars: [...new Set([own, ...first, ...FIRST_CARS])], later: MORE_CARS, people: true, trees: true, tip: t('st.tip') }, () => {
+      this.giveUp = preload(this.root, { ...need, own: this.st.at ? need.own : undefined, tip: t('st.tip') }, () => {
         const g = (this.g = new Game(this.root, () => this.quit(), this));
         g.pace = PACE; g.load = LOAD;
         g.el.append(this.bar);
@@ -190,6 +195,12 @@ export class Story implements Lead {
 
   /** How it came to this: a debt, a wet road, and a man with a parcel. */
   private async film(): Promise<void> {
+    await this.city();
+    // everybody in it has clothes of his own: on a slow network they may still be on their way
+    if (!allFolk()) {
+      const wait = bootScreen(this.host, t('film.soon')), few = pickQuality() === 'low';
+      try { await this._(Promise.race([restOfFolk(few), this.sleep(12_000)])); } finally { wait.done(); }
+    }
     const f = (this.reel = new Film(await this.city()));
     this.barOn(true); this.skipping(() => f.skip());
     await this._(f.play());

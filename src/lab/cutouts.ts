@@ -2,11 +2,11 @@
 // tool: open /lab-cutouts.html, look, then `await __cut.send()` hands the pictures to the receiver on this machine.
 import * as THREE from 'three';
 import { MODEL_DIMS, buildCar } from '../engine/cars';
-import { loadFolk, wantFolk } from '../engine/folk';
+import { restOfFolk, wantFolk } from '../engine/folk';
 import { packReady } from '../engine/pack';
 import { loadCars, setTrafficLod } from '../engine/packcar';
 import { COURIER_FARGO_LOOK, animatePerson, buildPerson, holdIn, type PersonLook, type Pose } from '../engine/people';
-import { RealSky } from '../engine/sky';
+import { RealSky, fineSkies } from '../engine/sky';
 import { LOOKS } from '../life/cast';
 import { held, type Held } from '../life/held';
 
@@ -50,10 +50,11 @@ renderer.setClearColor(0, 0);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, 0.1, 200);
 await packReady();
-await loadFolk(false);
+await restOfFolk(false);
 await wantFolk('m', { hair: ['bald'] });
 setTrafficLod('mid');
 await loadCars(Object.values(CARS).map((c) => c.m), 'mid');
+await fineSkies();
 const sky = new RealSky(renderer, false);
 sky.bind(scene);
 await new Promise((r) => setTimeout(r, 1200));

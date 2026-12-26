@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { animatePerson, buildPerson, randomLook, type Person } from '../engine/people';
 import { canvasTexture } from '../engine/geo';
+import { allFolk, hasFolk } from '../engine/folk';
 import type { Vehicle } from '../engine/vehicle';
 import type { City, Node, Segment } from './city';
 import { CURB_H } from './citymesh';
@@ -17,6 +18,8 @@ export type PedState = 'walk' | 'wait' | 'cross' | 'idle' | 'flee' | 'down' | 'b
 
 export interface Ped {
   p: Person;
+  /** made while only the first clothes were there: becomes somebody else the next time he walks out of sight */
+  plain: boolean;
   x: number;
   z: number;
   y: number;
@@ -138,7 +141,7 @@ export class Peds {
       const p = buildPerson(randomLook(this.rnd));
       scene.add(p.group);
       const ped: Ped = {
-        p, x: 0, z: 0, y: CURB_H, heading: 0, speed: 1.15 + this.rnd() * 0.5, seg: city.segs[0], side: 1, s: 0, dir: 1, jit: this.rnd() * 1.8 - 0.9, link: null, state: 'walk', t: 0,
+        p, plain: hasFolk() && !allFolk(), x: 0, z: 0, y: CURB_H, heading: 0, speed: 1.15 + this.rnd() * 0.5, seg: city.segs[0], side: 1, s: 0, dir: 1, jit: this.rnd() * 1.8 - 0.9, link: null, state: 'walk', t: 0,
         tx: 0, tz: 0, role: 'none', partner: null, mark: null, done: false, fx: 0, fz: 0, dash: 0, next: null,
         rush: 0, hp: 2, atk: 0, hitT: 0, blows: 0, home: null, back: false, halt: 0, spot: null,
       };
@@ -180,8 +183,20 @@ export class Peds {
       ped.p.pose = 'idle';
       ped.rush = 0; ped.hp = 2; ped.blows = 0; ped.back = false; ped.fx = ped.fz = 0;
       if (ped.home) { ped.home.hold = 0.4; ped.home = null; }
+      if (ped.plain && this.dressT <= 0 && allFolk()) this.redress(ped);
       return;
     }
+  }
+  /** seconds until the next one may be made anew: it takes a moment, so never two at once */
+  private dressT = 0;
+  private redress(ped: Ped): void {
+    this.dressT = 0.6;
+    const old = ped.p;
+    this.scene.remove(old.group); old.folk?.dispose();
+    ped.p = buildPerson(randomLook(this.rnd));
+    ped.p.group.position.set(ped.x, ped.y, ped.z);
+    this.scene.add(ped.p.group);
+    ped.plain = false;
   }
 
   /** Now and then two people near the player start quarrelling, or a friend turns up. */
@@ -350,7 +365,7 @@ export class Peds {
   shut: { seg: Segment; side: 1 | -1; s: number; r: number } | null = null;
 
   update(dt: number, time: number, px: number, pz: number, car: Vehicle | null, obstacles: Obstacle[]): void {
-    this.eventT -= dt;
+    this.eventT -= dt; this.dressT -= dt;
     if (this.eventT <= 0) { this.eventT = 14 + this.rnd() * 12; this.stage(px, pz); }
     const cfx = car ? car.fx : 0, cfz = car ? car.fz : 0;
     for (const ped of this.list) {

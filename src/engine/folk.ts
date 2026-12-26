@@ -524,21 +524,37 @@ export async function wantFolk(sex: 'm' | 'f', o: { wear?: string[]; hair?: stri
   ]);
 }
 
-/** Bring in what a crowd needs. `few` (weak phones) takes smaller pictures and fewer clothes. */
+const faces = (s: 'm' | 'f', which: string[]): Promise<unknown>[] => which.map((f) => wantPic(`face-${s}-${f}`, true, `face-${s}-${f}-s`));
+/** Bring in what the first crowd needs: enough to make every passer-by a person. `few` (weak phones) takes smaller pictures. */
 export async function loadFolk(few: boolean, onStep?: (k: number) => void): Promise<boolean> {
   if (ready) return true;
   const h = few ? '-h' : '', all: Promise<unknown>[] = [];
   for (const s of ['m', 'f'] as const) {
     all.push(wantPart('body-' + s), wantPic(`skin-${s}-young`, true, `skin-${s}-young${h}`), wantPic(`skin-${s}-young-n`, false, `skin-${s}-young-n${h}`), wantPic('strands-' + s, false, `strands-${s}${h}`));
-    for (const f of few ? ['a', 'c', 'e'] : ['a', 'b', 'c', 'd', 'e']) all.push(wantPic(`face-${s}-${f}`, true, `face-${s}-${f}-s`));
-    for (const a of ['young', 'middle', 'old']) all.push(wantPic(`face-${s}-${a}-n`, false, `face-${s}-${a}-n${h}`));
+    all.push(...faces(s, ['a', 'c', 'e']), wantPic(`face-${s}-young-n`, false, `face-${s}-young-n${h}`));
   }
-  all.push(wantFolk('m', { wear: few ? M_WEAR.filter((w) => w !== 'hoodie' && w !== 'suit') : M_WEAR, hair: few ? ['short', 'crop', 'side'] : M_HAIR, gear: ['doppi', 'cap', 'ypxcap', 'kepi', 'glasses'], beard: ['moustache', 'short', 'full'] }, few));
-  all.push(wantFolk('f', { wear: few ? ['blouse', 'atlas', 'dress'] : F_WEAR, hair: few ? ['long', 'bob', 'scarf', 'braids'] : F_HAIR, gear: ['scarf', 'glasses', 'doppi'] }, few));
+  all.push(wantFolk('m', { wear: ['shirt', 'polo', 'jacket'], hair: ['short', 'crop'], gear: ['doppi', 'cap'], beard: ['moustache'] }, few));
+  all.push(wantFolk('f', { wear: ['blouse', 'dress'], hair: ['long', 'bob', 'scarf'], gear: ['scarf'] }, few));
   let n = 0;
   for (const p of all) void p.then(() => onStep?.(++n / all.length));
   await Promise.all(all);
   ready = !!part('body-m') && !!part('body-f') && !!part('wear-m-shirt') && !!part('wear-f-blouse');
   return ready;
 }
-export function disposeFolk(): void { for (const b of built.values()) for (const p of [b.skin, b.cloth, ...b.hair, ...b.gear]) p.geo.dispose(); built.clear(); dropParts(); ready = false; }
+let rest: Promise<void> | null = null, complete = false;
+/** Everybody's clothes, faces and hats are here. */
+export const allFolk = (): boolean => complete;
+/** The others, while the game is already being played: those with a part in the story and the police first. */
+export function restOfFolk(few: boolean): Promise<void> {
+  return (rest ??= (async () => {
+    await loadFolk(few);
+    const h = few ? '-h' : '', S = ['m', 'f'] as const;
+    if (!few) await wantFolk('m', { wear: ['suit'], hair: ['receding', 'wavy'] });
+    await Promise.all([wantFolk('m', { wear: ['ypxs'], hair: ['side'], gear: ['ypxcap', 'glasses'], beard: ['short', 'full'] }, few), wantFolk('f', { hair: few ? ['braids'] : ['wavy', 'braids'], gear: ['glasses'] }, few)]);
+    await Promise.all(S.flatMap((s) => [...(few ? [] : faces(s, ['b', 'd'])), ...['middle', 'old'].map((a) => wantPic(`face-${s}-${a}-n`, false, `face-${s}-${a}-n${h}`))]));
+    await Promise.all([wantFolk('m', { wear: ['chapan'] }, few), wantFolk('f', { wear: ['atlas'], gear: ['doppi'] }, few)]);
+    await Promise.all([wantFolk('m', { wear: M_WEAR.filter((w) => !few || (w !== 'hoodie' && w !== 'suit')), hair: few ? [] : M_HAIR, gear: ['kepi'] }, few), wantFolk('f', few ? {} : { wear: F_WEAR, hair: F_HAIR })]);
+    complete = true;
+  })());
+}
+export function disposeFolk(): void { rest = null; complete = false; for (const b of built.values()) for (const p of [b.skin, b.cloth, ...b.hair, ...b.gear]) p.geo.dispose(); built.clear(); dropParts(); ready = false; }

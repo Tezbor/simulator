@@ -7,6 +7,7 @@ import { t } from '../shared/i18n';
 import { tidy } from '../shared/tidy';
 import { EMOTES } from '../shared/emotes';
 import { buildCar, type CarMesh } from '../engine/cars';
+import { anyBody } from '../engine/packcar';
 import type { LitCar } from '../engine/nightlights';
 import type { Brand } from '../engine/brand';
 import type { Bang, Loose } from '../engine/dynamics';
@@ -170,9 +171,10 @@ export class Mate {
   /** Has what is to be seen of him ready, or puts it away. */
   show(g: Game, on: boolean): void {
     const skin = [this.spec.id, this.logo, this.plate].join();
-    if (this.mesh && (!on || this.skin !== skin)) { g.world.scene.remove(this.mesh.group); this.mesh.free?.(); this.mesh = null; }
+    if (this.mesh && (!on || this.skin !== skin || this.mesh.better?.())) { g.world.scene.remove(this.mesh.group); this.mesh.free?.(); this.mesh = null; }
     if (on && !this.mesh) {
       const c = this.spec;
+      if (c.model) void anyBody(c.model);
       this.mesh = buildCar({ body: c.body, model: c.model, len: c.len, wid: c.wid, hgt: c.hgt, wheelR: c.wheelR }, { color: c.color, brand: (['fargo', 'tezbor', 'tezride'] as string[]).includes(this.logo) ? this.logo as Brand : undefined, number: this.plate || undefined });
       this.skin = skin;
       g.world.scene.add(this.mesh.group);

@@ -77,7 +77,13 @@ function skyPicture(k: 'noon' | 'dawn', small: boolean): Promise<THREE.Texture |
   }
   return p;
 }
-export const loadSkies = (small: boolean): Promise<unknown> => Promise.all([skyPicture('noon', small), skyPicture('dawn', small)]);
+/** Small ones to begin with: the first light must already come from the real sky. */
+export const loadSkies = (): Promise<unknown> => Promise.all([skyPicture('noon', true), skyPicture('dawn', true)]);
+const watchers = new Set<(k: 'noon' | 'dawn', t: THREE.Texture) => void>();
+/** The fine ones, for every sky that wants them. */
+export async function fineSkies(): Promise<void> {
+  for (const k of ['noon', 'dawn'] as const) { const t = await skyPicture(k, false); if (t) for (const f of watchers) f(k, t); }
+}
 
 export class RealSky {
   mesh: THREE.Mesh;
@@ -120,13 +126,14 @@ export class RealSky {
     em.uniforms = { ...this.mat.uniforms, env: { value: 1 } };
     em.toneMapped = false;
     this.envScene.add(new THREE.Mesh(g, em));
+    this.use = (k, t) => { this.mat.uniforms[k].value = t; this.stale = true; };
     for (const k of ['noon', 'dawn'] as const) {
-      const use = (t: THREE.Texture | null | undefined): void => { if (t) { this.mat.uniforms[k].value = t; this.stale = true; } };
-      // the first light must already come from the real sky
-      const t = here.get(skyFile(k, small));
-      if (t) use(t); else void skyPicture(k, small).then(use);
+      const t = (small ? undefined : here.get(skyFile(k, false))) ?? here.get(skyFile(k, true));
+      if (t) this.use(k, t); else void skyPicture(k, true).then((s) => { if (s && this.mat.uniforms[k].value === blank[k === 'noon' ? 0 : 1]) this.use(k, s); });
     }
+    if (!small) watchers.add(this.use);
   }
+  private use: (k: 'noon' | 'dawn', t: THREE.Texture) => void;
 
   setTime(min: number): void {
     let a = KEYS[0], b = KEYS[KEYS.length - 1];
@@ -169,6 +176,7 @@ export class RealSky {
   }
 
   dispose(): void {
+    watchers.delete(this.use);
     this.target?.dispose();
     this.pmrem.dispose();
     this.mesh.geometry.dispose();

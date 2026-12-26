@@ -7,7 +7,7 @@
 //   pose, speed, t           the pose and walking speed of everybody, and how long they have been at it
 import * as THREE from 'three';
 import { mulberry32 } from '../shared/dom';
-import { loadFolk, wantFolk } from '../engine/folk';
+import { restOfFolk, wantFolk } from '../engine/folk';
 import { packReady } from '../engine/pack';
 import { RealSky } from '../engine/sky';
 import { holdIn, COURIER_FARGO_LOOK, COURIER_LOOK, FIREMAN_LOOK, MEDIC_LOOK, POLICE_LOOK, animatePerson, buildPerson, personStats, randomLook, type Person, type PersonLook, type Pose } from '../engine/people';
@@ -19,7 +19,7 @@ const num = (k: string, d: number): number => (q.has(k) ? Number(q.get(k)) : d);
 const set = q.get('set') ?? 'lineup';
 
 // real=1: the people of the picture pack; look=n&rows=1&dist=1&y=1.6: one face from close by
-if (q.get('real') === '1') { await packReady(); await loadFolk(q.get('few') === '1'); await wantFolk('m', { wear: ['ypxl', 'ypxv', 'ppx', 'iiv', 'mxs', 'staff', 'desk', 'patrol'], hair: ['bald'], gear: ['peaked', 'beanie', 'cook'] }); await wantFolk('f', { hair: ['layered', 'fringe', 'pixie', 'lowbun'], wear: ['hoodie', 'staff', 'desk', 'med'], gear: ['doppi', 'glasses'] }); }
+if (q.get('real') === '1') { await packReady(); await restOfFolk(q.get('few') === '1'); await wantFolk('m', { wear: ['ypxl', 'ypxv', 'ppx', 'iiv', 'mxs', 'staff', 'desk', 'patrol'], hair: ['bald'], gear: ['peaked', 'beanie', 'cook'] }); await wantFolk('f', { hair: ['layered', 'fringe', 'pixie', 'lowbun'], wear: ['hoodie', 'staff', 'desk', 'med'], gear: ['doppi', 'glasses'] }); }
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
 document.body.appendChild(renderer.domElement);

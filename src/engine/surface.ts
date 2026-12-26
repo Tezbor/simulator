@@ -31,17 +31,27 @@ export const SURF = {
   /** the nearest street lamps, and how strongly they light the road by themselves */
   uLampAt: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, -999, 0)) }, uLampK: { value: 0 },
 };
-let started = false;
-export async function loadSurfaces(small: boolean): Promise<void> {
-  if (started) return;
-  started = true;
+let first: Promise<void> | null = null, fine: Promise<void> | null = null;
+const put = (u: { value: THREE.Texture | null }, p: Promise<THREE.Texture | null>): Promise<void> => p.then((t) => { if (t) { u.value?.dispose(); u.value = t; } });
+/** The small pictures: a quarter of the download, and on a phone nobody can tell the difference. */
+export function loadSurfaces(few: boolean): Promise<void> {
+  if (first) return first;
   SURF.uRoad.value = one(96, 97, 96, true); SURF.uStone.value = one(150, 143, 134, true); SURF.uSoil.value = one(84, 72, 56, true); SURF.uDetail.value = flatLayers();
-  const e = small ? '-s.webp' : '.webp', o = { srgb: true, repeat: true, aniso: small ? 4 : 12 };
-  const put = (u: { value: THREE.Texture | null }, p: Promise<THREE.Texture | null>): Promise<void> => p.then((t) => { if (t) { u.value?.dispose(); u.value = t; } });
-  await Promise.all([
-    put(SURF.uRoad, packTexture('surfaces/road' + e, o)), put(SURF.uStone, packTexture('surfaces/stone.webp', o)), put(SURF.uSoil, packTexture('surfaces/grain' + e, o)),
-    packDetail(small).then((t) => { if (t) { SURF.uDetail.value?.dispose(); SURF.uDetail.value = t; } }),
-  ]);
+  const o = { srgb: true, repeat: true, aniso: few ? 4 : 12 };
+  return (first = Promise.all([
+    put(SURF.uRoad, packTexture('surfaces/road-s.webp', o)), put(SURF.uStone, packTexture('surfaces/stone.webp', o)), put(SURF.uSoil, packTexture('surfaces/grain-s.webp', o)),
+    put(SURF.uDetail, packDetail(true, few ? 4 : 8)),
+  ]).then(() => undefined));
+}
+/** The large ones for a large screen, one after the other while the game is already being played. */
+export function fineSurfaces(): Promise<void> {
+  const o = { srgb: true, repeat: true, aniso: 12 };
+  return (fine ??= (async () => {
+    await loadSurfaces(false);
+    await put(SURF.uRoad, packTexture('surfaces/road.webp', o));
+    await put(SURF.uSoil, packTexture('surfaces/grain.webp', o));
+    await put(SURF.uDetail, packDetail(false, 8));
+  })());
 }
 
 const HEAD_VS = 'varying vec3 vAt,vWn;\n';

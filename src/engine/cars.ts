@@ -69,6 +69,8 @@ export interface CarMesh {
   dent?(x: number, y: number, z: number, dx: number, dz: number, k: number, most?: number): void;
   mend?(): void;
   free?(): void;
+  /** only on a car that had to take somebody else's body: its own has arrived, so build it anew */
+  better?(): boolean;
 }
 
 let bodyMat: THREE.MeshPhongMaterial | null = null;
@@ -430,9 +432,9 @@ export const TRAFFIC_MIX: { w: number; d: CarDims; taxi?: boolean }[] = [
   { w: 0.02, d: MODEL_DIMS.nexia, taxi: true },
   { w: 0.016, d: SERVICE.bus.dims },
 ];
-/** Bodies fetched before a game starts, and those that follow. */
-export const FIRST_CARS = ['cobalt', 'nexia', 'gentra', 'spark', 'damas', 'onix', 'tracker', 'malibu', 'bus', 'ambulance'];
-export const MORE_CARS = ['matiz', 'song', 'chazor', 'tico', 'monjaro', 'tiggo7', 'yuanup', 'jolion', 'camry', 'zeekr001', 'g63', 'm5'];
+/** Bodies fetched before the city opens (the others borrow one of these until their own arrives), and those that follow, the commonest first. */
+export const FIRST_CARS = ['cobalt', 'nexia', 'spark', 'damas', 'bus', 'ambulance'];
+export const MORE_CARS = ['gentra', 'onix', 'tracker', 'malibu', 'matiz', 'song', 'chazor', 'tico', 'monjaro', 'tiggo7', 'yuanup', 'jolion', 'camry', 'zeekr001', 'g63', 'm5'];
 
 export function disposeCarCaches(): void {
   disposePackCars();

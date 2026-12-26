@@ -1119,6 +1119,8 @@ export class Game {
     if (this.mode === 'menu') {
       this.time += dt;
       this.menuAng += dt * 0.22;
+      // a car of the dealer's whose own body has only now arrived
+      if (this.carMesh.better?.()) this.setCar(this.spec.id);
       // the garage panel covers the lower half on a phone, the right side on a wide screen
       const cam = this.world.camera;
       const portrait = cam.aspect < 1;

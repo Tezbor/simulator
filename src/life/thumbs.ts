@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { MODEL_DIMS, buildCar, type CarDims } from '../engine/cars';
-import { loadCars, setTrafficLod } from '../engine/packcar';
+import { anyBody } from '../engine/packcar';
+import { roomy } from '../engine/world';
 
 const COLOR: Record<string, number> = { spark: 0xf2f2ee, nexia: 0xb9bec4, damas: 0xf5f5f5, cobalt: 0xfafafa, lacetti: 0x2b2f36, song: 0x8fa0a8, han: 0x7a1420, li: 0x2c3a36, m5: 0x1c3f8c, g63: 0x141517 };
 const W = 480, H = 264;
@@ -37,10 +38,9 @@ export function carPicture(id: string): Promise<string> {
   if (p) return p;
   const d = (MODEL_DIMS as Record<string, CarDims>)[id] ?? MODEL_DIMS.cobalt;
   p = line.then(async () => {
-    await loadCars([id], 'mid');
+    await anyBody(id, roomy() ? 'mid' : 'lo');
     window.clearTimeout(idle);
     const s = open(), car = buildCar(d, { color: COLOR[id] ?? 0xffffff });
-    setTrafficLod('mid');
     s.scene.add(car.group);
     car.group.rotation.y = 0.72;
     car.pose?.(0.28, 0, 0);

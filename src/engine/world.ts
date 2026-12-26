@@ -19,6 +19,9 @@ export function pickQuality(): Quality {
   return all[Math.min(2, best + save().settings.slow)];
 }
 
+/** A screen on which a fine picture can be told from a small one: larger than a phone's. */
+export const roomy = (): boolean => pickQuality() !== 'low' && Math.min(window.innerWidth, window.innerHeight) >= 600;
+
 /** Half the side of the square that gets real shadows, metres. */
 export const SHADOW_R: Record<Quality, number> = { low: 0, medium: 46, high: 70 };
 

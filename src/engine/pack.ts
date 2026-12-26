@@ -62,8 +62,16 @@ export async function packTexture(path: string, o: TexOpts = {}): Promise<THREE.
   return t;
 }
 
+/** A better picture takes the place of the one everybody already uses. */
+export function improve(old: THREE.Texture | null, better: THREE.Texture | null): void {
+  if (!old || !better) return;
+  old.dispose(); // its place on the graphics card has the wrong size
+  old.source = better.source;
+  old.needsUpdate = true;
+}
+
 /** The eight surface details (asphalt, paving, plaster, concrete, brick, gravel, slabs, stucco) as one layered texture. */
-export async function packDetail(small: boolean): Promise<THREE.DataArrayTexture | null> {
+export async function packDetail(small: boolean, aniso: number): Promise<THREE.DataArrayTexture | null> {
   const img = await bitmap('surfaces/ground' + (small ? '-s' : '') + '.webp');
   if (!img) return null;
   const S = img.width, N = 8;
@@ -74,6 +82,8 @@ export async function packDetail(small: boolean): Promise<THREE.DataArrayTexture
   for (let i = 0; i < N; i++) {
     g.drawImage(img, 0, i * S, S, S, 0, 0, S, S);
     data.set(g.getImageData(0, 0, S, S).data, i * S * S * 4);
+    // the large ones arrive while somebody is driving: never more than one layer between two pictures
+    if (!small) await new Promise((r) => setTimeout(r, 40));
   }
   img.close();
   const t = new THREE.DataArrayTexture(data, S, S, N);
@@ -81,7 +91,7 @@ export async function packDetail(small: boolean): Promise<THREE.DataArrayTexture
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = small ? 4 : 8;
+  t.anisotropy = aniso;
   t.needsUpdate = true;
   return t;
 }

@@ -37,11 +37,21 @@ export async function loadCars(models: string[], lod: Lod, onStep?: (k: number) 
   const one = async (m: string): Promise<void> => {
     if (COACH[m]) await loadCoach(COACH[m], lod === 'hi' ? 'mid' : lod);
     else if (BODY[m]) await loadBody(BODY[m], lod);
+    refresh();
     onStep?.(++done / models.length);
   };
   // a few at a time: a phone on a mobile network must not open thirty connections
   const queue = [...models];
   await Promise.all(Array.from({ length: 5 }, async () => { for (let m = queue.shift(); m; m = queue.shift()) await one(m); }));
+}
+/** A single body, for somebody who has just come into sight or for a picture: whatever is here will do. */
+export async function anyBody(model: string, lod: Lod = 'lo'): Promise<void> {
+  if (BODY[model] && !bodyNow(BODY[model], lod)) await loadCars([model], lod);
+}
+/** The finest body for the player's own car, over a quick plain one if there is none yet. */
+async function finest(id: string): Promise<void> {
+  if (!bodyNow(id, 'hi')) { await loadBody(id, 'lo'); refresh(); }
+  await loadBody(id, 'hi');
   refresh();
 }
 
@@ -268,11 +278,12 @@ export function buildPackCar(d: CarDims, look: CarLook, shadow: () => THREE.Mesh
   if (cid) return buildCoach(cid, d, look, shadow);
   let id = bodyId(d);
   if (!id) return null;
-  const want: Lod = look.liveWheels ? 'hi' : trafficLod;
+  const want: Lod = look.liveWheels ? 'hi' : trafficLod, wish = id;
   let first = bodyNow(id, want);
   if (!first) for (const s of STAND_IN[d.body as string] ?? []) if ((first = bodyNow(s, want))) { id = s; break; }
   if (!first) return null;
-  if (first.lod !== want) void loadBody(id, want).then(refresh);
+  // the street waits until it is its turn (preload.ts), the player's own car does not
+  if (look.liveWheels && (id !== wish || first.lod !== want)) void finest(wish);
   const group = new THREE.Group(), chassis = new THREE.Group();
   group.add(chassis);
   const ax = first.axles, side = sidePicture(look), fine = !!look.liveWheels;
@@ -310,6 +321,7 @@ export function buildPackCar(d: CarDims, look: CarLook, shadow: () => THREE.Mesh
     },
   };
   live.add(me);
+  if (id !== wish) out.better = () => !!bodyNow(wish, want);
   out.pose = (steer, f, r) => wheels.pose(steer, f, r);
   out.drops = wheels.drop;
   out.dent = (x, y, z, dx, dz, k, most) => {
