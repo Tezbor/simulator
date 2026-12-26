@@ -122,7 +122,10 @@ export class Online {
   /** A place at the kerb near the house, but not on top of somebody else who has just come out of the same door. */
   private settle(): void {
     const g = this.g, free = g.city.kerbside(g.city.home, 8, 13).filter((p) => !this.mates.near.some((m) => m.car.on && Math.hypot(m.car.x - p.x, m.car.z - p.z) < 6.5)), p = free[Math.floor(Math.random() * Math.min(5, free.length))];
-    if (p) { g.car.place(p.x, p.z, p.heading); g.refreshCar(); }
+    if (!p) return;
+    g.car.place(p.x, p.z, p.heading); g.refreshCar();
+    // the traffic does not know about it yet: one car may be on this very spot, another too fast to stop behind it
+    g.traffic.clearAround(p.x, p.z, 18, p.x, p.z);
   }
   /** Alone from now on. */
   quit(): void {
