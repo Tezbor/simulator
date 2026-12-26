@@ -51,6 +51,7 @@ import { Places } from './places';
 import { Forecourts } from './forecourt';
 import { Foot } from './onfoot';
 import { Garage } from './garage';
+import type { Derby } from './derby';
 import { Online } from './online';
 import { LIVE, reached } from '../shared/count';
 import { Progress, dayKey, type Sight } from './progress';
@@ -62,7 +63,7 @@ import './strings.free';
 import './strings.door';
 import './strings.flats';
 
-export type Mode = 'menu' | 'drive' | 'foot' | 'scene' | 'stage' | 'call';
+export type Mode = 'menu' | 'drive' | 'foot' | 'scene' | 'stage' | 'call' | 'race';
 
 export interface Stats {
   jobs: number;
@@ -525,10 +526,10 @@ export class Game {
     const was = this.mode;
     this.mode = m;
     this.el.dataset.mode = m;
-    this.input.setMode(m === 'drive' ? 'drive' : m === 'foot' || (m === 'stage' && this.stage?.free) ? 'foot' : 'none');
-    if ((m === 'drive' || m === 'scene') && !this.wreck?.dead) { if (!this.sound) { this.sound = startCar(this.spec.model); if (m === 'drive' && was !== 'call') this.sound?.starter(); } }
+    this.input.setMode(m === 'drive' || m === 'race' ? 'drive' : m === 'foot' || (m === 'stage' && this.stage?.free) ? 'foot' : 'none');
+    if (m === 'race' || ((m === 'drive' || m === 'scene') && !this.wreck?.dead)) { if (!this.sound) { this.sound = startCar(this.spec.model); if (m === 'drive' && was !== 'call') this.sound?.starter(); } }
     else { stopEngine(); this.sound = null; }
-    if (m === 'drive' || m === 'foot' || m === 'scene') { const a = audioOut(); if (a && !this.town) this.town = new StreetSound(a); }
+    if (m === 'drive' || m === 'foot' || m === 'scene' || m === 'race') { const a = audioOut(); if (a && !this.town) this.town = new StreetSound(a); }
     else { this.town?.stop(); this.town = null; }
     this.actT = 0;
     if (m !== 'drive' && m !== 'foot') this.hud.setActions([]);
@@ -659,7 +660,7 @@ export class Game {
 
   private resume(): void {
     this.last = performance.now();
-    if (this.mode === 'drive') this.input.setMode('drive');
+    if (this.mode === 'drive' || this.mode === 'race') this.input.setMode('drive');
     else if (this.mode === 'foot' || (this.mode === 'stage' && this.stage?.steers)) this.input.setMode('foot');
   }
 
@@ -699,6 +700,7 @@ export class Game {
   }
 
   private key(k: string): void {
+    if (this.derby) { if (k === 't') this.online?.tapMic(); else if (k === 'c' || k === 'v') this.nextView(); return; }
     if (this.blocking || this.party.key(k)) return;
     if (k === 'e' || k === 'enter') this.hud.runFirst();
     else if (k === 'p' || k === 'tab') this.jobs.openPhone();
@@ -957,7 +959,7 @@ export class Game {
 
   /** What a hit looks and sounds like, however small. */
   /** `mild`: it was another player, and that leaves no dents. */
-  private smash(b: Bang, other: AiCar | null, mild = false): void {
+  smash(b: Bang, other: AiCar | null, mild = false): void {
     const c = this.car, k = Math.min(1, b.impact / 14), y = c.y + 0.5;
     if (b.impact > 1.1 && !mild) this.carMesh.dent?.(b.lx, 0.42 + Math.random() * 0.3, b.lz, b.dx, b.dz, k, this.ruin(k * 10));
     if (this.time < this.bangT) return;
@@ -1110,6 +1112,7 @@ export class Game {
       if (run) { this.time += dt; this.tickWaits(dt); this.stage?.update(dt); }
       return;
     }
+    if (this.derby) { this.race(dt); return; }
     const px = this.foot.active ? this.foot.x : this.car.x;
     const pz = this.foot.active ? this.foot.z : this.car.z;
 
@@ -1146,6 +1149,7 @@ export class Game {
       this.street.update(dt);
       this.calls.update(dt);
       this.brawl.update(dt);
+      this.online?.duel.update(dt);
       this.throwing.update(dt);
       this.party.update(dt);
       this.biz.update(dt);
@@ -1203,6 +1207,33 @@ export class Game {
       this.hud.drawMini(px, pz, this.foot.active ? this.foot.heading : this.car.heading, this.route, this.blips);
     }
     if (this.persistT > 0) { this.persistT -= dt; if (this.persistT <= 0) persist(); }
+  }
+
+  /** he races on the closed track, and the town waits */
+  derby: Derby | null = null;
+  private race(dt: number): void {
+    const w = this.world, c = this.car, cam = w.camera;
+    this.derby!.update(dt, !!this.online?.line.up);
+    if (!this.derby) return;
+    this.shiftView(0, cam.aspect < 1 ? 0.13 : 0);
+    w.focus.set(c.x + Math.sin(this.camYaw) * 22, 0, c.z + Math.cos(this.camYaw) * 22);
+    const day = 0.5 * (1 - 0.86 * w.night);
+    this.fume.update(dt, this.fumeSky.setScalar(day), this.fumeSun.copy(w.sun.color).multiplyScalar(day));
+    this.hear(dt);
+    this.mesh.update(cam.position.x, cam.position.z, this.time);
+  }
+  /** Are the pillar of light and the ring of the target to be seen? They are put out for the race. */
+  signs(): { ring: boolean; beacon: boolean } { const r = { ring: this.ring.visible, beacon: this.beacon.visible }; this.ring.visible = this.beacon.visible = false; return r; }
+  /** The town goes on at the very second at which it stopped. */
+  afterRace(time: number, s: { ring: boolean; beacon: boolean }): void {
+    this.time = time;
+    this.ring.visible = s.ring; this.beacon.visible = s.beacon;
+    this.bangT = this.crashMute = this.camPull = this.camLag = 0;
+    this.camRoom = 1;
+    delete this.mute.kerb;
+    this.world.setTime(this.clock);
+    this.mesh.setNight(this.world.night);
+    this.dayT = 0;
   }
 
   /** Who and what is worth a dot on a map right now. */
@@ -1323,6 +1354,16 @@ export class Game {
     this.wasSoft = soft && kind === 'land';
     const wx = c.wx, wz = c.wz;
     this.sideways(dt, v);
+    this.marksOf(dt, v, a, b, w);
+    if (this.damage > 48 && Math.random() < dt * (this.damage - 40) * 0.32) {
+      const o = c.spec.len * 0.34;
+      this.fume.engine(c.x + c.fx * o, c.y + 0.95, c.z + c.fz * o, wx, wz, Math.max(0, (this.damage - 62) / 38));
+    }
+  }
+
+  /** Rubber, smoke and dust under the four wheels. */
+  private marksOf(dt: number, v: number, a: number, b: number, w: number): void {
+    const c = this.car, wx = c.wx, wz = c.wz;
     for (let i = 0; i < 4; i++) {
       const slip = i < 2 ? c.slipF : c.slipR, f = i < 2 ? a : -b, l = i % 2 ? -w : w;
       const x = c.x + c.fx * f + c.fz * l, z = c.z + c.fz * f - c.fx * l, y = i < 2 ? c.yf : c.yr;
@@ -1330,10 +1371,12 @@ export class Game {
       if (this.wasSoft) { if (v > 4 && Math.random() < dt * (3 + v * 0.5 + slip * 18)) this.fume.dust(x, y, z, wx, wz, Math.min(1, v / 16)); }
       else if (slip > 0.22 && Math.random() < dt * 34 * slip) this.fume.tyre(x, y, z, wx, wz, slip);
     }
-    if (this.damage > 48 && Math.random() < dt * (this.damage - 40) * 0.32) {
-      const o = c.spec.len * 0.34;
-      this.fume.engine(c.x + c.fx * o, c.y + 0.95, c.z + c.fz * o, wx, wz, Math.max(0, (this.damage - 62) / 38));
-    }
+  }
+  /** The same on the race track, where the ground is level and hard. */
+  rubber(dt: number): void {
+    const c = this.car, L = c.spec.wheelbase;
+    this.wasSoft = false;
+    this.marksOf(dt, Math.hypot(c.v, c.vy), L * (1 - c.d.front), L * c.d.front, c.spec.wid / 2 - 0.13);
   }
 
   private slideM = 0;
@@ -1356,7 +1399,7 @@ export class Game {
 
   /** Feed the ear: the car, the traffic around it, the sirens. */
   private hear(dt: number): void {
-    const c = this.car, d = this.drv, driving = this.mode === 'drive' && this.blocking === 0;
+    const c = this.car, d = this.drv, driving = (this.mode === 'drive' || this.mode === 'race') && this.blocking === 0;
     this.scrapeT -= dt;
     this.sound?.update(this.playing ?? {
       rpm: driving ? c.rpm : c.d.idle, redline: c.d.redline, load: driving ? c.load : 0, speed: driving ? c.v : 0, gas: driving && d.throttle > 0.05, gear: c.gear, shifting: c.shiftT > 0,
@@ -1384,12 +1427,12 @@ export class Game {
   private camPull = 0;
   private camLag = 0;
   private camRoom = 1;
-  private camDrive(dt: number): void {
+  camDrive(dt: number): void {
     const c = this.car, cam = this.world.camera, portrait = cam.aspect < 1, sp = Math.hypot(c.v, c.vy);
     this.camKmh += (c.kmh - this.camKmh) * Math.min(1, dt * 2.2);
     const { x: jx, y: jy } = this.jolt(dt);
     this.world.zoom(1 - Math.min(0.13, this.camKmh * 0.0013));
-    if (this.camView === 2 && this.mode === 'drive') {
+    if (this.camView === 2 && this.mode !== 'scene') {
       this.camYaw = c.heading;
       const o = this.spec.len * 0.16, y = this.spec.hgt * 0.86;
       cam.position.set(c.x + c.fx * o + jx, c.y + y + jy, c.z + c.fz * o);
@@ -1474,7 +1517,7 @@ export class Game {
       this.hud.setPlace(this.city.streetAt(px, pz).name + ' · ' + this.city.districtAt(px, pz));
       this.hud.setClock(this.clock, this.clock > SHIFT.endMin - 45);
       this.refreshHud();
-      if (this.clock >= SHIFT.endMin && this.blocking === 0 && !this.jobs.busy() && !this.online?.racing) {
+      if (this.clock >= SHIFT.endMin && this.blocking === 0 && !this.jobs.busy()) {
         // the parcel that is already in the car may still be handed over
         if (this.jobs.inHand() && this.clock < SHIFT.endMin + 240) { if (this.cool('last', 90)) toast(t('c.shift.last'), 'info', 4200); } else { toast(t('c.shift.over'), 'info', 3200); this.endShift(); return; }
       }
@@ -1536,6 +1579,7 @@ export class Game {
   }
 
   dispose(): void {
+    this.derby?.dispose();
     this.gone = true;
     this.map.close();
     cancelAnimationFrame(this.raf);

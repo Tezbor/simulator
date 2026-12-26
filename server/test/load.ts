@@ -2,7 +2,7 @@
 // send as much as a game does; at the end it says how old the news was and how much came over the line.
 import { randomInt } from 'node:crypto';
 import { WebSocket } from 'ws';
-import { LETTERS, RACE, SIZE, STATE, WHEEL, WIRE, read, write } from '../src/wire.ts';
+import { LETTERS, SIZE, STATE, WHEEL, WIRE, read, write } from '../src/wire.ts';
 
 const url = (process.argv[2] ?? 'ws://localhost:8080').replace(/\/$/, '') + '/city', N = Number(process.argv[3] ?? 100), SEC = Number(process.argv[4] ?? 20), origin = process.env.ORIGIN ?? 'http://localhost:5190';
 const age: number[] = [], rooms = new Map<string, number>();
@@ -42,6 +42,5 @@ const at = (q: number): number => age[Math.floor(age.length * q)] ?? 0;
 console.log(`${up} of ${N} players in ${rooms.size} cities (${[...rooms.values()].join(', ')}); lost ${closed - c0}, refused ${failed}`);
 console.log(`age of the news: half under ${at(0.5)} ms, 95 % under ${at(0.95)} ms, worst ${at(0.9999)} ms`);
 console.log(`each player gets ${(bytes / N / SEC / 1024).toFixed(2)} kB/s in ${(packs / N / SEC).toFixed(1)} packets/s`);
-void RACE;
 for (const w of list) w?.close(1000);
 setTimeout(() => process.exit(0), 300);

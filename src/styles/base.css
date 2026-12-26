@@ -235,7 +235,14 @@ a:focus-visible {
 }
 
 .logo-fargo .lf-ink {
-  fill: currentColor;
+  fill: #282a2d;
+}
+.logo-fargo .lf-red {
+  fill: #e52a2f;
+}
+/* one colour, the plane as well: the brand guide allows only white on dark or red ground */
+:is(.on-dark, .g-logo, .g-marks .logo-fargo) :is(.lf-ink, .lf-red) {
+  fill: #fff;
 }
 
 .logo-fargo .lf-word {

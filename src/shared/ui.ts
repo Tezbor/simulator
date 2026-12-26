@@ -28,7 +28,7 @@ export const ICON = {
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l13-7.5a1 1 0 0 0 0-1.72l-13-7.5A1 1 0 0 0 7 4.5z"/></svg>',
 };
 
-/** The Fargo logo, drawn after the brand guide: the paper plane and the name, 95 × 15.4 units. */
+/** The Fargo logo, drawn after the brand guide (on dark or red ground all of it is white): the paper plane and the name, 95 × 15.4 units. */
 export const FARGO = {
   ink: 'M0 0h26L2.9 4.9z',
   red: 'M3.8 7.4 26 0 6.6 15.3 5 10.9 2.5 12.1z',
@@ -39,7 +39,7 @@ export function fargoLogo(cls = ''): HTMLElement {
   return h(
     'span',
     { class: 'logo-fargo ' + cls, 'aria-label': 'Fargo' },
-    svg(`<svg viewBox="0 0 95 15.4"><path class="lf-ink" fill-rule="evenodd" d="${FARGO.ink}${FARGO.word}"/><path fill="#e52a2f" d="${FARGO.red}"/></svg>`, 'lf-mark'),
+    svg(`<svg viewBox="0 0 95 15.4"><path class="lf-ink" fill-rule="evenodd" d="${FARGO.ink}${FARGO.word}"/><path class="lf-red" d="${FARGO.red}"/></svg>`, 'lf-mark'),
   );
 }
 

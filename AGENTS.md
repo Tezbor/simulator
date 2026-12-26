@@ -105,7 +105,7 @@ Read `README.md` first for what it is and how it runs.
 
 Fargo Kuryer can be driven together: up to 20 players in one city, the next city opens when it is full. Everybody has
 their own parcels, money, traffic and police; shared are only the players themselves (car, name, horn, greeting, dance),
-the traffic lights and the five-minute race. The story and the other games stay alone.
+the traffic lights, the race and what they do to each other with their fists. The story and the other games stay alone.
 
 - `server/src/wire.ts` is what the two sides say to each other and is used by both. **Any change that an open page would
   not understand needs a new number in `WIRE`**: old pages are then told to load again. `server/src/rooms.ts` keeps the
@@ -114,6 +114,12 @@ the traffic lights and the five-minute race. The story and the other games stay 
   are now, worked out from where they were; their cars, people and names), `online.ts` everything the player sees and does.
 - What the others send can be wrong or made up. Nothing of it may touch the player's money, damage or saved progress, and
   a bump between players costs nothing. The list of the race is for fun: never tie a prize to it.
+- **The race** (`circuit.ts` the closed track south of the town, `derby.ts` the driving, rules in `rooms.ts`): somebody
+  calls, two are enough, two laps, then everybody is put back exactly where he was, in the car or on foot. While `g.derby`
+  is there, traffic, people, orders and the clock stand still.
+- **Fights on foot** (`duel.ts`): the server passes a blow on only to whoever stands within reach; what it does is decided on
+  the phone of the one who is hit. Health comes back by itself, nobody loses money, whoever is just up cannot be touched, and
+  whoever carries a parcel is left alone.
 - Names come cleaned by the server. There is no typed chat, on purpose.
 - Secret words do not work together (`cheats.ts`), and whoever wants to can play alone (`courier.alone`).
 - `Game.step` must run without the server: `g.online` is null in the story and in a build without `VITE_LIVE`.
@@ -123,6 +129,8 @@ the traffic lights and the five-minute race. The story and the other games stay 
   while the button is not on screen (scenes). It goes over the server, so that nobody learns another player's address, and
   nothing of it is kept. A hidden page mutes, the end of the shift or leaving the city ends it. `TALK=off` at the
   server takes the button away from everybody. Test it without a device: put a made-up stream in place of `getUserMedia`.
+  `server/src/speech.ts` packs the voice for both sides. The ear waits as long as the last seconds were uneven; whoever has a
+  weak line sends and gets lighter pieces (`THIN`), everybody else the full ones.
 - Test it with two browser windows and `CITY=2`; `server/test/load.ts` fills a city with made-up players.
 
 ## The map of Tashkent

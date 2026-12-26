@@ -361,7 +361,7 @@ export function posterKit(): Promise<Kit> {
     const fargo = (ink: string, red: string): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 95 15.4" width="950" height="154"><path fill-rule="evenodd" fill="${ink}" d="${FARGO.ink}${FARGO.word}"/><path fill="${red}" d="${FARGO.red}"/></svg>`;
     const [tz, dp, dpL] = await Promise.all([file('tezbor-logo.svg'), file('depo-plus-logo.svg'), file('depo-plus-logo-on-dark.svg')]);
     const all = await Promise.all([
-      tz ? drawn(tz) : null, tz ? drawn(tz.replace(/#52AD44/gi, '#ffffff')) : null, drawn(fargo('#1a1410', '#e52a2f')), drawn(fargo('#ffffff', '#ffffff')), dp ? drawn(dp) : null, dpL ? drawn(dpL) : null,
+      tz ? drawn(tz) : null, tz ? drawn(tz.replace(/#52AD44/gi, '#ffffff')) : null, drawn(fargo('#282a2d', '#e52a2f')), drawn(fargo('#ffffff', '#ffffff')), dp ? drawn(dp) : null, dpL ? drawn(dpL) : null,
     ]);
     const pics: Pics = new Map();
     await Promise.all([

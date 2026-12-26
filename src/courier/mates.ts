@@ -18,7 +18,7 @@ import type { Game } from './game';
 import type { AiCar, Obstacle } from './traffic';
 
 /** What a courier on foot may be seen doing. The number of a move is DANCE + its place in EMOTES. New ones go at the end. */
-const STANCES: Stance[] = ['idle', 'walk', 'carry', 'wave', 'angry', 'punch', 'fallen', 'hips', 'phone', 'ask', 'cheer', 'shake', 'give', 'flex', 'fold', 'fright'];
+const STANCES: Stance[] = ['idle', 'walk', 'carry', 'wave', 'angry', 'punch', 'fallen', 'hips', 'phone', 'ask', 'cheer', 'shake', 'give', 'flex', 'fold', 'fright', 'jab', 'kick', 'aim', 'throw', 'pick'];
 const JUMP = 60;
 export const DANCE = 64;
 /** how many cars and couriers are drawn, within how many metres */
@@ -59,6 +59,10 @@ export class Mate {
   /** he only listens for now */
   still = false;
   deaf = false;
+  /** what fights have left of his health, until when it is shown, and until when nobody can touch him (performance.now) */
+  hp = 100;
+  hurtT = 0;
+  safe = 0;
   /** seconds the two cars have been leaning on each other */
   lean = 0;
   /** until when (performance.now) he cannot push this player's car again */
@@ -131,7 +135,8 @@ export class Mate {
       s.x = p.x + s.ex; s.z = p.z + s.ez; s.heading = p.heading + s.eh;
     }
     if (this.where !== WHEEL && this.park) { const c = this.car; [c.x, c.z, c.heading] = this.park; c.on = true; c.ex = c.ez = c.eh = 0; }
-    s.y += (g.city.heightAt(s.x, s.z, CURB_H) - s.y) * Math.min(1, dt * 16);
+    // the race track lies far outside the town, on level ground
+    s.y += ((s.z > g.city.bounds.z1 + 60 ? 0 : g.city.heightAt(s.x, s.z, CURB_H)) - s.y) * Math.min(1, dt * 16);
     const b = this.body, v = this.speed;
     b.x = this.car.x; b.z = this.car.z; b.heading = this.car.heading; b.v = v; b.w = 0;
     b.vx = this.where === WHEEL ? m.vx : 0; b.vz = this.where === WHEEL ? m.vz : 0;
@@ -216,13 +221,16 @@ export class Mates {
         if (on && !had) this.built = 0.12;
       }
     }
+    // whoever sits right behind him would fill the whole picture
+    const eye = g.world.camera.position, near = (g.mode === 'drive' || g.mode === 'race') && g.camView < 2;
+    for (const m of this.sorted) { if (m.far > 16) break; if (m.mesh && m.car.on) m.mesh.group.visible = !near || Math.hypot(m.car.x - eye.x, m.car.z - eye.z) > m.spec.len / 2 + 1.3; }
     this.names(px, pz);
   }
 
   /** Names over cars and heads: few on a phone, and none for somebody behind the camera. */
   private names(px: number, pz: number): void {
-    const small = tidy(), cam = this.g.world.camera, w = this.host.clientWidth, hgt = this.host.clientHeight, most = small ? 4 : 9, reach = small ? 75 : 120;
-    const now = performance.now(), play = this.g.mode === 'drive' || this.g.mode === 'foot' || this.g.mode === 'scene';
+    const small = tidy(), cam = this.g.world.camera, w = this.host.clientWidth, hgt = this.host.clientHeight, most = this.g.derby ? 9 : small ? 4 : 9, reach = this.g.derby ? 220 : small ? 75 : 120;
+    const now = performance.now(), play = this.g.mode === 'drive' || this.g.mode === 'foot' || this.g.mode === 'scene' || this.g.mode === 'race', race = this.g.derby;
     let n = 0;
     this.placed.length = 0;
     for (const m of this.sorted) {
@@ -235,10 +243,14 @@ export class Mates {
       if (!vis) { if (m.tag) m.tag.hidden = true; continue; }
       n++;
       if (!m.tag) this.host.appendChild((m.tag = h('div', { class: 'mate' })));
-      const text = m.name + (m.where === WHEEL || m.where === FOOT ? '' : ' · ' + t('c.tg.inside'));
+      const at = race?.placeOf(m.id) ?? 0, text = (at ? at + ' · ' : '') + m.name + (m.where === WHEEL || m.where === FOOT ? '' : ' · ' + t('c.tg.inside'));
       if (m.tag.textContent !== text) m.tag.textContent = text;
       m.tag.hidden = false;
+      m.tag.classList.toggle('first', at === 1);
       m.tag.classList.toggle('says', m.said > now);
+      m.tag.classList.toggle('hurt', m.hurtT > now && m.hp < 100);
+      m.tag.classList.toggle('safe', m.safe > now);
+      if (m.hurtT > now) m.tag.style.setProperty('--hp', m.hp + '%');
       m.tag.classList.toggle('mic', m.mic && !m.still);
       m.tag.style.opacity = String(Math.min(1, 1.25 - m.far / reach));
       // the nearest keeps his place, and whoever stands behind him in the picture has his name above
@@ -269,7 +281,7 @@ export class Mates {
     let best: { hit: Bang; mate: Mate } | null = null;
     for (const m of this.sorted) {
       if (m.far > 60) break;
-      if (!m.mesh || !m.car.on) continue;
+      if (!m.mesh || !m.car.on || this.g.derby?.air(m.id)) continue;
       const b = m.body, d = Math.hypot(b.x - c.x, b.z - c.z), reach = (b.len + c.spec.len) / 2 + 0.6;
       if (d > reach) { m.ghost = false; m.lean = 0; continue; }
       if (m.ghost) continue;

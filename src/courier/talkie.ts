@@ -1,36 +1,13 @@
 // Talking with whoever is right beside you. Nothing leaves the phone before the player has switched it on, and then only
 // while he speaks; the server passes it on to the nearest few who have it on as well (server/src/rooms.ts) and keeps none
 // of it. It goes over the server and not from phone to phone, so that no player learns the address of another.
-import { SPEECH, VOICE } from '../../server/src/wire';
+import { lighter, pack, unpack, type Pen } from '../../server/src/speech';
+import { SPEECH, THIN, VOICE } from '../../server/src/wire';
 import { hush, speechOut, speechOver } from '../shared/audio';
 import worklet from './talkie.worklet.js?url&no-inline';
 
-/** The steps from one sample to the next, and how they grow with a loud voice and shrink with a quiet one: four bits a sample. */
-const STEP = Array.from({ length: 89 }, (_, i) => Math.round(7 * 1.1 ** i)), MOVE = [-1, -1, -1, -1, 2, 4, 6, 8];
-interface Pen { at: number; k: number }
-function draw(p: Pen, code: number): number {
-  const n = code & 7, d = (STEP[p.k] * (n + 0.5)) / 4;
-  p.at = Math.max(-32768, Math.min(32767, Math.round(p.at + (code & 8 ? -d : d))));
-  p.k = Math.max(0, Math.min(88, p.k + MOVE[n]));
-  return p.at;
-}
-/** One piece of speech; every piece can be read without the one before. */
-export function pack(p: Pen, x: Float32Array, out: Uint8Array): void {
-  new DataView(out.buffer, out.byteOffset).setInt16(3, p.at, true);
-  out[5] = p.k;
-  for (let i = 0; i < SPEECH.samples; i++) {
-    const d = x[i] * 32767 - p.at, code = Math.min(7, Math.floor((Math.abs(d) * 4) / STEP[p.k])) | (d < 0 ? 8 : 0), at = SPEECH.head + (i >> 1);
-    out[at] = i & 1 ? out[at] | (code << 4) : code;
-    draw(p, code);
-  }
-}
-export function unpack(d: DataView): Float32Array<ArrayBuffer> {
-  const p: Pen = { at: d.getInt16(3, true), k: Math.min(88, d.getUint8(5)) }, x = new Float32Array(SPEECH.samples);
-  for (let i = 0; i < SPEECH.samples; i++) x[i] = draw(p, (d.getUint8(SPEECH.head + (i >> 1)) >> (i & 1 ? 4 : 0)) & 15) / 32768;
-  return x;
-}
-
-interface Ear { node: AudioWorkletNode; gain: GainNode; pan: StereoPannerNode; at: number }
+/** `want`: seconds of him that have to wait, because his words come unevenly */
+interface Ear { node: AudioWorkletNode; gain: GainNode; pan: StereoPannerNode; at: number; want: number }
 type Out = NonNullable<ReturnType<typeof speechOut>>;
 
 export class Talkie {
@@ -48,6 +25,10 @@ export class Talkie {
   private pen: Pen = { at: 0, k: 0 };
   private buf = new Uint8Array(new ArrayBuffer(SPEECH.size));
   private seq = 0;
+  private thinPen: Pen = { at: 0, k: 0 };
+  /** his line is weak: what he says goes out in lighter pieces, and he asks for the same */
+  low = false;
+  private wellAt = 0;
   /** what his room sounds like while he says nothing; how long he is still taken to be speaking; the pieces from just before */
   private quiet = 0.01;
   private hold = 0;
@@ -158,30 +139,35 @@ export class Talkie {
     if (++this.got === 66 && this.peak < 1e-6) this.dead();
     this.quiet += (r - this.quiet) * (r < this.quiet ? 0.3 : 0.004);
     this.level = loud ? Math.min(1, r * 7) : this.level * 0.6;
+    const starts = loud && this.hold <= 0;
     if (loud) this.hold = 8;
+    // a jump in the numbers says that something new begins (the ear in talkie.worklet.js)
+    if (starts) this.seq += 9;
     if (!this.near()) { this.before.length = 0; return; }
     if (this.hold > 0) { this.hold--; for (const b of this.before) this.put(b); this.before.length = 0; this.put(x); } else { this.before.push(x); if (this.before.length > 1) this.before.shift(); }
   }
   private put(x: Float32Array): void {
     this.buf[0] = VOICE; this.buf[1] = 0; this.buf[2] = this.seq = (this.seq + 1) & 255;
     pack(this.pen, x, this.buf);
-    this.send(this.buf);
+    this.send((this.low ? lighter(this.thinPen, this.buf) : this.buf) as Uint8Array<ArrayBuffer>);
   }
 
   /** Somebody beside him says something. */
   hear(id: number, d: DataView, loud: number, pan: number): void {
     const o = this.out;
-    if (!o || d.byteLength !== SPEECH.size) return;
+    if (!o || (d.byteLength !== SPEECH.size && d.byteLength !== THIN.size)) return;
     let e = this.ears.get(id);
     if (!e) {
-      const node = new AudioWorkletNode(o.ctx, 'ear', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: SPEECH }), gain = o.ctx.createGain(), p = o.ctx.createStereoPanner();
+      const node = new AudioWorkletNode(o.ctx, 'ear', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] }), gain = o.ctx.createGain(), p = o.ctx.createStereoPanner();
       node.connect(this.filterFor(o)).connect(gain).connect(p).connect(o.out);
       gain.gain.value = loud * 1.5; p.pan.value = pan;
-      this.ears.set(id, (e = { node, gain, pan: p, at: 0 }));
+      this.ears.set(id, (e = { node, gain, pan: p, at: 0, want: 0 }));
+      const mine = e;
+      node.port.onmessage = (q: MessageEvent<number>) => { mine.want = q.data; };
     }
     e.at = performance.now();
-    const x = unpack(d);
-    e.node.port.postMessage(x, [x.buffer]);
+    const x = unpack(new Uint8Array(d.buffer, d.byteOffset, d.byteLength));
+    e.node.port.postMessage({ x, seq: d.getUint8(2), rate: d.byteLength === THIN.size ? THIN.rate : SPEECH.rate }, [x.buffer]);
   }
   private filterFor(o: Out): BiquadFilterNode { return this.filter(o.ctx, 'lowpass', 5400); }
   /** Where he is now and how loud that makes him. */
@@ -190,6 +176,15 @@ export class Talkie {
     e?.gain.gain.setTargetAtTime(loud * 1.5, t, 0.08); e?.pan.pan.setTargetAtTime(pan, t, 0.08);
   }
   drop(id: number): void { const e = this.ears.get(id); if (!e) return; this.ears.delete(id); e.node.port.postMessage(null); e.pan.disconnect(); }
+
+  /** Is his line weak? At once when it is, and back only after half a minute without trouble. `rtt`: ms there and back. */
+  weigh(rtt: number): boolean {
+    const now = performance.now(), was = this.low;
+    let want = 0;
+    for (const e of this.ears.values()) if (now - e.at < 4000) want = Math.max(want, e.want);
+    if (rtt > 450 || want > 0.3) { this.low = true; this.wellAt = now + 30_000; } else if (now > this.wellAt) this.low = false;
+    return this.low !== was;
+  }
 
   /** Every picture: while anybody speaks, the engine and the street step back. */
   tick(): void {

@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Rooms, type Line, type Player } from '../src/rooms.ts';
-import { CODE, FOOT, GARAGE, RACE, SIZE, SPEECH, STATE, STATES, VOICE, WHEEL, WIRE, read, write, type Down, type Moment } from '../src/wire.ts';
+import { CODE, FOOT, GARAGE, HEAT, SIZE, SPEECH, STATE, STATES, THIN, VOICE, WHEEL, WIRE, read, write, type Down, type Moment } from '../src/wire.ts';
+import { pack, thin, unpack } from '../src/speech.ts';
 
 let clock = 1_000_000;
 class Fake implements Line {
   got: Down[] = []; packs: Moment[][] = []; closed = 0; waiting = 0; words: number[] = [];
+  sizes: number[] = [];
   send(d: string | Uint8Array): void {
     if (typeof d === 'string') { this.got.push(JSON.parse(d) as Down); return; }
-    if (d[0] === VOICE) { assert.equal(d.length, SPEECH.size); this.words.push(d[1]); return; }
+    if (d[0] === VOICE) { this.words.push(d[1]); this.sizes.push(d.length); return; }
     assert.equal(d[0], STATES); assert.equal((d.length - 1) % SIZE, 0);
     const v = new DataView(d.buffer, d.byteOffset, d.length), l: Moment[] = [];
     for (let i = 1; i < d.length; i += SIZE) l.push(read(v, i));
@@ -140,31 +142,88 @@ test('an empty city is forgotten after a while', () => {
 });
 
 test('a race: called, joined, driven, won', () => {
-  const r = make(), [a, la] = come(r, 'Aziz'), [b, lb] = come(r, 'Bobur'), [c, lc] = come(r, 'Diyor');
-  const sec = (n: number): void => { for (let i = 0; i < n; i++) { clock += 1000; for (const p of [a, b, c]) if (p.room) r.moved(p, moment(0, 0, { where: GARAGE })); r.second(); } };
-  r.said(a, { t: 'sum', n: 10, m: 1_000_000 });
-  r.said(a, { t: 'race' });
-  assert.deepEqual([lb.last('race').race!.s, lb.last('race').race!.by, lb.last('race').race!.left], ['call', a.id, RACE.call]);
-  r.said(b, { t: 'race' }); assert.equal(la.last('race').race!.by, a.id);
-  sec(10); r.said(b, { t: 'join' }); assert.deepEqual(la.last('race').race!.in, [a.id, b.id]);
-  sec(15); assert.equal(la.last('race').race!.s, 'run');
-  r.said(c, { t: 'join' }); assert.deepEqual(la.last('race').race!.in, [a.id, b.id]);
-  r.said(a, { t: 'sum', n: 11, m: 1_040_000 }); r.said(b, { t: 'sum', n: 2, m: 70_000 }); r.said(c, { t: 'sum', n: 9, m: 900_000 }); sec(1);
-  assert.deepEqual(lc.last('race').race!.list, [[b.id, 2, 70_000], [a.id, 1, 40_000]]);
-  // his line breaks for a moment and he is still in it
-  const room = la.last('in').room; r.leave(a); sec(5);
-  const back = r.hello(new Fake(), { t: 'hi', v: WIRE, key: a.key, room, name: 'Aziz', car: '', logo: '', plate: '' })!;
-  r.said(back, { t: 'sum', n: 14, m: 1_100_000 });
-  for (let i = 0; i < 294; i++) { clock += 1000; for (const p of [back, b, c]) r.moved(p, moment(0, 0)); r.second(); }
-  const end = lb.last('race').race!;
+  const r = make(), [a, la] = come(r, 'Aziz'), [b, lb] = come(r, 'Bobur'), [c, lc] = come(r, 'Diyor'), all = [a, b, c];
+  const pass = (ms: number): void => { for (let i = 0; i < ms; i += 50) { clock += 50; if (i % 1000 === 0) { for (const p of all) if (p.room) r.moved(p, moment(0, 0)); r.second(); } r.tick(); } };
+  pass(1000);
+  r.said(a, { t: 'heat' });
+  assert.deepEqual([lb.last('heat').heat.s, lb.last('heat').heat.by, lb.last('heat').heat.left], ['call', a.id, HEAT.call]);
+  pass(10_000); r.said(b, { t: 'heat' }); assert.deepEqual(la.last('heat').heat.in, [a.id, b.id]);
+  // the third is in the city and may still make up his mind
+  assert.ok(la.last('heat').heat.left > HEAT.hurry);
+  pass(15_100); assert.equal(la.last('heat').heat.s, 'grid');
+  r.said(c, { t: 'heat' }); assert.deepEqual(la.last('heat').heat.in, [a.id, b.id]);
+  r.said(a, { t: 'done', ms: 50_000 }); assert.equal(la.last('heat').heat.s, 'grid');
+  pass(HEAT.grid); assert.equal(lc.last('heat').heat.s, 'run');
+  // over the line after twenty seconds: that cannot be
+  pass(20_000); r.said(a, { t: 'done', ms: 20_000 }); assert.equal(la.last('heat').heat.list[0][1], 0);
+  r.said(b, { t: 'lap', d: 2000 }); r.said(a, { t: 'lap', d: 1500 });
+  // b comes later, but his news was held up: his own clock counts
+  pass(80_000); r.said(a, { t: 'done', ms: 99_800 }); pass(200); r.said(b, { t: 'done', ms: 99_500 }); pass(200);
+  const end = lc.last('heat').heat;
   assert.equal(end.s, 'end');
-  assert.deepEqual(end.list, [[back.id, 4, 100_000], [b.id, 2, 70_000]]);
-  assert.deepEqual(end.names, { [back.id]: 'Aziz', [b.id]: 'Bobur' });
+  assert.deepEqual(end.list.map((x) => [x[0], x[1]]), [[b.id, 99_500], [a.id, 99_800]]);
+  assert.deepEqual(end.names, { [a.id]: 'Aziz', [b.id]: 'Bobur' });
   // the next one can be called at once
-  r.said(c, { t: 'race' }); assert.equal(lb.last('race').race!.s, 'call');
+  r.said(c, { t: 'heat' }); assert.equal(lb.last('heat').heat.s, 'call');
   // nobody comes along: it is off
-  for (let i = 0; i < 26; i++) { clock += 1000; for (const p of [back, b, c]) r.moved(p, moment(0, 0)); r.second(); }
-  assert.equal(lb.last('race').race!.s, 'off');
+  pass(HEAT.call + 200); assert.equal(lb.last('heat').heat.s, 'off');
+});
+
+test('a race waits neither for the slowest nor for somebody who has gone', () => {
+  const r = make(), [a, la] = come(r, 'Aziz'), [b] = come(r, 'Bobur'), [c] = come(r, 'Diyor'), all = [a, b, c];
+  const pass = (ms: number): void => { for (let i = 0; i < ms; i += 50) { clock += 50; if (i % 1000 === 0) { for (const p of all) if (p.room) r.moved(p, moment(0, 0)); r.second(); } r.tick(); } };
+  pass(1000);
+  for (const p of all) r.said(p, { t: 'heat' });
+  // everybody is in: no need to wait for long
+  assert.equal(la.last('heat').heat.left, HEAT.hurry);
+  pass(HEAT.hurry + HEAT.grid + 300); assert.equal(la.last('heat').heat.s, 'run');
+  pass(60_000); r.said(b, { t: 'lap', d: 900 }); r.said(c, { t: 'lap', d: 1200 }); r.said(a, { t: 'done', ms: 60_000 });
+  // his line is gone for good: he keeps his place in the list, behind those who drive on
+  r.leave(c); pass(10_000); assert.equal(la.last('heat').heat.s, 'run');
+  pass(HEAT.wait); assert.equal(la.last('heat').heat.s, 'end');
+  assert.deepEqual(la.last('heat').heat.list, [[a.id, 60_000, 0], [b.id, 0, 900], [c.id, 0, 0]]);
+  // the only other one gives up: it is over at once, and the first place is his
+  pass(HEAT.rest + 200); r.said(a, { t: 'heat' }); r.said(b, { t: 'heat' }); pass(HEAT.hurry + HEAT.grid + 300);
+  r.said(b, { t: 'quit' }); assert.deepEqual([la.last('heat').heat.s, la.last('heat').heat.in, la.last('heat').heat.list[0]], ['end', [a.id], [a.id, 0, 0]]);
+});
+
+test('rivals see each other all the time, also at the other end of the track', () => {
+  const r = make(), [a, la] = come(r), [b] = come(r);
+  r.moved(a, moment(0, 1500)); r.moved(b, moment(300, 1700)); r.second();
+  r.said(a, { t: 'heat' }); r.said(b, { t: 'heat' });
+  for (let i = 0; i < 90; i++) { clock += 50; r.tick(); }
+  assert.equal(la.last('heat').heat.s, 'grid');
+  const n = la.packs.length;
+  for (let i = 0; i < 20; i++) { clock += 50; r.moved(b, moment(300, 1700 + i)); r.tick(); }
+  assert.ok(la.packs.length - n >= 19);
+});
+
+test('a fist reaches only whoever stands beside him, and not faster than a hand can move', () => {
+  const r = make(), [a, la] = come(r), [b, lb] = come(r), [c, lc] = come(r);
+  const put = (p: Player, x: number, where = FOOT): void => r.moved(p, moment(x, 0, { where }));
+  put(a, 0); put(b, 1.5); put(c, 30);
+  clock += 1000; r.said(a, { t: 'hit', id: b.id, k: 0.6 }); assert.deepEqual(lb.last('hit'), { t: 'hit', id: a.id, k: 0.6 });
+  r.said(a, { t: 'hit', id: b.id, k: 0.6 }); assert.equal(lb.count('hit'), 1);
+  clock += 300; r.said(a, { t: 'hit', id: b.id, k: 99 }); assert.equal(lb.last('hit').k, 1.4);
+  clock += 300; r.said(a, { t: 'hit', id: c.id, k: 1 }); assert.equal(lc.count('hit'), 0);
+  clock += 300; r.said(a, { t: 'hit', id: a.id, k: 1 }); assert.equal(la.count('hit'), 0);
+  // nobody is hit in his car
+  put(b, 1.5, WHEEL); r.said(a, { t: 'hit', id: b.id, k: 1 }); assert.equal(lb.count('hit'), 2);
+  r.said(b, { t: 'hp', hp: 40 }); assert.deepEqual(la.last('hp'), { t: 'hp', id: b.id, hp: 40, safe: false }); assert.equal(lb.count('hp'), 0);
+});
+
+test('whoever has a weak line hears the same words in lighter pieces', () => {
+  const r = make(), [a] = come(r), [b, lb] = come(r), [c, lc] = come(r);
+  for (const p of [a, b, c]) { r.moved(p, moment(0, 0)); r.said(p, { t: 'mic', on: true, low: p === c }); }
+  const d = new Uint8Array(SPEECH.size), x = Float32Array.from({ length: SPEECH.samples }, (_, i) => 0.4 * Math.sin((i * 2 * Math.PI * 440) / SPEECH.rate));
+  pack({ at: 0, k: 40 }, x, d); d[0] = VOICE; r.moved(a, d);
+  assert.deepEqual([lb.sizes, lc.sizes], [[SPEECH.size], [THIN.size]]);
+  // his own line is weak: he sends the lighter ones himself, and everybody gets them
+  const e = new Uint8Array(THIN.size); pack({ at: 0, k: 40 }, thin(x), e); e[0] = VOICE; r.moved(a, e);
+  assert.deepEqual([lb.sizes[1], lc.sizes[1]], [THIN.size, THIN.size]);
+  // it is still the same tone
+  const y = unpack(e); let off = 0; for (let i = 60; i < y.length - 10; i++) off = Math.max(off, Math.abs(y[i] - 0.4 * Math.sin((i * 2 * Math.PI * 440) / THIN.rate)));
+  assert.ok(off < 0.06, String(off));
 });
 
 test('an old game is told to load the page again', () => {

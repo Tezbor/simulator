@@ -92,11 +92,11 @@ export class Brawl {
     const f = this.g.foot;
     if (this.coolT > 0) return;
     const o = this.held, pose: Pose = f.loaded ? 'kick' : o ? 'aim' : (['punch', 'jab', 'kick'] as const)[this.n++ % 3];
-    const him = this.mark(2.7, 1.5), lead = o ? 0.16 : 0.09;
+    const foe = this.g.online?.duel.mark(2.7, 1.5), him = foe ?? this.mark(2.7, 1.5), lead = o ? 0.16 : 0.09;
     if (him) f.turnTo(him.x, him.z, Math.hypot(him.x - f.x, him.z - f.z) > 1.15 ? 4.2 : 0.8);
     else f.turnTo(f.x + Math.sin(f.heading), f.z + Math.cos(f.heading), 1);
     f.pose(pose);
-    this.strikeT = lead + 0.22; this.coolT = lead + 0.3;
+    this.strikeT = lead + 0.22; this.coolT = lead + 0.3 + (foe ? this.g.online!.duel.puff() : 0);
     this.later(lead, () => { if (o) f.pose('punch'); this.connect(pose === 'kick'); });
     this.later(lead + 0.22, () => { if (this.strikeT <= 0.02) f.pose('idle'); });
   }
@@ -104,6 +104,13 @@ export class Brawl {
   private connect(foot: boolean): void {
     const g = this.g, f = g.foot, o = this.held, reach = o?.kind === 'broom' ? 2.2 : 1.65;
     if (g.services.cuff(f.x, f.z, f.heading, reach)) { this.jar(0.5); sfx.punch(); return; }
+    // another player comes first: the passers-by are only scenery to a fight
+    const foe = g.online?.duel.mark(reach + 0.3, 1.3);
+    if (foe) {
+      g.online!.duel.blow(foe, o ? 0.5 + this.things.hardOf(o.kind) * 0.6 : foot ? 1 : 0.8);
+      if (o?.kind === 'melon') { this.drop(false); o.x = foe.x; o.y = foe.y + 1.55; o.z = foe.z; o.vx = o.vz = 0; sfx.splat(1); this.things.burst(o); }
+      return;
+    }
     const p = this.mark(reach, 1.3);
     if (p) { this.blow(p); return; }
     const b = this.things.within(f.x, f.z, 1.35, f.y);

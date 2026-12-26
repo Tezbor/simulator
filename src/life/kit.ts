@@ -132,8 +132,9 @@ export const PAINT = {
     g.clearRect(0, 0, w, h);
     const k = (w * 0.94) / 95;
     g.save(); g.translate(w * 0.03, (h - 15.4 * k) / 2); g.scale(k, k);
-    g.fillStyle = dark ? '#ffffff' : '#1d1d1f'; g.fill(new Path2D(FARGO.ink + FARGO.word), 'evenodd');
-    g.fillStyle = '#e52a2f'; g.fill(new Path2D(FARGO.red)); g.restore();
+    g.fillStyle = dark ? '#ffffff' : '#282a2d'; g.fill(new Path2D(FARGO.ink + FARGO.word), 'evenodd');
+    if (!dark) g.fillStyle = '#e52a2f';
+    g.fill(new Path2D(FARGO.red)); g.restore();
   },
 };
 

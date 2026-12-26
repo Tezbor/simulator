@@ -28,58 +28,76 @@ class Mic extends AudioWorkletProcessor {
   }
 }
 
+/** Seconds: the least and the most that wait before he is heard, and beyond which the oldest is left out. */
+const LEAST = 0.11, MOST = 0.5, FULL = 1;
+
 class Ear extends AudioWorkletProcessor {
-  constructor(o) {
+  constructor() {
     super();
-    const { rate } = o.processorOptions;
-    this.step = rate / sampleRate;
-    this.rate = rate;
     this.q = [];
     this.at = 0;
+    /** seconds of speech that wait */
     this.have = 0;
-    /** seconds that must be waiting before he is heard: more after every gap, slowly less again */
-    this.want = 0.11;
+    /** how long must wait before he is heard, from how unevenly the last pieces came */
+    this.want = 0.14;
+    this.late = [];
+    this.base = Infinity;
+    this.told = 0;
     this.on = false;
     this.dry = 0;
+    this.slow = 0;
     this.t = 0;
     this.a = 0;
     this.b = 0;
     this.loud = 0;
     this.port.onmessage = (e) => {
-      if (e.data === null) { this.over = true; return; }
-      // came just too late: next time wait a little longer
-      if (!this.on && this.dry > 0 && this.dry < 0.35) this.want = Math.min(0.3, this.want + 0.05);
-      this.q.push(e.data);
-      this.have += e.data.length;
-      // too much waiting means he is heard late: the oldest is left out
-      while (this.have > rate * 0.55 && this.q.length > 2) { this.have -= this.q.shift().length - this.at; this.at = 0; }
+      const m = e.data;
+      if (m === null) { this.over = true; return; }
+      const now = currentTime, long = m.x.length / m.rate;
+      // numbers go up by one while he speaks and jump when he starts again
+      if (m.seq !== ((this.seq + 1) & 255) || now - this.last > 4) { this.due = now; this.base = 0; this.fresh = true; } else this.due += long;
+      this.seq = m.seq; this.last = now;
+      const off = now - this.due;
+      this.base = Math.min(this.base, off);
+      this.late.push(off - this.base);
+      if (this.late.length > 90) this.late.shift();
+      // nearly the worst of the last few seconds, and a little more
+      const s = [...this.late].sort((x, y) => x - y), w = Math.max(LEAST, Math.min(MOST, s[Math.floor((s.length - 1) * 0.98)] + 0.08));
+      this.want += (w - this.want) * (w > this.want ? 1 : 0.06);
+      if (Math.abs(this.want - this.told) > 0.05) { this.told = this.want; this.port.postMessage(this.want); }
+      this.q.push(m);
+      this.have += long;
+      while (this.have > FULL && this.q.length > 2) { const f = this.q.shift(); this.have -= (f.x.length - this.at) / f.rate; this.at = 0; }
     };
   }
+  /** The next sample, at whatever rate its piece was packed. */
   next() {
     const f = this.q[0];
     if (!f) return null;
-    const v = f[this.at++];
-    this.have--;
-    if (this.at >= f.length) { this.q.shift(); this.at = 0; }
+    const v = f.x[this.at++];
+    this.have -= 1 / f.rate;
+    if (this.at >= f.x.length) { this.q.shift(); this.at = 0; if (!this.q.length) this.have = 0; }
     return v;
   }
   process(_, outputs) {
-    const y = outputs[0][0], k = 1 / (sampleRate * 0.006);
+    const y = outputs[0][0], k = 1 / (sampleRate * 0.008), long = y.length / sampleRate;
     if (!this.on) {
-      this.dry += y.length / sampleRate;
+      this.dry += long;
+      this.slow = this.have ? this.slow + long : 0;
       // a short word is said even if nothing follows it
-      if (this.have >= this.want * this.rate || (this.have && this.dry > 0.2 && this.late > 0.16)) { this.on = true; this.want = Math.max(0.09, this.want - 0.004); }
-      this.late = this.have ? (this.late || 0) + y.length / sampleRate : 0;
+      if (this.have >= this.want || (this.have && this.slow > this.want)) { this.on = true; this.fresh = false; }
     }
-    // more waiting than needed: a touch faster, which nobody notices, until he is heard sooner again
-    const step = this.have > (this.want + 0.06) * this.rate ? this.step * 1.06 : this.step;
+    // little is left: he speaks a touch slower, which nobody notices, and what is still under way has time to come;
+    // much is waiting: a touch faster, until he is heard sooner again
+    const goal = this.have < this.want * 0.45 ? 0.86 : this.have < this.want * 0.8 ? 0.95 : this.have > this.want + 0.35 ? 1.16 : this.have > this.want + 0.12 ? 1.07 : 1;
+    this.pace = (this.pace || 1) + (goal - (this.pace || 1)) * 0.02;
     for (let i = 0; i < y.length; i++) {
       if (this.on) {
-        this.t += step;
+        this.t += ((this.q[0]?.rate || 12000) / sampleRate) * this.pace;
         while (this.t >= 1) {
           this.t -= 1;
           const v = this.next();
-          if (v === null) { this.on = false; this.dry = 0; this.late = 0; this.a = this.b; break; }
+          if (v === null) { this.on = false; this.dry = this.slow = 0; this.a = this.b; break; }
           this.a = this.b;
           this.b = v;
         }

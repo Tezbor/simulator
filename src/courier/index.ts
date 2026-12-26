@@ -1,6 +1,7 @@
 // Fargo in the city, with the others or without: a courier's day in a small Tashkent. The story (../story) is the same person.
 import '../styles/controls.css';
 import '../styles/courier.css';
+import '../styles/derby.css';
 import { persist, save, useSlot } from '../shared/store';
 import { FIRST_CARS, MORE_CARS } from '../engine/cars';
 import { preload } from '../engine/preload';

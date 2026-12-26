@@ -17,12 +17,13 @@ const image = (src: string): Promise<HTMLImageElement> => {
   return p;
 };
 
-/** Paints a mark w wide at (x, y); `dark`: on dark ground. `later` is called when it had to be fetched first. */
+/** Paints a mark w wide at (x, y); `dark`: on dark or red ground, where the brand guide of Fargo wants the whole mark in white. `later` is called when it had to be fetched first. */
 export function paintMark(g: CanvasRenderingContext2D, brand: Brand, dark: boolean, x: number, y: number, w: number, later: () => void): void {
   if (brand === 'fargo') {
     g.save(); g.translate(x, y); g.scale(w / 95, w / 95);
     g.fillStyle = dark ? '#ffffff' : '#282a2d'; g.fill(new Path2D(FARGO.ink + FARGO.word), 'evenodd');
-    g.fillStyle = dark ? '#ff3b40' : '#e52a2f'; g.fill(new Path2D(FARGO.red));
+    if (!dark) g.fillStyle = '#e52a2f';
+    g.fill(new Path2D(FARGO.red));
     g.restore();
     return;
   }
