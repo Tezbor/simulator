@@ -82,6 +82,10 @@ Read `README.md` first for what it is and how it runs.
 - `flats.ts` is the way up to a flat (more than half of the addresses are blocks of three storeys and more): stairs or lift, the
   right bell, thanks and a tip that grows with the storey, or the entry phone and the recipient comes down. `src/life/podyezd.ts`
   builds the house anew for every visit. Floors above each other need `ground(x, z, y)`, `view`, `steer` and `hold` of `Layout`.
+- `tales.ts` lists the other doors (`k01`…) and the long tales in chapters (`ya`…`ye`); their words are in
+  `src/talk/lines.tales.ts`, always `id.1`, `id.a`, `id.a2`, `id.b`, `id.b2`. A new one is a line in each. `lv` is the level it needs.
+- `levels.ts` are the ten levels and their badges, `parts.ts` everything the tuning shop (`shop.ts`) sells, `src/engine/tuning.ts`
+  what it looks like. What somebody wears travels to the others as `Look.kit`, his level as `Look.lv`.
 - `skits.ts` lists the small scenes at the police station and by the road (lines in `src/talk/lines.scenes.ts`). A new one is
   a few lines there; `draw` deals them from a shuffled deck in the save, so none comes back before all were seen.
 - `law.ts` is the talk with an inspector (four characters, one of whom has his camera switched off).
@@ -126,7 +130,7 @@ the traffic lights, the race and what they do to each other with their fists. Th
 - **Fights on foot** (`duel.ts`): the server passes a blow on only to whoever stands within reach; what it does is decided on
   the phone of the one who is hit. Health comes back by itself, nobody loses money, whoever is just up cannot be touched, and
   whoever carries a parcel is left alone.
-- Names come cleaned by the server. There is no typed chat, on purpose.
+- Names come cleaned by the server.
 - Secret words do not work together (`cheats.ts`), and whoever wants to can play alone (`courier.alone`).
 - `Game.step` must run without the server: `g.online` is null in the story and in a build without `VITE_LIVE`.
 - **Talking** (`talkie.ts`, `talkie.worklet.js`): the round microphone beside the telephone is always on screen in the shared
@@ -226,3 +230,12 @@ screen and play the part you touched. After a change in `server/`, also `npm run
 picture with the game's own sound, so a slow computer films as smoothly as a fast one. The scenes are in
 `tools/video/scenes.mjs`; the same scene with the same `SEED` comes out the same. Do not change the code
 while it films: every scene loads the page from the dev server anew.
+
+## Saved games, friends and the chat (`server/src`)
+
+- `saves.ts` + `src/shared/cloud.ts`: the game is kept under a word and four digits. Whoever has the code has the game.
+- `friends.ts` + `src/shared/friends.ts`: everybody's link carries his mark (`?d=`), `?m=ig` and the like name a place.
+- `chat.ts` + `src/shared/chat.ts`: votes hide a message, a vote of somebody at 100 parcels counts three times. There is one admin:
+  he signs in at `#/admin`, and only the salted hash of his password is in the table (`admin | key`, read when the server starts).
+- No telephone numbers, mail or addresses are ever kept, and the chat refuses them.
+- Money and cars come with parcels only: no secret word may give them.

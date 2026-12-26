@@ -19,11 +19,16 @@ addTable({
   'news.11': ['Haqiqiy poyga! Yopiq trassa, 2 aylana, 10 tagacha o‘yinchi. Tugagach, shaharda to‘xtagan joyingizdan davom etasiz.', 'Настоящая гонка! Закрытая трасса, 2 круга, до 10 игроков. После неё вы снова там, где остановились в городе.', 'A real race! A closed track, 2 laps, up to 10 players. Afterwards you go on where you left off in the city.'],
   'news.12': ['Mashinadan tushib, boshqa o‘yinchi bilan kuch sinashing: Urish tugmasi. Yiqilgan tezda o‘rnidan turadi.', 'Выйдите из машины и померьтесь силами с другим игроком: кнопка «Удар». Упавший скоро встаёт.', 'Get out of the car and try your strength against another player with the Hit button. Whoever goes down is soon up again.'],
   'news.13': ['Buyurtmalarni 1-2 soatga to‘xtatib qo‘yish mumkin, har bir sahnani esa o‘tkazib yuborsa bo‘ladi.', 'Заказы можно остановить на 1-2 часа, а любую сцену — пропустить.', 'Orders can be paused for an hour or two, and every scene can be skipped.'],
+  'news.14': ['Mashinalar endi pulga emas, posilkaga ochiladi, ancha tezroq: Cobalt 5 ta, G63 200 ta posilka. O‘nta daraja bor, belgingiz mashina ustida turadi.', 'Машины открываются за посылки, а не за деньги, и гораздо быстрее: Cobalt за 5, G63 за 200. Есть десять уровней, ваш знак виден над машиной.', 'Cars open with parcels, not money, and much sooner: the Cobalt at 5, the G63 at 200. There are ten levels, and your badge hangs over your car.'],
+  'news.15': ['Tyuning do‘koni: turbo, spoyler, neon, disk, stiker va haydovchi uchun kiyim.', 'Магазин тюнинга: турбо, спойлеры, неон, диски, наклейки и одежда для водителя.', 'A tuning shop: turbo, spoilers, neon, rims, stickers and clothes for the driver.'],
+  'news.16': ['65 ta yangi sahna va beshta uzun hikoya. Sizniki do‘stingiznikidan boshqacha boshlanadi.', '65 новых сцен и пять длинных историй. Ваша начнётся не так, как у друга.', '65 new scenes and five long stories. Yours starts differently from your friend’s.'],
+  'news.17': ['O‘yinchilar chati ochildi: 3 ta posilkadan keyin yozasiz, yomon xabarni ovoz bilan yashirasiz.', 'Открылся чат игроков: писать можно после 3 посылок, плохое скрываете голосами.', 'The players’ chat is open: write after 3 parcels, vote bad messages away.'],
+  'news.18': ['O‘yiningiz endi saqlanadi: kod bilan boshqa telefonda davom eting. Do‘st chaqirsangiz, 10 million so‘m.', 'Игра теперь сохраняется: продолжайте на другом телефоне по коду. За друга 10 миллионов сумов.', 'Your game is saved now: go on with another phone by a code. A friend brings 10 million so‘m.'],
   'news.ok': ['Zo‘r, ketdik!', 'Отлично, поехали!', 'Great, let’s go!'],
 });
 
 /** What came with which update (NEWS), the latest first. */
-const LIST: [number, number[]][] = [[6, [11, 12, 13]], [5, [10]], [3, [8]], [2, [5, 6, 7]], [1, [1, 2, 3, 4]]];
+const LIST: [number, number[]][] = [[7, [14, 15, 16, 17, 18]], [6, [11, 12, 13]], [5, [10]], [3, [8]], [2, [5, 6, 7]], [1, [1, 2, 3, 4]]];
 
 /** Shows it if there is anything he has not read. Resolves when it is closed. */
 export function showNews(open: (c: (Node | string)[], o: SheetOpts) => Sheet = sheet): Promise<void> {

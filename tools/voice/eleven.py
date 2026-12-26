@@ -46,7 +46,7 @@ console.log(JSON.stringify({ out, twice, names }));"""
     r = json.loads(subprocess.run(["node", "--input-type=module", "-e", code, str(ROOT / "src/talk")], capture_output=True, check=True, text=True).stdout)
     if r["twice"]:
         sys.exit("These keys are used twice: " + " ".join(r["twice"]))
-    job = {k: (who, words, TONE.get(k) or (CAST["voices"][who] + [None, None])[2], "uz", TALK / f"{k}.mp3") for k, (who, words) in r["out"].items()}
+    job = {k: (who, words, TONE.get(k) or (CAST["voices"][who] + [None, None])[2], "uz", TALK / f"{k}.mp3") for k, (who, words) in r["out"].items() if who in CAST["voices"]}  # whoever has no voice yet is read
     for part, p in json.loads((HERE / "lines.json").read_text()).items():
         if part == "about":
             continue

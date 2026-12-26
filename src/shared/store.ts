@@ -187,7 +187,7 @@ const KEY = 'tezbor.simulator.v1';
 const ONE = 'one';
 
 /** What has changed since a player was here last is told once (shared/news.ts). */
-export const NEWS = 6;
+export const NEWS = 7;
 
 /** what anybody starts with */
 const START = 300_000;
