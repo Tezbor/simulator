@@ -10,6 +10,8 @@ import { CALLS, Line, type Near } from '../talk/call';
 import { lineOf, voice, whoOf } from '../talk/talk';
 import type { Game } from './game';
 import type { Action } from './hud';
+import { draw } from './skits';
+import { MORE_CALLS } from '../talk/lines.scenes';
 
 addTable({
   'c.call.frozen': ['Ilova qotib qoldi! Shukurilloga telefon qiling', 'Приложение зависло! Позвоните Шукурилло', 'The app is frozen! Phone Shukurillo'],
@@ -24,6 +26,7 @@ addTable({
 });
 
 /** Whoever phones today: one call a day, so that everybody gets round. */
+const WAITING = ['fl.1', 'fl.2', 'fl.3', 'fl.4', 'fl.5', ...MORE_CALLS];
 const DAILY = ['s1', 'r4', 'h1', 's2', 'r1', 'h2', 's4', 'r3', 's6', 'h3', 'r2', 's3'];
 
 export class Calls {
@@ -157,7 +160,7 @@ export class Calls {
     if (gone() || g.jobs.calm) return;
     await this.take(id);
     this.enough = false;
-    const list = ['fl.1', 'fl.2', 'fl.3', 'fl.4', 'fl.5'].sort(() => Math.random() - 0.5).slice(0, 2);
+    const list = [draw('fl', WAITING), draw('fl', WAITING)];
     for (const k of list) {
       await g.wait(0.5);
       for (let i = 0; i < 12 && !gone() && (this.line.on || g.street.talks || g.blocking > 0); i++) await g.wait(0.6);

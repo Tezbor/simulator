@@ -23,6 +23,7 @@ export const NAMES: Record<string, [string, string, string]> = {
   pt: ['Katta serjant Yo‘ldoshev', 'Старший сержант Юлдашев', 'Senior Sergeant Yoldoshev'], pn: ['Serjant Salimov', 'Сержант Салимов', 'Sergeant Salimov'],
   bm: ['Depo+ punktim', 'Мой пункт Depo+', 'My Depo+ point'],
   dy: ['Mijoz', 'Клиент', 'Customer'], da: ['Mijoz', 'Клиент', 'Customer'], dq: ['Mijoz', 'Клиентка', 'Customer'], dx: ['Mijoz', 'Клиентка', 'Customer'], db: ['Bola', 'Ребёнок', 'A child'],
+  sayyoh: ['Sayyoh', 'Турист', 'Tourist'],
   pm3: ['Otaxon', 'Дедушка', 'Old man'], pf3: ['Buvijon', 'Бабушка', 'Old lady'],
 };
 

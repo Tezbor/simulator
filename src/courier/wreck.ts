@@ -10,6 +10,7 @@ import { Actor } from '../life/actors';
 import { LOOKS } from '../life/cast';
 import type { Poi } from './city';
 import { PRICES, RELIABILITY, SHIFT, WRECK } from './config';
+import { draw } from './skits';
 import type { Game } from './game';
 import type { Action } from './hud';
 import { planRoute } from './nav';
@@ -255,7 +256,7 @@ export class Wreck {
     await g.wait(2.3);
     if (!ok()) return;
     const row = (k: string, n: number): HTMLElement => h('li', null, h('span', null, t(k)), h('b', null, som(n)));
-    await g.choose(t('c.hs.title'), h('div', { class: 'proto' }, h('p', { class: 'proto-say' }, t('c.hs.doctor' + (1 + Math.floor(Math.random() * 3)))),
+    await g.choose(t('c.hs.title'), h('div', { class: 'proto' }, h('p', { class: 'proto-say' }, t('c.hs.doctor' + draw('doctor', ['1', '2', '3', '4', '5', '6', '7', '8', '9']))),
       h('ul', { class: 'proto-list' }, row('c.hs.bill', PRICES.hospital), fine ? row('c.hs.fine', fine) : null)), [{ label: t('c.hs.go'), cls: 'btn btn-primary' }]);
     if (!ok()) return;
     g.pay(-PRICES.hospital, 'other', true);

@@ -7,7 +7,7 @@ import { sfx } from '../shared/audio';
 import { save } from '../shared/store';
 import { toast } from '../shared/ui';
 import { SERVICE, buildCar, type CarMesh } from '../engine/cars';
-import { holdIn, type Person, type PersonLook, type Pose } from '../engine/people';
+import { holdIn, randomLook, type Person, type PersonLook, type Pose } from '../engine/people';
 import { wantFolk } from '../engine/folk';
 import { insideSolid, type Solid } from '../engine/solid';
 import { Actor, Shots } from '../life/actors';
@@ -22,11 +22,12 @@ import type { Action } from './hud';
 import { planRoute } from './nav';
 import { COPS, copLook, lawTalk, type Cop } from './law';
 import type { Ped } from './peds';
+import { draw, MEET, play, SAYYOH, type MeetSkit } from './skits';
 import type { Obstacle } from './traffic';
 import { Wedding } from './wedding';
 import './strings.street';
 
-export type Errand = 'check' | 'ride' | 'wc' | 'lunch' | 'toy';
+export type Errand = 'check' | 'ride' | 'wc' | 'lunch' | 'toy' | 'meet';
 
 /** The shift ended or the scene was cleared: whoever still waits for a line stops here. */
 class Cut extends Error {}
@@ -64,15 +65,16 @@ const FARES: { who: string; pay: number; snack?: number; bag?: Held; films?: boo
   { who: 'ota', pay: 15_000, thanks: 'omin' }, { who: 'qiz', pay: 10_000, end: 9 }, { who: 'aka', pay: 20_000 }, { who: 'xola', pay: 15_000, snack: 25, bag: 'bag', thanks: 'give' },
   { who: 'shaxmat', pay: 20_000, bag: 'board' }, { who: 'futbol', pay: 25_000, bag: 'ball' }, { who: 'bloger', pay: 15_000, films: true, thanks: 'film' },
 ];
+const OLD: Record<string, PersonLook> = { pm3: randomLook(() => 0.3, { female: false, age: 'elder' }), pf3: randomLook(() => 0.3, { female: true, age: 'elder' }) };
 const MOYKA: PersonLook = { shirt: 0x1f6fb0, pants: 0x23262b, skin: 0xc8946a, hair: 0x17120f, outfit: 'tshirt', real: { years: 24, wear: 'polo', cut: 'crop', gear: ['cap'] } };
 const JAY = { o: ['jay.o1', 'jay.o2'], b: ['jay.b1', 'jay.b2'], m: ['jay.m1', 'jay.m2', 'jay.m3', 'jay.m4', 'jay.m5', 'jay.m6', 'jay.m7'], f: ['jay.f1', 'jay.f2', 'jay.f3'] };
 
 /** What a day brings besides parcels: two things and no more, for the parcels are what he is here for. The first day only
  *  a wedding; then they take turns. When, in minutes of the day, as the first or the second thing: */
 const WHEN: Record<Errand, [number, number][]> = {
-  toy: [[TOY.from, TOY.from + 30]], lunch: [[725, 725]], ride: [[630, 700], [930, 1010]], check: [[630, 700], [930, 1010]], wc: [[630, 700], [930, 1010]],
+  toy: [[TOY.from, TOY.from + 30]], lunch: [[725, 725]], ride: [[630, 700], [930, 1010]], check: [[630, 700], [930, 1010]], wc: [[630, 700], [930, 1010]], meet: [[600, 700], [900, 1010]],
 };
-const DAYS: Errand[][] = [['toy'], ['ride', 'check'], ['lunch', 'ride'], ['toy', 'wc'], ['check', 'ride'], ['lunch', 'check'], ['toy', 'ride'], ['wc', 'ride']];
+const DAYS: Errand[][] = [['toy'], ['meet', 'ride'], ['check', 'meet'], ['lunch', 'ride'], ['toy', 'meet'], ['meet', 'wc'], ['ride', 'check'], ['lunch', 'meet'], ['toy', 'ride'], ['meet', 'check'], ['wc', 'meet']];
 
 export class Street {
   /** people are talking and the car stands: nothing else begins, and the clock waits */
@@ -90,6 +92,8 @@ export class Street {
   private runner: { ped: Ped; near: number; t: number; hit: boolean; line: string } | null = null;
   private post: Post | null = null;
   private fare: Fare | null = null;
+  /** somebody by the road who wants to tell or ask him something */
+  private meet: { k: MeetSkit; at: Kerb; a: Actor; hailed: boolean } | null = null;
   private rush: Rush | null = null;
   /** the wedding in the house nearest to the player */
   toy: Wedding | null = null;
@@ -107,7 +111,6 @@ export class Street {
   private stall: THREE.Group | null = null;
   private foam: THREE.InstancedMesh | null = null;
   private smellT = 4;
-  private used: Record<string, string[]> = {};
   /** metres to the customer when the driver had to leave the way, and until when the day waits for him */
   private left: { m: number; till: number } | null = null;
   /** the nearest teahouse, offered for a while at noon */
@@ -174,6 +177,7 @@ export class Street {
       }
       this.jay(dt);
       this.watchFare();
+      this.watchMeet();
       this.watchRush(dt);
     }
     this.halls(dt);
@@ -181,7 +185,7 @@ export class Street {
     this.smell(dt);
     for (let i = this.actors.length - 1; i >= 0; i--) {
       const a = this.actors[i];
-      if (!a.walking && a.pose === 'idle' && !Object.values(this.cast).includes(a) && a !== this.post?.cop && a !== this.fare?.a && Math.hypot(a.x - g.car.x, a.z - g.car.z) > 90) { a.remove(); this.actors.splice(i, 1); }
+      if (!a.walking && a.pose === 'idle' && !Object.values(this.cast).includes(a) && a !== this.post?.cop && a !== this.fare?.a && a !== this.meet?.a && Math.hypot(a.x - g.car.x, a.z - g.car.z) > 90) { a.remove(); this.actors.splice(i, 1); }
     }
   }
 
@@ -189,6 +193,7 @@ export class Street {
   start(what: Errand): boolean {
     if (what === 'check') return this.setPost();
     if (what === 'ride') return this.setFare();
+    if (what === 'meet') return this.setMeet();
     if (what === 'wc') return this.setRush();
     if (what === 'toy') return this.setToy();
     toast(t('c.st.lunch'), 'info', 5200);
@@ -220,11 +225,7 @@ export class Street {
   }
 
   /** The next of a few variants: none twice before all have had their turn. */
-  private next(key: string, all: string[]): string {
-    const left = (this.used[key] ??= []);
-    if (!left.length) left.push(...all.slice().sort(() => Math.random() - 0.5));
-    return left.pop()!;
-  }
+  private next(key: string, all: string[]): string { return draw('st.' + key, all); }
 
   // ---- places by the road ------------------------------------------------------------------------------
 
@@ -392,7 +393,7 @@ export class Street {
     if (f?.a) f.a.pose = 'idle';
     if (f) delete this.cast[f.who];
     if (f || this.rush) { g.jobs.setDetour(null); g.hud.setAlert(null); }
-    this.fare = null; this.rush = null; this.runner = null; this.tea = null; this.left = null;
+    this.fare = null; this.meet = null; this.rush = null; this.runner = null; this.tea = null; this.left = null;
   }
 
   private get look(): PersonLook { return this.g.me; }
@@ -652,6 +653,60 @@ export class Street {
     });
   }
 
+  // ---- somebody waves: fourteen small encounters ------------------------------------------------------------
+
+  private setMeet(): boolean {
+    const g = this.g;
+    if (!g.route || g.route.total < 320) return false;
+    const at = this.roadside(100, 210);
+    if (!at) return false;
+    const id = this.next('meet', MEET.map((x) => x.id)), k = MEET.find((x) => x.id === id)!;
+    const a = this.actor(k.who === 'sayyoh' ? SAYYOH : LOOKS[k.who] ?? OLD[k.who], at.x + at.nx * 0.75, at.z + at.nz * 0.75, Math.atan2(-at.tx - at.nx, -at.tz - at.nz));
+    a.pose = 'wave';
+    if (k.hold) holdIn(a.p, 'R', held(k.hold));
+    this.meet = { k, at, a, hailed: false };
+    return true;
+  }
+
+  private watchMeet(): void {
+    const g = this.g, m = this.meet, c = g.car;
+    if (!m || this.scene) return;
+    const dx = m.at.x - c.x, dz = m.at.z - c.z, d = Math.hypot(dx, dz), ahead = dx * m.at.tx + dz * m.at.tz;
+    if (!m.hailed && d < 50 && ahead > 0) { m.hailed = true; g.hud.setHint(t('c.st.meet.hint', t('who.' + m.k.who).split(' · ')[0])); }
+    if (ahead < -45 || d > 330) { m.a.pose = 'idle'; if (m.hailed) g.hud.setHint(null); this.meet = null; }
+  }
+
+  private talkTo(m: NonNullable<Street['meet']>): void {
+    this.play(async (s) => {
+      const g = this.g, c = g.car, a = m.a, who = m.k.who, mine = this.epoch;
+      this.meet = null;
+      g.hud.setHint(null);
+      this.begin(who);
+      this.cast[who] = a;
+      a.pose = 'idle';
+      const door = this.beside(c.spec.wid / 2 + 0.7, 1.7), me = this.stepOut(), cam = this.beside(3.4, -2.6);
+      this.shots.from(cam.x, 1.8, cam.z, a.x, 1.2, a.z);
+      await s.walk(a, door, 1.9);
+      a.face(me.x, me.z); me.face(a.x, a.z, true);
+      a.pose = m.k.pose;
+      const got = await play(m.k.bits, {
+        say: (id) => s.say(id), pick: (...ids) => s.pick(...ids), wait: (n) => s.wait(n), gone: () => mine !== this.epoch,
+        act: (w, pose, hold) => { const x = this.cast[w]; if (!x) return; if (pose) x.pose = pose; if (hold !== undefined) holdIn(x.p, 'R', hold && held(hold)); },
+      });
+      a.pose = 'wave';
+      await s.wait(0.8);
+      a.pose = 'idle'; a.eye = null;
+      delete this.cast[who];
+      void a.walk([this.beside(c.spec.wid / 2 + 2.6, 4), this.beside(c.spec.wid / 2 + 2.6, 34)], 1.4);
+      sfx.door();
+      this.end();
+      if (got.pay) g.pay(got.pay, 'tips');
+      if (got.kind) g.kind();
+      if (got.rest) g.rest(got.rest);
+      this.gap = STREET.gapSec;
+    });
+  }
+
   // ---- the Hojat app ----------------------------------------------------------------------------------------
 
   private setRush(): boolean {
@@ -894,12 +949,15 @@ export class Street {
     if (!this.scene && this.toy?.open && !this.busy) out.push({ id: 'toy', label: this.toy.label, run: () => { if (this.toy?.open && !this.busy) void this.toy.enter(); } });
     if (this.scene || g.mode !== 'drive' || g.car.kmh > 7) return;
     if (f?.phase === 'waiting' && f.a && Math.hypot(f.at.x - g.car.x, f.at.z - g.car.z) < 19) out.push({ id: 'ride' + f.n, label: t('c.act.ride'), run: () => { if (this.fare === f && f.phase === 'waiting' && !this.scene) { this.small.hide(); this.takeIn(f); } } });
+    const m = this.meet;
+    if (m && Math.hypot(m.at.x - g.car.x, m.at.z - g.car.z) < 19) out.push({ id: 'meet' + m.k.id, label: t('c.act.meet'), run: () => { if (this.meet === m && !this.scene) this.talkTo(m); } });
     for (const p of g.city.poisOf('wash')) if (g.nearPoi(p, 3)) out.push({ id: 'wash' + p.id, label: t('c.act.wash', som(STREET.wash)), run: () => { if (!this.scene) this.wash(); } });
   }
 
   blips(out: { x: number; z: number; col: string }[]): void {
     if (this.post && this.post.phase !== 'over') out.push({ x: this.post.at.x, z: this.post.at.z, col: '#3b82f6' });
     if (this.fare?.phase === 'waiting') out.push({ x: this.fare.at.x, z: this.fare.at.z, col: '#ffd21f' });
+    if (this.meet) out.push({ x: this.meet.at.x, z: this.meet.at.z, col: '#c084fc' });
 
   }
 
@@ -920,7 +978,7 @@ export class Street {
     for (const a of this.actors) a.remove();
     this.actors.length = 0;
     this.cast = {};
-    this.fare = null; this.rush = null; this.runner = null; this.left = null; this.tea = null; this.bid = null;
+    this.fare = null; this.meet = null; this.rush = null; this.runner = null; this.left = null; this.tea = null; this.bid = null;
     this.dirty = false;
     this.table(null);
     this.suds(false);

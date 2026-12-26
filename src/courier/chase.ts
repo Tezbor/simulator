@@ -16,6 +16,7 @@ import { Talk } from '../talk/talk';
 import { COPS, lawAsk } from './law';
 import type { Role } from './patrol';
 import type { Services, Unit, Walker } from './services';
+import { draw } from './skits';
 import { hush, police, type PoliceLine } from './voice';
 
 interface Item { key: string; fine: number; n: number }
@@ -530,7 +531,7 @@ export class Chase {
       const talk = new Talk(g.el, { wait: (s) => g.wait(s), with: (q) => (q === 'me' ? (foot ? g.foot.person : null) : (o?.p ?? null)), label: (q) => (q === 'me' ? undefined : t('who.police')) });
       if (sorry) {
         // another excuse every time; from the fourth on he has heard them all
-        const k = joke ? 1 + ((save().courier.shifts + g.st.mercies) % 3) : 4;
+        const k = joke ? draw('pm', ['1', '2', '3', '5', '6', '7', '8']) : '4';
         if (joke) await talk.say('pm.' + k);
         if (o && joke) o.p.pose = 'cheer';
         if (!gone() && (joke || g.st.mercies >= RULES.mercies)) await talk.say('po.' + k);

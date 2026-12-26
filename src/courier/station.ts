@@ -4,15 +4,17 @@ import { som, t } from '../shared/i18n';
 import { sfx } from '../shared/audio';
 import { persist, save } from '../shared/store';
 import { toast } from '../shared/ui';
-import { holdIn } from '../engine/people';
+import { holdIn, randomLook } from '../engine/people';
 import { SEAT } from '../life/actors';
 import { LOOKS } from '../life/cast';
 import { held } from '../life/held';
 import type { Stage } from '../life/stage';
 import { FINES, RELIABILITY } from './config';
 import type { Game } from './game';
+import { draw, play, SAYYOH, STATION } from './skits';
 
 const PI = Math.PI;
+const ELDER = randomLook(() => 0.3, { female: true, age: 'elder' });
 const round1k = (n: number): number => Math.round(n / 1000) * 1000;
 
 export class Station {
@@ -84,6 +86,25 @@ export class Station {
   /** Round one: why. Round two: what now. Then the telephone. Returns by how much the fine is multiplied. */
   private async talk(st: Stage, been: number): Promise<number> {
     this.fill(st, been);
+    // the first visit is always the same one; after that a different story every time
+    const id = been ? draw('station', ['a', 'b', ...STATION.map((x) => x.id)]) : 'a', skit = STATION.find((x) => x.id === id);
+    if (skit) {
+      const q = skit.guest;
+      if (q) {
+        const a = st.add(q.who, q.who === 'sayyoh' ? SAYYOH : LOOKS[q.who] ?? ELDER, 1.55, 0.35, PI * 0.82, q.pose ?? 'idle');
+        if (q.hold) holdIn(a.p, 'R', held(q.hold));
+        a.eye = { x: 0, z: -1.68, h: 1.25 };
+        a.shot = [-0.15, 1.6, -1.15, 1.55, 1.4, 0.35, 1.1];
+      }
+      await st.wait(1.7);
+      const got = await play(skit.bits, {
+        say: (x) => st.say(x), pick: (...x) => st.pick(...x), wait: (s) => st.wait(s), gone: () => st.gone,
+        act: (who, pose, hold) => { const a = st.cast[who]; if (!a) return; if (pose) a.pose = pose; if (hold !== undefined) holdIn(a.p, 'R', hold && held(hold)); },
+      });
+      if (got.rest) this.g.rest(got.rest);
+      if (got.kind) this.g.kind();
+      return got.k ?? 0.8;
+    }
     let k = 1;
     await st.wait(2.1);
     await st.say(been === 0 ? 'b.o1' : been % 2 ? 'b.o2' : 'b.o3');
@@ -96,7 +117,7 @@ export class Station {
     k *= [0.95, 0.8, 1][b];
     if (b === 2) await st.say('b.f2', 'b.f3', 'b.f4'); else await st.say(b ? 'b.e2' : 'b.d2');
     if (st.gone) return k;
-    if (been % 2 === 0) await this.mother(st); else await this.crowd(st);
+    if (id === 'a') await this.mother(st); else await this.crowd(st);
     return k * 0.85;
   }
 

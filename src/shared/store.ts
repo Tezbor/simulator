@@ -75,6 +75,8 @@ export interface CourierSave {
   chosen: boolean;
   /** the tyres went over a spike strip and nobody has mended them */
   flat: boolean;
+  /** shuffled scenes that have not come up yet, by kind */
+  decks?: Record<string, string[]>;
   /** visits to the police station */
   station: number;
   /** the sights of Tashkent the courier has found */

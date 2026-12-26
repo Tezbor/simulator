@@ -26,6 +26,8 @@ addTable({
   'c.act.lunch': ['Tushlikka · {0}', 'На обед · {0}', 'To lunch · {0}'],
   'c.st.ride.hint': ['Yo‘l bir ekan. Yonida to‘xtang va olib keting, yoki o‘tib keting', 'Вам по пути. Остановитесь рядом и подвезите или проезжайте', 'Going your way. Stop next to them, or just drive on'],
   'c.st.ride.to': ['{0}: shu yerda tushadi', '{0}: выходит здесь', '{0} gets out here'],
+  'c.st.meet.hint': ['{0} sizga qo‘l silkiyapti. Xohlasangiz, yonida to‘xtang', '{0} машет вам. Хотите — остановитесь рядом', '{0} is waving at you. Stop next to them if you like'],
+  'c.act.meet': ['Nima gap ekan?', 'Узнать, в чём дело', 'See what’s up'],
   'c.act.ride': ['Yo‘l-yo‘lakay olib ketish', 'Подвезти по пути', 'Give a lift'],
   'c.act.wash': ['Mashinani yuvdirish · {0}', 'Помыть машину · {0}', 'Wash the car · {0}'],
   'c.st.clean': ['Mashina yaltirab ketdi. Mijozlarga yoqadi!', 'Машина блестит. Клиентам понравится!', 'The car is gleaming. Customers will like that!'],

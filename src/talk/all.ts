@@ -9,7 +9,8 @@ import { EMO_LINES } from './lines.emo';
 import { LUCK_LINES } from './lines.luck';
 import { FLAT_LINES } from './lines.flats';
 import { TOGETHER_LINES } from './lines.online';
+import { SCENE_LINES } from './lines.scenes';
 
-export const LINES: Record<string, Line> = { ...OLD, ...DOOR, ...LAW, ...BIZ_LINES, ...TOY_LINES, ...EMO_LINES, ...LUCK_LINES, ...FLAT_LINES, ...TOGETHER_LINES };
+export const LINES: Record<string, Line> = { ...OLD, ...DOOR, ...LAW, ...BIZ_LINES, ...TOY_LINES, ...EMO_LINES, ...LUCK_LINES, ...FLAT_LINES, ...TOGETHER_LINES, ...SCENE_LINES };
 export { NAMES };
 export type { Line };

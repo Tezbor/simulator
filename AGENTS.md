@@ -76,6 +76,8 @@ Read `README.md` first for what it is and how it runs.
 - `flats.ts` is the way up to a flat (more than half of the addresses are blocks of three storeys and more): stairs or lift, the
   right bell, thanks and a tip that grows with the storey, or the entry phone and the recipient comes down. `src/life/podyezd.ts`
   builds the house anew for every visit. Floors above each other need `ground(x, z, y)`, `view`, `steer` and `hold` of `Layout`.
+- `skits.ts` lists the small scenes at the police station and by the road (lines in `src/talk/lines.scenes.ts`). A new one is
+  a few lines there; `draw` deals them from a shuffled deck in the save, so none comes back before all were seen.
 - `law.ts` is the talk with an inspector (four characters, one of whom has his camera switched off).
 - `bigmap.ts` is the map on the full screen; a place chosen there is a `Target` like any other, and `nav.ts` finds the way
   by car (`planRoute`) or on foot (`walkRoute`).
