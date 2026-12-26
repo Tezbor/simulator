@@ -1,4 +1,5 @@
 // Progress is saved on the player's own device. No login, no server.
+import { carRank, homeRank } from '../life/data';
 import { freshLife, type LifeSave } from '../life/life';
 
 export interface Settings {
@@ -116,16 +117,19 @@ export interface Save {
   /** which news of the game he has read */
   told: number;
   settings: Settings;
+  /** what the courier of the city had before he and the hero of the story became one person (`join`); nothing uses it any more */
   courier: CourierSave;
   depo: DepoSave;
   tezride: TezrideSave;
   story: StorySave;
 }
 
-/** The story of all three brands: one purse and one home for the courier's work and the shops. */
+/** The one person who plays Fargo, alone in the story or with others in the city: one purse, one home, the same cars. */
 export interface StorySave {
   /** the step the story has reached; '' before it was started */
   at: string;
+  /** the working day the story tells next. The months of his life pass in the city as well, the story waits for him. */
+  day: number;
   money: number;
   home: LifeSave;
   courier: CourierSave;
@@ -162,11 +166,15 @@ export interface TezrideSave {
 }
 
 const KEY = 'tezbor.simulator.v1';
+/** among the things seen: the courier of the city and the hero of the story are one person now */
+const ONE = 'one';
 
 /** What has changed since a player was here last is told once (shared/news.ts). */
-export const NEWS = 2;
+export const NEWS = 3;
 
-function freshCourier(money = 300_000): CourierSave {
+/** what anybody starts with */
+const START = 300_000;
+function freshCourier(money = START): CourierSave {
   return {
     money,
     alone: false,
@@ -239,7 +247,7 @@ function fresh(): Save {
       storyDone: false,
       tutorialDone: false,
     },
-    story: { at: '', money: 120_000, home: freshLife(), courier: { ...freshCourier(0), sticker: false }, depo: freshDepo(0), seen: [], net: 0, shopNet: 0, fast: false, film: false },
+    story: { at: '', day: 1, money: START, home: freshLife(), courier: { ...freshCourier(0), sticker: false }, depo: freshDepo(0), seen: [ONE], net: 0, shopNet: 0, fast: false, film: false },
   };
 }
 
@@ -292,9 +300,39 @@ function lift(d: Save, from: number): void {
   d.v = 4;
 }
 
+/** Fargo used to be two games, the city and the story, each with a purse of its own. Now one person plays both ways, and
+ *  nobody loses anything: once, all that was earned in the city goes to him. The old purse stays as it was. */
+function join(d: Save): void {
+  const st = d.story, b = st.courier, a = JSON.parse(JSON.stringify(d.courier)) as CourierSave;
+  const city = a.shifts > 0 || a.chosen, tale = !!st.at || b.shifts > 0;
+  st.seen = [...st.seen.filter((x) => x !== ONE), ONE];
+  st.day = tale ? st.home.month : 1;
+  if (!city) {
+    if (!tale) { st.money = Math.max(st.money, START); if (d.told === NEWS - 1) d.told = NEWS; }
+    return;
+  }
+  // purse and home go with it: the story's courier has no others (`link`)
+  if (!tale) { Object.assign(b, a); return; }
+  const both = <T>(x: T[], y: T[]): T[] => [...new Set([...x, ...y])], l = st.home, m = a.home, late = a.lastPlayed > b.lastPlayed ? a : b;
+  const up = homeRank(m.home) - homeRank(l.home), best = up > 0 || (up === 0 && m.homeLoan.left < l.homeLoan.left) ? m : l;
+  st.home = { ...best, month: Math.max(l.month, m.month), own: both(l.own, m.own), shops: both(l.shops, m.shops), cars: both(l.cars, m.cars) };
+  st.money += Math.max(0, a.money);
+  const life = { ...b.life };
+  for (const k of Object.keys(life) as (keyof CourierSave['life'])[]) life[k] += a.life[k];
+  const sum = {} as Record<string, number>, most = {} as Record<string, number>;
+  for (const k of ['delivered', 'family', 'shifts', 'kind', 'walks', 'weddings', 'caught', 'stars', 'rated', 'station'] as const) sum[k] = a[k] + b[k];
+  for (const k of ['miles', 'reliability', 'bestShift', 'fuel', 'manner', 'bestDrift'] as const) most[k] = Math.max(a[k], b[k]);
+  Object.assign(b, sum, most, {
+    life, cars: both(b.cars, a.cars), car: carRank(a.car) > carRank(b.car) ? a.car : b.car, damage: Math.min(a.damage, b.damage), flat: a.flat && b.flat,
+    sticker: a.sticker || b.sticker, logo: late.logo, lastPlayed: late.lastPlayed, streak: a.lastPlayed === b.lastPlayed ? Math.max(a.streak, b.streak) : late.streak, daily: late.daily,
+    achievements: both(b.achievements, a.achievements), met: both(b.met, a.met), sights: both(b.sights, a.sights), plates: both(b.plates, a.plates), plate: a.plates.length > b.plates.length ? a.plate : b.plate,
+    biz: [...b.biz, ...a.biz.filter((p) => !b.biz.some((q) => q.id === p.id))], tutorialDone: a.tutorialDone || b.tutorialDone, chosen: true, alone: a.alone,
+  });
+}
+
 let data: Save = link(fresh());
 let slot: 'main' | 'story' = 'main';
-/** The games read the story's courier and shop through this, and know nothing about it. */
+/** The courier's game and the shop of the story read their person through this, and know nothing about it. */
 const story = new Proxy({} as Save, {
   get: (_, k) => (k === 'courier' ? data.story.courier : k === 'depo' ? data.story.depo : data[k as keyof Save]),
   set: (_, k, v) => { (data as unknown as Record<PropertyKey, unknown>)[k] = v; return true; },
@@ -303,7 +341,7 @@ const story = new Proxy({} as Save, {
 export function loadSave(): Save {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) { const got = JSON.parse(raw) as Partial<Save>; data = link(merge(fresh(), got)); lift(data, got.v ?? 1); }
+    if (raw) { const got = JSON.parse(raw) as Partial<Save>; data = link(merge(fresh(), got)); lift(data, got.v ?? 1); if (!got.story?.seen?.includes(ONE)) join(data); }
   } catch {
     data = link(fresh());
   }
@@ -314,15 +352,16 @@ export function save(): Save {
   return slot === 'story' ? story : data;
 }
 
-/** Whose progress the games use: the player's own, or the story's. */
+/** Whose progress the games use: Fargo's one person ('story'), or that of the games which keep to themselves. */
 export function useSlot(s: 'main' | 'story'): void {
   slot = s;
 }
 export const inStory = (): boolean => slot === 'story';
 
-/** The story from the beginning. */
+/** Fargo from the beginning, whichever way it is played. */
 export function restartStory(): void {
   data.story = { ...fresh().story, film: data.story.film };
+  data.courier = freshCourier();
   link(data);
   persist();
 }
@@ -343,7 +382,7 @@ export function resetProgress(): void {
 }
 /** One game from the beginning; the others go on as they are. */
 export function resetGame(part: 'courier' | 'depo' | 'tezride' | 'story'): void {
-  if (part === 'story') { restartStory(); return; }
+  if (part === 'story' || part === 'courier') { restartStory(); return; }
   Object.assign(data, { [part]: fresh()[part] });
   persist();
 }

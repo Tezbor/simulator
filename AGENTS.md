@@ -1,7 +1,7 @@
 # Working in this repo
 
-A static site with a start page, three browser games (Fargo Kuryer, Depo+, Tezride) and a story that
-runs through them.
+A static site with a start page and three browser games (Fargo Kuryer, Depo+, Tezride). Fargo Kuryer is
+played with others in a shared city (`#/kuryer`) or alone in a story (`#/story`).
 Read `README.md` first for what it is and how it runs.
 
 ## Rules
@@ -152,6 +152,10 @@ on top of it `door.ts` (a delivery at the door), `flat.ts` (a block of flats: `g
   drive a few shifts with `src/lab/bot.ts` (`shift`) after changing any of these numbers.
 - `src/story/director.ts` runs the story step by step and lends the courier's and the
   shop's games. A step (`StorySave.at`) must be able to start again after the page was closed.
+- **Fargo has one person.** The city and the story both play `Save.story` (`useSlot('story')`, so `save().courier` is
+  his in either): money, cars, home, months, medals. `Save.courier` only keeps what the city had before the two were
+  joined (`join` in `store.ts`, once per player). Months pass in the city too, so the story counts its own chapters
+  in `StorySave.day`. The start page and everything in `src/shared` read `save().story.courier`, never `save().courier`.
 - The film before the story is `film.ts` with its own music in `score.ts`; it can be skipped and seen again.
 
 ## Voices

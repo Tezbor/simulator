@@ -326,7 +326,7 @@ export class Story implements Lead {
       g.camYaw = g.car.heading;
       toast(t('st.near'), 'info', 3000);
     }
-    g.fuel = 0.4; g.energy = 100; g.clock = 11 * 60; g.time = 0;
+    g.fuel = Math.max(0.4, g.fuel); g.energy = 100; g.clock = 11 * 60; g.time = 0;
     this.quietDay();
     g.setMode('drive');
     g.hud.show('play');
@@ -421,8 +421,7 @@ export class Story implements Lead {
     s.talk.hide();
     this.skipping(null); this.barOn(false);
     await this.fade();
-    save().courier.sticker = true;
-    save().courier.tutorialDone = true;
+    save().courier.sticker = save().courier.chosen = save().courier.tutorialDone = true;
     g.dress = null;
     g.setCar(save().courier.car);
     this.shut();
@@ -432,7 +431,7 @@ export class Story implements Lead {
   // ---- month after month ----------------------------------------------------------------------------
 
   private async month(): Promise<void> {
-    const st = this.st, n = st.home.month;
+    const st = this.st, n = st.day;
     if (!this.g && !this.mk) await this.city();
     // whoever closed the page right after the purchase still gets to walk in
     if (st.home.home !== 'room' && !this.saw('home:' + st.home.home)) { await this.moved(st.home.home, 'room'); await this.fade(); this.shut(); }
@@ -464,7 +463,7 @@ export class Story implements Lead {
     if (!shop && n > 2 && !st.fast && st.net > 250_000) options.push({ id: 'fast', label: t('st.fast', short(st.net * FAST * 26)) });
     if (this.g) { if (this.g.stage) this.shut(); this.g.setMode('menu'); this.g.hud.show('menu'); this.g.parkAt(this.g.city.home); }
     this.barOn(true); this.skipping(null);
-    return this._(morningCard(this.host, { month: n, title: shop ? t('st.ds') : t(day ? 'st.d' + day : 'st.dn'), text: shop ? t('st.ds.s') : t(day ? `st.d${day}.s` : 'st.dn.s'), goal, money: st.money, need, options }));
+    return this._(morningCard(this.host, { month: l.month, title: shop ? t('st.ds') : t(day ? 'st.d' + day : 'st.dn'), text: shop ? t('st.ds.s') : t(day ? `st.d${day}.s` : 'st.dn.s'), goal, money: st.money, need, options }));
   }
 
   /** A day on the road. */
@@ -497,8 +496,9 @@ export class Story implements Lead {
     let s = this.atHome();
     // whoever drives a parcel himself leaves the shop to a manager
     const r = closeMonth(l, purse, net + (what === 'work' && this.owner ? (st.shopNet || 9_000_000) * FAST : 0), what === 'work' ? leastOf(this.g?.st.delivered ?? 0) : 0);
+    st.day++;
     persist();
-    reached('story', l.month > 3 ? 5 : 4);
+    reached('story', st.day > 3 ? 5 : 4);
     this.barOn(false); this.skipping(null);
     await this.sleep(700);
     await this._(showMonth(r, st.money, this.host));

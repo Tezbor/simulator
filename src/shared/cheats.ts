@@ -1,7 +1,7 @@
 // Secret words. The game is played alone, so nobody is cheated but oneself: a word typed into the settings changes the
 // purse, the garage or the street. Money from a code is not earned, so it counts for no medal and no goal.
 import { addTable, som, t } from './i18n';
-import { inStory, persist, save, type CourierSave } from './store';
+import { inStory, persist, save } from './store';
 import { CAR_LADDER } from '../life/data';
 import { EMOTES } from './emotes';
 
@@ -59,22 +59,19 @@ export function typeCheat(text: string, part: Part | null, live?: Live): { ok: b
 }
 
 function apply(id: CheatId, part: Part | null, live?: Live): string {
-  const d = save(), story = inStory(), c: CourierSave = d.courier;
+  // Fargo has one courier, in the city and in the story
+  const d = save(), c = d.story.courier;
   if (id === 'money' || id === 'rich') {
     const n = id === 'rich' ? 1_000_000_000 : 50_000_000;
     // from the start page every game gets its share
-    if (story || part === 'story') d.story.money += n;
-    else {
-      if (!part || part === 'courier') c.money += n;
-      if (!part || part === 'depo') d.depo.market.money += n;
-      if (!part || part === 'tezride') d.tezride.coins += id === 'rich' ? 5_000 : 500;
-      if (!part && d.story.at) d.story.money += n;
-    }
+    if (!part || part === 'courier' || part === 'story' || inStory()) c.money += n;
+    if (!part || (part === 'depo' && !inStory())) d.depo.market.money += n;
+    if (!part || part === 'tezride') d.tezride.coins += id === 'rich' ? 5_000 : 500;
     return t('cheat.money', som(n));
   }
   if (id === 'debt') {
-    for (const l of [c.home, d.depo.home, d.story.home]) l.homeLoan = { left: 0, pay: 0 };
-    for (const p of [c, d.depo.market, d.story]) p.money = Math.max(0, p.money);
+    for (const l of [d.depo.home, d.story.home]) l.homeLoan = { left: 0, pay: 0 };
+    for (const p of [d.depo.market, d.story]) p.money = Math.max(0, p.money);
     return t('cheat.debt');
   }
   if (id === 'fix') { c.damage = 0; c.fuel = 1; c.flat = false; return t('cheat.fix'); }

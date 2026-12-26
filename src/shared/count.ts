@@ -17,7 +17,7 @@ let sent = false, input = Date.now(), soon = 0;
 /** how many play at this moment, all games together; 0 while nobody knows */
 export let crowd = 0;
 let town = 0;
-/** how many of them drive in the shared city of Fargo Kuryer */
+/** how many of them drive in the shared city of Fargo */
 export const inTown = (): number => town;
 const told = new Set<(n: number) => void>();
 
@@ -27,7 +27,7 @@ function known(): Me {
   if (!me || typeof me.i !== 'string' || !me.f) {
     const b = crypto.getRandomValues(new Uint8Array(15));
     // whoever has played before there was a counter does not start at the first step
-    const c = save().courier, d = save().depo, z = save().tezride, s = save().story, days = d.shopShifts + d.market.day - 1;
+    const s = save().story, c = s.courier, d = save().depo, z = save().tezride, days = d.shopShifts + d.market.day - 1;
     me = {
       i: btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_'),
       f: {

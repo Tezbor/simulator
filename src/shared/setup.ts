@@ -46,7 +46,8 @@ export interface SetupOpts {
 
 /** Asks which game, erases it, and begins on a fresh page: nothing of the old life is left in memory. */
 export async function askReset(part: Part | null, open: NonNullable<SetupOpts['open']> = sheet): Promise<void> {
-  const parts: (Part | 'all')[] = part ? [part, 'all'] : ['all', 'story', 'courier', 'depo', 'tezride'];
+  // the story and the city are one Fargo: whoever starts one from zero starts both
+  const mine = part === 'story' ? 'courier' : part, parts: (Part | 'all')[] = mine ? [mine, 'all'] : ['all', 'courier', 'depo', 'tezride'];
   const what = await new Promise<Part | 'all' | null>((done) => {
     const s = open([
       h('p', { class: 'sheet-text' }, t('reset.text')),

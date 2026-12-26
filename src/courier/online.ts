@@ -12,7 +12,7 @@ import { EMOTES, type Emote } from '../shared/emotes';
 import { playerName } from '../shared/name';
 import { Music } from '../shared/song';
 import { tidy } from '../shared/tidy';
-import { share, toast, type Sheet } from '../shared/ui';
+import { ICON, share, toast, type Sheet } from '../shared/ui';
 import { short } from '../life/ui';
 import { lineOf } from '../talk/talk';
 import { Line } from './line';
@@ -21,7 +21,7 @@ import type { Game, Stats } from './game';
 import type { Action } from './hud';
 import './strings.online';
 
-export const PEOPLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.800 19.500a6.200 6.200 0 0 1 12.400 0M15.500 4.900a3.400 3.400 0 0 1 0 6.200M17.300 13.700a6.200 6.200 0 0 1 3.900 5.800"/></svg>';
+export const PEOPLE = ICON.people;
 /** ms between two pieces of news while something changes, and when nothing does */
 const SEND = 66, SIGN = 4000;
 /** ms a page may lie in the background, and seconds somebody may sit in the garage, before the place in the city is given up */

@@ -1,10 +1,10 @@
-// The start page: one story and three games, two taps to play.
+// The start page: Fargo, which first asks with whom to play, and two more games.
 import { donateLink } from '../shared/donate';
 import { showNews } from '../shared/news';
-import { LIVE, onCrowd } from '../shared/count';
+import { LIVE, inTown, onCrowd } from '../shared/count';
 import { btn, h, svg } from '../shared/dom';
 import { som, t, num } from '../shared/i18n';
-import { save } from '../shared/store';
+import { persist, save } from '../shared/store';
 import { askReset, setupButton } from '../shared/setup';
 import { FARGO, ICON, depoLogo, fargoLogo, langButton, soundButton } from '../shared/ui';
 import { links, openLink } from '../shared/links';
@@ -111,18 +111,6 @@ const ART_TEZRIDE = `
   <g transform="translate(316 96)"><path d="M12.6 0C5.6 0 0 5.7 0 12.7 0 22.3 12.6 36 12.6 36s12.6-13.7 12.6-23.3C25.2 5.7 19.5 0 12.6 0z" fill="#0c73fe" stroke="#fff" stroke-width="2"/><circle cx="12.6" cy="12.6" r="6.4" fill="#fff"/></g>
 </svg>`;
 
-// The story: from the mattress on the floor up to a house, with a parcel on every step.
-const step = (x: number, y: number): string => `<path d="M${x} 220V${y}h78v${220 - y}z" fill="#2b2530"/><path d="M${x} ${y}h78v7h-78z" fill="#e52a2f"/>`;
-const parcel = (x: number, y: number): string => `<g transform="translate(${x} ${y})"><rect width="30" height="24" rx="3" fill="#d9ad72"/><path d="M15 0v24" stroke="#e52a2f" stroke-width="3"/>${fargoMark(2.5, 9.6, 25)}</g>`;
-const ART_STORY = `
-<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-  <defs><linearGradient id="stsky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#241b33"/><stop offset=".6" stop-color="#7a2f3c"/><stop offset="1" stop-color="#f0873f"/></linearGradient></defs>
-  <rect width="400" height="220" fill="url(#stsky)"/><circle cx="330" cy="52" r="30" fill="#ffd27a" opacity=".9"/>
-  ${step(6, 176)}${step(84, 146)}${step(162, 116)}${step(240, 86)}${step(318, 56)}
-  ${parcel(30, 152)}${parcel(108, 122)}${parcel(186, 92)}${parcel(264, 62)}
-  <g transform="translate(334 14)" fill="#fbf8f0"><path d="M0 22 24 2l24 20h-6v20H6V22z"/><rect x="18" y="27" width="12" height="15" fill="#e52a2f"/></g>
-</svg>`;
-
 export function mountHub(root: HTMLElement, go: Go): () => void {
   const s = save();
 
@@ -135,7 +123,7 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
   };
 
   const card = (
-    kind: 'story' | 'courier' | 'depo' | 'tezride',
+    kind: 'depo' | 'tezride',
     logo: HTMLElement,
     art: string,
     title: string,
@@ -143,7 +131,6 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
     tags: string[],
     best: string | null,
     route: GameRoute,
-    go = t('ui.play'),
   ) =>
     h(
       'article',
@@ -156,7 +143,7 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
         h('h2', null, title),
         h('p', { class: 'hub-pitch' }, pitch),
         h('div', { class: 'hub-tags' }, tags.map((x) => h('span', { class: 'pill' }, x))),
-        btn([svg(ICON.play), go], (e) => {
+        btn([svg(ICON.play), t('ui.play')], (e) => {
           e.stopPropagation();
           play(route);
         }, 'btn btn-primary btn-lg btn-block'),
@@ -171,9 +158,34 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
       h('span', { class: 'hub-cta-arrow' }, '→'),
     );
 
-  const many = h('span', { class: 'hub-many', hidden: true });
-  // one or two would only look lonely
-  const off = onCrowd((n) => { many.hidden = n < 3; many.textContent = t('hub.now', num(n)); });
+  // ---- Fargo: one game, and before anything else the question with whom ----
+  const st = s.story, me = st.courier, begun = !!st.at || me.shifts > 0;
+  const many = h('span', { class: 'hub-many', hidden: true }), here = h('small', null, '');
+  const off = onCrowd((n) => {
+    // one or two would only look lonely
+    many.hidden = n < 3; many.textContent = t('hub.now', num(n));
+    here.textContent = inTown() < 3 ? t('hub.with.sub') : t('hub.with.now', num(inTown()));
+  });
+  here.textContent ||= t('hub.with.sub');
+  const way = (cls: string, icon: string, name: string, sub: HTMLElement, run: () => void): HTMLElement =>
+    h('button', { type: 'button', class: 'hub-way ' + cls, onclick: run }, svg(icon), h('span', null, h('b', null, name), sub), svg(ICON.back, 'ico flip'));
+  const fargo = h(
+    'article',
+    { class: 'hub-card hub-card-fargo' },
+    withPicture(h('div', { class: 'hub-art', html: ART_COURIER }), 'courier'),
+    h(
+      'div',
+      { class: 'hub-card-body' },
+      h('div', { class: 'fg-head' },
+        h('div', { class: 'hub-line' }, many, begun ? h('span', { class: 'pill hub-best' }, t('hub.story.best', st.home.month, som(st.money))) : null),
+        h('h1', null, fargoLogo('on-dark'), h('span', null, t('hub.fargo.title'))),
+        h('p', { class: 'hub-pitch' }, t('hub.fargo.pitch'))),
+      h('h2', null, t('hub.how')),
+      LIVE ? way('hub-with', ICON.people, t('hub.with'), here, () => { me.alone = false; persist(); play('kuryer'); }) : way('hub-with', ICON.people, t('hub.free'), h('small', null, t('hub.free.sub')), () => play('kuryer')),
+      way('hub-solo', ICON.one, t('hub.solo'), h('small', null, st.at ? t('hub.solo.go', st.home.month) : t('hub.solo.sub')), () => play('story')),
+      h('p', { class: 'fg-note' }, t('hub.same')),
+    ),
+  );
 
   const page = h(
     'main',
@@ -184,37 +196,11 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
       h('div', { class: 'hub-brand' }, h('b', null, 'Tezbor'), h('span', null, t('hub.brand'))),
       h('div', { class: 'row' }, langButton(), soundButton(), setupButton({ part: null, changed: () => go('hub') })),
     ),
-    h(
-      'section',
-      { class: 'hub-hero' },
-      h('div', { class: 'hub-line' }, h('span', { class: 'hub-kicker' }, t('hub.kicker')), many),
-      h('h1', null, t('hub.title')),
-      h('p', null, t('hub.sub')),
-    ),
+    fargo,
+    h('h3', { class: 'hub-more' }, t('hub.more')),
     h(
       'section',
       { class: 'hub-cards' },
-      card(
-        'story',
-        h('div', { class: 'hub-both' }, fargoLogo('on-dark'), depoLogo(true)),
-        ART_STORY,
-        t('hub.story.title'),
-        t('hub.story.pitch'),
-        [t('hub.story.tag1'), t('hub.story.tag2'), t('hub.story.tag3')],
-        s.story.at ? t('hub.story.best', s.story.home.month, som(s.story.money)) : null,
-        'story',
-        s.story.at ? t('hub.story.go') : t('ui.play'),
-      ),
-      card(
-        'courier',
-        fargoLogo('on-dark'),
-        ART_COURIER,
-        t('hub.courier.title'),
-        t('hub.courier.pitch'),
-        [t('hub.courier.tag1'), t('hub.courier.tag2'), t('hub.courier.tag3')],
-        s.courier.bestShift > 0 ? t('hub.courier.best', som(s.courier.bestShift)) : null,
-        'kuryer',
-      ),
       card(
         'depo',
         depoLogo(true),
