@@ -13,6 +13,7 @@ import type { Solid } from '../engine/solid';
 import { HALF, LAPS, RINGLEN, buildCircuit, grid, placeAt, spots, wallsNear, whereOn, type CircuitMesh } from './circuit';
 import type { Game, Mode } from './game';
 import type { Mate } from './mates';
+import type { Robots } from './robots';
 import './strings.derby';
 
 /** the middle of the day, whatever the clock says in town */
@@ -91,7 +92,7 @@ export class Derby implements Outing {
   private sure = 0;
 
   /** `go`: when the lights go out (performance.now). `done` is called when he is back in town. */
-  constructor(private g: Game, heat: Heat, private id: number, go: number, private hooks: { send: (d: number) => void; home: (ms: number) => void; quit: () => void; name: (id: number) => string; done: () => void }) {
+  constructor(private g: Game, heat: Heat, private id: number, go: number, private hooks: { send: (d: number) => void; home: (ms: number) => void; quit: () => void; name: (id: number) => string; done: () => void }, private bots: Robots | null = null) {
     const c = g.car, f = g.foot;
     this.go = go;
     this.ids = [...heat.in];
@@ -111,6 +112,7 @@ export class Derby implements Outing {
     g.mesh.setNight(g.world.night);
     this.quitB = h('button', { type: 'button', class: 'icon-btn dr-quit', 'aria-label': t('c.dr.quit'), onclick: () => this.leaveAsk() }, svg(ICON.close), h('span', null, t('c.dr.quit')));
     this.ui = h('div', { class: 'derby' }, h('div', { class: 'dr-top' }, h('div', { class: 'dr-place' }, this.placeEl, h('small', null, t('c.dr.place'))), h('div', { class: 'dr-lap' }, this.lapEl, this.timeEl)), this.listEl, this.map, this.quitB, this.speedEl, this.big, this.wrongEl, this.tag, this.fix);
+    this.bots?.tags(this.ui);
     g.el.appendChild(this.ui);
     g.setMode('race');
     g.input.setMode('none');
@@ -119,7 +121,7 @@ export class Derby implements Outing {
   private start(id: number): Run { const s = grid(Math.max(0, this.ids.indexOf(id))).s; return { i: -1, s: (s + RINGLEN) % RINGLEN, d: s }; }
 
   /** The number to show in front of a name, or 0. */
-  has(id: number): boolean { return this.runs.has(id); }
+  has(id: number): boolean { return !this.bots && this.runs.has(id); }
   placeOf(id: number): number { return this.places.get(id) ?? 0; }
   /** Those who are home are air: they roll on and stand in nobody's way. */
   air(id: number): boolean { return this.mine > 0 || !!this.heat?.list.some((l) => l[0] === id && l[1] > 0) || !this.ids.includes(id); }
@@ -138,7 +140,7 @@ export class Derby implements Outing {
     g.time += dt;
     this.lights(now);
     this.drive(dt, now);
-    for (const m of g.online!.mates.list.values()) this.follow(m);
+    if (this.bots) this.robots(this.bots, dt); else for (const m of g.online!.mates.list.values()) this.follow(m);
     this.listT -= dt;
     if (this.listT <= 0) { this.listT = 0.2; this.rank(false); this.draw(); }
     g.camDrive(dt);
@@ -150,7 +152,7 @@ export class Derby implements Outing {
     this.tellT -= dt;
     if (this.on && !this.mine && this.tellT <= 0) { this.tellT = 1; this.hooks.send(Math.max(0, Math.round(this.me.d))); }
     // without a line there is nobody to race with
-    this.lostT = up ? 0 : this.lostT + dt;
+    this.lostT = up || this.bots ? 0 : this.lostT + dt;
     if (this.lostT > 12) { this.leave(); return; }
     if (this.overT >= 0 && !this.sheet) { this.overT -= dt; if (this.overT < 0) { if (this.heat?.s === 'end') this.podium(this.heat); else this.leave(); } }
   }
@@ -192,8 +194,8 @@ export class Derby implements Outing {
     const hit = c.hitBoxes(wallsNear(this.me.i < 0 ? whereOn(c.x, c.z).i : this.me.i, this.boxes));
     if (hit && hit.impact > 0.7) { g.smash(hit, null, true); g.input.active = true; }
     if (hit && Math.abs(c.v) > 3 && Math.random() < dt * 24) g.fume.sparks(hit.px, c.y + 0.45, hit.pz, hit.nx, hit.nz, c.wx, c.wz, 2);
-    const hm = g.online!.mates.meet(dt);
-    if (hm && hm.hit.impact > 0.6) g.smash(hm.hit, null, true);
+    const hm = this.bots ? this.bots.meet() : g.online!.mates.meet(dt)?.hit;
+    if (hm && hm.impact > 0.6) g.smash(hm, null, true);
     this.advance(this.me, c.x, c.z);
     // whatever happens, he stays on the road
     const w = whereOn(c.x, c.z, this.me.i);
@@ -235,6 +237,11 @@ export class Derby implements Outing {
     let step = w.s - r.s;
     if (step > RINGLEN / 2) step -= RINGLEN; else if (step < -RINGLEN / 2) step += RINGLEN;
     r.i = w.i; r.s = w.s; r.d += step;
+  }
+  private robots(b: Robots, dt: number): void {
+    b.mine = whereOn(this.g.car.x, this.g.car.z, this.me.i).off;
+    b.update(dt, this.on, this.me.d, this.mine, (x) => this.news(x));
+    for (const [id, r] of this.runs) { const d = b.far(id); if (d !== null) { r.d = d; r.s = ((d % RINGLEN) + RINGLEN) % RINGLEN; } }
   }
   private follow(m: Mate): void {
     const r = this.runs.get(m.id);
@@ -299,6 +306,7 @@ export class Derby implements Outing {
     if (this.tag.textContent !== text) { this.tag.textContent = text; this.tag.classList.toggle('first', at === 1); }
     this.tag.style.transform = `translate(-50%, -100%) translate(${((this.v.x + 1) / 2) * w}px, ${((1 - this.v.y) / 2) * hgt}px)`;
     this.tag.hidden = this.v.z > 1 || g.camView === 2;
+    this.bots?.paint((id) => this.placeOf(id), w, hgt);
   }
   private draw(): void {
     const x = this.map.getContext('2d')!, W = 220, H = 160;
@@ -344,6 +352,7 @@ export class Derby implements Outing {
     this.sheet?.close();
     g.curtain(1);
     this.ui.remove();
+    this.bots?.dispose();
     g.world.scene.remove(this.mesh.group);
     this.mesh.dispose();
     c.place(b.x, b.z, b.heading);
@@ -356,5 +365,5 @@ export class Derby implements Outing {
     g.setMode(b.mode);
     if (at) g.later(0.5, () => g.online?.cheer(at === 1));
   }
-  dispose(): void { if (this.gone) return; this.gone = true; this.ui.remove(); this.mesh.dispose(); }
+  dispose(): void { if (this.gone) return; this.gone = true; this.ui.remove(); this.bots?.dispose(); this.mesh.dispose(); }
 }

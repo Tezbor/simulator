@@ -16,7 +16,9 @@
 .ms-btns { display: flex; gap: 8px; margin-top: 12px; }
 .ms-btns .btn { flex: 1; min-height: 50px; }
 .ms-btns .btn-go { flex: 1.7; font-size: 18px; }
-.courier:has(.ms-card) :is(.hud-actions, .hud-speed, .hud-toots) { visibility: hidden; }
+.courier:not(.race-on):has(.ms-card) :is(.hud-actions, .hud-speed, .hud-toots) { visibility: hidden; }
+/* a race rings: the button for it comes first, and the mission waits */
+.courier.race-on .ms-card { display: none; }
 
 .ms-title { position: absolute; z-index: 30; inset: 40% 0 auto; padding: 16px; text-align: center; color: #fff; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(10, 10, 12, 0.72) 22% 78%, transparent); animation: ms-title 0.5s ease both; }
 .ms-title.out { opacity: 0; transition: opacity 0.45s; }

@@ -677,10 +677,21 @@ export class Game {
 
   // ---- questions that stop the clock ---------------------------------------------------------------
 
+  private sheets = new Set<Sheet>();
+  /** The others are waiting on the start: whatever is open closes, a scene runs to its end at once, a mission or a dance is over. */
+  makeRoom(): void {
+    if (this.derby) return;
+    if (this.works.hold) this.works.end();
+    for (const s of [...this.sheets]) s.close();
+    if (this.map?.on) this.map.close();
+    if (this.party.on) this.party.stop();
+    if (!this.hasty && (this.stage || this.street.scene || this.camScene)) this.skipScene();
+  }
   modal(content: (Node | string)[], opts: SheetOpts = {}): Sheet {
     this.blocking++;
     this.input.setMode('none');
-    const s = sheet(content, { ...opts, host: this.el, onClose: () => { this.blocking--; if (this.blocking === 0) this.resume(); opts.onClose?.(); } });
+    const s = sheet(content, { ...opts, host: this.el, onClose: () => { this.sheets.delete(s); this.blocking--; if (this.blocking === 0) this.resume(); opts.onClose?.(); } });
+    this.sheets.add(s);
     return s;
   }
 

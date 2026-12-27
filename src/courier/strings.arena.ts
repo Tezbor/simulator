@@ -23,5 +23,5 @@ addTable({
   'ta.note': ['Tank jangi: hammaga tank beriladi, ko‘p ochko yig‘gan yutadi.', 'Танковый бой: танк дадут каждому, побеждает набравший больше очков.', 'A tank fight: everybody gets a tank, most points wins.'],
   'ta.call': ['{0} tank jangiga chaqiryapti! Qo‘shilasizmi?', '{0} зовёт на танковый бой! Участвуете?', '{0} is calling a tank fight! Are you in?'],
   'ta.mine': ['Hammani chaqirdik! Kamida bitta raqib qo‘shilsa, jang boshlanadi.', 'Всех позвали! Начнём, как только присоединится хотя бы один.', 'Everybody has been called! We start when at least one joins.'],
-  'ta.off': ['Jang bo‘lmadi: hech kim qo‘shilmadi. Robotlar esa doim tayyor!', 'Боя не будет: никто не пришёл. Зато роботы всегда готовы!', 'No fight: nobody joined. The robots are always ready, though!'],
+  'ta.off': ['Hech kim kelmadi. Robotlar bilan jang!', 'Никто не пришёл. Бой с роботами!', 'Nobody came. The robots fight you!'],
 });

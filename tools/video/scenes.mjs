@@ -22,6 +22,30 @@ const page = (route, there, far, save = {}) => ({
     await r.frames(1.2); r.log = h;
   },
 });
+/** Looks at one place of a city from the air. */
+const town = (city, clock, at, cam) => ({
+  save: { courier: { city } }, css: '.hud,.bubbles,.toasts,.mate{display:none!important}', max: 160,
+  setup: `async () => { const H = await import('/tools/video/help.js'); window.H = H; const g = await H.shift(${clock}); H.put(${at[0]}, ${at[1]}, 0, 0, 0); H.hold(); g.mesh.fill?.(${at[0]}, ${at[1]}); await H.nap(3500); g.carMesh.group.visible = false; const cam = ${String(cam)}; H.camera((t) => cam(t)); }`,
+  play: (r) => r.frames(SEC || 7),
+});
+/** One of the games on a field, against bots; he aims at whatever is nearest. */
+const game = (kind) => ({
+  car: kind === 'ball' ? 'cobalt' : 'g63', max: 200, css: '.toasts,.fd-picks,.dr-quit,.ta-fire{display:none!important}',
+  setup: `async () => {
+    const H = await import('/tools/video/help.js'); window.H = H; const g = await H.shift(13 * 60), m = await import('/src/courier/field.ts'), kind = '${kind}';
+    g.derby = new m.Field(g, kind, m.alone(kind)); await H.nap(800); const D = g.derby, inp = g.input;
+    const steer = () => {
+      if (!D.on) return; const c = g.car; let to = null, best = 1e9;
+      if (kind === 'ball') { const b = D.ball, s = D.me.side ? -1 : 1, gx = b.x - s * 5; to = Math.hypot(gx - c.x, b.z - c.z) > 6 && (b.x - c.x) * s < 2 ? { x: gx, z: b.z + 4 } : b; }
+      else for (const f of D.foes.values()) { if (f === D.me || (f.side >= 0 && f.side === D.me.side)) continue; const p = D.at(f); if (!p) continue; const q = D.active ? D : c, d = Math.hypot(p.x - q.x, p.z - q.z); if (d < best) { best = d; to = p; } }
+      if (!to) return;
+      if (D.active) { D.yaw += Math.atan2(Math.sin(Math.atan2(to.x - D.x, to.z - D.z) - D.yaw), Math.cos(Math.atan2(to.x - D.x, to.z - D.z) - D.yaw)) * 0.1; inp.move.x = Math.sin(performance.now() / 900) * 0.7; inp.move.y = best > 12 ? 1 : -0.2; D.holding = best < 30; return; }
+      const e = Math.atan2(Math.sin(Math.atan2(to.x - c.x, to.z - c.z) - c.heading), Math.cos(Math.atan2(to.x - c.x, to.z - c.z) - c.heading)), d = inp.drive; d.steer = Math.max(-1, Math.min(1, -e * 2)); d.throttle = Math.abs(e) > 1.7 ? 0.45 : 1; d.brake = 0; d.handbrake = Math.abs(e) > 1.4 && c.v > 9; D.holding = kind === 'war' && Math.abs(e) < 0.5;
+    };
+    inp.update = steer; await H.until(() => D.on, 20000);
+  }`,
+  play: async (r) => { r.mark('go'); await r.frames(SEC || 16); },
+});
 export const SCENES = {
   /** The film before the story: a wet night, a debt, a car that nearly does not stop. */
   film: { route: 'story', setup: goOn, calm: 0, max: 220, play: (r) => r.frames(SEC || 44) },
@@ -604,6 +628,42 @@ export const SCENES = {
     },
     play: (r) => r.frames(SEC || 9),
   },
+  // ---- cities, the long road and the games of a group --------------------------------------------------------
+  /** Round the Kalyan minaret in the evening. */
+  kalon: town('buxoro', 17 * 60 + 40, [60, 60], (t) => { const a = 0.9 + t * 0.13, r = 118 - t * 3; return [3 + Math.sin(a) * r, 16 + t * 2.2, 16 + Math.cos(a) * r, 0, 21, 8]; }),
+  /** The citadel, from low down. */
+  ark: town('buxoro', 17 * 60, [-570, -190], (t) => [-566 + t * 6, 5 + t * 0.9, -168 - t * 3, -430, 13, -206]),
+  /** Over the Registan. */
+  registon: town('samarqand', 17 * 60 + 30, [-6, 150], (t) => [-34 + t * 6, 9 + t * 2.6, 150 - t * 9, -8, 17, -40]),
+  /** From Tashkent over the pass, in his own car. */
+  trail: {
+    car: 'm5', max: 300, calm: 0, css: '.fu-horn,.tl-skip,.toasts{display:none!important}', save: { courier: { city: 'toshkent' } },
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H; await H.until(() => window.__sim?.g, 90000); await H.G().warm; await H.nap(600);
+      H.G().travel('namangan', '', true); await H.until(() => window.__trail, 30000); const T = window.__trail, i = T.input.drive;
+      T.input.update = () => {
+        let block = 1e9, bv = 40; for (const c of T.traffic.cars) if (c.active && !c.fixed && c.dir > 0 && c.s > T.s - 4 && c.s - T.s < block && Math.abs(c.d + 1.85) < 2) { block = c.s - T.s; bv = c.v; }
+        const free = T.traffic.oncomingGap(T.s) > 150, want = block < 75 && free ? 1.9 : -1.85, max = block < 26 && !free ? bv : T.path.mt[Math.round(T.s / 3)] > 0.5 ? 25 : 43, ph = T.path.h[Math.round(T.s / 3)], he = Math.atan2(Math.sin(T.car.heading - ph), Math.cos(T.car.heading - ph));
+        i.steer = Math.max(-1, Math.min(1, -(Math.max(-0.16, Math.min(0.16, (want - T.d) * 0.06)) - he) * 6)); i.throttle = T.car.v < max ? 1 : 0; i.brake = T.car.v > max + 3 ? 1 : 0; i.handbrake = false;
+      };
+      T.cards.length = 0; T.put(620, -1.85); T.car.v = 30;
+    },
+    play: async (r) => { r.mark('open'); await r.frames(16); await r.ev(() => { const T = window.__trail, k = T.path.sections.find((q) => q.region === 'pass'); T.put(k.s0 + 40, -1.85); T.car.v = 22; }); r.mark('pass'); await r.frames(12); },
+  },
+  /** Six cars of one group, one behind the other. */
+  convoy: {
+    car: 'm5', max: 200, css: '.hud-actions,.toasts,.g-panel{display:none!important}', friends: [{ name: 'Jasur', car: 'g63' }, { name: 'Malika', car: 'lacetti' }, { name: 'Bekzod', car: 'm5' }, { name: 'Dilnoza', car: 'cobalt' }, { name: 'Sardor', car: 'li' }],
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H; const g = await H.shift(18 * 60), F = window.__fr; await H.until(() => g.online?.line.up, 9000);
+      const past = []; let way = 0, x = g.car.x, z = g.car.z;
+      setInterval(() => { const c = g.car; way += Math.hypot(c.x - x, c.z - z); x = c.x; z = c.z; past.push([way, c.x, c.z, c.heading]); if (past.length > 1500) past.shift(); H.free(c.x, c.z, 60); }, 30);
+      F.all.forEach((f, k) => { f.at = () => { const w = way - (k + 1) * 9.5, q = past.find((e) => e[0] >= w) ?? past[0] ?? [0, g.car.x, g.car.z, g.car.heading]; return { x: q[1], z: q[2], heading: q[3], vx: Math.sin(q[3]) * g.car.v, vz: Math.cos(q[3]) * g.car.v, v: g.car.v }; }; });
+      H.cruise(13, 3); await H.nap(7000);
+      H.camera((t) => { const c = g.car, a = c.heading + 0.5 - t * 0.03, y = g.city.heightAt(c.x, c.z, 0); return [c.x + Math.sin(a) * (10 + t * 0.6), y + 3 + t * 0.35, c.z + Math.cos(a) * (10 + t * 0.6), c.x - Math.sin(c.heading) * 14, y + 0.8, c.z - Math.cos(c.heading) * 14]; });
+    },
+    play: async (r) => { r.mark('go'); await r.frames(SEC || 9); },
+  },
+  war: game('war'), ball: game('ball'), sumo: game('sumo'), paint: game('paint'),
   // ---- missions, the tank and other jobs -------------------------------------------------------------------
   /** The tank on the avenue: whoever is in the way is not in the way for long. */
   tank: {

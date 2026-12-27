@@ -96,7 +96,7 @@ export class Missions {
   idle(): boolean { return this.free() && !this.card; }
   private free(): boolean {
     const g = this.g;
-    return g.mode === 'drive' && g.blocking === 0 && !g.derby && !g.stage && !g.camScene && !this.w.on && !g.jobs.busy() && !g.jobs.inHand() && !g.jobs.offer && !g.jobs.flow && !g.services.busy() && !g.services.hunted && !g.street.busy && !g.street.scene && !g.calls.on && !g.wreck.dead && !g.party.on && !g.lead?.films?.();
+    return g.mode === 'drive' && g.blocking === 0 && !g.derby && !g.online?.ringing && !g.stage && !g.camScene && !this.w.on && !g.jobs.busy() && !g.jobs.inHand() && !g.jobs.offer && !g.jobs.flow && !g.services.busy() && !g.services.hunted && !g.street.busy && !g.street.scene && !g.calls.on && !g.wreck.dead && !g.party.on && !g.lead?.films?.();
   }
 
   update(dt: number): void {
