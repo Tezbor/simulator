@@ -3,7 +3,7 @@
 // after a restart the games come back by themselves and bring the name of their city along.
 import { randomInt } from 'node:crypto';
 import { cleanName } from './names.ts';
-import { CODE, FOOT, GARAGE, HEAT, LETTERS, PLAY, SHUT, SIZE, SPEECH, STATE, STATES, TANK, THIN, VOICE, WIRE, type Down, type Heat, type Kind, type Look, type Parked, type Placed, type Tag, type Who } from './wire.ts';
+import { ARM as ARMS, CODE, COPS, FOOT, GARAGE, HEAT, LETTERS, PITCH, PLAY, SHUT, SIZE, SPEECH, STATE, STATES, TANK, THIN, VOICE, WAR, WIRE, isField, roll, type Act, type Ball, type Down, type Heat, type Kind, type Look, type Parked, type Placed, type Tag, type Who } from './wire.ts';
 import { lighter, type Pen } from './speech.ts';
 
 /** One player's connection. `waiting`: bytes that have not gone out yet. */
@@ -61,7 +61,7 @@ export class Player {
 
 interface Gone { id: number; n: number; m: number; at: number }
 /** A race: `far` how many metres each has driven, `done` who is home and in how many ms. */
-interface Contest { s: 'call' | 'grid' | 'run' | 'end'; by: number; till: number; in: Set<number>; go: number; far: Map<number, number>; done: Map<number, number>; names: Map<number, string>; home: boolean; k: Kind; /** only for this group */ g: string; /** arena: hits left, and until when he is out; car show: for whom each has voted */ hp: Map<number, number>; out: Map<number, number>; told?: number }
+interface Contest { s: 'call' | 'grid' | 'run' | 'end'; by: number; till: number; in: Set<number>; go: number; far: Map<number, number>; done: Map<number, number>; names: Map<number, string>; home: boolean; k: Kind; /** only for this group */ g: string; /** arena: hits left, and until when he is out; car show: for whom each has voted */ hp: Map<number, number>; out: Map<number, number>; told?: number; /** the games of the field: whose side, goals of each side, the ball and until when it lies still, until when a shield holds, and per spot until when nothing lies there */ tm?: Map<number, 0 | 1>; sc?: [number, number]; ball?: Ball & { at: number; still: number }; safe?: Map<number, number>; spots?: number[]; arms?: Map<number, number[]>; /** who touched the ball last */ last?: number }
 interface Room { code: string; list: Map<number, Player>; gone: Map<string, Gone>; heats: Contest[]; empty: number }
 
 const text = (x: unknown, re: RegExp): string => (typeof x === 'string' && re.test(x) ? x : '');
@@ -228,7 +228,8 @@ export class Rooms {
       p.mic = on; p.still = still;
       if (on && !still && !spoke && !p.counted) { p.counted = true; this.onMic(); }
       this.say(r, { t: 'mic', id: p.id, on, still }, p);
-    } else if (x.t === 'heat') this.call(r, p, typeof x.k === 'string' && Object.hasOwn(PLAY, x.k) ? (x.k as Kind) : 'race', !!x.g);
+    } else if (x.t === 'act') this.act(r, p, x);
+    else if (x.t === 'heat') this.call(r, p, typeof x.k === 'string' && Object.hasOwn(PLAY, x.k) ? (x.k as Kind) : 'race', !!x.g);
     else if (x.t === 'meet') {
       const t = this.now(), at = spot([x.x, x.z, 0]);
       if (!at || t - p.met < 60_000 || !p.name) return;
@@ -351,10 +352,87 @@ export class Rooms {
     const s = JSON.stringify(m);
     for (const id of c.in) { const q = r.list.get(id); if (q && (q !== p || m.id)) q.line.send(s); }
   }
+  /** To everybody who plays along. */
+  private field2(r: Room, c: Contest, m: Down, but?: Player): void { const s = JSON.stringify(m); for (const id of c.in) { const q = r.list.get(id); if (q && q !== but) q.line.send(s); } }
+  /** The games of the field. Each page says what its own player does; who is out, whose goal it was and what it is worth is decided here. */
+  private act(r: Room, p: Player, x: Record<string, unknown>): void {
+    const c = this.his(r, p.id), t = this.now();
+    if (c?.s !== 'run' || !isField(c.k)) return;
+    const there = (id: number): boolean => c.in.has(id) && !c.done.has(id) && t >= (c.out.get(id) ?? 0), n = (v: unknown, most: number): number => { const q = Number(v); return Number.isFinite(q) ? Math.max(-most, Math.min(most, Math.round(q * 100) / 100)) : 0; };
+    const add = (id: number, k: number): void => { c.far.set(id, Math.max(0, (c.far.get(id) ?? 0) + k)); }, side = (id: number): number => c.tm?.get(id) ?? -1, w = whole(x.w, 6), id = whole(x.id, 255);
+    if (!there(p.id)) return;
+    const arms = c.arms?.get(p.id) ?? [0, 0, 0, 0, 0];
+    if (x.k === 'fire' && (c.k === 'war' ? w <= ARMS.shield : c.k === 'paint' && w === ARMS.paint)) {
+      if (t - p.fired < WAR.load[w] * 0.8) return;
+      if (w) { if (c.k === 'war') { if (!arms[w]) return; arms[w]--; } }
+      p.fired = t;
+      if (w === ARMS.shield) c.safe!.set(p.id, t + WAR.shield);
+      this.field2(r, c, { t: 'act', by: p.id, k: 'fire', w, x: n(x.x, 2047), z: n(x.z, 2047), a: n(x.a, 7) }, p);
+    } else if (x.k === 'hit' && (c.k === 'war' || c.k === 'paint') && WAR.hurt[w] && (c.k === 'paint') === (w === ARMS.paint)) {
+      if (id === p.id && w !== ARMS.melon) return;
+      if (!there(id) || (c.k === 'paint' && side(id) === side(p.id)) || t - p.struck < 120 || (c.safe!.get(id) ?? 0) > t || (w === ARMS.ram && t - p.struck < WAR.load[w])) return;
+      p.struck = t;
+      const hp = Math.max(0, (c.hp.get(id) ?? WAR.hp) - WAR.hurt[w]);
+      c.hp.set(id, hp || WAR.hp);
+      if (!hp) { c.out.set(id, t + WAR.rest); c.safe!.set(id, t + WAR.rest + 1500); c.arms!.set(id, [0, 0, 0, 0, 0]); if (c.k === 'paint' && c.sc) c.sc[side(p.id) as 0 | 1]++; }
+      if (id !== p.id) add(p.id, hp ? WAR.hit : WAR.last);
+      this.field2(r, c, { t: 'act', by: p.id, k: 'hit', id, w, hp });
+    } else if (x.k === 'take' && c.k === 'war' && id >= 1 && id <= WAR.spots) {
+      if (t < (c.spots![id] ?? 0)) return;
+      c.spots![id] = t + WAR.again;
+      // what lies there next is anybody's guess: rockets most of all
+      const what = [ARMS.rocket, ARMS.melon, ARMS.rocket, ARMS.shield, ARMS.fix, ARMS.melon][randomInt(6)];
+      if (what === ARMS.fix) c.hp.set(p.id, Math.min(WAR.hp, (c.hp.get(p.id) ?? WAR.hp) + WAR.fix)); else { arms[what] = Math.min(9, arms[what] + (what === ARMS.shield ? 1 : 3)); c.arms!.set(p.id, arms); }
+      this.field2(r, c, { t: 'act', by: p.id, k: 'take', id, w: what, hp: c.hp.get(p.id) ?? WAR.hp });
+    } else if (x.k === 'kick' && c.k === 'ball') {
+      const b = c.ball!;
+      if (t < b.still || t - p.struck < 60) return;
+      this.rolled(r, c, t);
+      const nx = n(x.x, 2047), nz = n(x.z, 2047);
+      // nobody can move the ball who is nowhere near it
+      if (t < b.still || Math.hypot(nx - b.x, nz - b.z) > 9) return;
+      p.struck = t;
+      Object.assign(b, { x: Math.max(-PITCH.x, Math.min(PITCH.x, nx)), z: Math.max(-PITCH.z, Math.min(PITCH.z, nz)), vx: n(x.a, 45), vz: n(x.b, 45), at: t });
+      c.last = p.id;
+      this.field2(r, c, { t: 'act', by: p.id, k: 'kick', x: b.x, z: b.z, a: b.vx, b: b.vz }, p);
+    } else if (x.k === 'hit' && c.k === 'cops') {
+      // an officer beside a thief: that one is an officer himself from now on
+      if (side(p.id) !== 1 || side(id) !== 0 || !there(id) || t - c.go < COPS.hide * 1000) return;
+      c.tm!.set(id, 1); add(p.id, COPS.take); add(id, Math.round((t - c.go) / 1000) * COPS.run);
+      this.field2(r, c, { t: 'act', by: p.id, k: 'hit', id });
+      this.spread(r, c);
+    } else if (x.k === 'out' && c.k === 'sumo') {
+      // whoever stays on longest is first; whoever pushed him gets his share in glory
+      c.done.set(p.id, 1); c.far.set(p.id, Math.max(1, Math.round((t - c.go) / 1000)));
+      this.field2(r, c, { t: 'act', by: p.id, k: 'out', id });
+      this.spread(r, c);
+    }
+  }
+  /** The ball, rolled on to this moment by the same rule as on every page. */
+  private rolled(r: Room, c: Contest, t: number): void {
+    const b = c.ball!;
+    if (t < b.still) { b.at = t; return; }
+    const side = roll(b, Math.min(2, (t - b.at) / 1000));
+    b.at = t;
+    if (side < 0) return;
+    const by = c.last ?? 0;
+    c.sc![side as 0 | 1]++;
+    if (c.in.has(by)) c.far.set(by, (c.far.get(by) ?? 0) + (c.tm!.get(by) === side ? 3 : 0));
+    Object.assign(b, { x: 0, z: 0, vx: 0, vz: 0, still: t + PITCH.after });
+    this.field2(r, c, { t: 'act', by, k: 'goal', id: side });
+    this.spread(r, c);
+  }
+  /** Sides, the ball and everything else a game of the field needs. */
+  private lay(c: Contest, t: number): void {
+    c.safe = new Map(); c.spots = []; c.arms = new Map();
+    if (c.k === 'ball' || c.k === 'paint') { c.sc = [0, 0]; c.tm = new Map([...c.in].map((id, i) => [id, (i % 2) as 0 | 1])); }
+    if (c.k === 'cops') { const all = [...c.in], n = Math.max(1, Math.floor(all.length / 3)), at = randomInt(all.length); c.tm = new Map(all.map((id, i) => [id, (i - at + all.length) % all.length < n ? 1 : 0])); }
+    if (c.k === 'ball') { c.ball = { x: 0, z: 0, vx: 0, vz: 0, at: t, still: t }; c.last = 0; }
+  }
   private heatOf(c: Contest): Heat {
     const far = (id: number): number => c.far.get(id) ?? 0, ids = c.s === 'end' ? [...c.names.keys()] : [...c.in];
     const list: Placed[] = c.s === 'run' || c.s === 'end' ? ids.map((id): Placed => [id, c.done.get(id) ?? 0, far(id)]).sort((a, b) => (a[1] || 1e9) - (b[1] || 1e9) || b[2] - a[2]) : [];
-    return { s: c.s, by: c.by, left: Math.max(0, c.till - this.now()), in: [...c.in], list, ...(c.s === 'end' ? { names: Object.fromEntries(c.names) } : {}), ...(c.k !== 'race' ? { k: c.k } : {}), ...(c.g ? { g: 1 as const } : {}) };
+    return { s: c.s, by: c.by, left: Math.max(0, c.till - this.now()), in: [...c.in], list, ...(c.s === 'end' ? { names: Object.fromEntries(c.names) } : {}), ...(c.k !== 'race' ? { k: c.k } : {}), ...(c.g ? { g: 1 as const } : {}), ...(c.tm ? { tm: Object.fromEntries(c.tm) } : {}), ...(c.sc ? { sc: c.sc } : {}) };
   }
   private spread(r: Room, c: Contest): void { this.hail(r, c, this.heatOf(c)); }
   private hail(r: Room, c: Contest, heat: Heat): void { const s = JSON.stringify({ t: 'heat', heat } satisfies Down); for (const q of r.list.values()) if (this.hears(r, c, q)) q.line.send(s); }
@@ -370,6 +448,7 @@ export class Rooms {
       // alone it is no race
       if (c.in.size < 2) { this.off(r, c); return; }
       c.s = 'grid'; c.till = c.go = t + P.grid;
+      if (isField(c.k)) this.lay(c, c.go);
       this.spread(r, c);
     } else if (c.s === 'grid') {
       if (t < c.till) return;
@@ -383,10 +462,17 @@ export class Rooms {
       // a broken line comes back in a moment, or not at all
       for (const id of [...c.in]) if (!here(id) && ![...r.gone.values()].some((g) => g.id === id && t - g.at < AWAY)) this.quit(r, id);
       if ((c.s as string) !== 'run') return;
+      if (c.k === 'ball') this.rolled(r, c, t);
+      // nobody left to play against: all thieves caught, one side gone, one car on the platform
+      const on = [...c.in].filter((id) => !c.done.has(id));
+      if (c.tm ? new Set(on.map((id) => c.tm!.get(id))).size < 2 : c.k === 'sumo' && on.length < 2) c.till = t;
       // points in the street are shown while it lasts
       if ((c.k === 'drift' || c.k === 'drag') && t - (c.told ?? 0) > (c.k === 'drag' ? 900 : 1500)) { c.told = t; this.spread(r, c); }
       // nobody waits for somebody who is not there any more
       if (t < c.till && [...c.in].some((id) => here(id) && !c.done.has(id))) return;
+      if (c.k === 'sumo') { for (const id of on) c.far.set(id, Math.round((t - c.go) / 1000) + 5); c.done.clear(); }
+      // the thieves nobody has caught
+      if (c.k === 'cops') for (const [id, s] of c.tm!) if (!s && c.in.has(id)) c.far.set(id, Math.round((t - c.go) / 1000) * COPS.run + COPS.take);
       this.spread(r, Object.assign(c, { s: 'end', till: t + HEAT.rest }));
     } else if (t >= c.till) r.heats = r.heats.filter((x) => x !== c);
   }

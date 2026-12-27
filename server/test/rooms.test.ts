@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Rooms, type Line, type Player } from '../src/rooms.ts';
-import { CODE, FOOT, GARAGE, HEAT, SIZE, SPEECH, STATE, STATES, TANK, THIN, VOICE, WHEEL, WIRE, read, write, type Down, type Moment } from '../src/wire.ts';
+import { ARM, CODE, COPS, FOOT, GARAGE, HEAT, SIZE, PITCH, SPEECH, STATE, STATES, TANK, THIN, VOICE, WAR, WHEEL, WIRE, read, roll, write, type Down, type Moment } from '../src/wire.ts';
 import { pack, thin, unpack } from '../src/speech.ts';
 
 let clock = 1_000_000;
@@ -375,4 +375,64 @@ test('a drag race: metres are believed only as fast as a car can go, and the far
   assert.equal(h.s, 'end');
   assert.deepEqual(h.list.map((x) => x[0]), [a.id, b.id]);
   assert.ok(h.list[0][2] < 300 && h.list[1][2] === 90);
+});
+
+/** Some who are already on the field together. */
+const field = (kind: string, n: number): { r: Rooms; ps: Player[]; ls: Fake[]; pass: (ms: number) => void } => {
+  const r = make(), got = Array.from({ length: n }, (_, i) => { const l = new Fake(), p = r.hello(l, { t: 'hi', v: WIRE, key: 'key-of-field-' + k++, room: '', name: 'P' + i, car: 'cobalt', tk: 3 })!; r.moved(p, moment(0, 0)); return [p, l] as const; });
+  const ps = got.map((q) => q[0]), pass = (ms: number): void => run(r, ps, ms);
+  pass(500); for (const p of ps) r.said(p, { t: 'heat', k: kind }); pass(HEAT.hurry + 11_300);
+  return { r, ps, ls: got.map((q) => q[1]), pass };
+};
+
+test('the car battle: tomatoes without end, rockets only for whoever has found some, a shield that holds', () => {
+  const { r, ps: [a, b], ls: [la, lb], pass } = field('war', 2);
+  assert.equal(la.last('heat').heat.s, 'run');
+  r.said(a, { t: 'act', k: 'fire', w: ARM.rocket, x: 1, z: 1, a: 1 }); assert.equal(lb.count('act'), 0);
+  r.said(a, { t: 'act', k: 'fire', w: ARM.tomato, x: 1, z: 1, a: 1 }); assert.equal(lb.last('act').k, 'fire'); assert.equal(la.count('act'), 0);
+  r.said(a, { t: 'act', k: 'hit', w: ARM.tomato, id: b.id }); assert.equal(lb.last('act').hp, WAR.hp - WAR.hurt[ARM.tomato]);
+  for (let i = 0; i < 40 && lb.last('act').hp !== 0; i++) { pass(400); r.said(a, { t: 'act', k: 'hit', w: ARM.rocket, id: b.id }); }
+  assert.equal(lb.last('act').hp, 0);
+  // out for a while, and nobody strikes the new car at once
+  const n = lb.count('act'); pass(400); r.said(a, { t: 'act', k: 'hit', w: ARM.rocket, id: b.id }); r.said(b, { t: 'act', k: 'fire', w: 0 }); assert.equal(lb.count('act') + la.got.filter((x) => x.t === 'act' && x.k === 'fire').length, n);
+  // one thing for one of them
+  r.said(a, { t: 'act', k: 'take', id: 3 }); r.said(a, { t: 'act', k: 'take', id: 3 }); assert.equal(la.got.filter((x) => x.t === 'act' && x.k === 'take').length, 1);
+  pass(160_000); assert.equal(la.last('heat').heat.s, 'end'); assert.equal(la.last('heat').heat.list[0][0], a.id);
+});
+
+test('car football: the ball rolls alike for all, a goal counts for the side, and nobody kicks it from afar', () => {
+  const ball = { x: 0, z: 0, vx: 40, vz: 0 }; let side = -1; for (let i = 0; i < 200 && side < 0; i++) side = roll(ball, 0.05); assert.equal(side, 0);
+  const wide = { x: 0, z: 20, vx: 40, vz: 0 }; for (let i = 0; i < 200; i++) assert.equal(roll(wide, 0.05), -1);
+  const { r, ps: [a, b], ls: [la, lb], pass } = field('ball', 2);
+  assert.deepEqual([la.last('heat').heat.tm, la.last('heat').heat.sc], [{ [a.id]: 0, [b.id]: 1 }, [0, 0]]);
+  r.said(b, { t: 'act', k: 'kick', x: 30, z: 0, a: 40, b: 0 }); assert.equal(la.count('act'), 0);
+  r.said(a, { t: 'act', k: 'kick', x: 0, z: 0, a: 40, b: 0 }); assert.equal(lb.last('act').k, 'kick');
+  pass(3_000); assert.equal(lb.last('act').k, 'goal'); assert.deepEqual(la.last('heat').heat.sc, [1, 0]);
+  assert.equal(la.last('heat').heat.list[0][2], 3);
+  pass(PITCH.after + 180_000); assert.equal(la.last('heat').heat.s, 'end');
+});
+
+test('police and thieves: whoever is caught is an officer, and it is over when all are caught', () => {
+  const { r, ps, ls: [la], pass } = field('cops', 4), tm = (): Record<number, number> => la.last('heat').heat.tm!, thieves = (): Player[] => ps.filter((p) => tm()[p.id] === 0), cop = ps.find((p) => tm()[p.id] === 1)!;
+  assert.equal(thieves().length, 3);
+  r.said(cop, { t: 'act', k: 'hit', id: thieves()[0].id }); assert.equal(thieves().length, 3);
+  pass(COPS.hide * 1000);
+  const x = thieves()[0]; r.said(x, { t: 'act', k: 'hit', id: thieves()[1].id }); assert.equal(thieves().length, 3);
+  r.said(cop, { t: 'act', k: 'hit', id: x.id }); assert.equal(thieves().length, 2);
+  pass(500); r.said(x, { t: 'act', k: 'hit', id: thieves()[0].id }); pass(500); r.said(x, { t: 'act', k: 'hit', id: thieves()[0].id });
+  pass(300); assert.equal(la.last('heat').heat.s, 'end');
+});
+
+test('the platform: the last car on it is first', () => {
+  const { r, ps: [a, b, c], ls: [la], pass } = field('sumo', 3);
+  pass(9_000); r.said(b, { t: 'act', k: 'out' }); pass(4_000); assert.equal(la.last('heat').heat.s, 'run');
+  r.said(c, { t: 'act', k: 'out' }); pass(300);
+  assert.equal(la.last('heat').heat.s, 'end'); assert.deepEqual(la.last('heat').heat.list.map((q) => q[0]), [a.id, c.id, b.id]);
+});
+
+test('paintball: only the other side, and a goal for the side with every one who is out', () => {
+  const { r, ps: [a, b, c], ls: [la], pass } = field('paint', 3);
+  r.said(a, { t: 'act', k: 'hit', w: ARM.paint, id: c.id }); assert.equal(la.count('act'), 0);
+  for (let i = 0; i < 3; i++) { r.said(a, { t: 'act', k: 'hit', w: ARM.paint, id: b.id }); pass(400); }
+  assert.equal(la.last('act').hp, 0); pass(181_000); assert.deepEqual(la.last('heat').heat.sc, [1, 0]);
 });

@@ -27,7 +27,10 @@ export const guests = (g: Game, i: number): number => { let n = 0; if (g.online)
 /** What a fight needs to know of somebody on his feet: the courier in the street (onfoot.ts) or the guest in the hall. */
 export interface Fighter { active: boolean; x: number; z: number; y: number; heading: number; pace: number; vx: number; vz: number; down: number; reel: number; held: unknown; loaded: boolean; person: Person | null; turnTo(x: number, z: number, step?: number): void; fall(sec: number, vx?: number, vz?: number, up?: number): void }
 
-export class Hall implements Fighter {
+/** Somebody on his feet elsewhere than in the street; `hit`: the button with the fist. */
+export type Guest = Fighter & { hit(): void };
+
+export class Hall implements Guest {
   readonly active = true; readonly held = null; readonly loaded = false; readonly y = 0;
   vx = 0; vz = 0; down = 0; reel = 0; pace = 0;
   readonly ox: number; readonly oz: number;
@@ -62,7 +65,8 @@ export class Hall implements Fighter {
   hit(): void {
     if (this.coolT > 0 || this.down > 0 || this.reel > 0 || !this.s.free || this.s.talk.on || this.g.blocking) return;
     const pose = (['punch', 'jab', 'kick'] as const)[this.n++ % 3], foe = this.g.online?.duel.mark(2.6, 1.6), man = foe ? null : this.near(2.3);
-    if (foe) this.turnTo(foe.x, foe.z); else if (man) this.me.face(man.x, man.z, true);
+    // a step towards him: the one he has struck before stands a little farther away now
+    if (foe) { this.turnTo(foe.x, foe.z); const dx = foe.x - this.x, dz = foe.z - this.z, d = Math.hypot(dx, dz); if (d > 1.1) { const k = Math.min(1.1, d - 1) / d * 7; this.vx += dx * k; this.vz += dz * k; } } else if (man) this.me.face(man.x, man.z, true);
     this.before ??= this.me.pose; this.me.pose = pose;
     this.strikeT = 0.32; this.landT = 0.1; this.coolT = 0.42 + (foe ? this.g.online!.duel.puff() : 0);
   }
@@ -116,6 +120,8 @@ export class Hall implements Fighter {
       if (h.t <= 0 && a.pose !== 'angry') { a.pose = 'angry'; a.face(m.x, m.z); }
       if (h.t < -1.8) { a.pose = h.back; this.hurt.delete(a); }
     }
+    // two who came in at the same place do not stand inside each other
+    if (s.free) for (const q of this.seen) { const dx = m.x - (q.man.x - this.ox), dz = m.z - (q.man.z - this.oz), d = Math.hypot(dx, dz); if (d < 0.55) this.slide(m, d > 0.01 ? (dx / d) * 1.4 : 1.4, d > 0.01 ? (dz / d) * 1.4 : 0, dt); }
     this.pace = dt ? Math.min(6, Math.hypot(m.x - this.was.x, m.z - this.was.z) / dt) : 0;
     this.was.x = m.x; this.was.z = m.z;
     this.show();

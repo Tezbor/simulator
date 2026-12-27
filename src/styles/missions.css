@@ -74,3 +74,4 @@ html.tidy:has(.talk.low:not([hidden])) .toasts { translate: 0 76px; }
 .ms-arena > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .ms-arena .btn { flex: 1 1 130px; min-height: 48px; font-size: 15px; }
 .crew-sheet .btn-fire { background: #ed1f2b; color: #fff; }
+.courier:is([data-mode='stage'], [data-mode='race']) .ms-card { display: none; }

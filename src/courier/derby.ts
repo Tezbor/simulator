@@ -1,7 +1,7 @@
 // A race against other players on the closed track (circuit.ts). While it lasts the town stands still: the clock, the
 // parcels and everybody in the streets wait, and afterwards the player goes on from the very spot he left.
 import * as THREE from 'three';
-import { HEAT, type Heat } from '../../server/src/wire';
+import { HEAT, type Act, type Heat } from '../../server/src/wire';
 import { btn, h, svg } from '../shared/dom';
 import { som, t } from '../shared/i18n';
 import { save } from '../shared/store';
@@ -24,6 +24,8 @@ export const lapTime = (ms: number): string => { const s = ms / 1000; return Mat
 /** What the rest of the game knows of a place outside the town where the players meet: the race track, or the arena (arena.ts). */
 export interface Outing {
   placeOf(id: number): number;
+  /** Is he in it? Others may be at the same place in a game of their own. */
+  has(id: number): boolean;
   air(id: number): boolean;
   news(heat: Heat): void;
   update(dt: number, up: boolean): void;
@@ -31,6 +33,10 @@ export interface Outing {
   dispose(): void;
   key?(k: string): void;
   shots?(m: { by: number; a?: number; id?: number; hp?: number }): void;
+  act?(m: Act & { by: number; hp?: number }): void;
+  /** how high the ground lies there; whom the light follows if he is not in his car */
+  readonly level?: number;
+  readonly eye?: { x: number; z: number; yaw: number } | null;
 }
 /** Money for whoever came home, if there was somebody to play against. The first few times a day it is worth the most. */
 export function prizeFor(at: number, of: number): number {
@@ -113,6 +119,7 @@ export class Derby implements Outing {
   private start(id: number): Run { const s = grid(Math.max(0, this.ids.indexOf(id))).s; return { i: -1, s: (s + RINGLEN) % RINGLEN, d: s }; }
 
   /** The number to show in front of a name, or 0. */
+  has(id: number): boolean { return this.runs.has(id); }
   placeOf(id: number): number { return this.places.get(id) ?? 0; }
   /** Those who are home are air: they roll on and stand in nobody's way. */
   air(id: number): boolean { return this.mine > 0 || !!this.heat?.list.some((l) => l[0] === id && l[1] > 0) || !this.ids.includes(id); }

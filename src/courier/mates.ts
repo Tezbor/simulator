@@ -152,7 +152,7 @@ export class Mate {
     }
     if (this.where !== WHEEL && this.park) { const c = this.car; [c.x, c.z, c.heading] = this.park; c.on = true; c.ex = c.ez = c.eh = 0; }
     // the race track lies far outside the town, on level ground
-    s.y += ((s.z > g.city.bounds.z1 + 60 ? 0 : g.city.heightAt(s.x, s.z, CURB_H)) - s.y) * Math.min(1, dt * 16);
+    s.y += ((s.z > g.city.bounds.z1 + 60 ? g.derby?.level ?? 0 : g.city.heightAt(s.x, s.z, CURB_H)) - s.y) * Math.min(1, dt * 16);
     const b = this.body, v = this.speed;
     b.x = this.car.x; b.z = this.car.z; b.heading = this.car.heading; b.v = v; b.w = 0;
     b.vx = this.where === WHEEL ? m.vx : 0; b.vz = this.where === WHEEL ? m.vz : 0;
@@ -229,7 +229,7 @@ export class Mates {
 
   update(dt: number, px: number, pz: number): void {
     const now = performance.now(), g = this.g;
-    for (const m of this.list.values()) { if (m.boost > now && m.mesh && m.far < 90 && m.car.on) flames(g, m.car.x, m.car.z, m.car.heading, m.car.y, m.spec.len, m.spec.wid); m.step(g, dt, now); m.far = m.where === GARAGE ? 1e9 : Math.hypot(m.x - px, m.z - pz); }
+    for (const m of this.list.values()) { if (m.boost > now && m.mesh && m.far < 90 && m.car.on) flames(g, m.car.x, m.car.z, m.car.heading, m.car.y, m.spec.len, m.spec.wid); m.step(g, dt, now); m.far = m.where === GARAGE || (g.derby && !g.derby.has(m.id)) ? 1e9 : Math.hypot(m.x - px, m.z - pz); }
     this.lookT -= dt; this.built -= dt;
     if (this.lookT <= 0) {
       this.lookT = 0.25;

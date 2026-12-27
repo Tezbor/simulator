@@ -1,7 +1,7 @@
 // The best drivers, friends and groups: three pages in one sheet, opened from the start page, the garage and the city. The
 // server keeps them (server/src/groups.ts, board.ts); here they are shown, and what the player does is sent there.
 import '../styles/club.css';
-import { COLOURS, GROUP, MAY, rank, type Best, type Board, type Club, type GroupCard, type Kind, type Member, type Pal } from '../../server/src/wire';
+import { COLOURS, FIELDS, GROUP, MAY, rank, type Best, type Board, type Club, type GroupCard, type Kind, type Member, type Pal } from '../../server/src/wire';
 import { btn, clear, h, svg } from './dom';
 import { addTable, num, t } from './i18n';
 import { sfx } from './audio';
@@ -195,7 +195,7 @@ export function openClub(open: (c: (Node | string)[], o: SheetOpts) => Sheet = s
       h('section', { class: 'cb-card', style: { '--c': COLOURS[g.col] } }, h('div', { class: 'cb-top' }, tagEl(g.tag, g.col), h('div', null, h('b', null, g.name), h('small', null, t('cb.g.lv', r + 1) + ' · ' + t('cb.g.men', g.n, GROUP[r].most) + ' · ' + t('cb.g.on', g.on)))),
         h('div', { class: 'bar' }, h('i', { style: { width: (up ? Math.max(3, ((g.xp - low) / (up.xp - low)) * 100) : 100) + '%' } })), h('small', null, (up ? t('cb.g.next', num(up.xp - g.xp)) : t('cb.g.top')) + ' · ' + t('cb.g.wk', num(g.wk))),
         g.hour ? h('p', { class: 'cb-hour' }, t('cb.houron', Math.ceil(g.hour / 60_000))) : ''),
-      h('div', { class: 'cb-call' }, h('b', null, t('cb.call')), hand ? h('div', null, call('race'), call('drag'), call('drift'), call('show'), call('tank'), btn(t('cb.meet'), () => { s.close(); hand!.meet(); }, 'btn btn-sm btn-go')) : h('p', { class: 'cb-note' }, t('cb.city'))),
+      h('div', { class: 'cb-call' }, h('b', null, t('cb.call')), hand ? h('div', null, call('race'), call('drag'), call('drift'), call('show'), call('tank'), ...FIELDS.map(call), btn(t('cb.meet'), () => { s.close(); hand!.meet(); }, 'btn btn-sm btn-go')) : h('p', { class: 'cb-note' }, t('cb.city'))),
       hand && g.base ? btn(t('cb.tobase'), () => { sfx.ok(); s.close(); hand!.drive(g.base![0], g.base![1], g.name); }, 'btn btn-block') : '',
       g.asks.length ? h('h3', null, t('cb.g.asks')) : '', ...g.asks.map((p) => pal(p, btn(t('cb.yes'), act({ do: 'let', r: p.r }), 'btn btn-sm btn-go'), btn(svg(ICON.close), act({ do: 'deny', r: p.r }), 'icon-btn', { 'aria-label': t('cb.no') }))),
       h('h3', null, t('cb.g.chat')),

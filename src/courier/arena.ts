@@ -160,6 +160,7 @@ export class Arena implements Outing {
     return out;
   }
   private no(q: Foe): number { return q === this.me ? 0 : q.id || 256; }
+  has(id: number): boolean { return this.foes.has(id) && !!this.e.send; }
   placeOf(id: number): number { return this.order.findIndex((q) => q.id === id) + 1; }
   air(id: number): boolean { const q = this.foes.get(id); return !q || !this.alive(q); }
 

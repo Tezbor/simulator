@@ -36,7 +36,7 @@ import { Biz } from './biz';
 import { carryFor } from '../engine/box';
 import { Horn } from './horn';
 import { Nitro } from './nitro';
-import type { Hall } from './together';
+import type { Guest } from './together';
 import { Dizzy } from './dizzy';
 import { KEYS } from './strings.play';
 import { Mouth } from './mouth';
@@ -1105,7 +1105,7 @@ export class Game {
   /** in a hall where one may dance: what the button for it does */
   danceHere: (() => void) | null = null;
   /** while he is at a wedding together with the others */
-  hall: Hall | null = null;
+  hall: Guest | null = null;
   /** other clothes, for the story */
   dress: PersonLook | null = null;
 
@@ -1270,7 +1270,8 @@ export class Game {
     this.derby!.update(dt, !!this.online?.line.up);
     if (!this.derby) return;
     this.shiftView(0, cam.aspect < 1 ? 0.13 : 0);
-    w.focus.set(c.x + Math.sin(this.camYaw) * 22, 0, c.z + Math.cos(this.camYaw) * 22);
+    const e = this.derby.eye, yaw = e?.yaw ?? this.camYaw;
+    w.focus.set((e ?? c).x + Math.sin(yaw) * 22, 0, (e ?? c).z + Math.cos(yaw) * 22);
     const day = 0.5 * (1 - 0.86 * w.night);
     this.fume.update(dt, this.fumeSky.setScalar(day), this.fumeSun.copy(w.sun.color).multiplyScalar(day));
     this.hear(dt);

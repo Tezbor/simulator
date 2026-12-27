@@ -74,7 +74,7 @@ export class Line {
     this.ws = ws;
     ws.binaryType = 'arraybuffer';
     const late = window.setTimeout(() => { if (!this.up) ws.close(); }, 9000);
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'hi', v: WIRE, key: this.key, room: this.room, tk: 2, i: deviceId(), ...this.ears.look() } satisfies Up));
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'hi', v: WIRE, key: this.key, room: this.room, tk: 3, i: deviceId(), ...this.ears.look() } satisfies Up));
     ws.onmessage = (e: MessageEvent<string | ArrayBuffer>) => {
       if (ws !== this.ws) return;
       this.heardAt = performance.now();

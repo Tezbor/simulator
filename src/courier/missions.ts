@@ -26,6 +26,7 @@ import type { Action } from './hud';
 import type { Game } from './game';
 import type { Works } from './works';
 import './strings.missions';
+import { openGames } from './games';
 
 type Tr = [string, string, string];
 type Spot = string;
@@ -652,13 +653,10 @@ export class Missions {
   }
   blips(out: { x: number; z: number; col: string }[]): void { this.gang.blips(out); this.cur?.blips?.(out); }
 
-  /** The way into the tank arena: against robots at once, against players when there are any. */
+  /** The way to the games: against bots at once, against players when there are any. */
   private arena(close: () => void): HTMLElement {
-    const g = this.g, on = g.online, away = (f: () => void) => (): void => { close(); window.setTimeout(() => { if (g.derby || g.blocking || this.w.on || (g.mode !== 'drive' && g.mode !== 'foot')) toast(t('ta.busy'), 'info', 3000); else f(); }, 80); };
-    const some = !!on?.others;
-    return h('div', { class: 'ms-arena' }, h('b', null, t('ta.title')), h('small', null, t('ta.about')),
-      h('div', null, btn(t('ta.bots'), away(() => void import('./arena').then(({ Arena, alone }) => { if (!g.derby && !g.blocking) g.derby = new Arena(g, alone()); })), 'btn btn-go'),
-        some ? btn(t('ta.all'), away(() => { if (!on!.tanks()) toast(t('ta.busy'), 'info', 3000); }), 'btn btn-dark') : null), some ? null : h('small', null, t('ta.nobody')));
+    const g = this.g;
+    return h('div', { class: 'ms-arena' }, h('b', null, '🎮 ' + t('fd.title')), h('small', null, t('fd.about')), h('div', null, btn(t('fd.play'), () => { close(); window.setTimeout(() => openGames(g), 90); }, 'btn btn-go')));
   }
 
   // ---- in the phone -----------------------------------------------------------------------------------------------------

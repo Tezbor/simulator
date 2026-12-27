@@ -1,0 +1,34 @@
+/* The games of the field (src/courier/field.ts); the rest comes from derby.css. */
+.field .dr-big { white-space: pre-line; }
+.field .fd-life { width: 76px; height: 13px; border-radius: 7px; background: rgba(255, 255, 255, 0.22); overflow: hidden; }
+.field .fd-life i { display: block; height: 100%; background: #57f08a; border-radius: 7px; transition: width 0.15s; }
+.field .fd-life.low i { background: #ff4b4b; }
+.fd-score b { display: flex; align-items: center; gap: 5px; color: #fff; font-size: 26px; }
+.fd-score u, .fd-final u { text-decoration: none; min-width: 30px; padding: 2px 7px 3px; border-radius: 8px; background: #ec1f2d; text-align: center; }
+.fd-score u:last-child, .fd-final u:last-child { background: #2f7bff; }
+.fd-final { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 0 0 8px; font: 900 40px/1.1 var(--display); }
+.fd-final u { color: #fff; min-width: 62px; }
+.field .fd-picks { position: absolute; right: calc(126px + var(--safe-r)); bottom: calc(222px + var(--safe-b)); display: flex; gap: 8px; pointer-events: auto; }
+.fd-pick { position: relative; width: 56px; height: 56px; padding: 0; border-radius: 16px; border: 2px solid rgba(255, 255, 255, 0.7); background: rgba(12, 18, 27, 0.78); font-size: 27px; line-height: 1; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; }
+.fd-pick[data-n='0'] { display: none; }
+.fd-pick i { position: absolute; right: -7px; top: -8px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: #ed1f2b; font: 800 13px/22px var(--display); }
+.fd-splat { position: absolute; transform: translate(-50%, -50%); animation: fd-splat 2.6s ease-in forwards; pointer-events: none; }
+.fd-splat svg { display: block; width: 100%; }
+@keyframes fd-splat { 0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; } 6% { transform: translate(-50%, -50%) scale(1.12); } 10% { transform: translate(-50%, -50%) scale(1); opacity: 0.96; } 100% { transform: translate(-50%, -20%) scale(1); opacity: 0; } }
+.fd-arrow { position: absolute; left: 50%; top: 46%; width: 34px; height: 34px; color: #ffd23f; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6)); }
+.dr-list .wet { opacity: 0.6; }
+.field.over :is(.fd-picks, .fd-arrow, .fd-splat) { display: none; }
+.arena.fd-paint .ta-fire { bottom: calc(40px + var(--safe-b)); right: calc(22px + var(--safe-r)); width: 112px; height: 112px; border-radius: 50%; }
+.courier[data-mode='race'] .controls[data-mode='foot'] .tap-pads { display: none; }
+.fd-games { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fd-games button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 84px; justify-content: center; padding: 8px 6px; border-radius: 14px; border: 1px solid rgba(127, 127, 127, 0.35); background: rgba(127, 127, 127, 0.12); color: inherit; font: 700 14px/1.2 var(--display); text-align: center; }
+.fd-games button span { font-size: 28px; line-height: 1; }
+@media (min-aspect-ratio: 1/1) {
+  .field .fd-picks { bottom: calc(190px + var(--safe-b)); }
+}
+@media (hover: hover) and (min-width: 900px) {
+  .fd-picks .fd-pick::after { position: absolute; left: 4px; bottom: 2px; font: 700 11px var(--display); opacity: 0.7; content: '1'; }
+  .fd-picks .fd-pick:nth-child(2)::after { content: '2'; }
+  .fd-picks .fd-pick:nth-child(3)::after { content: '3'; }
+}
+
