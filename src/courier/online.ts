@@ -1,6 +1,7 @@
 // Together in one city: the other couriers are players too (server/src/rooms.ts). Everybody delivers parcels of his own; they
 // see each other, hoot, greet, dance and race on a track of their own (derby.ts). Nothing in the game depends on it: without the server, or
 // when the player would rather be alone, the city is his as before.
+import { askTown } from './towns';
 import { COLOURS, CODE, FOOT, GARAGE, INSIDE, LETTERS, SIZE, SPEECH, STATE, WHEEL, read, isField, spot, write, type Down, type Kind, type Look, type Moment, type Parked, type Heat, type Tag } from '../../server/src/wire';
 import { btn, clear, h, svg } from '../shared/dom';
 import { t } from '../shared/i18n';
@@ -49,6 +50,9 @@ const INAPP = /Instagram|FBA[NV]|Telegram|TikTok|musical_ly|Bytedance/i;
 const ofKind = (k: Kind | undefined, what: 'ask' | 'off' | 'mine' | 'call' | 'note', ...a: string[]): string => isField(k) ? t('fd.' + what, ...(what === 'call' ? [...a, t('cb.k.' + k)] : [t('cb.k.' + k)])) : t(k === 'tank' ? 'ta.' + what : spot(k) ? (what === 'off' || what === 'mine' ? 'ga.' + what : `ga.${k}.${what}`) : 'c.tg.race' + what[0].toUpperCase() + what.slice(1), ...a);
 const mmss = (ms: number): string => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const newCode = (): string => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => LETTERS[b % LETTERS.length]).join('');
+
+/** the company he is on his way to, while one city closes and the next one opens */
+export const arrive = { room: '' };
 
 export class Online {
   line: Line;
@@ -115,7 +119,10 @@ export class Online {
     this.mates.tapped = (m) => this.card(m);
     this.duel = new Duel(g, (m) => { if (this.line.up) this.line.send(m); }, () => this.mates.near);
     const code = /^#\/?kuryer\/([a-z0-9]{5})(?![a-z0-9])/i.exec(location.hash)?.[1].toUpperCase() ?? '';
-    if (CODE.test(code)) { this.line.room = code; this.guest = true; save().courier.alone = false; }
+    const first = arrive.room || code;
+    arrive.room = '';
+    this.line.place = g.city.place.id;
+    if (CODE.test(first)) { this.line.room = first; this.guest = true; save().courier.alone = false; }
     this.chip = h('button', { type: 'button', class: 'hud-crew hidden', 'aria-label': t('c.tg.together'), onclick: () => (this.asked ? this.join() : this.open()) }, svg(PEOPLE), h('b', null, ''));
     g.hud.el.appendChild(this.chip);
     this.mic = h('button', { type: 'button', class: 'icon-btn hud-btn hud-mic hidden', title: t('c.tk.talk') + ' (T)', 'aria-label': t('c.tk.talk'), onclick: () => this.tapMic() }, svg(ICON.mic), h('b', null, ''));
@@ -201,6 +208,12 @@ export class Online {
 
   heard(m: Down): void {
     const all = this.mates.list, g = this.g;
+    if (m.t === 'place') {
+      // his friend is in another city: nobody is taken there without being asked
+      this.line.close(); this.line.room = ''; this.guest = false;
+      askTown(g, m.at, m.room, () => { if (this.wants) this.line.open(''); });
+      return;
+    }
     if (m.t === 'in') {
       if (m.room !== this.city) this.mates.clear();
       this.city = m.room;

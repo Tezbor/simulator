@@ -30,6 +30,7 @@ addTable({
   'ga.ask': ['{0} do‘st bo‘lmoqchi. «Do‘stlar» sahifasini oching', '{0} хочет дружить. Откройте страницу «Друзья»', '{0} wants to be your friend. Open the page “Friends”'], 'ga.askG': ['{0} guruhingizga qo‘shilmoqchi', '{0} хочет вступить в вашу группу', '{0} wants to join your group'], 'ga.yes': ['{0} endi do‘stingiz!', '{0} теперь ваш друг!', '{0} is your friend now!'],
   'ga.in': ['Siz «{0}» guruhiga qabul qilindingiz!', 'Вас приняли в группу «{0}»!', 'You are in the group “{0}” now!'], 'ga.new': ['{0} guruhga qo‘shildi', '{0} теперь в группе', '{0} has joined the group'], 'ga.out': ['Siz «{0}» guruhidan chiqarildingiz', 'Вас исключили из группы «{0}»', 'You were sent away from the group “{0}”'], 'ga.role': ['«{0}» guruhida endi adminsiz!', 'Вы теперь админ группы «{0}»!', 'You are an admin of “{0}” now!'],
   'ga.con': ['Kartej', 'Кортеж', 'Convoy'], 'ga.con.new': ['Kartej! Birga hayday bering: qancha uzoq bo‘lsa, shuncha ko‘p pul', 'Кортеж! Держитесь вместе: чем дольше, тем больше денег', 'A convoy! Stay together: the longer, the more money'], 'ga.con.end': ['Kartej tugadi: {0} birga, sizga +{1}', 'Кортеж окончен: {0} вместе, вам +{1}', 'The convoy is over: {0} together, you get +{1}'],
+  'ga.baseT': ['Guruh bazasi Toshkentda bo‘ladi', 'База группы бывает только в Ташкенте', 'A group’s base can only be in Tashkent'],
   'ga.base': ['{0} bazasi', 'База {0}', 'Base of {0}'],
 });
 
@@ -72,7 +73,7 @@ export class Gather {
       go: (p) => this.visit(p.room ?? '', p.r, p.name),
       call: (k) => this.call(k, true),
       meet: () => this.meet(true),
-      base: () => { const p = this.me; return [Math.round(p.x), Math.round(p.z)]; },
+      base: () => { if (this.g.city.place.id !== 'toshkent') { toast(t('ga.baseT'), 'info', 4000); return null; } const p = this.me; return [Math.round(p.x), Math.round(p.z)]; },
       drive: (x, z, label) => this.drive(x, z, t('ga.base', label)),
     });
   }
@@ -113,7 +114,7 @@ export class Gather {
 
   heard(m: Down): void {
     const now = performance.now();
-    if (m.t === 'own') { this.o.tag = m.g; this.base = m.base; this.rank = m.rank; this.hour = m.hour ? now + m.hour : 0; this.name = m.name; this.raise(); }
+    if (m.t === 'own') { this.o.tag = m.g; this.base = this.g.city.place.id === 'toshkent' ? m.base : null; this.rank = m.rank; this.hour = m.hour ? now + m.hour : 0; this.name = m.name; this.raise(); }
     else if (m.t === 'tag') { if (m.id !== this.o.id) return; this.o.tag = m.g; if (m.g) this.raise(); else { this.base = null; this.rank = -1; this.hour = 0; this.raise(); } }
     else if (m.t === 'meet') {
       if (this.g.mode === 'menu') return;

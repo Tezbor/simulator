@@ -1,6 +1,7 @@
 // The wedding hall is one place for everybody in the city: whoever is inside at the same time sees the others walk, dance,
 // sing, eat and swing their fists. To the server they simply stand far outside the town, each hall on ground of its own, so
 // names, voices and blows go the same way as in the street; this file puts them into the room and takes blows for him there.
+import { OUT } from './place';
 import { FOOT } from '../../server/src/wire';
 import { pushOut, type Push } from '../engine/solid';
 import { RISE, type Person, type Pose } from '../engine/people';
@@ -18,8 +19,8 @@ addTable({
   'ho.calm': ['Uyat-ku! To‘yda mushtlashmang!', 'Стыдно! На свадьбе не дерутся!', 'Shame on you! No fighting at a wedding!'],
   'ho.came': ['{0} to‘yga keldi!', '{0} на свадьбе!', '{0} has come to the wedding!'],
 });
-/** The ground of hall `i`, as the line between the games knows it (within ±2048 m). */
-const ground = (i: number): { ox: number; oz: number } => ({ ox: -1500 + i * 80, oz: 1820 });
+/** The ground of hall `i`, as the line between the games knows it. */
+const ground = (i: number): { ox: number; oz: number } => ({ ox: -1500 + i * 80, oz: OUT + 160 });
 const inside = (i: number, m: Mate): boolean => { const { ox, oz } = ground(i); return m.where === FOOT && Math.abs(m.man.x - ox) < 20 && Math.abs(m.man.z - oz) < 20; };
 /** How many other players are in hall `i` right now. */
 export const guests = (g: Game, i: number): number => { let n = 0; if (g.online) for (const m of g.online.mates.list.values()) if (inside(i, m)) n++; return n; };

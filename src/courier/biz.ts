@@ -1,6 +1,8 @@
 // Depo+ points of his own. They are bought, staffed and advertised from the phone, and bring money while he drives:
 // so many people want their parcels every hour, the cells and the staff can hand over so many of them, and what is
 // left after rent, wages and advertising goes into the till. Whoever has to queue gives fewer stars, and fewer come.
+import { PLACES } from '../../server/src/wire';
+import { PLACE_NAME } from './place';
 import '../styles/biz.css';
 import { btn, clear, h, pick } from '../shared/dom';
 import { addTable, dec, num, som, t, tr } from '../shared/i18n';
@@ -55,6 +57,8 @@ addTable({
 const CROWD = [24, 31, 19, 28, 44, 26, 18, 35, 21];
 export interface Site { p: Poi; crowd: number; rent: number; price: number }
 
+const terms = (crowd: number): Omit<Site, 'p'> => ({ crowd, rent: 5_000 + crowd * 250, price: Math.round((BIZ.base + crowd * BIZ.perHead) / 100_000) * 100_000 });
+
 interface Flow { want: number; done: number; neck: '' | 'staff' | 'cells' | 'broke'; take: number; cost: number; net: number }
 
 export class Biz {
@@ -70,15 +74,18 @@ export class Biz {
   get own(): BizPoint[] { return save().courier.biz; }
   /** The places on the map. */
   private sites: Site[] | null = null;
+  private get first(): number { return PLACES.indexOf(this.g.city.place.id) * 100; }
+  private here(i: number): boolean { return Math.floor(i / 100) * 100 === this.first; }
   site(i: number): Site {
     this.sites ??= this.g.city.poisOf('depo').map((p, n) => {
       const crowd = CROWD[n % CROWD.length];
-      return { p, crowd, rent: 5_000 + crowd * 250, price: Math.round((BIZ.base + crowd * BIZ.perHead) / 100_000) * 100_000 };
+      return { p, ...terms(crowd) };
     });
-    return this.sites[i];
+    // a point in another city goes on earning; only its place is not on this map
+    return this.here(i) ? this.sites[i % 100] : { p: this.sites[0].p, ...terms(CROWD[(i % 100) % CROWD.length]) };
   }
   private get count(): number { this.site(0); return this.sites!.length; }
-  private name(i: number): string { return tr(this.site(i).p.name); }
+  private name(i: number): string { return this.here(i) ? tr(this.site(i).p.name) : 'Depo+ · ' + tr(PLACE_NAME[PLACES[Math.floor(i / 100)] ?? 'toshkent']); }
   private today(i: number): { net: number; done: number; seen: number } { let d = this.day.get(i); if (!d) this.day.set(i, (d = { net: 0, done: 0, seen: -1 })); return d; }
 
   /** An hour in the life of a point, as things stand. */
@@ -147,7 +154,7 @@ export class Biz {
     const g = this.g;
     if (!this.own.length || g.lead || g.jobs.flow || (g.mode === 'drive' && g.car.kmh > 8)) return;
     const x = g.foot.active ? g.foot.x : g.car.x, z = g.foot.active ? g.foot.z : g.car.z;
-    const p = this.own.find((q) => { const s = this.site(q.id).p; return Math.min(Math.hypot(s.x - x, s.z - z), Math.hypot(s.doorX - x, s.doorZ - z)) < 11; });
+    const p = this.own.find((q) => { if (!this.here(q.id)) return false; const s = this.site(q.id).p; return Math.min(Math.hypot(s.x - x, s.z - z), Math.hypot(s.doorX - x, s.doorZ - z)) < 11; });
     if (!p || this.today(p.id).seen >= 0 && this.today(p.id).seen + 120 > g.clock) return;
     out.push({
       id: 'biz', label: t('c.biz.visit'), cls: 'btn-dark', run: () => {
@@ -174,7 +181,7 @@ export class Biz {
       for (const p of own) body.append(this.card(p, redraw, close));
     } else body.append(h('p', { class: 'biz-lead' }, depoLogo(false, 'biz-logo'), t('c.biz.none')));
 
-    const rest = Array.from({ length: this.count }, (_, i) => i).filter((i) => !own.some((p) => p.id === i)).sort((a, b) => this.site(a).price - this.site(b).price);
+    const rest = Array.from({ length: this.count }, (_, i) => this.first + i).filter((i) => !own.some((p) => p.id === i)).sort((a, b) => this.site(a).price - this.site(b).price);
     if (rest.length) body.append(h('b', { class: 'biz-h' }, t('c.biz.sale')));
     for (const i of rest) {
       const s = this.site(i), fresh: BizPoint = { id: i, cells: 1, staff: 1, ads: 0, coffee: false, rate: 5, broken: false, made: 0, spent: s.price, days: [] }, f = this.flow(fresh, 15 * 60), money = save().courier.money, can = money >= s.price;

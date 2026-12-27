@@ -179,7 +179,7 @@ export class Groups {
     }
     if (what === 'base') {
       const [bx, bz] = [Number(x.x), Number(x.z)];
-      if (rank(g.xp) < MAY.base || !(Math.abs(bx) < 4000 && Math.abs(bz) < 4000)) return 'may';
+      if (rank(g.xp) < MAY.base || !(Math.abs(bx) < 9000 && Math.abs(bz) < 9000)) return 'may';
       g.base = [Math.round(bx), Math.round(bz)];
       this.touch(g); this.tellOwn(g);
       return 'ok';

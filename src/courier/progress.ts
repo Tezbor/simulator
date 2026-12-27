@@ -247,14 +247,14 @@ export class Progress {
       s.sights.push(sight.id);
       this.g.pay(REWARDS.sight, 'bonus', true);
       sfx.ok();
-      toast(t('c.sight.found', sight.name, som(REWARDS.sight)) + ' · ' + s.sights.length + ' / ' + this.sightsAll.length, 'good', 4600);
+      toast(t('c.sight.found', sight.name, som(REWARDS.sight)) + ' · ' + this.sightsAll.filter((q) => s.sights.includes(q.id)).length + ' / ' + this.sightsAll.length, 'good', 4600);
       this.check();
     }
     if (s.daily.sight === 0 && this.sightOfDay()?.id === sight.id && this.goals().some((x) => x.id === 'sight')) this.bump('sight');
   }
 
   need(m: MedalDef): number {
-    return m.id === 'sights' ? Math.max(1, this.sightsAll.length) : m.need;
+    return m.id === 'sights' ? 12 : m.need;
   }
 
   /** A medal as the player reads it: its name, what it asks for, and how far along they are. */

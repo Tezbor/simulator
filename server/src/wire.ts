@@ -1,10 +1,16 @@
 // What goes over the line between a game and the shared city. The game (src/courier/online.ts) and the server read this
 // one file, so it imports nothing and knows nothing that only one of them has.
 
-/** Goes up when an old game could no longer follow. An older one is told to load the page again. */
-export const WIRE = 1;
+/** Goes up when an old game could no longer follow. For a while the one before still finds a city, together with others
+ *  of its kind (its moments are a byte shorter and reach only 2 km from the middle); still older ones are told to load
+ *  the page again. */
+export const WIRE = 2, BEFORE = 1;
+/** The cities one can play in: the name of the map file in src/courier/data. */
+export const PLACES = ['toshkent', 'samarqand'] as const;
+export type Place = (typeof PLACES)[number];
+export const isPlace = (x: unknown): x is Place => (PLACES as readonly unknown[]).includes(x);
 
-/** One moment of one player: 14 bytes, some fifteen times a second while he moves. */
+/** One moment of one player: 15 bytes, some fifteen times a second while he moves. */
 export interface Moment {
   /** his number in the city; on the way to the server STATE stands here */
   id: number;
@@ -28,27 +34,31 @@ export interface Moment {
   steer: number;
 }
 export const WHEEL = 0, FOOT = 1, INSIDE = 2, GARAGE = 3;
-export const SIZE = 14, STATE = 1, STATES = 2;
+export const SIZE = 15, SIZE_BEFORE = 14, STATE = 1, STATES = 2;
 
 const TURN = Math.PI * 2, within = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
-/** Metres in sixteenths, half metres a second, a full turn in 65,536 steps. */
+/** Metres in sixteenths (two bytes each, and the last byte holds what is left of both), half metres a second, a full turn in 65,536 steps. */
 export function write(d: DataView, at: number, m: Moment): void {
   d.setUint8(at, m.id);
   d.setUint8(at + 1, (m.where & 3) | (m.brake ? 4 : 0) | (m.left ? 8 : 0) | (m.right ? 16 : 0) | (m.full ? 32 : 0));
   d.setUint16(at + 2, m.t & 0xffff);
-  d.setInt16(at + 4, within(Math.round(m.x * 16), -32768, 32767));
-  d.setInt16(at + 6, within(Math.round(m.z * 16), -32768, 32767));
+  const x = within(Math.round(m.x * 16), -524288, 524287), z = within(Math.round(m.z * 16), -524288, 524287);
+  d.setUint16(at + 4, x & 0xffff);
+  d.setUint16(at + 6, z & 0xffff);
+  d.setUint8(at + 14, ((x >> 16) & 15) | (((z >> 16) & 15) << 4));
   d.setUint16(at + 8, Math.round((((m.heading % TURN) + TURN) % TURN) / TURN * 65536) & 0xffff);
   d.setInt8(at + 10, within(Math.round(m.vx * 2), -127, 127));
   d.setInt8(at + 11, within(Math.round(m.vz * 2), -127, 127));
   d.setUint8(at + 12, m.pose & 255);
   d.setInt8(at + 13, within(Math.round(m.steer * 100), -127, 127));
 }
+/** One coordinate of a moment that begins at `at`: `k` 0 for x, 1 for z. */
+export const metres = (d: DataView, at: number, k: 0 | 1): number => ((((d.getUint8(at + 14) >> (k * 4)) & 15) << 28 >> 12) | d.getUint16(at + 4 + k * 2)) / 16;
 export function read(d: DataView, at: number): Moment {
   const f = d.getUint8(at + 1);
   return {
     id: d.getUint8(at), where: f & 3, brake: !!(f & 4), left: !!(f & 8), right: !!(f & 16), full: !!(f & 32), t: d.getUint16(at + 2),
-    x: d.getInt16(at + 4) / 16, z: d.getInt16(at + 6) / 16, heading: d.getUint16(at + 8) / 65536 * TURN, vx: d.getInt8(at + 10) / 2, vz: d.getInt8(at + 11) / 2, pose: d.getUint8(at + 12), steer: d.getInt8(at + 13) / 100,
+    x: metres(d, at, 0), z: metres(d, at, 1), heading: d.getUint16(at + 8) / 65536 * TURN, vx: d.getInt8(at + 10) / 2, vz: d.getInt8(at + 11) / 2, pose: d.getUint8(at + 12), steer: d.getInt8(at + 13) / 100,
   };
 }
 
@@ -76,7 +86,7 @@ export type Score = [number, number, number];
 
 export type Up =
   /** the first word: `room` from a friend's link or from before the line broke, `key` made up by this page */
-  | ({ t: 'hi'; v: number; key: string; room: string; /** what this page knows: 1 the tank arena, 2 also groups and contests in the street */ tk?: number; /** the number of the device, so that friends find each other */ i?: string } & Look)
+  | ({ t: 'hi'; v: number; key: string; room: string; /** what this page knows: 1 the tank arena, 2 also groups and contests in the street, 3 the games of the field */ tk?: number; /** the city he is in */ at?: Place; /** the number of the device, so that friends find each other */ i?: string } & Look)
   | ({ t: 'me' } & Look)
   | { t: 'park'; at: Parked | null }
   /** something to be seen or heard by those near by: a horn, a greeting */
@@ -130,6 +140,8 @@ export type Down =
   | { t: 'mic'; id: number; on: boolean; still?: boolean }
   /** `now`: the server's clock, by which the traffic lights of a city go */
   | { t: 'echo'; c: number; now: number }
+  /** the friend whose link he has opened is in another city */
+  | { t: 'place'; at: Place; room: string }
   | { t: 'old' };
 
 /** A race on the closed track (src/courier/circuit.ts). `in`: who drives, in the order of the grid. `left` in ms: until

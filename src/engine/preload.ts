@@ -17,6 +17,8 @@ export interface Need {
   /** the player's own car: the finest body, before anything else that follows */
   own?: string;
   people?: boolean; trees?: boolean; tip?: string;
+  /** something else that has to be there first, such as the map of the city */
+  also?: () => Promise<unknown>;
 }
 
 const few = (): boolean => pickQuality() === 'low';
@@ -65,6 +67,7 @@ export function preload(root: HTMLElement, need: Need, ready: () => void | Promi
   void (async () => {
     const pack = await packReady();
     if (pack) await least(need, (i, k) => { part[i] = k; boot.set((part[0] * 0.24 + part[1] * 0.46 + part[2] * 0.1 + part[3] * 0.2) * 0.96); });
+    await need.also?.();
     if (gone) return;
     boot.set(0.98);
     // let the bar be painted before the world is built

@@ -3,7 +3,7 @@
 // after a restart the games come back by themselves and bring the name of their city along.
 import { randomInt } from 'node:crypto';
 import { cleanName } from './names.ts';
-import { ARM as ARMS, CODE, COPS, FOOT, GARAGE, HEAT, LETTERS, PITCH, PLAY, SHUT, SIZE, SPEECH, STATE, STATES, TANK, THIN, VOICE, WAR, WIRE, isField, roll, type Act, type Ball, type Down, type Heat, type Kind, type Look, type Parked, type Placed, type Tag, type Who } from './wire.ts';
+import { ARM as ARMS, BEFORE, CODE, COPS, FOOT, GARAGE, HEAT, LETTERS, PITCH, PLAY, SHUT, SIZE, SIZE_BEFORE, SPEECH, STATE, STATES, TANK, THIN, VOICE, WAR, WIRE, isField, isPlace, metres, roll, type Act, type Ball, type Down, type Heat, type Kind, type Look, type Parked, type Place, type Placed, type Tag, type Who } from './wire.ts';
 import { lighter, type Pen } from './speech.ts';
 
 /** One player's connection. `waiting`: bytes that have not gone out yet. */
@@ -11,6 +11,8 @@ export interface Line { send(data: string | Uint8Array): void; close(code: numbe
 
 /** metres within which every move is passed on; those further away come once a second, for the map */
 const NEAR = 180, EARSHOT = 150;
+/** how many of those near by he sees move at once: the nearest, more no phone can draw; a game of before WIRE 2 drives in cities of so many */
+const LIVE = 30, SMALL = 20;
 /** a fist: how far it can reach (both have moved on a little by the time the news is here), and ms between two blows */
 const ARM = 3.6, FIST = 220;
 /** ms: how long a score waits for somebody whose line broke, and after how much silence a line counts as broken */
@@ -25,8 +27,11 @@ const EARS = 3;
 export class Player {
   id = 0; key = ''; name = ''; car = ''; logo = ''; plate = ''; lv = 0; kit = ''; n = 0; m = 0;
   park: Parked | null = null;
-  state = new Uint8Array(SIZE);
-  view = new DataView(this.state.buffer);
+  state: Uint8Array;
+  view: DataView;
+  /** how his page writes (WIRE), and the numbers of those he sees move at once */
+  v: number;
+  close = new Uint8Array(256);
   /** another number with every move; `seen` is what this player has been told of the others */
   seq = 0;
   seen = new Uint32Array(256);
@@ -52,9 +57,9 @@ export class Player {
   fired = 0;
   room: Room | null = null;
   line: Line;
-  constructor(line: Line) { this.line = line; }
-  get x(): number { return this.view.getInt16(4) / 16; }
-  get z(): number { return this.view.getInt16(6) / 16; }
+  constructor(line: Line, v = WIRE) { this.line = line; this.v = v; this.state = new Uint8Array(v === WIRE ? SIZE : SIZE_BEFORE); this.view = new DataView(this.state.buffer); }
+  get x(): number { return this.v === WIRE ? metres(this.view, 0, 0) : this.view.getInt16(4) / 16; }
+  get z(): number { return this.v === WIRE ? metres(this.view, 0, 1) : this.view.getInt16(6) / 16; }
   get where(): number { return this.view.getUint8(1) & 3; }
   who(): Who { return { id: this.id, name: this.name, car: this.car, logo: this.logo, plate: this.plate, lv: this.lv, kit: this.kit, n: this.n, m: this.m, park: this.park, ...(this.ref ? { r: this.ref } : {}), ...(this.g ? { g: this.g } : {}), ...(this.w ? { w: this.w } : {}), ...(this.mic ? { mic: true, still: this.still } : {}) }; }
 }
@@ -62,12 +67,12 @@ export class Player {
 interface Gone { id: number; n: number; m: number; at: number }
 /** A race: `far` how many metres each has driven, `done` who is home and in how many ms. */
 interface Contest { s: 'call' | 'grid' | 'run' | 'end'; by: number; till: number; in: Set<number>; go: number; far: Map<number, number>; done: Map<number, number>; names: Map<number, string>; home: boolean; k: Kind; /** only for this group */ g: string; /** arena: hits left, and until when he is out; car show: for whom each has voted */ hp: Map<number, number>; out: Map<number, number>; told?: number; /** the games of the field: whose side, goals of each side, the ball and until when it lies still, until when a shield holds, and per spot until when nothing lies there */ tm?: Map<number, 0 | 1>; sc?: [number, number]; ball?: Ball & { at: number; still: number }; safe?: Map<number, number>; spots?: number[]; arms?: Map<number, number[]>; /** who touched the ball last */ last?: number }
-interface Room { code: string; list: Map<number, Player>; gone: Map<string, Gone>; heats: Contest[]; empty: number }
+interface Room { code: string; v: number; place: Place; list: Map<number, Player>; gone: Map<string, Gone>; heats: Contest[]; empty: number }
 
 const text = (x: unknown, re: RegExp): string => (typeof x === 'string' && re.test(x) ? x : '');
 const whole = (x: unknown, most: number): number => { const n = Math.round(Number(x)); return n > 0 ? Math.min(n, most) : 0; };
 const look = (x: Record<string, unknown>): Look => ({ name: cleanName(typeof x.name === 'string' ? x.name.slice(0, 60) : ''), car: text(x.car, /^[a-z0-9_-]{1,16}$/i), logo: text(x.logo, /^[a-z]{1,10}$/), plate: text(x.plate, /^[0-9A-Z ]{1,14}$/), lv: Math.max(0, Math.min(20, Math.floor(Number(x.lv)) || 0)), kit: text(x.kit, /^[a-z0-9.]{1,80}$/) });
-const spot = (x: unknown): Parked | null => (Array.isArray(x) && x.length === 3 && x.every((n) => typeof n === 'number' && Math.abs(n) < 4000) ? [x[0], x[1], x[2]] : null);
+const spot = (x: unknown): Parked | null => (Array.isArray(x) && x.length === 3 && x.every((n) => typeof n === 'number' && Math.abs(n) < 9000) ? [x[0], x[1], x[2]] : null);
 
 export class Rooms {
   rooms = new Map<string, Room>();
@@ -88,10 +93,11 @@ export class Rooms {
   private n = 0;
   private moves = 0;
   private now: () => number;
-  constructor(max = 20, most = 60, now: () => number = Date.now) { this.max = Math.min(max, 200); this.most = most; this.now = now; }
+  constructor(max = 200, most = 60, now: () => number = Date.now) { this.max = Math.min(max, 200); this.most = most; this.now = now; }
 
   /** How many are in a city now, and how many cities there are. */
   get players(): number { let n = 0; for (const r of this.rooms.values()) n += r.list.size; return n; }
+  get places(): Partial<Record<Place, number>> { const o: Partial<Record<Place, number>> = {}; for (const r of this.rooms.values()) if (r.list.size) o[r.place] = (o[r.place] ?? 0) + r.list.size; return o; }
   get sizes(): number[] { return [...this.rooms.values()].map((r) => r.list.size).filter(Boolean).sort((a, b) => b - a); }
 
   // ---- coming and going ---------------------------------------------------------------------------
@@ -99,20 +105,23 @@ export class Rooms {
   /** The first word of a new line. Null when there is nothing to be done with it. */
   hello(line: Line, x: Record<string, unknown>): Player | null {
     if (x.t !== 'hi') return null;
-    if (x.v !== WIRE) { line.send(JSON.stringify({ t: 'old' } satisfies Down)); return null; }
-    const p = new Player(line), key = text(x.key, /^[A-Za-z0-9_-]{8,24}$/), code = text(x.room, CODE);
+    if (x.v !== WIRE && x.v !== BEFORE) { line.send(JSON.stringify({ t: 'old' } satisfies Down)); return null; }
+    const p = new Player(line, x.v), place: Place = isPlace(x.at) ? x.at : 'toshkent', key = text(x.key, /^[A-Za-z0-9_-]{8,24}$/), code = text(x.room, CODE);
     if (!key) return null;
     p.key = key;
     p.heard = this.now();
-    let room = code ? this.rooms.get(code) ?? this.found(code) : null, full = false;
+    let room = code ? this.rooms.get(code) ?? this.found(code, p.v, place) : null, full = false;
+    // an old page and a new one cannot be in the same city
+    if (room && room.v !== p.v) room = null;
+    if (room && room.place !== place) { this.tell(p, { t: 'place', at: room.place, room: room.code }); return null; }
     const again = room && [...room.list.values()].find((q) => q.key === key), was = room?.gone.get(key);
     // the same page once more, before anybody noticed that its line had broken
     if (again) { p.id = again.id; p.n = again.n; p.m = again.m; again.room = null; again.line.close(SHUT.taken); room!.list.delete(again.id); }
     else if (was) { p.id = was.id; p.n = was.n; p.m = was.m; room!.gone.delete(key); }
-    if (room && !p.id && room.list.size >= this.max) { full = true; room = null; }
+    if (room && !p.id && room.list.size >= this.most1(p.v)) { full = true; room = null; }
     // whoever is in a group comes to where the others of it are
-    if (!room && !full) room = this.with(x);
-    room ??= this.open();
+    if (!room && !full) room = this.with(x, p.v, place);
+    room ??= this.open(p.v, place);
     if (!room) return null;
     p.id ||= this.number(room);
     Object.assign(p, look(x));
@@ -124,7 +133,7 @@ export class Rooms {
     room.empty = 0;
     this.say(room, { t: 'new', who: p.who(), back: !!again || !!was });
     room.list.set(p.id, p);
-    this.tell(p, { t: 'in', id: p.id, room: room.code, max: this.max, full, who: [...room.list.values()].filter((q) => q !== p).map((q) => q.who()), heat: this.about(room, p), now: this.now(), talk: this.talk });
+    this.tell(p, { t: 'in', id: p.id, room: room.code, max: this.most1(p.v), full, who: [...room.list.values()].filter((q) => q !== p).map((q) => q.who()), heat: this.about(room, p), now: this.now(), talk: this.talk });
     this.onJoin(key, !!code);
     return p;
   }
@@ -141,26 +150,27 @@ export class Rooms {
 
   /** The city his group is in, as long as there is a place left. */
   mates: (device: string) => string[] = () => [];
-  private with(x: Record<string, unknown>): Room | null {
+  private most1(v: number): number { return v === WIRE ? this.max : Math.min(this.max, SMALL); }
+  private with(x: Record<string, unknown>, v: number, place: Place): Room | null {
     const d = text(x.i, /^[A-Za-z0-9_-]{16,24}$/), refs = d ? new Set(this.mates(d)) : null;
     if (!refs?.size) return null;
     let best: Room | null = null, most = 0;
-    for (const r of this.rooms.values()) { if (r.list.size >= this.max) continue; let n = 0; for (const q of r.list.values()) if (q.ref && refs.has(q.ref)) n++; if (n > most) { most = n; best = r; } }
+    for (const r of this.rooms.values()) { if (r.list.size >= this.most1(v) || r.v !== v || r.place !== place) continue; let n = 0; for (const q of r.list.values()) if (q.ref && refs.has(q.ref)) n++; if (n > most) { most = n; best = r; } }
     return best;
   }
 
   /** The city with the most people that still has room for a stranger, or a new one. */
-  private open(): Room | null {
+  private open(v: number, place: Place): Room | null {
     let best: Room | null = null;
-    for (const r of this.rooms.values()) if (r.list.size < Math.max(1, this.max - FRIENDS) && (!best || r.list.size > best.list.size)) best = r;
+    for (const r of this.rooms.values()) if (r.v === v && r.place === place && r.list.size < Math.max(1, this.most1(v) - FRIENDS) && (!best || r.list.size > best.list.size)) best = r;
     if (best) return best;
     let code = '';
     do code = Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (this.rooms.has(code));
-    return this.found(code);
+    return this.found(code, v, place);
   }
-  private found(code: string): Room | null {
+  private found(code: string, v: number, place: Place): Room | null {
     if (this.rooms.size >= this.most) return null;
-    const r: Room = { code, list: new Map(), gone: new Map(), heats: [], empty: this.now() };
+    const r: Room = { code, v, place, list: new Map(), gone: new Map(), heats: [], empty: this.now() };
     this.rooms.set(code, r);
     return r;
   }
@@ -184,7 +194,7 @@ export class Rooms {
   /** Where he is now, or something he says. */
   moved(p: Player, d: Uint8Array): void {
     if (d[0] === VOICE) { this.spoke(p, d); return; }
-    if (d.length !== SIZE || d[0] !== STATE || !this.allow(p)) return;
+    if (d.length !== p.state.length || d[0] !== STATE || !this.allow(p)) return;
     p.heard = this.now();
     p.state.set(d);
     p.state[0] = p.id;
@@ -498,6 +508,8 @@ export class Rooms {
     for (const r of this.rooms.values()) {
       if (this.n % 2 === 0) for (const c of [...r.heats]) this.contest(r, c, t);
       if (r.list.size < 2) continue;
+      const size = r.v === WIRE ? SIZE : SIZE_BEFORE, slow = r.list.size > 60 ? 60 : 20;
+      if (this.n % 5 === 0) this.nearest(r);
       const all = [...r.list.values()], field = new Map<Player, Contest | null>(all.map((p) => [p, this.field(r, p)]));
       for (const v of all) {
         const mine = field.get(v);
@@ -509,16 +521,32 @@ export class Rooms {
           const his = field.get(o);
           // two races on the same track at the same time do not see each other
           if (mine && his && mine !== his) continue;
-          if ((this.n + o.id) % 20 && (o.where === GARAGE || v.where === GARAGE || (this.apart(v, o) > NEAR && !(mine && mine === his)))) continue;
-          out ??= new Uint8Array(1 + all.length * SIZE);
-          out.set(o.state, 1 + k * SIZE);
+          if ((this.n + o.id) % slow && (o.where === GARAGE || v.where === GARAGE || (!v.close[o.id] && !(mine && mine === his)))) continue;
+          out ??= new Uint8Array(1 + all.length * size);
+          out.set(o.state, 1 + k * size);
           v.seen[o.id] = o.seq;
           k++;
         }
         if (!out) continue;
         out[0] = STATES;
-        v.line.send(out.subarray(0, 1 + k * SIZE));
+        v.line.send(out.subarray(0, 1 + k * size));
       }
+    }
+  }
+
+  /** Four times a second: whom does everybody see move? Those of his own group count as if they were nearer. */
+  private nearest(r: Room): void {
+    const all = [...r.list.values()], x = all.map((p) => p.x), z = all.map((p) => p.z);
+    for (let i = 0; i < all.length; i++) {
+      const v = all[i], l: [number, number][] = [];
+      v.close.fill(0);
+      for (let k = 0; k < all.length; k++) {
+        if (k === i) continue;
+        const d = Math.hypot(x[k] - x[i], z[k] - z[i]);
+        if (d <= NEAR) l.push([v.group && v.group === all[k].group ? d / 4 : d, all[k].id]);
+      }
+      if (l.length > LIVE) l.sort((a, b) => a[0] - b[0]);
+      for (let k = 0; k < l.length && k < LIVE; k++) v.close[l[k][1]] = 1;
     }
   }
 

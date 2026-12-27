@@ -21,11 +21,12 @@ import type { DriveInput } from '../engine/vehicle';
 import { carById } from './config';
 import { prizeFor, type Outing } from './derby';
 import { mmss } from './jobs';
+import { OUT } from './place';
 import type { Fighter } from './together';
 import type { Game, Mode } from './game';
 
-/** where it lies, as the line between the games can say it (±2048 m) */
-const CX = 420, CZ = 1660, NOON = 11 * 60, TOP = 1.6;
+/** where it lies: outside the town */
+const CX = 420, CZ = OUT, NOON = 11 * 60, TOP = 1.6;
 const C = { sand: 0xc2ab7c, grass: 0x6fa04e, dark: 0x5f9142, road: 0x5c6066, wall: 0xd8d2c4, red: 0xd8232f, blue: 0x2f7bff, rust: 0xb5673a, steel: 0x3a3f46, white: 0xf2f2ee, water: 0x2aa7c9, tile: 0xe9e2d0 };
 const SIDE = [0xe0242f, 0x2f7bff], SIDE_CSS = ['#ec1f2d', '#2f7bff'];
 /** x, z, width, depth, height, colour: every one stands on the other side too, so that no corner is better than another */

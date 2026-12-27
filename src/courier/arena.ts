@@ -1,5 +1,6 @@
 // The tank arena: a walled field outside the town. Everybody gets a tank for two minutes and shoots at everybody else, against
 // other players (the server counts, server/src/rooms.ts) or against four robots. In the town players never shoot at each other.
+import { OUT } from './place';
 import * as THREE from 'three';
 import { TANK, type Heat } from '../../server/src/wire';
 import { btn, h, svg, vibrate } from '../shared/dom';
@@ -21,8 +22,8 @@ import { prizeFor, type Outing } from './derby';
 import { Gang } from './pack';
 import type { Game, Mode } from './game';
 
-/** where it lies: beside the race track, within what the line between the games can say (±2048 m) */
-const CX = 420, CZ = 1660, R = 60, NOON = 11 * 60, SOLO = 120;
+/** where it lies: beside the race track */
+const CX = 420, CZ = OUT, R = 60, NOON = 11 * 60, SOLO = 120;
 const C = { sand: 0xb9a77f, grass: 0x7da55a, wall: 0xc9c6bf, red: 0xc4161f, blue: 0x2f6fd0, rust: 0x9a5a34, dark: 0x3a3f46, white: 0xf2f2ee };
 /** x, z, width, depth, height, colour: every one also stands on the other side, so that no corner is better than another */
 const THINGS: [number, number, number, number, number, number][] = [

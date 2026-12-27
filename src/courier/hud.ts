@@ -51,6 +51,9 @@ interface Bubble {
   half?: number;
 }
 
+/** half the side of the prepared map, metres */
+const HALF = 640;
+
 export class Hud {
   el: HTMLElement;
   private money = h('b', null, '0');
@@ -91,7 +94,9 @@ export class Hud {
   private alertEl = h('div', { class: 'hud-alert hidden' });
   private badge = h('i', { class: 'badge hidden' }, '');
   private mini: HTMLCanvasElement;
-  private mapImg: HTMLCanvasElement;
+  private mapImg: HTMLCanvasElement | null = null;
+  private midX = 1e9;
+  private midZ = 1e9;
   private bubbles: Bubble[] = [];
   private bubbleHost = h('div', { class: 'bubbles' });
   private actionKey = '';
@@ -138,7 +143,6 @@ export class Hud {
     this.navBox.addEventListener('click', on.phone);
     this.mini = h('canvas', { class: 'minimap', width: 232, height: 232 });
     this.mini.addEventListener('click', on.map);
-    this.mapImg = this.drawMap();
     this.el = h(
       'div',
       { class: 'hud' },
@@ -199,14 +203,11 @@ export class Hud {
 
   private drawMap(): HTMLCanvasElement {
     const c = this.city;
-    const b = c.bounds;
-    const pad = 60;
-    const s = this.scale;
-    this.ox = b.x0 - pad;
-    this.oz = b.z0 - pad;
-    const cv = document.createElement('canvas');
-    cv.width = Math.ceil((b.x1 - b.x0 + pad * 2) * s);
-    cv.height = Math.ceil((b.z1 - b.z0 + pad * 2) * s);
+    // the streets around him, drawn anew when he has gone some way: a picture of the whole city would be too much for a phone
+    const s = this.scale, x0 = (this.ox = this.midX - HALF), z0 = (this.oz = this.midZ - HALF), x1 = x0 + HALF * 2, z1 = z0 + HALF * 2;
+    const inside = (x: number, z: number, r = 0): boolean => x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r;
+    const cv = this.mapImg ?? document.createElement('canvas');
+    cv.width = cv.height = Math.ceil(HALF * 2 * s);
     const g = cv.getContext('2d')!;
     g.fillStyle = '#20231f';
     g.fillRect(0, 0, cv.width, cv.height);
@@ -217,19 +218,20 @@ export class Hud {
       for (let i = 0; i < p.length; i += 2) if (i) g.lineTo(X(p[i]), Z(p[i + 1])); else g.moveTo(X(p[i]), Z(p[i + 1]));
       if (close) g.closePath();
     };
-    for (const a of c.areas) { g.fillStyle = a.kind === 'g' ? '#2f4a34' : a.kind === 'w' ? '#28506e' : '#33363a'; path(a.poly.pts, true); g.fill(); }
+    for (const a of c.areas) { if (a.poly.x1 < x0 || a.poly.x0 > x1 || a.poly.z1 < z0 || a.poly.z0 > z1) continue; g.fillStyle = a.kind === 'g' ? '#2f4a34' : a.kind === 'w' ? '#28506e' : '#33363a'; path(a.poly.pts, true); g.fill(); }
     g.fillStyle = '#41454d';
-    for (const bl of c.buildings) { if (bl.hidden) continue; path(bl.pts, true); g.fill(); }
+    for (const bl of c.buildings) { if (bl.hidden || !inside(bl.x, bl.z, 60)) continue; path(bl.pts, true); g.fill(); }
     g.lineCap = g.lineJoin = 'round';
     // side streets first, avenues on top and a touch lighter
-    for (const sg of [...c.segs].sort((p, q) => q.road.cls - p.road.cls)) {
+    for (const sg of c.segs.filter((q) => inside(q.pts[0], q.pts[1], q.len)).sort((p, q) => q.road.cls - p.road.cls)) {
       g.strokeStyle = sg.road.cls === 0 ? '#767b86' : sg.road.cls === 1 ? '#666b75' : '#565a63';
       g.lineWidth = Math.max(5, sg.road.half * 2) * s;
       path(sg.pts, false); g.stroke();
     }
     g.fillStyle = '#6c717b';
-    for (const n of c.nodes) if (n.hull.length >= 6) { path(n.hull, true); g.fill(); }
+    for (const n of c.nodes) if (n.hull.length >= 6 && inside(n.x, n.z, 40)) { path(n.hull, true); g.fill(); }
     const dot = (x: number, z: number, col: string, txt: string) => {
+      if (!inside(x, z, 20)) return;
       g.fillStyle = col;
       g.beginPath();
       g.arc(X(x), Z(z), 9, 0, Math.PI * 2);
@@ -259,12 +261,9 @@ export class Hud {
 
   /** Something has moved on it: his home. */
   redrawMap(): void { this.mapImg = this.drawMap(); }
-  /** The whole map as an image, for the big map in the phone. */
-  mapCanvas(): { img: HTMLCanvasElement; scale: number; ox: number; oz: number } {
-    return { img: this.mapImg, scale: this.scale, ox: this.ox, oz: this.oz };
-  }
 
   drawMini(px: number, pz: number, heading: number, route: Route | null, blips: { x: number; z: number; col: string }[]): void {
+    if (!this.mapImg || Math.max(Math.abs(px - this.midX), Math.abs(pz - this.midZ)) > HALF - 260) { this.midX = px; this.midZ = pz; this.redrawMap(); }
     const g = this.mini.getContext('2d')!;
     const W = this.mini.width;
     const zoom = 1.45; // map px → minimap px
@@ -280,7 +279,7 @@ export class Hud {
     g.scale(zoom, zoom);
     const s = this.scale;
     const cx = (px - this.ox) * s, cz = (pz - this.oz) * s;
-    g.drawImage(this.mapImg, -cx, -cz);
+    g.drawImage(this.mapImg!, -cx, -cz);
     if (route && route.pts.length > 1) {
       g.strokeStyle = '#ed1f2b';
       g.lineWidth = 5;

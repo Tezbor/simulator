@@ -60,7 +60,7 @@ export class Rain {
   private n: number;
   private trash: { dispose(): void }[] = [];
 
-  constructor(private scene: THREE.Scene, few: boolean, private lamps: { x: number; y: number; z: number }[]) {
+  constructor(private scene: THREE.Scene, few: boolean, private lamps: () => { x: number; y: number; z: number }[]) {
     this.n = few ? 4 : 8;
     this.u = {
       uBox: { value: this.box }, uWind: { value: new THREE.Vector3(1.1, 0, 0.5) }, uT: { value: 0 }, uK: { value: 0 }, uLen: { value: 0.4 }, uWide: { value: 0.0017 }, uPx: { value: 0.001 },
@@ -108,7 +108,7 @@ export class Rain {
     }
     if (++this.pick > 8) {
       this.pick = 0;
-      const p = cam.position, near = this.lamps.map((l) => ({ l, d: (l.x - p.x) ** 2 + (l.z - p.z) ** 2 })).sort((a, z) => a.d - z.d);
+      const p = cam.position, near = this.lamps().map((l) => ({ l, d: (l.x - p.x) ** 2 + (l.z - p.z) ** 2 })).sort((a, z) => a.d - z.d);
       (u.uLamp.value as THREE.Vector3[]).forEach((v, i) => { const q = near[i]?.l; if (q) v.set(q.x, q.y, q.z); });
       SURF.uLampAt.value.forEach((v, i) => { const q = near[i]?.l; if (q && i < this.n) v.set(q.x, q.y, q.z); else v.set(0, -999, 0); });
     }

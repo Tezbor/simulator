@@ -30,6 +30,7 @@ const come = (r: Rooms, name = 'Aziz', room = '', key = 'key-of-page-' + k++): [
 const make = (max = 20): Rooms => new Rooms(max, 60, () => clock);
 
 test('a moment comes back as it was sent', () => {
+  for (const x of [0, -0.0625, 2047.9375, 2048, -2048.0625, 5120.5, -6000, 30_000, -30_000]) { const d = new DataView(new ArrayBuffer(SIZE)); write(d, 0, { id: 1, where: WHEEL, brake: false, left: false, right: false, full: false, t: 5, x, z: -x, heading: 1, vx: 0, vz: 0, pose: 0, steer: 0 }); assert.equal(read(d, 0).x, x); assert.equal(read(d, 0).z, -x || 0); }
   const m: Moment = { id: 7, where: FOOT, brake: true, left: false, right: true, full: true, t: 60_001, x: -1699.5, z: 1269.25, heading: 6.1, vx: -31.5, vz: 12, pose: 33, steer: -0.5 };
   const d = new DataView(new ArrayBuffer(SIZE + 3));
   write(d, 3, m);
@@ -435,4 +436,34 @@ test('paintball: only the other side, and a goal for the side with every one who
   r.said(a, { t: 'act', k: 'hit', w: ARM.paint, id: c.id }); assert.equal(la.count('act'), 0);
   for (let i = 0; i < 3; i++) { r.said(a, { t: 'act', k: 'hit', w: ARM.paint, id: b.id }); pass(400); }
   assert.equal(la.last('act').hp, 0); pass(181_000); assert.deepEqual(la.last('heat').heat.sc, [1, 0]);
+});
+
+test('old pages have cities of their own, and every place has its own', () => {
+  const r = make(200), hi = (v: number, at?: string, room = ''): Fake => { const l = new Fake(); r.hello(l, { t: 'hi', v, key: 'other-page-' + k++, room, name: 'Eski', car: 'cobalt', ...(at ? { at } : {}) }); return l; };
+  const a = hi(1), b = hi(2), c = hi(2, 'samarqand'), d = hi(2, 'samarqand'), e = hi(2, 'atlantida');
+  const at = (l: Fake): string => l.last('in').room;
+  assert.equal(new Set([at(a), at(b), at(c)]).size, 3);
+  assert.equal(at(c), at(d)); assert.equal(at(b), at(e));
+  assert.equal(a.last('in').max, 20); assert.equal(b.last('in').max, 200);
+  // a friend's link leads to another place: he is told where to go
+  const f = hi(2, 'toshkent', at(c));
+  assert.equal(f.count('in'), 0); assert.deepEqual(f.last('place'), { t: 'place', at: 'samarqand', room: at(c) });
+  assert.notEqual(at(hi(1, undefined, at(b))), at(b));
+  assert.equal(hi(0).count('old'), 1);
+});
+
+test('in a crowd only the nearest are seen to move at once, and those of the own group', () => {
+  const r = make(200), all = Array.from({ length: 80 }, () => come(r)), [me, line] = all[0];
+  const go = (i: number, x: number): void => r.moved(all[i][0], moment(x, 0));
+  me.group = all[79][0].group = 'G1';
+  const round = (dx: number): void => { for (let i = 0; i < 80; i++) go(i, i * 2 + dx); };
+  round(0); for (let i = 0; i < 65; i++) r.tick();
+  line.packs = [];
+  // four moves, all of them within one round of the slow news
+  const seen = new Map<number, number>();
+  for (let n = 1; n <= 40; n++) { clock += 50; round(n * 0.1); if (n % 10 === 0) for (const [p] of all) p.left = 80; r.tick(); }
+  for (const l of line.packs) for (const m of l) seen.set(m.id, (seen.get(m.id) ?? 0) + 1);
+  const live = [...seen].filter(([, n]) => n > 20).map(([id]) => id);
+  assert.equal(live.length, 30);
+  assert.ok(live.includes(all[79][0].id)); assert.ok(live.includes(all[1][0].id)); assert.ok(!live.includes(all[60][0].id));
 });

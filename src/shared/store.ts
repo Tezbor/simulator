@@ -1,4 +1,5 @@
 // Progress is saved on the player's own device. No login, no server.
+import type { Place } from '../../server/src/wire';
 import { carRank, homeRank } from '../life/data';
 import type { Loan } from '../courier/loan';
 import { freshLife, type LifeSave } from '../life/life';
@@ -72,6 +73,8 @@ export interface CourierSave {
   bestDrift: number;
   /** would rather have the city to himself than share it with other players (courier/online.ts) */
   alone: boolean;
+  /** the city he works in */
+  city: Place;
   /** has picked his first car */
   chosen: boolean;
   /** the tyres went over a spike strip and nobody has mended them */
@@ -200,7 +203,7 @@ const START = 300_000;
 function freshCourier(money = START): CourierSave {
   return {
     money,
-    alone: false,
+    alone: false, city: 'toshkent',
     cars: ['spark'],
     car: 'spark',
     sticker: true,
@@ -354,7 +357,7 @@ function join(d: Save): void {
     life, cars: both(b.cars, a.cars), car: carRank(a.car) > carRank(b.car) ? a.car : b.car, damage: Math.min(a.damage, b.damage), flat: a.flat && b.flat,
     sticker: a.sticker || b.sticker, logo: late.logo, lastPlayed: late.lastPlayed, streak: a.lastPlayed === b.lastPlayed ? Math.max(a.streak, b.streak) : late.streak, daily: late.daily,
     achievements: both(b.achievements, a.achievements), met: both(b.met, a.met), sights: both(b.sights, a.sights), plates: both(b.plates, a.plates), plate: a.plates.length > b.plates.length ? a.plate : b.plate,
-    biz: [...b.biz, ...a.biz.filter((p) => !b.biz.some((q) => q.id === p.id))], tutorialDone: a.tutorialDone || b.tutorialDone, chosen: true, alone: a.alone,
+    biz: [...b.biz, ...a.biz.filter((p) => !b.biz.some((q) => q.id === p.id))], tutorialDone: a.tutorialDone || b.tutorialDone, chosen: true, alone: a.alone, city: b.city,
   });
 }
 

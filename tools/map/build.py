@@ -1,17 +1,26 @@
 #!/usr/bin/env python3
 """Turns the raw OpenStreetMap download into the small file the game loads.
 
-    python3 -I tools/map/build.py        reads tools/map/raw/central.json, writes src/courier/data/tashkent.json
+    python3 -I tools/map/build.py CITY   reads tools/map/raw/CITY.json, writes src/courier/data/CITY.json
 
-Metres, x east and z south, 0,0 at the Amir Temur statue. Data (c) OpenStreetMap contributors, ODbL.
+Metres, x east and z south, 0,0 at the point named in CITIES. Outlines are written as their first point and then
+the steps from point to point, in tenths of a metre. Data (c) OpenStreetMap contributors, ODbL.
 """
-import collections, heapq, json, math, os, re
+import collections, heapq, json, math, os, re, sys
+
+# where 0,0 is; the edges x0, x1, z0, z1 in metres; the smallest house worth drawing, near the middle and farther out
+CITIES = {
+    # the Amir Temur statue; from the Chorsu bazaar to the railway station
+    'toshkent': (41.3113, 69.2797, -4000, 2100, -2450, 2380, 45, 110),
+    # the Registan; from the university boulevard to Shohi Zinda and the Siyob bazaar
+    'samarqand': (39.6547, 66.9758, -2250, 1750, -1750, 1500, 55, 95),
+}
+CITY = sys.argv[1] if len(sys.argv) > 1 else 'toshkent'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-E = json.load(open(os.path.join(HERE, 'raw/central.json')))['elements']
-LAT0, LON0 = 41.3113, 69.2797
+E = json.load(open(os.path.join(HERE, 'raw/' + CITY + '.json')))['elements']
+LAT0, LON0, X0, X1, Z0, Z1, LEAST, LEAST_FAR = CITIES[CITY]
 KX, KY = math.cos(math.radians(LAT0)) * 111320, 110540
-X0, X1, Z0, Z1 = -1700, 1340, -1100, 1270
 LANE = 3.4
 SIDE = 3.0
 
@@ -281,8 +290,8 @@ for t, p in src:
     if len(p) < 3: continue
     A = area(p)
     if A < 0: p.reverse(); A = -A
-    if A < 45: continue
     cx, cz = sum(q[0] for q in p)/len(p), sum(q[1] for q in p)/len(p)
+    if A < (LEAST if abs(cx) < 1500 and abs(cz) < 1200 else LEAST_FAR): continue
     if not (X0-60 < cx < X1+60 and Z0-60 < cz < Z1+60): continue
     # anything standing in a road is an archway or a mapping slip: the road wins
     clash = False
@@ -321,7 +330,11 @@ names = ['']
 def nid(n):
     if n not in names: names.append(n)
     return names.index(n)
-fl = lambda p, k=10: [round(v*k) for q in p for v in q]
+def fl(p, k=10):
+    o, was = [], (0, 0)
+    for q in p:
+        c = (round(q[0]*k), round(q[1]*k)); o += [c[0] - was[0], c[1] - was[1]]; was = c
+    return o
 out = {
     'credit': '© OpenStreetMap contributors', 'lane': LANE, 'bounds': [X0, X1, Z0, Z1],
     'nodes': [[round(j['x'], 1), round(j['z'], 1), j['s'], int(j['core']), fl(j['h'])] for j in J],
@@ -331,7 +344,7 @@ out = {
     'metro': fl(metro), 'stops': fl(stops), 'chargers': fl(charge),
 }
 out['names'] = names
-path = os.path.join(HERE, '../../src/courier/data/tashkent.json')
+path = os.path.join(HERE, '../../src/courier/data', CITY + '.json')
 json.dump(out, open(path, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print(f"junctions {len(J)} (lights {sum(j['s'] for j in J)}, core {sum(j['core'] for j in J)})  edges {len(edges)}  km {sum(plen(e['q']) for e in edges)/1000:.1f}  one-way {sum(e['r']==0 for e in edges)}")
 print(f"buildings {len(B)} (dropped {dropped} standing in a road)  areas {len(ar)}  file {os.path.getsize(path)//1024} kB")

@@ -1,5 +1,6 @@
 // The line to the shared city (server/src/rooms.ts). It opens when it is wanted, comes back by itself when it breaks, and
 // brings the name of the city along, so that everybody finds the same people again.
+import type { Place } from '../../server/src/wire';
 import { SHUT, VOICE, WIRE, type Down, type Look, type Up } from '../../server/src/wire';
 import { deviceId, LIVE } from '../shared/count';
 
@@ -27,6 +28,9 @@ export class Line {
   private key = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join('');
 
   constructor(private ears: Ears) {}
+
+  /** the city this page shows */
+  place: Place = 'toshkent';
 
   get wanted(): boolean { return this.want; }
 
@@ -74,7 +78,7 @@ export class Line {
     this.ws = ws;
     ws.binaryType = 'arraybuffer';
     const late = window.setTimeout(() => { if (!this.up) ws.close(); }, 9000);
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'hi', v: WIRE, key: this.key, room: this.room, tk: 3, i: deviceId(), ...this.ears.look() } satisfies Up));
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'hi', v: WIRE, key: this.key, room: this.room, at: this.place, tk: 3, i: deviceId(), ...this.ears.look() } satisfies Up));
     ws.onmessage = (e: MessageEvent<string | ArrayBuffer>) => {
       if (ws !== this.ws) return;
       this.heardAt = performance.now();

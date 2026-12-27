@@ -1,5 +1,6 @@
 // Before and after the driving: choosing a car, the end-of-shift summary, and the screen
 // that follows when the day ends badly.
+import { markOf, openTowns } from './towns';
 import { btn, clear, h, svg } from '../shared/dom';
 import { dec, km, num, onLang, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
@@ -189,7 +190,8 @@ export class Garage {
         h('span', { class: 'grow' }), langButton(), soundButton(), btn(svg(ICON.gear), () => g.setup(), 'icon-btn', { 'aria-label': t('ui.settings') })),
       h('div', { class: 'g-row' },
         h('div', { class: 'g-who' }, h('button', { type: 'button', class: 'g-lv', 'aria-label': t('lv.title') + ': ' + levelName(rank), html: badge(rank), onclick: () => this.levels() }),
-          h('div', { class: 'g-wallet' }, h('span', null, levelName(rank)), h('b', null, som(s.money)), h('small', null, `${num(s.delivered)} · ${Math.round(s.reliability)}%`))),
+          h('div', { class: 'g-wallet' }, h('span', null, levelName(rank)), h('b', null, som(s.money)), h('small', null, `${num(s.delivered)} · ${Math.round(s.reliability)}%`)),
+          h('button', { type: 'button', class: 'g-town', 'aria-label': t('tw.title'), onclick: () => openTowns(g) }, h('i', { html: markOf(g.city.place.id) }), h('span', null, tr(g.city.place.name)))),
         h('div', { class: 'g-side' },
           h('button', { type: 'button', class: 'g-pill' + (doneToday === 3 ? ' full' : ''), onclick: () => this.goals() }, svg(TARGET), h('small', null, t('c.goal.short')), h('b', null, doneToday + ' / 3')),
           h('button', { type: 'button', class: 'g-pill gold', onclick: () => this.medals() }, svg(MEDAL_STAR), h('small', null, t('c.md.title')), h('b', null, s.achievements.length + ' / ' + MEDALS.length)),

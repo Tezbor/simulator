@@ -404,14 +404,6 @@ export const SIDEWALK = 3.2;
 /** Seconds of green by class of street: avenue, street, side street, lane. */
 export const CLASS_GREEN = [14, 11, 8, 8];
 
-/** Roughly which district a point is in: straight lines, not the official boundaries. */
-export function districtAt(x: number, z: number): string {
-  if (x < -600) return z < 330 ? 'Shayxontohur' : 'Yakkasaroy';
-  if (z < -90) return x < 420 ? 'Yunusobod' : 'Mirzo Ulug‘bek';
-  if (x > 520 && z < 330) return 'Mirzo Ulug‘bek';
-  return x > 760 && z > 640 ? 'Yashnobod' : 'Mirobod';
-}
-
 export const SIGNAL = { yellow: 2.6, allRed: 1.2 };
 
 export const TRAFFIC = { cars: { low: 18, medium: 32, high: 52 }, peds: { low: 14, medium: 26, high: 40 }, radius: 260 };

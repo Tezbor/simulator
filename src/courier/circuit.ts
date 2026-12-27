@@ -1,5 +1,6 @@
 // The closed track of the races: a ring of its own on open ground, some four hundred metres outside the town, so that no
 // traffic, nobody on foot and no street ever comes near it. Everybody who races works out the very same ring.
+import { OUT } from './place';
 import * as THREE from 'three';
 import { Builder, canvasTexture } from '../engine/geo';
 import { RATIO, paintMark, type Brand } from '../engine/brand';
@@ -12,8 +13,8 @@ import type { Quality } from '../engine/world';
 export const LAPS = 2;
 /** half the width of the road */
 export const HALF = 6.6;
-/** where it lies: south of the last street, and within what the line between the games can say (±2048 m) */
-const CX = -120, CZ = 1660, SCALE = 0.82, STEP = 4;
+/** where it lies: south of the last street */
+const CX = -120, CZ = OUT, SCALE = 0.82, STEP = 4;
 /** the ring, corner by corner; it starts in the long straight */
 const SHAPE = [[-150, -95], [-70, -97], [30, -97], [105, -92], [150, -62], [150, -18], [108, 2], [58, -8], [14, -34], [-34, -36], [-58, -4], [-30, 30], [30, 34], [88, 46], [118, 82], [88, 116], [20, 118], [-70, 112], [-150, 104], [-192, 66], [-196, 0], [-190, -62]];
 /** the line, as a share of the first point's way round */

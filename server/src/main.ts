@@ -21,7 +21,7 @@ const env = process.env, PORT = Number(env.PORT ?? 8080), ORIGINS = (env.ORIGINS
 const store = env.TABLE ? new TableStore(env.TABLE) : new MemoryStore();
 const counter = new Counter(store), friends = new Friends(store), saves = new Saves(store), chat = new Chat(store);
 counter.friends = friends;
-const rooms = new Rooms(Number(env.CITY) || 20);
+const rooms = new Rooms(Number(env.CITY) || 200);
 rooms.onJoin = (key, named) => counter.joined(key, named);
 rooms.onRace = () => { counter.races++; };
 rooms.onMic = () => { counter.mics++; };
@@ -119,7 +119,7 @@ async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const p = readPing(await body(req, 800));
     if (!p) return void res.writeHead(400).end();
     await counter.ping(p);
-    return void res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': origin ?? '*', vary: 'origin', 'cache-control': 'no-store' }).end(JSON.stringify({ asks: asked(p.i), on: Math.max(1, counter.crowd), city: rooms.players, chat: chat.last, ...mine(p.i) }));
+    return void res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': origin ?? '*', vary: 'origin', 'cache-control': 'no-store' }).end(JSON.stringify({ asks: asked(p.i), on: Math.max(1, counter.crowd), city: rooms.players, at: rooms.places, chat: chat.last, ...mine(p.i) }));
   }
   // what the games ask for with a sent text: the saved game, and the chat
   if (req.method === 'POST' && ['/save', '/load', '/chat', '/club', '/board'].includes(path)) {

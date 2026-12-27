@@ -51,7 +51,7 @@ addTable({
 });
 
 /** What the city can do with it (online.ts); none on the start page. */
-export interface Hand { room: string; go(p: Pal): void; call(k: Kind): void; meet(): void; base(): [number, number]; drive(x: number, z: number, label: string): void }
+export interface Hand { room: string; go(p: Pal): void; call(k: Kind): void; meet(): void; base(): [number, number] | null; drive(x: number, z: number, label: string): void }
 let hand: Hand | null = null;
 export const lend = (x: Hand | null): void => { hand = x; };
 
@@ -205,7 +205,7 @@ export function openClub(open: (c: (Node | string)[], o: SheetOpts) => Sheet = s
       h('button', { type: 'button', class: 'don-link', onclick: () => { sfx.tap(); tool = !tool; was = ''; draw(); } }, t('cb.g.set')),
       tool ? h('section', { class: 'cb-box cb-set' }, h('ul', null, perk('colour', 'col'), perk('horn', 'horn'), perk('base', 'base'), perk('hour', 'hour')),
         g.role ? openness(g.open, (v) => void act({ do: 'set', open: v })()) : '', g.role && r >= MAY.colour ? colours(g.col, (i) => void act({ do: 'set', col: i })()) : '',
-        g.role && r >= MAY.base && hand ? btn(t('cb.base'), () => { const [x, z] = hand!.base(); void act({ do: 'base', x, z })(); }, 'btn btn-block') : '', g.role && r >= MAY.hour && !g.had ? btn(t('cb.hour'), act({ do: 'hour' }), 'btn btn-go btn-block') : '',
+        g.role && r >= MAY.base && hand ? btn(t('cb.base'), () => { const at = hand!.base(); if (at) void act({ do: 'base', x: at[0], z: at[1] })(); }, 'btn btn-block') : '', g.role && r >= MAY.hour && !g.had ? btn(t('cb.hour'), act({ do: 'hour' }), 'btn btn-go btn-block') : '',
         btn(t('cb.g.leave'), () => { void ask(t('cb.g.sure'), '', [{ label: t('cb.g.leave'), cls: 'btn btn-bad' }, { label: t('ui.cancel'), cls: 'btn' }]).then((n) => { if (n === 0) void act({ do: 'leave' })(); }); }, 'btn btn-ghost btn-block')) : '',
     ];
   };

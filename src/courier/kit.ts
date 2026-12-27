@@ -399,31 +399,22 @@ const TABLE = new Map<number, number>([[0x3f4146, KIND.asphalt], [0x55575c, KIND
 for (const c of [0x8a867e, 0x77756f, 0x6c6862, 0x7e868e, 0x94897a]) TABLE.set(c, KIND.roof);
 for (const c of [0x8c4b38, 0x9a5a42, 0x6f7b86]) TABLE.set(c, KIND.slate);
 
-export function kitMeshes(kits: Kit | Kit[], opts: { shadows?: boolean; far?: number } = {}): { group: THREE.Group; setNight(n: number): void; dispose(): void } {
-  const group = new THREE.Group();
-  const mats: THREE.Material[] = [];
-  const geos: THREE.BufferGeometry[] = [];
-  const list = Array.isArray(kits) ? kits : [kits];
-  const k = list[0];
+export function kitMeshes(kit: Kit, opts: { shadows?: boolean; far?: number } = {}): { group: THREE.Group; setNight(n: number): void; dispose(): void } {
+  const look = kitLook(kit, opts), group = new THREE.Group(), all = look.dress(kit);
   // one kit is drawn whole; a city cut into several is drawn only where the camera looks
-  const many = list.length > 1;
-  const one = (b: Builder, m: THREE.Material, order: number): THREE.Mesh | null => {
-    if (!b.idx.length) return null;
-    const g = b.build();
-    if (order === 0) kinds(g, TABLE);
-    geos.push(g);
-    const mesh = new THREE.Mesh(g, m);
-    mesh.receiveShadow = order < 3;
-    mesh.castShadow = order === 0;
-    mesh.frustumCulled = many;
-    mesh.renderOrder = order;
-    group.add(mesh);
-    return mesh;
+  for (const m of all) m.frustumCulled = false;
+  if (all.length) group.add(...all);
+  return {
+    group,
+    setNight(n: number): void { look.setNight(n); for (const q of all) if (q.renderOrder === 3) q.visible = n > 0.03; },
+    dispose(): void { for (const m of all) m.geometry.dispose(); look.dispose(); },
   };
-  const add = (get: (q: Kit) => Builder, m: THREE.Material, order = 0): THREE.Mesh[] => {
-    mats.push(m);
-    return list.map((q) => one(get(q), m, order)).filter((q): q is THREE.Mesh => !!q);
-  };
+}
+
+/** The materials of a kit, shared by all that is built with the same atlas. `dress` turns what one kit holds into meshes; the caller frees their geometry. */
+export function kitLook(k: Kit, opts: { shadows?: boolean; far?: number } = {}): { dress(q: Kit): THREE.Mesh[]; setNight(n: number): void; dispose(): void } {
+  const mats: THREE.Material[] = [], layers: [(q: Kit) => Builder, THREE.Material, number][] = [];
+  const add = (get: (q: Kit) => Builder, m: THREE.Material, order = 0): void => { mats.push(m); layers.push([get, m, order]); };
   add((q) => q.flat, groundMaterial());
   add((q) => q.decal, paintMaterial(), 1);
   const wallMat = wallMaterial(k.atlas.map, k.atlas.glow);
@@ -431,11 +422,10 @@ export function kitMeshes(kits: Kit | Kit[], opts: { shadows?: boolean; far?: nu
   const signMat = new THREE.MeshStandardMaterial({ map: k.paint.texture, vertexColors: true, alphaTest: 0.5, roughness: 0.45, emissive: 0xffffff, emissiveMap: k.paint.texture, emissiveIntensity: 0.12 });
   add((q) => q.signs, signMat, 2);
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, map: glowDot() });
-  const glow = add((q) => q.glow, glowMat, 3);
-  for (const q of glow) q.visible = false;
+  add((q) => q.glow, glowMat, 3);
 
-  let shadeMat: THREE.ShaderMaterial | null = null;
-  if (opts.shadows !== false && list.some((q) => q.shade.idx.length)) {
+  let shadeMat: THREE.ShaderMaterial | null = null, follow: THREE.Mesh['onBeforeRender'] | null = null;
+  if (opts.shadows !== false) {
     shadeMat = new THREE.ShaderMaterial({
       uniforms: { uOff: { value: new THREE.Vector2(0.6, 0.4) }, uAlpha: { value: 0.3 }, uMid: { value: new THREE.Vector3() }, uR: { value: opts.far ?? 0 } },
       vertexShader: 'attribute float lift; uniform vec2 uOff; varying vec2 vUv; varying float vD; varying vec2 vAt; void main(){ vUv = uv; vec3 p = position; p.xz += uOff * lift; vAt = p.xz; p.y = 0.16; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); vD = gl_Position.w; }',
@@ -449,7 +439,7 @@ export function kitMeshes(kits: Kit | Kit[], opts: { shadows?: boolean; far?: nu
     const mat = shadeMat;
     let sun: THREE.DirectionalLight | null = null;
     const d = new THREE.Vector3();
-    const follow = (_r: unknown, scene: THREE.Scene) => {
+    follow = (_r, scene) => {
       if (!sun) scene.traverse((o) => { if (!sun && (o as THREE.DirectionalLight).isDirectionalLight) sun = o as THREE.DirectionalLight; });
       if (!sun) return;
       d.copy(sun.position).sub(sun.target.position).normalize();
@@ -458,31 +448,37 @@ export function kitMeshes(kits: Kit | Kit[], opts: { shadows?: boolean; far?: nu
       (mat.uniforms.uOff.value as THREE.Vector2).set(-d.x * f, -d.z * f);
       (mat.uniforms.uMid.value as THREE.Vector3).copy(sun.target.position);
     };
-    for (const q of list) {
-      if (!q.shade.idx.length) continue;
-      const g = q.shade.build();
-      g.computeBoundingSphere();
-      g.boundingSphere!.radius += 90; // shadows reach out of their own patch
-      geos.push(g);
-      const mesh = new THREE.Mesh(g, mat);
-      mesh.frustumCulled = many;
-      mesh.renderOrder = 2;
-      mesh.onBeforeRender = follow;
-      group.add(mesh);
-    }
   }
 
   return {
-    group,
+    dress(q: Kit): THREE.Mesh[] {
+      const out: THREE.Mesh[] = [];
+      for (const [get, m, order] of layers) {
+        const b = get(q);
+        if (!b.idx.length) continue;
+        const g = b.build();
+        if (order === 0) kinds(g, TABLE);
+        const mesh = new THREE.Mesh(g, m);
+        mesh.receiveShadow = order < 3; mesh.castShadow = order === 0; mesh.renderOrder = order; mesh.visible = order < 3;
+        out.push(mesh);
+      }
+      if (shadeMat && follow && q.shade.idx.length) {
+        const g = q.shade.build();
+        g.computeBoundingSphere();
+        g.boundingSphere!.radius += 90; // shadows reach out of their own patch
+        const mesh = new THREE.Mesh(g, shadeMat);
+        mesh.renderOrder = 2; mesh.onBeforeRender = follow;
+        out.push(mesh);
+      }
+      return out;
+    },
     setNight(n: number): void {
       wallMat.emissiveIntensity = n * 1.25;
       signMat.emissiveIntensity = 0.12 + n * 0.75;
       glowMat.opacity = n;
-      for (const q of glow) q.visible = n > 0.03;
       if (shadeMat) shadeMat.uniforms.uAlpha.value = 0.55 * (1 - n);
     },
     dispose(): void {
-      for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
       glowMat.map?.dispose();
     },

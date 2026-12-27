@@ -1,5 +1,6 @@
 // The courier's day: one object that owns the 3D world, the car, the clock and the rules, and
 // hands the rest (work, places, police, walking) to its helpers.
+import type { Place as Town } from '../../server/src/wire';
 import * as THREE from 'three';
 import { btn, h, svg, vibrate } from '../shared/dom';
 import { som, t, tr } from '../shared/i18n';
@@ -296,6 +297,9 @@ export class Game {
   private nodeSig = 0;
   private hintSide = 0;
 
+  /** to another city, into a friend's company there if there is one (index.ts) */
+  travel: ((to: Town, room?: string) => void) | null = null;
+
   constructor(private root: HTMLElement, public exit: () => void, public lead: Lead | null = null) {
     this.quality = pickQuality();
     this.view = h('div', { class: 'c-view' });
@@ -329,6 +333,7 @@ export class Game {
     this.offGift = onGift((n) => { this.pay(n, 'bonus', true); if (this.mode === 'menu') this.garage.refresh(); });
     this.setCar(save().courier.car);
     this.parkAt(home);
+    this.mesh.fill(this.car.x, this.car.z);
     this.traffic = new Traffic(this.world.scene, this.city, this.quality, this.car.x, this.car.z);
     this.traffic.onSmash = (x, z, k) => {
       const d = Math.hypot(x - this.car.x, z - this.car.z);
@@ -1478,8 +1483,14 @@ export class Game {
   nextView(): void { this.camView = (this.camView + 1) % 3; sfx.tap(); }
 
   /** Slide the picture left and up by a share of the screen, without changing the perspective. */
+  private sized: ResizeObserver | null = null;
+  private viewW = 0;
+  private viewH = 0;
   private shiftView(fx: number, fy: number): void {
-    const cw = this.view.clientWidth, ch = this.view.clientHeight;
+    // asked once and then only when it changes: reading it in every frame makes the browser lay out the page again and again
+    this.sized ??= new ResizeObserver(() => { this.viewW = this.view.clientWidth; this.viewH = this.view.clientHeight; });
+    if (!this.viewW) { this.sized.observe(this.view); this.viewW = this.view.clientWidth; this.viewH = this.view.clientHeight; }
+    const cw = this.viewW, ch = this.viewH;
     const key = fx * 1000 + fy + cw * 7 + ch * 13;
     if (key === this.viewKey) return;
     this.viewKey = key;
@@ -1680,6 +1691,7 @@ export class Game {
     this.carMesh.free?.();
     this.input.dispose();
     this.hud.dispose();
+    this.sized?.disconnect();
     this.mesh.dispose();
     this.beacon.geometry.dispose();
     (this.beacon.material as THREE.Material).dispose();
