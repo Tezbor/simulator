@@ -105,7 +105,8 @@ export class Rooms {
   /** The first word of a new line. Null when there is nothing to be done with it. */
   hello(line: Line, x: Record<string, unknown>): Player | null {
     if (x.t !== 'hi') return null;
-    if (x.v !== WIRE && x.v !== BEFORE) { line.send(JSON.stringify({ t: 'old' } satisfies Down)); return null; }
+    // an old page is told to open anew: without it he would be in a city of his own, among the few who have not done so either
+    if (x.v !== WIRE) { line.send(JSON.stringify({ t: 'old' } satisfies Down)); return null; }
     const p = new Player(line, x.v), place: Place = isPlace(x.at) ? x.at : 'toshkent', key = text(x.key, /^[A-Za-z0-9_-]{8,24}$/), code = text(x.room, CODE);
     if (!key) return null;
     p.key = key;

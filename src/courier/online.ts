@@ -1,6 +1,7 @@
 // Together in one city: the other couriers are players too (server/src/rooms.ts). Everybody delivers parcels of his own; they
 // see each other, hoot, greet, dance and race on a track of their own (derby.ts). Nothing in the game depends on it: without the server, or
 // when the player would rather be alone, the city is his as before.
+import { look } from '../shared/fresh';
 import { askTown } from './towns';
 import { COLOURS, CODE, FOOT, GARAGE, INSIDE, LETTERS, SIZE, SPEECH, STATE, WHEEL, read, isField, spot, write, type Down, type Kind, type Look, type Moment, type Parked, type Heat, type Tag } from '../../server/src/wire';
 import { btn, clear, h, svg } from '../shared/dom';
@@ -250,7 +251,7 @@ export class Online {
     else if (m.t === 'act') g.derby?.act?.(m);
     else if (m.t === 'club' || m.t === 'meet' || m.t === 'own') this.gather.heard(m);
     else if (m.t === 'tag') { const q = all.get(m.id); if (q) q.g = m.g; this.gather.heard(m); }
-    else if (m.t === 'old') toast(t('c.tg.old'), 'info', 7000);
+    else if (m.t === 'old') { toast(t('c.tg.old'), 'info', 7000); void look(); }
     this.chipT = 0;
     this.page?.();
   }

@@ -438,17 +438,18 @@ test('paintball: only the other side, and a goal for the side with every one who
   assert.equal(la.last('act').hp, 0); pass(181_000); assert.deepEqual(la.last('heat').heat.sc, [1, 0]);
 });
 
-test('old pages have cities of their own, and every place has its own', () => {
+test('old pages are told to open anew, and every place has its own city', () => {
   const r = make(200), hi = (v: number, at?: string, room = ''): Fake => { const l = new Fake(); r.hello(l, { t: 'hi', v, key: 'other-page-' + k++, room, name: 'Eski', car: 'cobalt', ...(at ? { at } : {}) }); return l; };
   const a = hi(1), b = hi(2), c = hi(2, 'samarqand'), d = hi(2, 'samarqand'), e = hi(2, 'atlantida');
   const at = (l: Fake): string => l.last('in').room;
-  assert.equal(new Set([at(a), at(b), at(c)]).size, 3);
+  assert.equal(a.count('in'), 0); assert.equal(a.count('old'), 1);
+  assert.notEqual(at(b), at(c));
   assert.equal(at(c), at(d)); assert.equal(at(b), at(e));
-  assert.equal(a.last('in').max, 20); assert.equal(b.last('in').max, 200);
+  assert.equal(b.last('in').max, 200);
   // a friend's link leads to another place: he is told where to go
   const f = hi(2, 'toshkent', at(c));
   assert.equal(f.count('in'), 0); assert.deepEqual(f.last('place'), { t: 'place', at: 'samarqand', room: at(c) });
-  assert.notEqual(at(hi(1, undefined, at(b))), at(b));
+  assert.equal(hi(1, undefined, at(b)).count('in'), 0);
   assert.equal(hi(0).count('old'), 1);
 });
 
