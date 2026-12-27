@@ -86,7 +86,7 @@ origin();
 startFriends();
 startCloud(() => current === 'hub' || current === null);
 
-keepSize(() => current !== 'hub' && current !== null);
+keepSize();
 window.addEventListener('hashchange', () => void render());
 onLang(() => {
   document.title = 'Tezbor ' + t('hub.brand') + ' · Fargo Kuryer · Depo+ · Tezride';
