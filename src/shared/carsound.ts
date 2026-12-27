@@ -349,7 +349,8 @@ export class StreetSound {
     for (const n of near) {
       let s = this.slots.find((q) => q.id === n.id);
       if (!s) { s = this.slots.find((q) => !q.id); if (!s) break; s.id = n.id; }
-      const { dx, dz, vx, vz, v, big } = n.s, d = Math.max(2.5, Math.hypot(dx, dz));
+      // one that rolls backwards has a speed below nothing, and a number that is none stops the whole picture
+      const { dx, dz, vx, vz, big } = n.s, v = Math.abs(n.s.v), d = Math.max(2.5, Math.hypot(dx, dz));
       if (!Number.isFinite(d + vx + vz + v)) continue;
       const closing = -(dx * vx + dz * vz) / d, dop = 343 / (343 - Math.max(-60, Math.min(60, closing))), near1 = Math.pow(4 / (d + 2), 1.35), q = Math.min(1, v / 18);
       s.p.pan.setTargetAtTime(Math.max(-0.85, Math.min(0.85, ((dx * rx + dz * rz) / d) * 0.9)), T, 0.05);
