@@ -55,6 +55,7 @@ addTable({
   'hub.tezride.best': ['Safarlar: {0}', 'Поездок: {0}', 'Trips: {0}'],
   'hub.cta.ride': ['Tezride bilan yo‘lga chiqish', 'Поехать с Tezride', 'Travel with Tezride'],
   'hub.cta.ride.sub': ['Shaharlararo safar: haydovchi ham, yo‘lovchi ham yutadi', 'Межгород, где выигрывают и водитель, и пассажир', 'Intercity trips where driver and passenger both win'],
+  'hub.social': ['Bizni kuzatib boring', 'Мы в соцсетях', 'Follow us'],
   'hub.cta.title': ['Haqiqatda ham sinab ko‘rasizmi?', 'Хотите попробовать по-настоящему?', 'Want to try it for real?'],
   'hub.cta.courier': ['Fargo kuryeri bo‘lish', 'Стать курьером Fargo', 'Become a Fargo courier'],
   'hub.cta.courier.sub': [

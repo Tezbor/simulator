@@ -116,6 +116,14 @@ const ART_TEZRIDE = `
   <g transform="translate(316 96)"><path d="M12.6 0C5.6 0 0 5.7 0 12.7 0 22.3 12.6 36 12.6 36s12.6-13.7 12.6-23.3C25.2 5.7 19.5 0 12.6 0z" fill="#0c73fe" stroke="#fff" stroke-width="2"/><circle cx="12.6" cy="12.6" r="6.4" fill="#fff"/></g>
 </svg>`;
 
+const SOCIAL: [string, string, () => string, string][] = [
+  ['yt', 'YouTube', links.youtube, '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4.500 5h15A2.500 2.500 0 0 1 22 7.500v9a2.500 2.500 0 0 1-2.500 2.500h-15A2.500 2.500 0 0 1 2 16.500v-9A2.500 2.500 0 0 1 4.500 5Zm5.500 3.800v6.400l5.600-3.200Z"/></svg>'],
+  ['ig', 'Instagram', links.instagram, '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.500" y="3.500" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="16.900" cy="7.100" r=".7" fill="currentColor"/></svg>'],
+  ['tg', 'Telegram', links.group, '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.900 4.300 18.800 19c-.2 1-.9 1.300-1.700.8l-4.700-3.500-2.300 2.200c-.3.300-.5.500-1 .5l.3-4.800 8.800-7.900c.4-.3-.1-.5-.6-.2L6.700 12.900 2 11.400c-1-.3-1-1 .2-1.500L20.600 2.800c.8-.3 1.600.2 1.300 1.500Z"/></svg>'],
+];
+/** Where to see more of the game, and where its players talk. */
+const social = (): HTMLElement => h('section', { class: 'hub-social' }, h('h3', null, t('hub.social')), h('div', null, SOCIAL.map(([k, name, to, icon]) => h('a', { class: 'hub-soc hub-soc-' + k, href: to(), target: '_blank', rel: 'noopener' }, svg(icon), name))));
+
 export function mountHub(root: HTMLElement, go: Go): () => void {
   const s = save();
 
@@ -231,6 +239,7 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
         'tezride',
       ),
     ),
+    social(),
     h(
       'section',
       { class: 'hub-ctas' },

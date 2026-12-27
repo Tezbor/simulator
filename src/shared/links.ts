@@ -15,6 +15,9 @@ export const links = {
   telegram: () => 'https://t.me/fargouz',
   /** Where the players talk with each other. */
   group: () => 'https://t.me/TezborSim',
+  /** Videos of the game. */
+  youtube: () => 'https://www.youtube.com/@tezborsimulyatoruz',
+  instagram: () => 'https://www.instagram.com/tezbor.simulator/',
   tezbor: () => 'https://tezbor.uz',
   /** Tezride's site: Uzbek at the root, /ru and /en beside it. */
   tezride: () => 'https://tezride.uz/' + (getLang() === 'uz' ? '' : getLang()),
