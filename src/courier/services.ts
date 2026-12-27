@@ -23,6 +23,7 @@ import type { Bang, Car } from '../engine/dynamics';
 
 type Kind = 'police' | 'ambulance' | 'fire';
 
+
 export interface Walker {
   p: Person;
   x: number;
@@ -45,7 +46,8 @@ export interface Walker {
 interface Pt { x: number; z: number }
 
 export interface Unit {
-  kind: Kind;
+  /** `gang`: an ordinary car that belongs to somebody in a mission (pack.ts) */
+  kind: Kind | 'gang';
   mesh: CarMesh;
   x: number;
   z: number;
@@ -99,6 +101,10 @@ export class Services {
   }
   pullOver(key: string, fine: number, strike: boolean, crash = false): void { this.chase.pullOver(key, fine, strike, crash); }
   report(...a: Parameters<Chase['report']>): void { this.chase.report(...a); }
+  get prey(): Car { return this.g.car; }
+  get trail(): Pt[] { return this.g.trail; }
+  get stars(): number { return this.chase.stars; }
+  wrecked(u: Unit): void { this.chase.wrecked(u); }
   /** Stars and sirens. */
   get hunted(): boolean { return this.chase.hunted; }
 
@@ -245,7 +251,7 @@ export class Services {
 
   remove(u: Unit): void {
     this.g.world.scene.remove(u.mesh.group);
-    if (this.spare[u.kind].length < 4) this.spare[u.kind].push(u.mesh);
+    if (u.kind !== 'gang' && this.spare[u.kind].length < 4) this.spare[u.kind].push(u.mesh);
     for (const w of u.crew) this.g.world.scene.remove(w.p.group);
     const i = this.units.indexOf(u);
     if (i >= 0) this.units.splice(i, 1);
@@ -254,7 +260,7 @@ export class Services {
 
   crew(u: Unit, n: number, tx: number, tz: number): void {
     for (let k = 0; k < n; k++) {
-      const p = buildPerson(LOOKS[u.kind]);
+      const p = buildPerson(LOOKS[u.kind as Kind]);
       const lx = Math.cos(u.heading), lz = -Math.sin(u.heading); // the car's left
       const w: Walker = { p, x: u.x + lx * (1.5 + k * 0.7), z: u.z + lz * (1.5 + k * 0.7), tx: tx + k * 0.8, tz: tz + k * 0.5, done: false, speed: 2.1, after: null, down: 0, dodge: false, wind: CHASE.wind[0] + Math.random() * (CHASE.wind[1] - CHASE.wind[0]), puff: 0 };
       p.group.position.set(w.x, 0, w.z);

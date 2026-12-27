@@ -465,7 +465,7 @@ export class Online {
   private toGrid(now: number): void {
     const g = this.g, r = this.heat;
     if (g.derby || r?.s !== 'grid' || !r.in.includes(this.id) || !this.line.up) return;
-    if ((g.mode === 'drive' || g.mode === 'foot') && !g.blocking && !g.camScene && !g.street.scene && !g.party.on) {
+    if ((g.mode === 'drive' || g.mode === 'foot') && !g.blocking && !g.camScene && !g.street.scene && !g.party.on && !g.works.on) {
       g.derby = new Derby(g, r, this.id, this.till, { send: (d) => this.line.send({ t: 'lap', d }), home: (ms) => this.line.send({ t: 'done', ms }), quit: () => this.line.send({ t: 'quit' }), name: (id) => this.nameOf(id), done: () => { g.derby = null; } });
       return;
     }

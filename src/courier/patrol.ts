@@ -7,7 +7,7 @@ import { CURB_H } from './citymesh';
 import { CHASE } from './config';
 import { planRoute } from './nav';
 import type { Game } from './game';
-import type { Services, Unit } from './services';
+import type { Unit } from './services';
 
 export type Role = 'tail' | 'left' | 'right' | 'box' | 'back';
 
@@ -45,12 +45,29 @@ function ahead(u: Unit, path: { x: number; z: number }[], far: number): { x: num
   return path[Math.min(u.pi, path.length - 1)] ?? null;
 }
 
-export function pursue(g: Game, s: Services, u: Unit, dt: number): void {
-  const b = u.body, q = u.run, me = s.me, c = g.car, stars = s.chase.stars;
+/** Whoever sends cars after somebody: the police after the player, or a gang (pack.ts) after him or away from him. */
+export interface Pack {
+  readonly me: { x: number; z: number; heading: number; v: number; foot: boolean };
+  /** the car they are after, as a body with a speed */
+  readonly prey: Prey;
+  /** the way it took */
+  readonly trail: { x: number; z: number }[];
+  /** 0–5: how hard they drive */
+  readonly stars: number;
+  readonly units: Unit[];
+  /** m/s at most, when it is not what the police drive */
+  limit?(u: Unit, d: number): number;
+  keepRight(pts: { x: number; z: number }[]): { x: number; z: number }[];
+  wrecked(u: Unit): void;
+}
+export interface Prey { x: number; z: number; wx: number; wz: number; fx: number; fz: number }
+
+export function pursue(g: Game, s: Pack, u: Unit, dt: number): void {
+  const b = u.body, q = u.run, me = s.me, c = s.prey, stars = s.stars;
   let fx = Math.sin(u.heading), fz = Math.cos(u.heading), f = b.vx * fx + b.vz * fz;
   const dx = me.x - u.x, dz = me.z - u.z, d = Math.hypot(dx, dz), v = Math.abs(f);
   // whoever has fallen behind puts his foot down
-  const top = CHASE.top[stars] + clamp((d - 45) / 40, 0, 1) * 8;
+  const top = s.limit?.(u, d) ?? CHASE.top[stars] + clamp((d - 45) / 40, 0, 1) * 8;
   q.rest -= dt; q.shock -= dt; u.stun -= dt;
   let want = 0, e = 0, brake = 7;
   const sit = q.out || q.post || u.crew.length > 0 || u.boarding > 0 || u.stun > 0;
@@ -85,7 +102,7 @@ export function pursue(g: Game, s: Services, u: Unit, dt: number): void {
       // along the marks he left, or by the map
       let path = u.path;
       if (!me.foot) {
-        const tr = g.trail;
+        const tr = s.trail;
         if (path) { for (let i = tr.length - 1; i > Math.max(0, tr.length - 40); i--) if (Math.hypot(tr[i].x - u.x, tr[i].z - u.z) < 8) { u.path = path = null; u.pi = i; break; } }
         else if (u.pi >= tr.length - 1 || Math.hypot(tr[u.pi].x - u.x, tr[u.pi].z - u.z) > 26) u.path = path = [];
       } else path ??= u.path = [];
@@ -98,7 +115,7 @@ export function pursue(g: Game, s: Services, u: Unit, dt: number): void {
           if (r.pts.length > 1) { u.path = path = s.keepRight(r.pts); u.pi = Math.min(1, path.length - 1); }
         }
       }
-      const line = path ?? g.trail, p = ahead(u, line, 6 + v * 0.42);
+      const line = path ?? s.trail, p = ahead(u, line, 6 + v * 0.42);
       if (p) {
         ax = p.x; az = p.z;
         const n = line[Math.min(line.length - 1, u.pi + 2 + Math.round(v * 0.22))], bend = n ? Math.abs(turnTo(Math.atan2(n.x - u.x, n.z - u.z) - u.heading)) : 0;
@@ -192,12 +209,12 @@ function apart(u: Unit, o: Unit): void {
 }
 
 /** Metal has its limits. */
-export function hurtCar(g: Game, s: Services, u: Unit, n: number): void {
+export function hurtCar(g: Game, s: Pack, u: Unit, n: number): void {
   const q = u.run;
   if (q.out) return;
   q.hp -= n;
   if (q.hp > 0) return;
   q.hp = 0; q.out = true; q.shock = 0.8;
-  s.chase.wrecked(u);
+  s.wrecked(u);
   for (let i = 0; i < 8; i++) g.fume.dust(u.x, 0.6, u.z, 0, 0, 1);
 }

@@ -71,6 +71,7 @@ export const DRIVES: Record<string, Drive> = {
   song: D(1900, 262, 400, 1, 1, 13000, 0, [225], 'A', 'single', 0.74, { shove: 5.4, high: 0.55, mu: 1.09, drift: 0.42, split: 0.45 }),
   zeekr001: D(2410, 544, 686, 1, 1, 14000, 0, [245], 'A', 'single', 0.63, { shove: 7.9, high: 0.46, mu: 1.14, front: 0.49, drift: 0.6, split: 0.38 }),
   li: D(2600, 640, 860, 1, 1, 15000, 0, [262], 'A', 'single', 0.72, { shove: 8.8, high: 0.52, mu: 1.17, front: 0.5, drift: 0.72, split: 0.34 }),
+  tank: D(16000, 1150, 6400, 2500, 1300, 3000, 8, [20, 36, 54, 76], 'A', 'auto', 2.6, { mu: 1.3, front: 0.5, high: 0.6, split: 0.5 }),
   coach: D(9000, 280, 1100, 2300, 1300, 2600, 6, [16, 30, 48, 72, 100], 'R', 'auto', 4.6, { mu: 0.78, front: 0.38, high: 1.1 }),
 };
 const ALIAS: Record<string, string> = { lacetti: 'gentra', han: 'zeekr001', labo: 'damas' };

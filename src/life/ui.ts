@@ -45,12 +45,12 @@ export const byParcels = (delivered: number) => (id: string): Wait => { const at
 /** … and the owner of a shop with the months he has been in business: the first three at once, then one every month. */
 export const byMonths = (month: number) => (id: string): Wait => { const n = carRank(id) - 1 - month; return n <= 0 ? null : { text: t('life.car.months', n), k: month / (month + n) }; };
 /** The best car he could have today, if it is better than the one he drives. */
-export const betterCar = (now: string, wait: (id: string) => Wait): string | null => { const x = [...CAR_LADDER].reverse().find((c) => !wait(c.id)); return x && carRank(x.id) > carRank(now) ? x.id : null; };
+export const betterCar = (now: string, wait: (id: string) => Wait): string | null => { if (now === 'tank') return null; const x = [...CAR_LADDER].reverse().find((c) => !wait(c.id)); return x && carRank(x.id) > carRank(now) ? x.id : null; };
 
 /** What a car can do, as three bars: how fast, how quick, how sideways. */
 export function carFeel(id: string): HTMLElement {
-  const [top, quick, drift] = CAR_LADDER.find((x) => x.id === id)?.feel ?? [150, 12, 0], bar = (label: string, text: string, k: number): HTMLElement => h('div', null, h('small', null, label), h('span', { class: 'cf-bar' }, h('i', { style: { width: Math.round(Math.max(0.04, Math.min(1, k)) * 100) + '%' } })), h('b', null, text));
-  return h('div', { class: 'car-feel' }, bar(t('life.f.top'), t('life.f.kmh', num(top)), (top - 90) / 260), bar(t('life.f.quick'), t('life.f.sec', dec(quick)), 2.7 / quick), bar(t('life.f.drift'), t(drift > 0.85 ? 'life.f.d4' : drift > 0.5 ? 'life.f.d3' : drift > 0.2 ? 'life.f.d2' : drift > 0 ? 'life.f.d1' : 'life.f.d0'), 0.1 + drift * 0.9));
+  const [top, quick, drift] = CAR_LADDER.find((x) => x.id === id)?.feel ?? (id === 'tank' ? [74, 9, 0] : [150, 12, 0]), bar = (label: string, text: string, k: number): HTMLElement => h('div', null, h('small', null, label), h('span', { class: 'cf-bar' }, h('i', { style: { width: Math.round(Math.max(0.04, Math.min(1, k)) * 100) + '%' } })), h('b', null, text));
+  return h('div', { class: 'car-feel' }, bar(t('life.f.top'), t('life.f.kmh', num(top)), Math.max(0.04, (top - 90) / 260)), bar(t('life.f.quick'), t('life.f.sec', dec(quick)), 2.7 / quick), bar(t('life.f.drift'), t(drift > 0.85 ? 'life.f.d4' : drift > 0.5 ? 'life.f.d3' : drift > 0.2 ? 'life.f.d2' : drift > 0 ? 'life.f.d1' : 'life.f.d0'), 0.1 + drift * 0.9));
 }
 
 /** 143 mln, 1,9 mlrd: the way people say large sums. */

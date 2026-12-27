@@ -160,7 +160,7 @@ export class Street {
   /** Nothing else is going on that a scene would get in the way of. */
   private free(): boolean {
     const g = this.g;
-    return g.mode === 'drive' && g.blocking === 0 && !this.scene && !this.post && !this.fare && !this.rush && !this.small.on && !g.services.busy() && !g.jobs.offer && !g.jobs.detour && !g.jobs.busy() && !g.calls.on && (!this.toy || this.toy.away > 60);
+    return g.mode === 'drive' && g.blocking === 0 && !g.works.hold && !this.scene && !this.post && !this.fare && !this.rush && !this.small.on && !g.services.busy() && !g.jobs.offer && !g.jobs.detour && !g.jobs.busy() && !g.calls.on && (!this.toy || this.toy.away > 60);
   }
 
   update(dt: number): void {
@@ -427,7 +427,7 @@ export class Street {
       } else if (r.t > 14) this.runner = null;
       return;
     }
-    if (this.jayT > 0 || c.kmh < 20 || this.scene || this.post || g.services.busy()) return;
+    if (this.jayT > 0 || c.kmh < 20 || g.works.on || this.scene || this.post || g.services.busy()) return;
     const loc = g.city.locate(c.x, c.z), seg = loc.seg;
     if (!seg || seg.road.cls > 2 || loc.s === undefined || seg.len < 90) return;
     const a = g.city.pose(seg, loc.s, this.along), dir = a.tx * c.fx + a.tz * c.fz >= 0 ? 1 : -1, both = !!seg.walkL && !!seg.walkR, need = v * 1.2 + (v * v) / 13 + 5;

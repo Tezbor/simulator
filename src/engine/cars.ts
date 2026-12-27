@@ -12,6 +12,7 @@ import { canvasTexture } from './geo';
 import { beamTexture } from './nightlights';
 import { blobTexture } from './textures';
 import { buildPackCar, disposePackCars, usePlates } from './packcar';
+import { buildTank } from './tank';
 
 export type BodyType = 'hatch' | 'sedan' | 'van' | 'suv';
 
@@ -74,6 +75,8 @@ export interface CarMesh {
   free?(): void;
   /** only on a car that had to take somebody else's body: its own has arrived, so build it anew */
   better?(): boolean;
+  /** the tank only: what turns, and what jumps back when it fires */
+  gun?: { turret: THREE.Group; barrel: THREE.Group };
 }
 
 let bodyMat: THREE.MeshPhongMaterial | null = null;
@@ -288,6 +291,7 @@ function blobMesh(): THREE.Mesh {
 }
 
 export function buildCar(d: CarDims, look: CarLook): CarMesh {
+  if (d.model === 'tank') return buildTank(blobMesh);
   const s = shared();
   usePlates({ tex: atlas(), count: PLATES, uv: (n) => {
     const x = (n % PLATE_COLS) * PLATE_W + 2, y = Math.floor(n / PLATE_COLS) * PLATE_H + 3;

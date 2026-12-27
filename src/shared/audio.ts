@@ -184,6 +184,8 @@ export const sfx = {
   slap: () => { noise(0.05, 0.6, 1900, 0.9, 0, 'bandpass'); noise(0.09, 0.3, 700, 0.8, 0.01); },
   /** a full, wet sound */
   splat: (k = 1) => { noise(0.16, 0.55 * k, 620, 0.7); noise(0.28, 0.24 * k, 1700, 1.1, 0.02, 'bandpass'); tone(118, 0.13, 'sine', 0.35 * k, 0, 52); },
+  /** a big gun, or what it hits */
+  boom: (k = 1) => { noise(0.09, 1.1 * k, 1300, 0.6); noise(0.9, 0.9 * k, 210, 0.7, 0.01); noise(1.7, 0.4 * k, 90, 0.8, 0.06); tone(74, 0.55, 'sine', 0.8 * k, 0, 28); },
   /** a football */
   ball: (k = 1) => { tone(196, 0.13, 'sine', 0.42 * k, 0, 98); noise(0.05, 0.2 * k, 1100, 1); },
   clack: (k = 1) => { noise(0.035, 0.3 * k, 2300, 1.6, 0, 'bandpass'); tone(620, 0.05, 'triangle', 0.1 * k, 0, 410); },

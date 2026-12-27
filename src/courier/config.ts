@@ -82,6 +82,12 @@ export const CARS: CarSpec[] = [
     color: 0x111214, size: 'L', fuel: 'petrol', range: 11, top: 325, accel: 7.2, grip: 8.8, price: carPrice('g63'),
     blurb: ['Toshkent City’ga yarashadi. Benzinni esa ichadi.', 'К лицу Tashkent City. И пьёт бензин как воду.', 'Made for Tashkent City. Drinks petrol like water.'],
   },
+  {
+    // not for sale: whoever finishes the missions has put it together himself (missions.ts)
+    id: 'tank', make: 'Fargo', name: 'Tank', body: 'suv', model: 'tank', len: 5.7, wid: 2.9, hgt: 2.35, wheelR: 0.36,
+    color: 0xc4161f, size: 'L', fuel: 'petrol', range: 30, top: 74, accel: 4, grip: 8, price: 0,
+    blurb: ['Tirbandlik degan narsa endi yo‘q. Posilka ham kechikmaydi.', 'Пробок больше не существует. Посылка не опоздает.', 'Traffic jams no longer exist. Nor do late parcels.'],
+  },
 ];
 
 export const carById = (id: string): CarSpec => CARS.find((c) => c.id === id) ?? CARS[0];

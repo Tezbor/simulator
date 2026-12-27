@@ -26,7 +26,6 @@ addTable({
   'c.map.out': ['Kichiklashtirish', 'Отдалить', 'Zoom out'],
   'c.map.me': ['Men qayerdaman', 'Где я', 'Where am I'],
   'c.map.sight': ['Diqqatga sazovor joy', 'Достопримечательность', 'Sight'],
-  'c.map.fuel': ['Yoqilg‘i', 'Топливо', 'Fuel'],
   'c.map.methane': ['Metan', 'Метан', 'Methane'],
   'c.map.petrol': ['Benzin', 'Бензин', 'Petrol'],
   'c.map.charger': ['Quvvatlash', 'Зарядка', 'Charger'],

@@ -223,7 +223,6 @@ export class Wreck {
     g.damage = s.damage = Math.min(g.damage, damage);
     s.flat = false;
     g.wear();
-    g.fuel = Math.max(g.fuel, 0.3);
     this.later(min);
     this.away = false;
     this.still = 0;

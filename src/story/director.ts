@@ -338,7 +338,7 @@ export class Story implements Lead {
       g.camYaw = g.car.heading;
       toast(t('st.near'), 'info', 3000);
     }
-    g.fuel = Math.max(0.4, g.fuel); g.energy = 100; g.clock = 11 * 60; g.time = 0;
+    g.energy = 100; g.clock = 11 * 60; g.time = 0;
     this.quietDay();
     g.setMode('drive');
     g.hud.show('play');

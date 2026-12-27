@@ -24,8 +24,9 @@ import type { Game } from './game';
 import { PEOPLE } from './online';
 import { FLAME, GOAL_ICON, MEDALS, TARGET, medalIcon, type Goal } from './progress';
 import { starAlbum } from './stars';
-
-const FUEL_KEY = { petrol: 'c.car.petrol', methane: 'c.car.methane', electric: 'c.car.electric' } as const;
+import { borrow, dueOf, payOff, terms } from './loan';
+import './strings.missions';
+import '../styles/missions.css';
 
 const CUP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.5H4a3.5 3.5 0 0 0 3.5 4M17 5.5h3a3.5 3.5 0 0 1-3.5 4M12 14v4M8 20h8"/></svg>';
 const MEDAL_STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5.5"/><path d="m8.6 13.4-1.600 7.100L12 18l5 2.500-1.600-7.100"/></svg>'.replace(/(\d)\.(\d)00/g, '$1.$2');
@@ -91,7 +92,7 @@ export class Garage {
   refresh(): void { this.idx = Math.max(0, Math.min(this.idx, this.list.length - 1)); this.draw(); }
 
   /** The cars in the yard and at the dealer's. The uncle's old one is not for sale. */
-  private get list(): CarSpec[] { const own = save().courier.cars; return CARS.filter((c) => c.price > 0 || own.includes(c.id)); }
+  private get list(): CarSpec[] { const own = save().courier.cars; return CARS.filter((c) => c.price > 0 || c.id === 'tank' || own.includes(c.id)); }
 
   /** The very first time: one of three cars. */
   private first(): Promise<void> {
@@ -120,7 +121,7 @@ export class Garage {
             void carPicture(id).then((u) => { pic.src = u; });
             return h('article', { class: 'life-item' }, h('div', { class: 'life-pic car' }, pic),
               h('div', { class: 'life-info' }, h('h3', null, car.make + ' ' + car.name), h('p', null, t('c.pick.' + id)),
-                h('p', { class: 'life-note' }, t(FUEL_KEY[car.fuel]) + ' · ' + t('c.car.parcels', Math.round(PAY.routeStops[car.size] * 6.5))), carFeel(id),
+                h('p', { class: 'life-note' }, t('c.car.parcels', Math.round(PAY.routeStops[car.size] * 6.5))), carFeel(id),
                 h('div', { class: 'life-price' }, t('c.pick.free')),
                 btn(t('c.pick.take'), () => take(id), 'btn btn-go')));
           })));
@@ -157,11 +158,16 @@ export class Garage {
         this.close();
         g.startShift();
       }, 'btn btn-primary btn-lg btn-block');
+    } else if (car.id === 'tank') {
+      const n = Math.min(5, Math.floor(s.ms.n / 5));
+      main = h('div', { class: 'g-tank' }, h('b', null, t('tk.parts', n)), h('div', { class: 'crates' }, Array.from({ length: 5 }, (_, i) => h('i', { class: i < n ? 'on' : '' }, i < n ? '✓' : '?'))), h('small', null, t('tk.how')));
     } else if (!shut) {
       // one tap, nothing to pay, and the old one stays in the yard
       main = btn(t('life.car.take'), () => this.take(car.id), 'btn btn-go btn-lg btn-block');
     } else {
       main = h('button', { type: 'button', class: 'g-shut', onclick: () => { sfx.tap(); void this.life('car'); } }, h('span', null, shut.text), h('div', { class: 'bar' }, h('i', { style: { width: Math.round(shut.k * 100) + '%' } })), h('small', null, t('c.g.dealer', short(car.price))));
+      const c = this.onCredit(car.id, car.name);
+      if (c) main = h('div', { class: 'g-spend' }, main, c);
     }
 
     const now = s.sticker ? s.logo : null;
@@ -185,11 +191,10 @@ export class Garage {
       this.shopping && owned ? this.shop.panel(() => { this.shopping = false; this.draw(); }, marks) : h('div', { class: 'g-panel' },
         h('div', { class: 'g-car' },
           btn(svg(ICON.back), () => move(-1), 'icon-btn', { 'aria-label': 'prev' }),
-          h('div', { class: 'g-name' }, h('small', null, car.make), h('b', null, car.name), owned ? h('button', { type: 'button', class: 'g-plate', 'aria-label': t('life.pl.shop'), onclick: () => { sfx.tap(); void this.life('plate'); } }, plateCanvas(s.plate), h('i', null, t('life.tab.plate'))) : h('span', { class: 'g-own' }, som(car.price))),
+          h('div', { class: 'g-name' }, h('small', null, car.make), h('b', null, car.name), owned ? h('button', { type: 'button', class: 'g-plate', 'aria-label': t('life.pl.shop'), onclick: () => { sfx.tap(); void this.life('plate'); } }, plateCanvas(s.plate), h('i', null, t('life.tab.plate'))) : h('span', { class: 'g-own' }, car.id === 'tank' ? t('ms.n', s.ms.n) : som(car.price))),
           btn(svg(ICON.back, 'ico flip'), () => move(1), 'icon-btn', { 'aria-label': 'next' })),
         h('div', { class: 'g-chips' },
           h('span', { class: 'chip' }, t('c.offer.size', car.size)),
-          h('span', { class: 'chip' }, t(FUEL_KEY[car.fuel])),
           h('span', { class: 'chip' }, t('c.car.parcels', Math.round(PAY.routeStops[car.size] * 6.5))),
           plus ? h('span', { class: 'chip g-plus' }, t('c.car.plus', Math.round(plus * 100))) : null),
         carFeel(car.id),
@@ -198,6 +203,7 @@ export class Garage {
         // a better one is waiting, and he is still looking at the old one
         up && carRank(car.id) < carRank(up) ? h('button', { type: 'button', class: 'g-up', onclick: () => show(up) }, h('span', null, t('c.g.up', CAR_LADDER[carRank(up)].name)), h('b', null, t('c.g.upGo'))) : null,
         main,
+        s.ms.loan?.id === car.id ? this.owes() : null,
         h('div', { class: 'g-stats' },
           h('div', null, h('b', null, num(s.delivered)), h('small', null, t('c.m.delivered'))),
           h('div', null, h('b', null, levelName(rank)), h('small', null, nextRank ? t('c.g.nextRank', nextRank.at - s.delivered) : t('c.g.topRank'))),
@@ -209,6 +215,29 @@ export class Garage {
     // the car stands where the buttons leave room for it
     const edge = (q: string): DOMRect => el.querySelector(q)!.getBoundingClientRect();
     g.middle = (edge('.g-row').bottom + edge('.g-panel').top) / 2 / Math.max(1, el.clientHeight);
+  }
+
+  /** He cannot wait for the parcels: a little now, the rest while he works. */
+  private onCredit(id: string, name: string): HTMLElement | null {
+    const x = terms(id), s = save().courier;
+    if (!x) return null;
+    return btn(t('cr.buy', short(x.down)), () => {
+      sfx.tap();
+      const has = s.ms.loan ?? s.ms.lost;
+      if (has) { toast(t('cr.one', CARS.find((c) => c.id === has.id)?.name ?? ''), 'info', 3400); return; }
+      if (s.money < x.down) { sfx.bad(); toast(t('cr.poor', som(x.down - s.money)), 'info', 4200); return; }
+      void this.g.choose(t('cr.title'), h('div', null, h('p', null, t('cr.text', name, som(x.down), '8', som(x.part), Math.ceil(x.left / x.part))), h('p', null, t('cr.warn'))), [{ label: t('cr.yes'), cls: 'btn btn-go btn-lg' }, { label: t('ui.back'), cls: 'btn btn-ghost' }]).then((r) => {
+        if (r !== 0 || !borrow(id)) return;
+        persist(); sfx.fanfare();
+        toast(t('cr.mine'), 'good', 4200);
+        this.refresh();
+      });
+    }, 'btn g-credit btn-block');
+  }
+  private owes(): HTMLElement | null {
+    const s = save().courier, l = s.ms.loan;
+    if (!l) return null;
+    return h('div', { class: 'g-owes' }, h('span', null, t('cr.left', som(l.left)) + ' · ' + som(dueOf(l))), s.money >= l.left ? btn(t('cr.payall', som(l.left)), () => { if (payOff()) { persist(); sfx.cash(); this.draw(); } }, '') : null);
   }
 
   /** With the others or alone, and how many are in the streets just now. */
@@ -338,7 +367,7 @@ export class Garage {
         h('h2', null, t(net >= 900_000 ? 'c.sum.great' : net >= 400_000 ? 'c.sum.good' : net >= 0 ? 'c.sum.ok' : 'c.sum.bad')),
         big,
         h('div', { class: 'sum-rows' },
-          row(t('c.m.jobs'), som(st.jobs)), row(t('c.m.tips'), som(st.tips)), st.miles ? row(t('c.m.miles'), som(st.miles)) : null, st.bonus > 0 ? row(t('c.m.bonus'), som(st.bonus)) : null, st.biz ? row(t('c.m.biz'), som(st.biz), st.biz < 0 ? 'neg' : '') : null, row(t('c.m.fuel'), minus(st.fuel), 'neg'), row(t('c.m.food'), minus(st.food), 'neg'),
+          row(t('c.m.jobs'), som(st.jobs)), row(t('c.m.tips'), som(st.tips)), st.miles ? row(t('c.m.miles'), som(st.miles)) : null, st.bonus > 0 ? row(t('c.m.bonus'), som(st.bonus)) : null, st.biz ? row(t('c.m.biz'), som(st.biz), st.biz < 0 ? 'neg' : '') : null, row(t('c.m.food'), minus(st.food), 'neg'),
           row(t('c.m.repair'), minus(st.repair + st.other), 'neg'), row(t('c.m.fines'), minus(st.fines), 'neg')),
         h('div', { class: 'sum-facts' },
           h('div', null, h('b', null, String(st.delivered)), h('small', null, t('c.m.delivered'))),

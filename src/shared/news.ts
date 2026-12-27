@@ -24,11 +24,15 @@ addTable({
   'news.16': ['65 ta yangi sahna va beshta uzun hikoya. Sizniki do‘stingiznikidan boshqacha boshlanadi.', '65 новых сцен и пять длинных историй. Ваша начнётся не так, как у друга.', '65 new scenes and five long stories. Yours starts differently from your friend’s.'],
   'news.17': ['O‘yinchilar chati ochildi: 3 ta posilkadan keyin yozasiz, yomon xabarni ovoz bilan yashirasiz.', 'Открылся чат игроков: писать можно после 3 посылок, плохое скрываете голосами.', 'The players’ chat is open: write after 3 parcels, vote bad messages away.'],
   'news.18': ['O‘yiningiz endi saqlanadi: kod bilan boshqa telefonda davom eting. Do‘st chaqirsangiz, 10 million so‘m.', 'Игра теперь сохраняется: продолжайте на другом телефоне по коду. За друга 10 миллионов сумов.', 'Your game is saved now: go on with another phone by a code. A friend brings 10 million so‘m.'],
+  'news.19': ['30 ta missiya: telefon jiringlaydi, bittasi tugasa, keyingisi ochiladi. Pul ham, posilka ham beradi.', '30 миссий: звонит телефон, закончил одну — открылась следующая. За каждую деньги и посылки.', '30 missions: the phone rings, and finishing one opens the next. Each pays money and parcels.'],
+  'news.20': ['Garajda TANK bor. Uning qismlarini missiyalarda topasiz.', 'В гараже ТАНК. Его детали находят в миссиях.', 'There is a TANK in the garage. Its parts turn up in the missions.'],
+  'news.21': ['Kuchli mashinani nasiyaga oling. Faqat to‘lashni unutmang: Nosirning yigitlari kelib qoladi.', 'Мощную машину можно взять в рассрочку. Только платите: у Носира есть ребята.', 'Take a strong car on credit. Just remember to pay: Nosir has his boys.'],
+  'news.22': ['Yoqilg‘i haqida o‘ylamaysiz: bak doim to‘la.', 'О топливе можно забыть: бак всегда полный.', 'Forget about fuel: the tank is always full.'],
   'news.ok': ['Zo‘r, ketdik!', 'Отлично, поехали!', 'Great, let’s go!'],
 });
 
 /** What came with which update (NEWS), the latest first. */
-const LIST: [number, number[]][] = [[7, [14, 15, 16, 17, 18]], [6, [11, 12, 13]], [5, [10]], [3, [8]], [2, [5, 6, 7]], [1, [1, 2, 3, 4]]];
+const LIST: [number, number[]][] = [[8, [19, 20, 21, 22]], [7, [14, 15, 16, 17, 18]], [6, [11, 12, 13]], [5, [10]], [3, [8]], [2, [5, 6, 7]], [1, [1, 2, 3, 4]]];
 
 /** Shows it if there is anything he has not read. Resolves when it is closed. */
 export function showNews(open: (c: (Node | string)[], o: SheetOpts) => Sheet = sheet): Promise<void> {

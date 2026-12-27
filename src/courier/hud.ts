@@ -21,7 +21,6 @@ export interface Action {
 const IC = {
   cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.3" r="3.3"/></svg>',
   phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>',
-  fuel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M6.5 7h5v4h-5zM14 9h2.5a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 0 3 0V8l-2.5-2.5"/></svg>',
   car: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L3 18l3 3 6.5-6.5a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>',
   cup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/></svg>',
   heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.500 15.400 12 20 12 20z"/></svg>',
@@ -152,7 +151,7 @@ export class Hud {
         h('span', { class: 'grow' }),
         h('button', { type: 'button', class: 'icon-btn hud-btn hud-phone', 'aria-label': t('c.phone'), onclick: on.phone }, svg(IC.phone), this.badge, svg(ICON.calm, 'hud-calm')),
       ),
-      h('div', { class: 'hud-gauges' }, gauge('fuel', IC.fuel, t('c.g.fuel')), gauge('car', IC.car, t('c.g.car')), gauge('energy', IC.cup, t('c.g.energy')), gauge('health', IC.heart, t('c.g.health')),
+      h('div', { class: 'hud-gauges' }, gauge('car', IC.car, t('c.g.car')), gauge('energy', IC.cup, t('c.g.energy')), gauge('health', IC.heart, t('c.g.health')),
         h('div', { class: 'gauge g-rel', title: t('c.g.rel') }, svg(IC.star), this.rel), this.strikes),
       this.navBox,
       this.alertEl,
@@ -333,14 +332,13 @@ export class Hud {
 
   setHealth(v: number): void { const el = this.bars.health; el.style.width = Math.round(Math.max(0, v)) + '%'; const g = el.parentElement!.parentElement!.classList; g.toggle('low', v < 35); g.toggle('soon', v < 70); }
 
-  setGauges(fuel: number, damage: number, energy: number, reliability: number, strikes: number): void {
+  setGauges(damage: number, energy: number, reliability: number, strikes: number): void {
     const set = (k: string, v: number) => {
       const el = this.bars[k];
       el.style.width = Math.round(Math.max(0, Math.min(1, v)) * 100) + '%';
       el.parentElement!.parentElement!.classList.toggle('low', v < 0.2);
       el.parentElement!.parentElement!.classList.toggle('soon', v < 0.3);
     };
-    set('fuel', fuel);
     set('car', 1 - damage / 100);
     set('energy', energy / 100);
     this.rel.textContent = Math.round(reliability) + '%';

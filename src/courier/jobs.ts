@@ -85,7 +85,7 @@ const OFFER_GAP = [6, 12, 25, 45, 70];
 const CALM = [1, 2, 0];
 const FOREVER = 9e15;
 const delay = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
-const mmss = (sec: number) => { const s = Math.max(0, Math.round(sec)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+export const mmss = (sec: number) => { const s = Math.max(0, Math.round(sec)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
 export class Jobs {
   job: Job | null = null;
@@ -316,7 +316,7 @@ export class Jobs {
   /** One order, please. Below everything else there is to do. */
   asks(out: Action[]): void {
     const g = this.g;
-    if (!this.calm || this.job || this.offer || this.wanted || this.flow || this.rest || g.mode !== 'drive' || g.services.busy() || g.street.busy) return;
+    if (!this.calm || this.job || this.offer || this.wanted || this.flow || this.rest || g.works.on || g.mode !== 'drive' || g.services.busy() || g.street.busy) return;
     out.push({ id: 'find', label: t('c.calm.find'), cls: 'btn-dark', run: () => { sfx.nav(); this.wanted = true; this.nextT = 0.8; } });
   }
 
@@ -713,15 +713,10 @@ export class Jobs {
     g.pay(amount, 'jobs');
     if (tip > 0) window.setTimeout(() => { g.pay(tip, 'tips', true); sfx.coin(); toast(t('c.tip', som(tip)), 'money'); }, 900);
     // punctual again: that is worth more every time
-    const run = (g.st.run = late ? 0 : g.st.run + 1), extra = round500(p.pay * runShare(run)), was = s.delivered;
+    const run = (g.st.run = late ? 0 : g.st.run + 1), extra = round500(p.pay * runShare(run));
     if (extra) g.later(1.7, () => { g.pay(extra, 'bonus', true); sfx.coin(); toast(t('c.run', run, Math.round(runShare(run) * 100), som(extra)), 'money', 3400); });
-    g.st.delivered += p.n;
-    s.delivered += p.n;
-    reached('courier', s.delivered >= 100 ? 8 : 5);
-    const car = CAR_LADDER.find((c) => c.at > was && c.at <= s.delivered && !s.cars.includes(c.id));
-    if (car) g.later(4.2, () => { sfx.fanfare(); toast(t('c.newCar', car.name), 'good', 5200); });
-    const lv = levelOf(s.delivered);
-    if (lv > levelOf(was)) g.later(car ? 6.4 : 3.6, () => { sfx.fanfare(); g.banner(badge(lv), t('lv.new', levelName(lv))); });
+    this.grow(p.n);
+    g.works.delivered();
     if (s.sticker) s.life.sticker += p.n;
     if (!late) g.st.onTime += p.n;
     g.reliability(late ? RELIABILITY.late : RELIABILITY.onTime);
@@ -731,6 +726,22 @@ export class Jobs {
     g.prog.miles();
     this.afterStop(j, true);
   }
+
+  /** So many more parcels to his name: cars and levels go by them. */
+  grow(n: number): void {
+    const g = this.g, s = save().courier, was = s.delivered;
+    g.st.delivered += n;
+    s.delivered += n;
+    reached('courier', s.delivered >= 100 ? 8 : 5);
+    const car = CAR_LADDER.find((c) => c.at > was && c.at <= s.delivered && !s.cars.includes(c.id));
+    if (car) g.later(4.2, () => { sfx.fanfare(); toast(t('c.newCar', car.name), 'good', 5200); });
+    const lv = levelOf(s.delivered);
+    if (lv > levelOf(was)) g.later(car ? 6.4 : 3.6, () => { sfx.fanfare(); g.banner(badge(lv), t('lv.new', levelName(lv))); });
+  }
+  /** The next order comes in so many seconds. */
+  wake(sec: number): void { this.nextT = sec; }
+  /** The offer that rings just now is somebody else's. */
+  closeOffer(): void { if (this.offer) { this.closeCard(); this.nextT = 8; } }
 
   /** The one he is talking to at a door, or who is about to open it, and which way that one looks. */
   get guest(): { x: number; z: number; h: number } | null {
@@ -852,7 +863,7 @@ export class Jobs {
         }
       }
       if (o.t <= 0) { if (o.type === 'express' && !o.locked) this.lost(); else this.decline(); }
-    } else if (!this.job && !g.services.busy() && !this.rest && (!this.calm || this.wanted) && !g.street.busy && !g.calls.on && g.mode === 'drive') {
+    } else if (!this.job && !g.services.busy() && !this.rest && !g.works.hold && (!this.calm || this.wanted) && !g.street.busy && !g.calls.on && g.mode === 'drive') {
       this.nextT -= dt;
       if (this.nextT <= 0) {
         const first = !save().courier.tutorialDone;
@@ -864,7 +875,7 @@ export class Jobs {
     }
 
     // first shift: one line of help at a time
-    if (!save().courier.tutorialDone && g.mode === 'drive') {
+    if (!save().courier.tutorialDone && g.mode === 'drive' && !g.works.on) {
       this.moved += Math.abs(g.car.v) * dt;
       const j = this.job;
       const hint = this.tut === 0 ? (this.moved < 12 ? t(hasKeys() ? 'c.tut.keys' : 'c.tut.drive') : t('c.tut.wait'))
@@ -963,15 +974,15 @@ export class Jobs {
 
   // ---- the phone ---------------------------------------------------------------------------------
 
-  openPhone(tab?: 'offers' | 'job' | 'money' | 'places' | 'biz'): void {
+  openPhone(tab?: 'offers' | 'job' | 'money' | 'places' | 'biz' | 'tasks'): void {
     const g = this.g;
     if (g.blocking || (g.mode !== 'drive' && g.mode !== 'foot')) return;
     sfx.tap();
-    let cur = tab ?? (this.job ? 'job' : 'offers');
+    let cur = tab ?? (g.works.on ? 'tasks' : this.job ? 'job' : 'offers');
     const body = h('div', { class: 'ph-body' });
     const tabs = h('div', { class: 'ph-tabs' });
-    const names: [typeof cur, string][] = [['offers', t('c.ph.offers')], ['job', t('c.ph.job')], ['money', t('c.ph.money')], ['places', t('c.ph.places')], ...(g.lead ? [] : [['biz', t('c.ph.biz')] as [typeof cur, string]])];
-    tabs.classList.toggle('five', names.length > 4);
+    const names: [typeof cur, string][] = [['tasks', t('c.ph.tasks')], ['offers', t('c.ph.offers')], ['job', t('c.ph.job')], ['money', t('c.ph.money')], ['places', t('c.ph.places')], ...(g.lead ? [] : [['biz', t('c.ph.biz')] as [typeof cur, string]])];
+    tabs.classList.toggle('five', names.length > 4); tabs.classList.toggle('six', names.length > 5);
     const draw = () => {
       clear(tabs);
       for (const [id, label] of names) tabs.appendChild(btn(label, () => { cur = id; sfx.tap(); draw(); }, 'ph-tab' + (cur === id ? ' on' : '')));
@@ -979,6 +990,7 @@ export class Jobs {
       if (cur === 'offers') this.tabOffers(body);
       else if (cur === 'job') this.tabJob(body, () => s.close());
       else if (cur === 'money') this.tabMoney(body);
+      else if (cur === 'tasks') g.works.tab(body, () => s.close());
       else if (cur === 'biz') g.biz.tab(body, () => s.close());
       else this.tabPlaces(body, () => s.close());
     };
@@ -1046,7 +1058,7 @@ export class Jobs {
     const row = (label: string, v: number, sign = 1) => h('div', { class: 'ph-row' + (sign < 0 && v > 0 ? ' neg' : '') }, h('span', null, label), h('b', null, (sign < 0 && v > 0 ? '−' : '') + som(v)));
     body.append(
       h('div', { class: 'ph-big' }, h('small', null, t('c.ph.today')), h('b', null, som(g.net()))),
-      row(t('c.m.jobs'), s.jobs), row(t('c.m.tips'), s.tips), s.miles ? row(t('c.m.miles'), s.miles) : '', s.bonus > 0 ? row(t('c.m.bonus'), s.bonus) : '', s.biz ? row(t('c.m.biz'), Math.abs(s.biz), Math.sign(s.biz)) : '', row(t('c.m.fuel'), s.fuel, -1), row(t('c.m.food'), s.food, -1), row(t('c.m.repair'), s.repair, -1), row(t('c.m.fines'), s.fines, -1),
+      row(t('c.m.jobs'), s.jobs), row(t('c.m.tips'), s.tips), s.miles ? row(t('c.m.miles'), s.miles) : '', s.bonus > 0 ? row(t('c.m.bonus'), s.bonus) : '', s.biz ? row(t('c.m.biz'), Math.abs(s.biz), Math.sign(s.biz)) : '', row(t('c.m.food'), s.food, -1), row(t('c.m.repair'), s.repair, -1), row(t('c.m.fines'), s.fines, -1),
       h('div', { class: 'ph-row' }, h('span', null, t('c.m.delivered')), h('b', null, String(s.delivered))),
       h('div', { class: 'ph-row' }, h('span', null, t('c.m.family')), h('b', null, som(s.family))),
       h('div', { class: 'ph-row' }, h('span', null, t('c.m.rank')), h('b', null, levelName(levelOf(c.delivered)))),
@@ -1059,9 +1071,7 @@ export class Jobs {
     const g = this.g;
     const px = g.foot.active ? g.foot.x : g.car.x;
     const pz = g.foot.active ? g.foot.z : g.car.z;
-    const fuelType = g.spec.fuel === 'methane' ? 'methane' : g.spec.fuel === 'petrol' ? 'petrol' : 'charger';
     const items: [Poi | null, string][] = [
-      [g.city.nearestPoi(fuelType, px, pz), t('c.pl.fuel')],
       [g.city.nearestPoi('choyxona', px, pz), t('c.pl.food')],
       [g.city.nearestPoi('hall', px, pz), t('c.pl.hall')],
       [g.city.nearestPoi('usta', px, pz), t('c.pl.usta')],

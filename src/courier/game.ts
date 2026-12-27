@@ -63,6 +63,7 @@ import { Progress, dayKey, type Sight } from './progress';
 import { Repair } from './repair';
 import { Station } from './station';
 import { Wreck } from './wreck';
+import { Works } from './works';
 import './strings';
 import './strings.free';
 import './strings.door';
@@ -166,6 +167,8 @@ export class Game {
   mouth: Mouth;
   street: Street;
   calls: Calls;
+  /** missions, and what is paid off for a car: loaded when the city stands */
+  works: Works;
   /** when the car or the driver has had enough */
   wreck: Wreck;
   repair: Repair;
@@ -204,7 +207,6 @@ export class Game {
   pace: number = SHIFT.minPerSec;
   /** how many times more parcels an address gets: short days pay like long ones */
   load = 1;
-  fuel = 0.5;
   damage = 0;
   energy = 100;
   health = 100;
@@ -273,7 +275,6 @@ export class Game {
   private menuAng = 0;
   private offVis: () => void;
   private persistT = 0;
-  private emptyAsked = false;
   private tired = 0;
   /** all four blinkers, until he switches them off himself */
   private haz = false;
@@ -346,6 +347,7 @@ export class Game {
     this.wreck = new Wreck(this);
     this.repair = new Repair(this);
     this.station = new Station(this);
+    this.works = new Works(this);
     for (const l of this.city.landmarks) {
       this.sights.push({ id: l.id, x: l.x, z: l.z, get name() { return tr(l.name); } });
     }
@@ -468,7 +470,6 @@ export class Game {
   startShift(): void {
     const s = save().courier;
     carryFor(s.sticker ? s.logo : 'fargo');
-    if (s.fuel < 0.35) s.fuel = 0.35;
     this.st = freshStats();
     this.reds = [];
     this.clock = SHIFT.startMin;
@@ -476,14 +477,12 @@ export class Game {
     this.energy = 100;
     this.health = 100;
     this.strikes = 0;
-    this.wreck.clear(); this.repair.clear(); this.station.clear(); this.temper.clear(); this.horn.clear();
+    this.wreck.clear(); this.repair.clear(); this.station.clear(); this.temper.clear(); this.horn.clear(); this.works.begin();
     this.haz = false;
     this.lucky = { lion: false, friend: false, turbo: false };
     // whoever left a wreck in the yard last night has a good neighbour
     if (s.damage > 80 || s.flat) { s.damage = Math.min(s.damage, 60); s.flat = false; this.wear(); toast(t('c.start.patched'), 'good', 5200); }
-    this.fuel = s.fuel;
     this.damage = s.damage;
-    this.emptyAsked = false;
     this.octane = 1;
     this.camScene = null;
     this.lastSeg = null;
@@ -520,7 +519,6 @@ export class Game {
     if (this.mode === 'menu') return;
     const s = save().courier;
     reached('courier', s.shifts >= 3 ? 7 : 6);
-    s.fuel = Math.max(0.08, this.fuel);
     s.damage = this.damage;
     // a shift with real work in it and not one violation
     if (this.st.violations === 0 && this.st.delivered >= 2) this.prog.bump('clean');
@@ -536,7 +534,7 @@ export class Game {
     this.mouth.clear();
     this.street.clear();
     this.calls.clear();
-    this.wreck.clear(); this.repair.clear(); this.station.clear(); this.temper.clear();
+    this.wreck.clear(); this.repair.clear(); this.station.clear(); this.temper.clear(); this.works.end();
     this.jobs.onShiftEnd();
     this.services.clear();
     if (this.stage) { this.stage.close(this.world.scene); this.stage = null; }
@@ -660,12 +658,6 @@ export class Game {
   /** The same, for something small. */
   later(sec: number, f: () => void): void { void this.wait(sec).then(f); }
 
-  /** The tank has something in it again. */
-  emptyReset(): void {
-    this.emptyAsked = false;
-    this.refreshHud();
-  }
-
   // ---- questions that stop the clock ---------------------------------------------------------------
 
   modal(content: (Node | string)[], opts: SheetOpts = {}): Sheet {
@@ -707,7 +699,7 @@ export class Game {
   private cheat(id: CheatId): boolean | string {
     const on = this.mode === 'drive' || this.mode === 'foot';
     if (on && this.online?.line.wanted) return t('c.tg.noCheat');
-    if (id === 'fix') { this.damage = 0; this.fuel = 1; this.wear(); this.emptyReset(); this.persistT = 1; return true; }
+    if (id === 'fix') { this.damage = 0; this.wear(); this.refreshHud(); this.persistT = 1; return true; }
     if (!on) return false;
     if (id === 'lion') { this.lucky.lion = true; this.energy = this.health = 100; }
     if (id === 'turbo') this.lucky.turbo = true;
@@ -728,7 +720,7 @@ export class Game {
     ]);
     if (r === 1) this.endShift();
     else if (r === 2) this.setup();
-    else if (r === 3) { const s = save().courier; s.fuel = Math.max(0.08, this.fuel); s.damage = this.damage; persist(); this.exit(); }
+    else if (r === 3) { const s = save().courier; s.damage = this.damage; persist(); this.exit(); }
   }
 
   private key(k: string): void {
@@ -827,6 +819,7 @@ export class Game {
 
   /** A fine from a camera: no stop, the bill just arrives. */
   cameraFine(kind: keyof typeof FINES, text: string): void {
+    if (this.works.on || this.armoured) return;
     sfx.flash();
     this.flash();
     if (this.st.shots++ < RULES.freeShots) { toast(text + ' — ' + t('c.cam.free'), 'info', 4200); return; }
@@ -1014,16 +1007,18 @@ export class Game {
     this.crashMute = this.time + KNOCK_REST;
     const hard = Math.min(1, impact / 13), dead = this.wreck.dead;
     // a patrol car means it
-    this.damage = Math.min(100, this.damage + knockCost(impact) * (cop ? 1.6 : 1));
+    // in the middle of a mission nobody is left standing by the road, and a tank does not feel it at all
+    this.damage = this.armoured ? this.damage : this.works.on ? Math.max(this.damage, Math.min(88, this.damage + knockCost(impact) * 0.5)) : Math.min(100, this.damage + knockCost(impact) * (cop ? 1.6 : 1));
     this.flash(impact > 6 ? 'hit' : 'shake');
     if (save().settings.vibrate) vibrate(60 + hard * 160);
-    if (impact > 18 && !this.lucky.lion) this.health = Math.max(0, this.health - (impact - 18) * 4);
+    if (impact > 18 && !this.lucky.lion && !this.works.on && !this.armoured) this.health = Math.max(0, this.health - (impact - 18) * 4);
     this.jobs.onCrash(impact);
-    if (other && this.cool('angry', 7)) this.traffic.scold(other, (x, z, key) => this.hud.bubble(x, 2.5, z, t(key), 3400, 'b-angry'));
-    this.temper.hit(other, impact);
+    this.works.hit(impact);
+    if (other && !this.armoured && this.cool('angry', 7)) this.traffic.scold(other, (x, z, key) => this.hud.bubble(x, 2.5, z, t(key), 3400, 'b-angry'));
+    if (!this.works.on && !this.armoured) this.temper.hit(other, impact);
     if (this.health <= 0) { void this.wreck.hospital(); return; }
     if (!dead) { if (this.wreck.dead) this.wreck.die(); else this.repair.knock(impact); }
-    if (other && impact > RULES.crashReport) {
+    if (other && impact > RULES.crashReport && !this.works.on && !this.armoured) {
       this.st.violations++;
       this.reliability(RELIABILITY.crash);
       this.services.pullOver('c.v.crash', FINES.crash, false, true);
@@ -1032,10 +1027,13 @@ export class Game {
     this.refreshHud();
   }
 
+  /** Behind so much steel nothing hurts. */
+  get armoured(): boolean { return this.spec.id === 'tank'; }
+
   /** Over the nails: four soft tyres until somebody mends them. */
   burst(): void {
     const s = save().courier, c = this.car;
-    if (s.flat) return;
+    if (s.flat || this.armoured) return;
     s.flat = true;
     this.persistT = 2;
     for (let i = 0; i < 4; i++) window.setTimeout(() => { if (!this.gone) sfx.burst(); }, i * 70);
@@ -1178,7 +1176,7 @@ export class Game {
     } else if (run) {
       this.time += dt;
       this.tickWaits(dt);
-      if (!this.street.scene && !this.wreck.away) {
+      if (!this.street.scene && !this.wreck.away && !this.works.on) {
         const before = this.clock, day = this.street.aside ? STREET.aside : 1;
         this.clock += dt * this.pace * day;
         if (day < 1) this.jobs.give(dt * (1 - day));
@@ -1200,11 +1198,11 @@ export class Game {
       this.wreck.update(dt);
       this.repair.update(dt);
       this.station.update(dt);
+      this.works.update(dt);
       this.jobs.update(dt);
       if (this.health < 100) this.health = Math.min(100, this.health + dt * 0.3);
       this.hud.setHealth(this.health);
       this.lead?.tick?.(dt);
-      this.places.update(dt);
       if (this.camScene) this.camScene(dt);
       else if (this.mode === 'drive' || this.mode === 'scene') this.camDrive(dt);
       else if (this.mode === 'foot') this.foot.camera(dt);
@@ -1223,7 +1221,7 @@ export class Game {
     this.dayT -= dt;
     if (this.dayT <= 0) {
       this.dayT = 0.5;
-      this.world.setTime(this.mode === 'menu' ? SHIFT.startMin : this.clock);
+      this.world.setTime(this.mode === 'menu' ? SHIFT.startMin : this.works.hour ?? this.clock);
       this.mesh.setNight(this.world.night);
     }
     const me = this.mine;
@@ -1284,6 +1282,7 @@ export class Game {
     this.services.blips(this.blips);
     this.street.blips(this.blips);
     this.wreck.blips(this.blips);
+    this.works.blips(this.blips);
     this.online?.blips(this.blips);
     return this.blips;
   }
@@ -1302,6 +1301,7 @@ export class Game {
     this.services.obstacles(ob);
     this.street.obstacles(ob);
     this.wreck.obstacles(ob);
+    this.works.obstacles(ob);
     this.yards.update(dt, this.car.x, this.car.z, this.traffic.cars);
     this.yards.obstacles(ob);
     if (withPlayer && this.online) { this.online.mates.obstacles(ob); this.online.mates.push(); }
@@ -1316,7 +1316,7 @@ export class Game {
     const inp = this.input.drive;
     const d = this.drv;
     d.steer = inp.steer; d.brake = inp.brake; d.handbrake = inp.handbrake;
-    d.throttle = this.fuel > 0 ? inp.throttle : 0;
+    d.throttle = inp.throttle;
     // a forced stop brakes the car but never puts it into reverse
     if (this.slow > 0) { this.slow -= dt; d.throttle = 0; d.brake = c.v > 0.4 ? Math.max(d.brake, 0.5) : 0; }
     // a dead engine: the car rolls out, and the brakes still work
@@ -1335,11 +1335,12 @@ export class Game {
     const v0 = Math.abs(c.v);
     c.step(dt, d);
 
-    const boxes = this.mesh.posts(c.x, c.z, this.city.collidersNear(c.x, c.z, this.boxes));
+    // lamp posts and young trees do not stop a tank
+    const near = this.city.collidersNear(c.x, c.z, this.boxes), boxes = this.armoured ? near : this.mesh.posts(c.x, c.z, near);
     const hb = c.hitBoxes(boxes);
     this.standing(this.yardCars);
     this.brawl.things.run(c.x, c.z, c.wx, c.wz, this.spec.wid * 0.62);
-    const hc = this.traffic.collide(c, this.yardCars), hp = this.services.units.length ? this.services.meet(c) : null, hm = this.online?.mates.meet(dt);
+    const hc = this.traffic.collide(c, this.yardCars), hp = this.services.units.length ? this.services.meet(c) : null, hm = this.online?.mates.meet(dt), hw = this.works.meet(c);
     const b = this.city.bounds;
     if (c.x < b.x0 || c.x > b.x1 || c.z < b.z0 || c.z > b.z1) {
       c.x = Math.max(b.x0, Math.min(b.x1, c.x));
@@ -1349,7 +1350,6 @@ export class Game {
     const moved = Math.hypot(c.x - x0, c.z - z0);
     this.st.km += moved / 1000;
     this.prog.drove(moved);
-    this.fuel = Math.max(0, this.fuel - moved / (this.spec.range * 1000) - (d.throttle > 0 ? dt * 0.00004 : 0));
 
     const loc = this.city.locate(c.x, c.z);
     this.wheels(dt, loc);
@@ -1363,6 +1363,7 @@ export class Game {
       else if (hc.hit.impact > 0.6) this.smash(hc.hit, hc.car);
     }
     if (hp && hp.hit.impact > 0.7) { if (hp.hit.impact > 2.2) this.crash(hp.hit, null, true); else this.smash(hp.hit, null); }
+    if (hw && hw.impact > 0.7) { if (hw.impact > 2.2) this.crash(hw, null, true); else this.smash(hw, null); }
     // another player's car: it bangs, but nobody is hurt or fined for it
     if (hm && hm.hit.impact > 0.6) { this.smash(hm.hit, null, true); this.online!.bumped(hm.hit.impact); }
     const ped = this.peds.hitBy(c);
@@ -1377,7 +1378,6 @@ export class Game {
       if (tr.length > 500) tr.splice(0, 100);
     }
 
-    if (this.fuel <= 0 && c.kmh < 1 && !this.emptyAsked && !this.wreck.dead) { this.emptyAsked = true; void this.places.outOfFuel(); }
     if (this.energy <= 0 && this.cool('sleep', 30)) void this.places.dozeOff();
   }
 
@@ -1522,7 +1522,7 @@ export class Game {
       this.navT = 0.35;
       if (this.target) {
         this.route = foot ? walkRoute(this.city, px, pz, heading, this.target) : planRoute(this.city, px, pz, heading, this.target);
-        this.hud.timer = this.jobs.detour ? '' : this.jobs.timeLeft();
+        this.hud.timer = this.works.on ? this.works.timer : this.jobs.detour ? '' : this.jobs.timeLeft();
         const changed = this.hud.setNav(this.route, this.target.label);
         const r = this.route;
         // the arrow on the dashboard that the next turn asks for
@@ -1560,12 +1560,11 @@ export class Game {
       this.hud.setPlace(this.city.streetAt(px, pz).name + ' · ' + this.city.districtAt(px, pz));
       this.hud.setClock(this.clock, this.clock > SHIFT.endMin - 45);
       this.refreshHud();
-      if (this.clock >= SHIFT.endMin && this.blocking === 0 && !this.jobs.busy()) {
+      if (this.clock >= SHIFT.endMin && this.blocking === 0 && !this.jobs.busy() && !this.works.on) {
         // the parcel that is already in the car may still be handed over
         if (this.jobs.inHand() && this.clock < SHIFT.endMin + 240) { if (this.cool('last', 90)) toast(t('c.shift.last'), 'info', 4200); } else { toast(t('c.shift.over'), 'info', 3200); this.endShift(); return; }
       }
       if (this.energy < 18 && this.cool('tired', 40)) toast(t('c.hint.tired'), 'bad', 3600);
-      if (this.fuel < 0.25 && this.fuel > 0 && !this.jobs.detour && this.cool('fuel', 45)) toast(t('c.hint.fuel'), 'bad', 3600);
       if (this.damage > 70 && !this.wreck.dead && this.cool('dmg', 45)) toast(t('c.hint.damage'), 'bad', 3600);
     }
 
@@ -1575,7 +1574,8 @@ export class Game {
       const a = this.acts;
       a.length = 0;
       this.wreck.actions(a);
-      if (!this.wreck.on) {
+      if (this.works.on) this.works.actions(a);
+      else if (!this.wreck.on) {
         this.street.actions(a);
         if (!a.length) this.calls.actions(a);
         if (!a.length) this.lead?.actions?.(a);
@@ -1583,7 +1583,9 @@ export class Game {
       // while an offer is ringing, the offer card is the only thing to press
       if (this.throwing.on) this.throwing.actions(a);
       else if (this.party.on) this.party.actions(a);
+      else if (this.works.on) { this.foot.actions(a); }
       else if (!a.length && !(this.jobs.offer && this.mode === 'drive')) {
+        this.works.actions(a);
         this.jobs.actions(a);
         this.throwing.actions(a);
         this.biz.actions(a);
@@ -1602,7 +1604,7 @@ export class Game {
   refreshHud(): void {
     const s = save().courier;
     this.hud.setMoney(s.money);
-    this.hud.setGauges(this.fuel, this.damage, this.energy, s.reliability, this.strikes);
+    this.hud.setGauges(this.damage, this.energy, s.reliability, this.strikes);
   }
 
   /** Slow the car to a stop without the player (a scene is starting). */
@@ -1617,7 +1619,7 @@ export class Game {
       poi: (type: string, i = 0) => { const p = this.city.pois.filter((q) => q.type === type)[i]; if (p) { this.car.place(p.x, p.z, Math.atan2(p.front.dx, p.front.dz)); this.camYaw = this.car.heading; } return p; },
       toTarget: () => { const tg = this.target; if (tg) { const f = tg.front; this.car.place(tg.x, tg.z, f ? Math.atan2(f.dx, f.dz) : this.car.heading); this.camYaw = this.car.heading; } return tg; },
       run: (sec: number, dt = 1 / 30) => { for (let k = 0; k < sec / dt; k++) this.step(dt); this.draw(); },
-      set: (o: Partial<Pick<Game, 'fuel' | 'damage' | 'energy' | 'clock' | 'health'>>) => Object.assign(this, o),
+      set: (o: Partial<Pick<Game, 'damage' | 'energy' | 'clock' | 'health'>>) => Object.assign(this, o),
     };
   }
 
@@ -1634,6 +1636,7 @@ export class Game {
     this.garage.dispose();
     this.online?.dispose();
     this.wreck.clear();
+    this.works.dispose();
     this.throwing.dispose();
     this.party.dispose();
     this.brawl.dispose();

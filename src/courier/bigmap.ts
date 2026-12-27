@@ -107,7 +107,7 @@ export class BigMap {
       ...g.sights.map((s): Spot => ({ x: s.x, z: s.z, name: s.name, sub: t('c.map.sight'), poi: null, col: '#d97706', mark: true })),
     ];
     this.cv = h('canvas', { class: 'bm-view' });
-    const quick = h('div', { class: 'bm-finds' }, ...[{ types: [g.spec.fuel === 'electric' ? 'charger' : g.spec.fuel] as PoiType[], key: 'c.map.fuel', of: (g.spec.fuel === 'electric' ? 'charger' : g.spec.fuel) as PoiType }, ...FINDS].map((f) =>
+    const quick = h('div', { class: 'bm-finds' }, ...FINDS.map((f) =>
       h('button', { type: 'button', class: 'bm-find', onclick: () => this.find(f.types) }, h('i', { style: { background: KIND[f.of]!.col } }, svg(line(`<path d="${KIND[f.of]!.d}"/>`))), h('span', null, t(f.key)))));
     const round = (icon: string, name: string, run: () => void): HTMLElement => btn(svg(line(icon)), () => { sfx.tap(); run(); }, 'icon-btn bm-btn', { 'aria-label': name, title: name });
     this.el = h('div', { class: 'bigmap', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('c.map.title') }, this.cv,

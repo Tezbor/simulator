@@ -74,6 +74,8 @@ export interface AiCar {
   held: boolean;
   // ---- after a crash: a body that slides until it stops, then drives back into its lane ----
   mass: number;
+  /** nothing is left of it but a sheet of metal */
+  flat?: boolean;
   vx: number;
   vz: number;
   w: number;
@@ -250,6 +252,7 @@ export class Traffic {
       car.x = this.tmp.x; car.z = this.tmp.z; car.heading = this.tmp.heading;
       car.v = car.vmax * 0.7; car.hold = 0; car.waited = 0; car.side = 0; car.passEnd = null; car.stuck = 0; car.gave = 0; car.jam = 0; car.held = false;
       if (car.loose || car.rest) car.mesh.mend?.();
+      if (car.flat) { car.flat = false; car.mesh.chassis.scale.y = 1; car.mesh.chassis.position.y = 0; }
       car.loose = false; car.rest = 0; car.ox = car.oz = car.oh = 0; car.steer = 0;
       this.place(car, 0);
       return;
@@ -325,6 +328,7 @@ export class Traffic {
     if (Math.hypot(c.vx, c.vz) > 0.25 || Math.abs(c.w) > 0.12) return;
     c.vx = c.vz = c.w = 0;
     c.rest += dt;
+    if (c.flat) { if (dp > 75) c.rest = 1e6; return; }
     if (c.rest < c.upset) return;
     // back to the lane, if it is near; otherwise the wreck waits until nobody looks
     const base = this.tmp;
@@ -675,6 +679,7 @@ export class Traffic {
     const n = this.cars.length;
     for (let i = 0; i < n + extra.length; i++) {
       const own = i < n, c = own ? this.cars[i] : extra[i - n];
+      if (c.flat) continue;
       const dx = c.x - v.x, dz = c.z - v.z, reach = (c.len + v.spec.len) / 2 + 0.6;
       if (dx * dx + dz * dz > reach * reach) continue;
       const x0 = c.x, z0 = c.z, m0 = c.mass;
@@ -736,6 +741,18 @@ export class Traffic {
   dent(c: AiCar, x: number, z: number, k: number): void {
     const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz) || 1;
     this.dentAt(c, x, z, dx / d, dz / d, k);
+  }
+  /** Somebody else needs the place: off with it to another street. */
+  away(c: AiCar): void { this.respawn(c, c.x, c.z, 90, TRAFFIC.radius); }
+
+  /** A tank went over it, or a shell went into it. It lies there until nobody looks. */
+  squash(c: AiCar, vx = 0, vz = 0): void {
+    if (c.flat) return;
+    if (!c.loose) { c.vx = Math.sin(c.heading) * c.v; c.vz = Math.cos(c.heading) * c.v; }
+    this.knock(c);
+    c.flat = true; c.vx = c.vx * 0.3 + vx; c.vz = c.vz * 0.3 + vz; c.w += (Math.random() - 0.5) * 3;
+    for (const [lx, lz, nx, nz] of [[0, 1, 0, -1], [0, -1, 0, 1], [1, 0, -1, 0], [-1, 0, 1, 0]]) c.mesh.dent?.((lx * c.wid) / 2, 0.55, (lz * c.len) / 2, nx, nz, 0.9);
+    c.mesh.chassis.scale.y = 0.42;
   }
   /** This one hoots back. */
   answer(c: AiCar): void { this.honked = true; this.honkPitch = c.pitch; this.honkAt.x = c.x; this.honkAt.z = c.z; }

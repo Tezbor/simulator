@@ -1,5 +1,6 @@
 // Progress is saved on the player's own device. No login, no server.
 import { carRank, homeRank } from '../life/data';
+import type { Loan } from '../courier/loan';
 import { freshLife, type LifeSave } from '../life/life';
 
 export interface Settings {
@@ -92,6 +93,8 @@ export interface CourierSave {
   sights: string[];
   /** home, months and debts */
   home: LifeSave;
+  /** missions finished, contracts after them, whether he has ever been phoned; the car on credit, or the one that was taken */
+  ms: { n: number; x: number; met: boolean; loan: Loan | null; lost: { id: string; left: number; part: number } | null };
 }
 
 /** What a courier did today. One field per kind of daily goal. */
@@ -187,7 +190,7 @@ const KEY = 'tezbor.simulator.v1';
 const ONE = 'one';
 
 /** What has changed since a player was here last is told once (shared/news.ts). */
-export const NEWS = 7;
+export const NEWS = 8;
 
 /** what anybody starts with */
 const START = 300_000;
@@ -224,6 +227,7 @@ function freshCourier(money = START): CourierSave {
     station: 0,
     sights: [],
     home: freshLife(),
+    ms: { n: 0, x: 0, met: false, loan: null, lost: null },
   };
 }
 
