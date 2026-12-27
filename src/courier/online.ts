@@ -1,7 +1,7 @@
 // Together in one city: the other couriers are players too (server/src/rooms.ts). Everybody delivers parcels of his own; they
 // see each other, hoot, greet, dance and race on a track of their own (derby.ts). Nothing in the game depends on it: without the server, or
 // when the player would rather be alone, the city is his as before.
-import { CODE, FOOT, GARAGE, INSIDE, LETTERS, SIZE, SPEECH, STATE, WHEEL, read, write, type Down, type Look, type Moment, type Parked, type Heat } from '../../server/src/wire';
+import { COLOURS, CODE, FOOT, GARAGE, INSIDE, LETTERS, SIZE, SPEECH, STATE, WHEEL, read, write, type Down, type Kind, type Look, type Moment, type Parked, type Heat, type Tag } from '../../server/src/wire';
 import { btn, clear, h, svg } from '../shared/dom';
 import { t } from '../shared/i18n';
 import { persist, save } from '../shared/store';
@@ -13,7 +13,9 @@ import { playerName } from '../shared/name';
 import { Music } from '../shared/song';
 import { tidy } from '../shared/tidy';
 import { invite } from '../shared/friends';
-import { badge, levelOf } from './levels';
+import { badge, levelName, levelOf } from './levels';
+import { befriend, clubButton, isPal, openClub, tagEl } from '../shared/club';
+import { Gather, tune } from './gather';
 import { chatButton, openChat } from '../shared/chat';
 import { ICON, share, toast, type Sheet } from '../shared/ui';
 import { short } from '../life/ui';
@@ -41,6 +43,8 @@ const loud = (far: number): number => 1 - 0.75 * Math.min(1, Math.max(0, (far - 
 /** pages inside these apps get no microphone on many phones */
 const INAPP = /Instagram|FBA[NV]|Telegram|TikTok|musical_ly|Bytedance/i;
 
+/** The words for a contest: each kind has its own. */
+const ofKind = (k: Kind | undefined, what: 'ask' | 'off' | 'mine' | 'call' | 'note', ...a: string[]): string => t(k === 'tank' ? 'ta.' + what : k === 'drift' || k === 'show' ? (what === 'off' || what === 'mine' ? 'ga.' + what : `ga.${k}.${what}`) : 'c.tg.race' + what[0].toUpperCase() + what.slice(1), ...a);
 const mmss = (ms: number): string => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const newCode = (): string => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => LETTERS[b % LETTERS.length]).join('');
 
@@ -53,6 +57,9 @@ export class Online {
   m = 0;
   heat: Heat | null = null;
   duel: Duel;
+  gather: Gather;
+  /** the letters of his own group */
+  tag: Tag | null = null;
   /** when what the race waits for is over (performance.now) */
   private till = 0;
   private city = '';
@@ -102,6 +109,8 @@ export class Online {
   constructor(private g: Game) {
     this.line = new Line(this);
     this.mates = new Mates(g);
+    this.gather = new Gather(g, this);
+    this.mates.tapped = (m) => this.card(m);
     this.duel = new Duel(g, (m) => { if (this.line.up) this.line.send(m); }, () => this.mates.near);
     const code = /^#\/?kuryer\/([a-z0-9]{5})(?![a-z0-9])/i.exec(location.hash)?.[1].toUpperCase() ?? '';
     if (CODE.test(code)) { this.line.room = code; this.guest = true; save().courier.alone = false; }
@@ -127,7 +136,18 @@ export class Online {
   /** He would like company, and there is somebody who can arrange it. */
   get together(): boolean { return !save().courier.alone && !this.line.old; }
   /** somebody calls a race, and he has not said yes yet */
-  private get asked(): boolean { return this.line.up && this.heat?.s === 'call' && !this.heat.in.includes(this.id); }
+  get asked(): boolean { return this.line.up && this.heat?.s === 'call' && !this.heat.in.includes(this.id); }
+  /** The city he is in, and ms until what the contest waits for. */
+  get here(): string { return this.city; }
+  get left(): number { return Math.max(0, this.till - performance.now()); }
+  /** Into the city of a friend or of his group: at once, or when the shift begins. */
+  enter(room: string): void {
+    if (!CODE.test(room) || this.line.old) return;
+    save().courier.alone = false; persist();
+    this.guest = true; this.told = false;
+    if (this.wants || this.line.wanted) { this.silence(); this.wants = true; this.line.open(room); } else this.line.room = room;
+    this.pill?.();
+  }
   /** a shift is on, so there should be a line */
   private wants = false;
   /** the garage's little button, when it is on the page */
@@ -185,7 +205,7 @@ export class Online {
       this.id = m.id;
       const here = new Set(m.who.map((w) => w.id));
       for (const id of [...all.keys()]) if (!here.has(id)) this.mates.drop(id);
-      for (const w of m.who) { const q = all.get(w.id); if (q) { q.be(w); q.n = w.n; q.m = w.m; q.park = w.park; q.mic = !!w.mic; q.still = !!w.still; } else this.mates.put(w); }
+      for (const w of m.who) { const q = all.get(w.id); if (q) { q.be(w); q.g = w.g ?? null; q.n = w.n; q.m = w.m; q.park = w.park; q.mic = !!w.mic; q.still = !!w.still; } else this.mates.put(w); }
       this.may = !!m.talk;
       if (this.talk.hears) this.tellMic();
       // everything is told anew
@@ -197,7 +217,7 @@ export class Online {
       this.guest = false;
     } else if (m.t === 'new') {
       const old = all.get(m.who.id);
-      if (old) { old.be(m.who); old.park = m.who.park; } else this.mates.put(m.who);
+      if (old) { old.be(m.who); old.g = m.who.g ?? null; old.park = m.who.park; } else this.mates.put(m.who);
       const now = performance.now();
       if (!m.back && g.mode !== 'menu' && (this.invited || (!tidy() && now - this.cameAt > 20_000))) { this.cameAt = now; toast(t('c.tg.came', this.mates.list.get(m.who.id)!.name), 'info', 2600); if (this.invited) sfx.coin(); }
     } else if (m.t === 'bye') { this.talk.drop(m.id); this.mates.drop(m.id); }
@@ -210,6 +230,8 @@ export class Online {
     else if (m.t === 'hp') { const q = all.get(m.id); if (q) this.duel.news(q, m.hp, !!m.safe); }
     else if (m.t === 'heat') this.setHeat(m.heat);
     else if (m.t === 'gun') g.derby?.shots?.(m);
+    else if (m.t === 'club' || m.t === 'meet' || m.t === 'own') this.gather.heard(m);
+    else if (m.t === 'tag') { const q = all.get(m.id); if (q) q.g = m.g; this.gather.heard(m); }
     else if (m.t === 'old') toast(t('c.tg.old'), 'info', 7000);
     this.chipT = 0;
     this.page?.();
@@ -231,6 +253,7 @@ export class Online {
     const m = this.mates.list.get(id), g = this.g;
     if (!m || (g.mode !== 'drive' && g.mode !== 'foot' && g.mode !== 'race')) return;
     if (k === 'horn') { hornSound(0.86 + (id % 7) * 0.05, 0.34, 0.3 * Math.min(1, 12 / (6 + m.far)), g.pan(m.x, m.z)); m.said = performance.now() + 700; return; }
+    if (k === 'hornm') { if (m.far < 160) tune(0.3 * Math.min(1, 12 / (6 + m.far)), g.pan(m.x, m.z)); m.said = performance.now() + 1400; return; }
     if (!/^(em|tg)\.[a-z]+\.\d$/.test(k) || lineOf(k) === 'v.' + k || m.far > 45) return;
     if (g.mouth.say(k, m, 'b-mate')) m.said = performance.now() + 2600;
     if (/salom|\.hi\./.test(k) && m.far < 30) this.hail = { m, till: performance.now() + 9000 };
@@ -300,6 +323,7 @@ export class Online {
       else if (Math.floor(was / 0.7) !== Math.floor(this.fresh / 0.7) && this.mates.near.some((m) => m.id < this.id && m.car.on && Math.hypot(m.car.x - g.car.x, m.car.z - g.car.z) < 5.5)) this.settle();
     }
     this.toGrid(now);
+    this.gather.update(dt);
     this.chipT -= dt;
     if (this.chipT <= 0) { this.chipT = 0.25; this.badge(now); if (this.heat) this.page?.(); }
   }
@@ -319,7 +343,7 @@ export class Online {
     // while an offer rings this is the only place left to say yes to a race
     c.classList.toggle('race', mine || this.asked);
     c.classList.toggle('asks', this.asked);
-    const s = this.asked || mine ? `${t(r?.k ? 'ta.ask' : 'c.tg.raceAsk')} ${Math.max(0, Math.ceil((this.till - now) / 1000))}` : this.line.up ? String(this.mates.list.size + 1) : '…';
+    const s = this.asked || mine ? `${ofKind(r?.k, 'ask')} ${Math.max(0, Math.ceil((this.till - now) / 1000))}` : this.line.up ? String(this.mates.list.size + 1) : '…';
     if (b.textContent !== s) b.textContent = s;
   }
 
@@ -327,6 +351,7 @@ export class Online {
 
   /** Things to do here because of somebody else. */
   actions(out: Action[]): void {
+    this.gather.actions(out);
     if (!this.line.up) return;
     const now = performance.now(), g = this.g;
     if (this.asked) out.splice(Math.min(out.length, 2), 0, { id: 'race', label: t('c.tg.join'), cls: 'btn-race', run: () => this.join() });
@@ -445,15 +470,15 @@ export class Online {
   }
   private quiet(): void { this.band?.music.stop(); this.band = null; }
 
-  blips(out: { x: number; z: number; col: string }[]): void { for (const m of this.mates.near) if (m.car.on || m.man.on) out.push({ x: m.x, z: m.z, col: '#35d0ff' }); }
+  blips(out: { x: number; z: number; col: string }[]): void { this.gather.blips(out); for (const m of this.mates.near) if (m.car.on || m.man.on) out.push({ x: m.x, z: m.z, col: m.ref && isPal(m.ref) ? '#3ddc64' : m.g && this.tag && m.g[0] === this.tag[0] ? COLOURS[m.g[1]] : '#35d0ff' }); }
 
   // ---- the race -----------------------------------------------------------------------------------
 
-  private nameOf(id: number): string { return id === this.id ? playerName() || t('c.tg.noname', id) : this.mates.list.get(id)?.name ?? t('c.tg.noname', id); }
+  nameOf(id: number): string { return id === this.id ? playerName() || t('c.tg.noname', id) : this.mates.list.get(id)?.name ?? t('c.tg.noname', id); }
   private join(): void { sfx.ok(); this.line.send({ t: 'heat' }); toast(t('c.tg.joined'), 'good', 2600); }
   private setHeat(r: Heat | null): void {
     const was = this.heat, mine = (x: Heat | null): boolean => !!x?.in.includes(this.id), g = this.g;
-    if (r?.s === 'off') { if (mine(was)) toast(t(was?.k ? 'ta.off' : 'c.tg.raceOff'), 'info', 3600); if (g.derby) g.derby.leave(); r = null; }
+    if (r?.s === 'off') { if (mine(was)) toast(ofKind(was?.k, 'off'), 'info', 3600); if (g.derby) g.derby.leave(); r = null; }
     // the line was broken for so long that the others have finished without him
     if (!r && g.derby) g.derby.leave();
     this.heat = r;
@@ -461,14 +486,14 @@ export class Online {
     if (!r) return;
     if (r.s === 'run' || r.s === 'end') g.derby?.news(r);
     if (r.s === was?.s || r.s !== 'call') return;
-    if (r.by === this.id) toast(t(r.k ? 'ta.mine' : 'c.tg.raceMine'), 'good', 3600); else if (g.mode !== 'menu') { sfx.raise(); toast(t(r.k ? 'ta.call' : 'c.tg.raceCall', this.nameOf(r.by)), 'info', 5600); }
+    if (r.by === this.id) toast(ofKind(r.k, 'mine'), 'good', 3600); else if (g.mode !== 'menu') { sfx.raise(); toast((r.g ? '🛡 ' : '') + ofKind(r.k, 'call', this.nameOf(r.by)), 'info', 5600); }
   }
   /** The race begins in a moment: he leaves the town as soon as he has his hands free, or the others go without him. */
   private toGrid(now: number): void {
     const g = this.g, r = this.heat;
-    if (g.derby || r?.s !== 'grid' || !r.in.includes(this.id) || !this.line.up) return;
+    if (g.derby || r?.s !== 'grid' || r.k === 'drift' || r.k === 'show' || !r.in.includes(this.id) || !this.line.up) return;
     if ((g.mode === 'drive' || g.mode === 'foot') && !g.blocking && !g.camScene && !g.street.scene && !g.party.on && !g.works.on) {
-      if (r.k) { this.toArena(r); return; }
+      if (r.k === 'tank') { this.toArena(r); return; }
       g.derby = new Derby(g, r, this.id, this.till, { send: (d) => this.line.send({ t: 'lap', d }), home: (ms) => this.line.send({ t: 'done', ms }), quit: () => this.line.send({ t: 'quit' }), name: (id) => this.nameOf(id), done: () => { g.derby = null; } });
       return;
     }
@@ -509,14 +534,14 @@ export class Online {
     sfx.tap();
     const list = h('div', { class: 'crew-list' }), note = h('p', { class: 'goal-note' });
     const ask = btn('', () => { if (this.heat?.s === 'call') this.join(); else { sfx.ok(); this.line.send({ t: 'heat' }); } s.close(); }, 'btn btn-race');
-    const tank = btn(t('ta.title'), () => { this.tanks(); s.close(); }, 'btn btn-fire');
-    const s: Sheet = g.modal([note, list, btn([svg(PEOPLE), t('c.tg.invite')], () => this.invite(), 'btn btn-go'), chatButton('crew-chat', () => { s.close(); openChat((c, o) => g.modal(c, o)); }) ?? '', ask, tank, this.talk.hears ? btn(t('c.tk.leave'), () => { save().settings.talk = false; persist(); s.close(); this.silence(true); }, 'btn') : '', btn(t('c.tg.leave'), () => { save().courier.alone = true; persist(); s.close(); this.quit(); }, 'btn btn-ghost')],
+    const call = (k: Kind): HTMLElement => btn(t('cb.k.' + k), () => { s.close(); this.gather.call(k); }, 'btn'), tank = h('div', { class: 'crew-calls' }, call('tank'), call('drift'), call('show'), btn(t('cb.meet'), () => { s.close(); this.gather.meet(); }, 'btn btn-go'));
+    const s: Sheet = g.modal([note, list, ask, tank, clubButton('crew-chat club-pill', () => { s.close(); openClub((c, o) => g.modal(c, o), 'friends'); }, true) ?? '', chatButton('crew-chat', () => { s.close(); openChat((c, o) => g.modal(c, o)); }) ?? '', btn([svg(PEOPLE), t('c.tg.invite')], () => this.invite(), 'btn btn-go'), this.talk.hears ? btn(t('c.tk.leave'), () => { save().settings.talk = false; persist(); s.close(); this.silence(true); }, 'btn') : '', btn(t('c.tg.leave'), () => { save().courier.alone = true; persist(); s.close(); this.quit(); }, 'btn btn-ghost')],
       { title: t('c.tg.crew', this.mates.list.size + 1), dismissable: true, cls: 'crew-sheet', onClose: () => { this.page = null; } });
     const title = s.el.querySelector('h2')!;
     this.page = () => {
       const r = this.heat, left = mmss(this.till - performance.now()), up = this.line.up, all = [...this.mates.list.values()];
       title.textContent = t('c.tg.crew', all.length + 1);
-      note.textContent = !up ? t('c.tg.lost') : r?.s === 'call' ? t(r.k ? 'ta.note' : 'c.tg.raceNote') : all.length ? t('c.tg.inviteNote') : t('c.tg.raceAlone');
+      note.textContent = !up ? t('c.tg.lost') : r?.s === 'call' ? ofKind(r.k, 'note') : all.length ? t('c.tg.inviteNote') : t('c.tg.raceAlone');
       const me = { id: this.id, name: playerName() || t('c.tg.noname', this.id), n: this.n, m: this.m, car: g.spec.name, lv: levelOf(save().courier.delivered) };
       const rows = [me, ...all.map((q) => ({ id: q.id, name: q.name, n: q.n, m: q.m, car: q.spec.name, lv: q.lv }))].sort((a, b) => b.m - a.m || b.n - a.n);
       clear(list);
@@ -532,6 +557,17 @@ export class Online {
       ask.disabled = !all.length;
     };
     this.page();
+  }
+
+  /** Somebody's name was tapped: who he is, and what can be done with him. */
+  private card(m: Mate): void {
+    const g = this.g;
+    if (g.blocking || (g.mode !== 'drive' && g.mode !== 'foot')) return;
+    sfx.tap();
+    const pal = !!m.ref && isPal(m.ref), s: Sheet = g.modal([h('div', { class: 'cb-row on' }, h('span', { class: 'cb-lv', html: badge(m.lv) }), m.g ? tagEl(m.g[0], m.g[1]) : null, h('div', null, h('b', null, m.name), h('small', null, levelName(m.lv) + ' · ' + m.spec.name))),
+      m.ref && !pal ? btn(t('cb.add'), () => { s.close(); void befriend(m.ref); }, 'btn btn-go btn-lg btn-block') : '',
+      m.ref ? btn(t('cb.go'), () => { s.close(); this.gather.visit(this.city, m.ref, m.name); }, 'btn btn-block') : '',
+      btn(t('cb.title'), () => { s.close(); openClub((c, o) => g.modal(c, o), 'friends'); }, 'btn btn-ghost btn-block')], { title: m.name, dismissable: true, cls: 'crew-sheet mate-card' });
   }
 
   /** The link that leads into this very city. */
@@ -559,6 +595,7 @@ export class Online {
     this.silence();
     this.line.close();
     this.quiet();
+    this.gather.dispose();
     this.mates.dispose();
     this.chip.remove();
     this.mic.remove();

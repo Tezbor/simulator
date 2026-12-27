@@ -122,6 +122,8 @@ export type Down =
   /** something from his friends or his group, wherever they are (groups.ts) */
   | { t: 'club'; k: 'ask' | 'yes' | 'say' | 'in' | 'out' | 'role' | 'call' | 'come'; name: string; text?: string; /** the city to come to, and what is played there */ room?: string; what?: Kind }
   | { t: 'tag'; id: number; g: Tag | null }
+  /** his group's own place and happy hour (ms left), told when he comes and whenever it changes */
+  | { t: 'own'; base: [number, number] | null; hour: number; rank: number; name: string; g: Tag }
   | { t: 'mic'; id: number; on: boolean; still?: boolean }
   /** `now`: the server's clock, by which the traffic lights of a city go */
   | { t: 'echo'; c: number; now: number }
@@ -159,12 +161,14 @@ export interface Member extends Pal { role: Role; /** parcels for the group: all
 /** Everybody's groups grow by the parcels of their members. `most`: how many may be in it. */
 export const GROUP = [{ xp: 0, most: 10 }, { xp: 100, most: 15 }, { xp: 500, most: 20 }, { xp: 2_000, most: 30 }, { xp: 10_000, most: 40 }, { xp: 50_000, most: 50 }];
 export const COLOURS = ['#ec1f2d', '#2f7bff', '#17a34a', '#f59e0b', '#a855f7', '#0ea5b7', '#ec4899', '#111827', '#d4a017'];
+/** what a group may do from which level on */
+export const MAY = { colour: 1, horn: 2, base: 3, hour: 4 };
 export const rank = (xp: number): number => { let r = 0; GROUP.forEach((g, i) => { if (xp >= g.xp) r = i; }); return r; };
 export interface GroupCard { id: string; name: string; tag: string; col: number; open: boolean; n: number; xp: number; wk: number; on: number }
 export interface Said { id: number; r: string; name: string; text: string; t: number }
 export interface Club {
   did: string; me: string; friends: Pal[]; asks: Pal[];
-  group: (GroupCard & { list: Member[]; asks: Pal[]; say: Said[]; role: Role; meet?: { x: number; z: number; by: string } }) | null;
+  group: (GroupCard & { list: Member[]; asks: Pal[]; say: Said[]; role: Role; meet?: { x: number; z: number; by: string }; /** its own place in the city */ base?: [number, number]; /** ms its happy hour still lasts; whether there was one today */ hour: number; had: boolean }) | null;
   /** groups one can join, the best of the week first; only when asked for */
   best?: GroupCard[];
   /** what a friend's link has led to */
@@ -172,6 +176,6 @@ export interface Club {
   /** Telegram: the bot's name (none: there is no bot), and whether he is known there */
   bot: string; tg: boolean; code?: string;
 }
-/** One line of the board: his mark, name and parcels. */
-export interface Best { r: string; name: string; n: number }
+/** One line of the board: his mark, name, parcels of that time and of all time. */
+export interface Best { r: string; name: string; n: number; a: number }
 export interface Board { week: Best[]; last: Best[]; all: Best[]; groups: GroupCard[]; /** his own places, 0: none yet */ me: { week: [number, number]; last: [number, number]; monday: string }; ends: number }

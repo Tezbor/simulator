@@ -3,6 +3,7 @@ import { donateLink } from '../shared/donate';
 import { code, openCloud } from '../shared/cloud';
 import { friendsCard } from '../shared/friends';
 import { chatButton, openChat } from '../shared/chat';
+import { clubButton, openClub } from '../shared/club';
 import { showNews } from '../shared/news';
 import { LIVE, inTown, onCrowd } from '../shared/count';
 import { btn, h, svg } from '../shared/dom';
@@ -201,7 +202,7 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
       h('div', { class: 'row' }, langButton(), soundButton(), setupButton({ part: null, changed: () => go('hub') })),
     ),
     fargo,
-    chatButton('fg-chat', () => openChat()) ?? '',
+    LIVE ? h('div', { class: 'fg-two' }, clubButton('fg-chat fg-club', () => openClub(), true), chatButton('fg-chat', () => openChat())) : '',
     friendsCard(),
     h('h3', { class: 'hub-more' }, t('hub.more')),
     h(

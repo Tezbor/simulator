@@ -28,7 +28,7 @@ export const myLink = (path = ''): string => { const r = mine().ref; return link
 /** Money from outside the game: a game that is running shows it in its own way. */
 let purse: (n: number) => void = earn;
 export function onGift(f: (n: number) => void): () => void { purse = f; return () => { if (purse === f) purse = earn; }; }
-function gift(n: number, say: string): void { purse(n); sfx.coin(); toast(say, 'good', 5200); }
+export function gift(n: number, say: string): void { purse(n); sfx.coin(); toast(say, 'good', 5200); }
 
 /** He has sent the link to somebody. */
 export function shared(): void {

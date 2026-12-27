@@ -20,6 +20,8 @@ interface Me {
   h?: number; day?: string; paid?: number;
   /** the pass of the chat's admin (chat.ts) */
   k?: string;
+  /** he has had the present for connecting Telegram (club.ts) */
+  tg?: number;
 }
 let me: Me | null = null;
 let game: GameId = 'hub';
@@ -32,7 +34,7 @@ export const inTown = (): number => town;
 const told = new Set<(n: number) => void>();
 
 /** What the server says about this device: friends who came by his link, and those who delivered a parcel; the latest message. */
-export const news = { came: 0, done: 0, chat: 0 };
+export const news = { came: 0, done: 0, chat: 0, asks: 0 };
 /** What this device remembers about itself, apart from the game. */
 export const mine = (): Me => known();
 export function keepMine(x: Partial<Me>): void { Object.assign(known(), x); keep(); }
@@ -42,7 +44,7 @@ export function tell(ms = 400): void { if (LIVE) { window.clearTimeout(soon); so
 /** Where somebody comes from: written in the link, or else what the browser says. Once the save is loaded. */
 export function origin(): void {
   if (!LIVE) return;
-  const q = new URLSearchParams(location.search), d = q.get('d') ?? '', m = (q.get('m') ?? '').toLowerCase(), ua = navigator.userAgent, from = document.referrer.toLowerCase();
+  const q = new URLSearchParams(location.search), d = q.get('d') ?? q.get('f') ?? '', m = (q.get('m') ?? '').toLowerCase(), ua = navigator.userAgent, from = document.referrer.toLowerCase();
   const NAMES: [RegExp, number][] = [[/^ig|insta/, 1], [/^tg|telegram|\/\/t\.me/, 2], [/^fb|facebook/, 5], [/tiktok|musical_ly/, 6], [/^yt|youtu/, 7], [/google|yandex|bing|duckduck/, 4]];
   const find = (s: string): number => NAMES.find(([r]) => r.test(s))?.[1] ?? 0;
   const me = known(), src = find(m) || (/^[2-9A-Z]{7}$/.test(d) ? 3 : 0) || find(from.includes(location.host) ? '' : from) || (/Instagram/.test(ua) ? 1 : /FBAN|FBAV/.test(ua) ? 5 : /TikTok|musical_ly/.test(ua) ? 6 : from && !from.includes(location.host) ? 8 : 0);
@@ -81,11 +83,11 @@ function send(leaving = false): void {
   const m = known(), body = JSON.stringify({ i: m.i, g: game, n: playerName(), l: getLang(), p: matchMedia('(pointer: coarse)').matches ? 1 : 0, f: m.f, o: leaving ? 1 : 0, v: parcels(), ...(m.src ? { s: m.src } : {}), ...(m.by ? { r: m.by } : {}), ...(m.h ? { h: m.h } : {}) }), h = m.h ?? 0;
   sent = !leaving;
   if (leaving) { navigator.sendBeacon?.(LIVE + '/ping', body); return; }
-  fetch(LIVE + '/ping', { method: 'POST', body, keepalive: true }).then((r) => r.json()).then((r: { on?: number; city?: number; chat?: number; ref?: string; came?: number; done?: number }) => {
+  fetch(LIVE + '/ping', { method: 'POST', body, keepalive: true }).then((r) => r.json()).then((r: { on?: number; city?: number; chat?: number; ref?: string; came?: number; done?: number; asks?: number }) => {
     if (h) m.h = Math.max(0, (m.h ?? 0) - h);
     if (r.ref) m.ref = r.ref;
     if (h || r.ref) keep();
-    news.came = Number(r.came) || 0; news.done = Number(r.done) || 0; news.chat = Number(r.chat) || 0;
+    news.came = Number(r.came) || 0; news.done = Number(r.done) || 0; news.chat = Number(r.chat) || 0; news.asks = Number(r.asks) || 0;
     crowd = Number(r.on) || 0;
     town = Number(r.city) || 0;
     told.forEach((f) => f(crowd));

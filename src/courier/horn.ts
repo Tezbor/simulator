@@ -6,6 +6,7 @@ import { toast } from '../shared/ui';
 import { streetVoice } from '../talk/who';
 import { RELIABILITY } from './config';
 import type { Game } from './game';
+import { tune } from './gather';
 import type { Action } from './hud';
 import type { Ped } from './peds';
 
@@ -14,6 +15,7 @@ const AHEAD = 27, ASIDE = 9, SORRY = 5;
 
 export class Horn {
   private last = -9;
+  private sang = -9;
   private told = new Map<Ped, { n: number; at: number }>();
   /** on the zebra and hooted at: a word would make it good */
   private hurt: Ped | null = null;
@@ -23,14 +25,15 @@ export class Horn {
 
   /** when he hooted last, on the game's clock */
   get at(): number { return this.last; }
-  clear(): void { this.last = -9; this.told.clear(); this.hurt = null; this.left = 0; }
+  clear(): void { this.last = this.sang = -9; this.told.clear(); this.hurt = null; this.left = 0; }
 
   toot(): void {
     const g = this.g, c = g.car;
     if (g.mode !== 'drive' || g.blocking || g.time - this.last < 0.32) return;
     this.last = g.time;
-    hornSound(1, 0.34, 0.27);
-    g.online?.did('horn');
+    const song = !!g.online?.gather.musical;
+    if (song) { if (g.time - this.sang < 1.6) return; this.sang = g.time; tune(0.27); } else hornSound(1, 0.34, 0.27);
+    g.online?.did(song ? 'hornm' : 'horn');
     g.traffic.hoot(c.x, c.z, c.heading);
     const p = this.meant();
     if (p) this.heard(p);

@@ -1,7 +1,7 @@
 // The line to the shared city (server/src/rooms.ts). It opens when it is wanted, comes back by itself when it breaks, and
 // brings the name of the city along, so that everybody finds the same people again.
 import { SHUT, VOICE, WIRE, type Down, type Look, type Up } from '../../server/src/wire';
-import { LIVE } from '../shared/count';
+import { deviceId, LIVE } from '../shared/count';
 
 export interface Ears { look(): Look; heard(m: Down): void; moved(d: DataView): void; spoke(d: DataView): void; lost(): void }
 
@@ -74,7 +74,7 @@ export class Line {
     this.ws = ws;
     ws.binaryType = 'arraybuffer';
     const late = window.setTimeout(() => { if (!this.up) ws.close(); }, 9000);
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'hi', v: WIRE, key: this.key, room: this.room, tk: 1, ...this.ears.look() } satisfies Up));
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'hi', v: WIRE, key: this.key, room: this.room, tk: 2, i: deviceId(), ...this.ears.look() } satisfies Up));
     ws.onmessage = (e: MessageEvent<string | ArrayBuffer>) => {
       if (ws !== this.ws) return;
       this.heardAt = performance.now();

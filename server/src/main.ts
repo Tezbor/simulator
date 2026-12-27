@@ -44,8 +44,10 @@ rooms.onHello = (p, device) => {
   p.w = board.crown(device);
   const ref = mark(device), was = groups.at(ref);
   p.ref = was?.ref ?? ref; p.group = was?.group ?? ''; p.g = groups.tagOf(was);
+  // after the greeting
+  setTimeout(() => { const d = p.room && groups.own(p.ref); if (d) rooms.toRef(p.ref, d); }, 700);
   // not known yet: his letters come a moment later
-  if (!was) void groups.person(ref).then((q) => { if (!p.room) return; p.ref = q.ref; if (q.group) rooms.tag(q.ref, q.group, groups.tagOf(q)); }).catch(() => undefined);
+  if (!was) void groups.person(ref).then((q) => { if (!p.room) return; p.ref = q.ref; if (q.group) rooms.tag(q.ref, q.group, groups.tagOf(q)); const d = groups.own(q.ref); if (d) rooms.toRef(q.ref, d); }).catch(() => undefined);
 };
 rooms.onCall = (p, k, room) => groups.call(p.ref, { t: 'club', k: 'call', name: p.name, what: k, room });
 rooms.onMeet = (p, x, z) => groups.meet(p.ref, x, z, p.room?.code ?? '');
@@ -97,6 +99,8 @@ function talk(x: Record<string, unknown>): object {
   return { did, me, n: p?.parcels ?? 0, elder: !!p && Chat.elder(p), silent: me ? chat.silent(me) : 0, list: chat.read(me, high), ...(high ? { boss: true } : {}), ...(pass ? { pass } : {}) };
 }
 
+/** How many want to be his friend, for the red dot. Read for the first time, it is known at the next ping. */
+function asked(i: unknown): number { if (typeof i !== 'string' || !counter.devs.has(i)) return 0; const p = groups.at(mark(i)); if (!p) { void groups.person(mark(i)).catch(() => undefined); return 0; } const g = groups.groups.get(p.group); return p.asks.length + (g?.men.get(p.ref)?.role ? g.asks.length : 0); }
 /** Friends and groups, or the board. */
 async function club(x: Record<string, unknown>, best: boolean): Promise<object> {
   const d = typeof x.i === 'string' ? counter.devs.get(x.i) : undefined;
@@ -115,7 +119,7 @@ async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const p = readPing(await body(req, 800));
     if (!p) return void res.writeHead(400).end();
     await counter.ping(p);
-    return void res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': origin ?? '*', vary: 'origin', 'cache-control': 'no-store' }).end(JSON.stringify({ on: Math.max(1, counter.crowd), city: rooms.players, chat: chat.last, ...mine(p.i) }));
+    return void res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': origin ?? '*', vary: 'origin', 'cache-control': 'no-store' }).end(JSON.stringify({ asks: asked(p.i), on: Math.max(1, counter.crowd), city: rooms.players, chat: chat.last, ...mine(p.i) }));
   }
   // what the games ask for with a sent text: the saved game, and the chat
   if (req.method === 'POST' && ['/save', '/load', '/chat', '/club', '/board'].includes(path)) {

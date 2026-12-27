@@ -14,6 +14,7 @@ import { origin, playing } from './shared/count';
 import { startCloud } from './shared/cloud';
 import { startFriends } from './shared/friends';
 import { openChat } from './shared/chat';
+import { invited, openClub } from './shared/club';
 import { keepSize } from './shared/nozoom';
 
 type Unmount = () => void;
@@ -55,7 +56,9 @@ async function render(): Promise<void> {
   if (route === 'hub') {
     unmount = mountHub(app, go);
     // where the admin of the chat signs in, and a link straight to the chat
-    const page = /^#\/(admin|chat)\b/.exec(location.hash)?.[1];
+    const page = /^#\/(admin|chat)\b/.exec(location.hash)?.[1], see = invited();
+    // a friend's link, or one into a group
+    if (see) openClub(undefined, see.r ? 'friends' : 'group', see);
     if (page) { history.replaceState(null, '', location.pathname + '#/'); openChat(undefined, page === 'admin'); }
     return;
   }

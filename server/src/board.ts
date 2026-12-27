@@ -10,7 +10,7 @@ import type { Best, Board as Shown, GroupCard } from './wire.ts';
 const DAY = 86400_000, SHOW = 50, KEEP = 60_000;
 export const mondayOf = (day: string): string => { const t = Date.parse(day + 'T00:00:00Z'); return new Date(t - ((new Date(t).getUTCDay() + 6) % 7) * DAY).toISOString().slice(0, 10); };
 const back = (day: string, n: number): string => new Date(Date.parse(day + 'T00:00:00Z') - n * DAY).toISOString().slice(0, 10);
-interface Sum { name: string; n: number }
+interface Sum { name: string; n: number; /** of all time, for his level */ a: number }
 
 export class Board {
   /** the finished days of this week, and the whole of the last one */
@@ -35,31 +35,31 @@ export class Board {
         // before the board there was no count of what came on one day: whoever was new had begun at nothing
         const n = x.got !== undefined ? Number(x.got) : x.fresh ? Math.min(Number(x.n) || 0, (Array.isArray(x.sec) ? x.sec : []).reduce((a: number, v) => a + (Number(v) || 0), 0) / 25) : 0;
         if (n < 1) continue;
-        const s = w.get(x.sk) ?? { name: '', n: 0 };
-        s.n += Math.floor(n); s.name = String(x.name ?? '') || s.name;
+        const s = w.get(x.sk) ?? { name: '', n: 0, a: 0 };
+        s.a = Math.max(s.a, Number(x.n) || 0); s.n += Math.floor(n); s.name = String(x.name ?? '') || s.name;
         w.set(x.sk, s);
       }
     }
     this.weeks = weeks;
     const last = this.sort(weeks.get(first)!);
-    this.lastBest = last.slice(0, SHOW).map(({ id, name, n }) => ({ r: refOf(id), name, n }));
+    this.lastBest = last.slice(0, SHOW).map(({ id, name, n, a }) => ({ r: refOf(id), name, n, a }));
     this.lastPlace = new Map(last.map((x, i) => [x.id, [i + 1, x.n]]));
     this.kept = null;
   }
-  private sort(w: Map<string, Sum>): { id: string; name: string; n: number }[] { return [...w].filter(([, s]) => s.name && s.n > 0).map(([id, s]) => ({ id, ...s })).sort((a, b) => b.n - a.n || (a.id < b.id ? -1 : 1)); }
+  private sort(w: Map<string, Sum>): { id: string; name: string; n: number; a: number }[] { return [...w].filter(([, s]) => s.name && s.n > 0).map(([id, s]) => ({ id, ...s })).sort((a, b) => b.n - a.n || (a.id < b.id ? -1 : 1)); }
 
   private week(): NonNullable<Board['kept']> {
     const t = this.now();
     if (this.kept && t - this.kept.at < KEEP) return this.kept;
     const w = new Map([...(this.weeks.get(this.monday) ?? [])].map(([k, s]) => [k, { ...s }]));
-    for (const d of this.c.devs.values()) { if (!d.got) continue; const s = w.get(d.id) ?? { name: '', n: 0 }; s.n += d.got; s.name = d.name || s.name; w.set(d.id, s); }
+    for (const d of this.c.devs.values()) { if (!d.got) continue; const s = w.get(d.id) ?? { name: '', n: 0, a: 0 }; s.a = Math.max(s.a, d.parcels); s.n += d.got; s.name = d.name || s.name; w.set(d.id, s); }
     const list = this.sort(w);
-    return (this.kept = { at: t, week: list.slice(0, SHOW).map(({ id, name, n }) => ({ r: refOf(id), name, n })), last: this.lastBest, place: new Map(list.map((x, i) => [x.id, [i + 1, x.n]])) });
+    return (this.kept = { at: t, week: list.slice(0, SHOW).map(({ id, name, n, a }) => ({ r: refOf(id), name, n, a })), last: this.lastBest, place: new Map(list.map((x, i) => [x.id, [i + 1, x.n]])) });
   }
   /** Of all time: read rarely, it is the longest list there is. Nobody delivers more than a parcel every dozen seconds. */
   private async all(): Promise<Best[]> {
     const t = this.now();
-    if (!this.ever || t - this.ever.at > 10 * KEEP) this.ever = { at: t, list: (await this.people.all()).filter((p) => p.name && p.n && p.n * 12 <= p.sec + 900).sort((a, b) => b.n - a.n).slice(0, SHOW).map((p) => ({ r: refOf(p.id), name: p.name, n: p.n })) };
+    if (!this.ever || t - this.ever.at > 10 * KEEP) this.ever = { at: t, list: (await this.people.all()).filter((p) => p.name && p.n && p.n * 12 <= p.sec + 900).sort((a, b) => b.n - a.n).slice(0, SHOW).map((p) => ({ r: refOf(p.id), name: p.name, n: p.n, a: p.n })) };
     return this.ever.list;
   }
   /** 1 to 3: among the best of last week. */

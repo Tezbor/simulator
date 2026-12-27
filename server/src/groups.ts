@@ -9,13 +9,13 @@ import { randomInt } from 'node:crypto';
 import { fit } from './chat.ts';
 import { cleanName, plain, rude } from './names.ts';
 import type { Item, Store } from './store.ts';
-import { COLOURS, GROUP, LETTERS, rank, type Club, type Down, type GroupCard, type Pal, type Role, type Said, type Tag } from './wire.ts';
+import { COLOURS, GROUP, LETTERS, MAY, rank, type Club, type Down, type GroupCard, type Pal, type Role, type Said, type Tag } from './wire.ts';
 
 interface Person { ref: string; name: string; n: number; list: string[]; asks: string[]; group: string; to: string; seen: number }
 interface Man { name: string; n: number; role: Role; at: number; xp: number; wk: number }
-interface Group { id: string; name: string; tag: string; col: number; open: boolean; made: number; xp: number; monday: string; men: Map<string, Man>; asks: string[]; bans: string[]; say: Said[]; next: number; meet: { x: number; z: number; by: string; till: number } | null; off: boolean }
+interface Group { id: string; name: string; tag: string; col: number; open: boolean; made: number; xp: number; monday: string; men: Map<string, Man>; asks: string[]; bans: string[]; say: Said[]; next: number; meet: { x: number; z: number; by: string; till: number } | null; base: [number, number] | null; hour: number; off: boolean }
 
-const FRIENDS = 100, SAY = 60, REF = /^[2-9A-HJKMNP-RT-Z]{7}$/, MEET = 15 * 60_000;
+const FRIENDS = 100, SAY = 60, HOUR = 30 * 60_000, REF = /^[2-9A-HJKMNP-RT-Z]{7}$/, MEET = 15 * 60_000;
 const strs = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v) => typeof v === 'string') : []);
 
 export interface Where { on: boolean; room?: string }
@@ -44,7 +44,7 @@ export class Groups {
     for (const x of await this.store.all('groups')) {
       if (x.off) continue;
       const men = new Map(Object.entries((x.men ?? {}) as Record<string, Man>)), s = say.get(x.sk) ?? [];
-      this.groups.set(x.sk, { id: x.sk, name: String(x.name), tag: String(x.tag), col: Number(x.col) || 0, open: !!x.open, made: Number(x.made) || 0, xp: Number(x.xp) || 0, monday: String(x.monday ?? ''), men, asks: strs(x.asks), bans: strs(x.bans), say: s, next: (s.at(-1)?.id ?? 0) + 1, meet: null, off: false });
+      this.groups.set(x.sk, { id: x.sk, name: String(x.name), tag: String(x.tag), col: Number(x.col) || 0, open: !!x.open, made: Number(x.made) || 0, xp: Number(x.xp) || 0, monday: String(x.monday ?? ''), men, asks: strs(x.asks), bans: strs(x.bans), say: s, next: (s.at(-1)?.id ?? 0) + 1, meet: null, base: Array.isArray(x.base) ? (x.base as [number, number]) : null, hour: Number(x.hour) || 0, off: false });
     }
   }
   /** What has changed since the last time. `all`: also what could wait. */
@@ -55,7 +55,7 @@ export class Groups {
     for (const [id, soon] of this.dirtyG) {
       const g = this.groups.get(id);
       if (!g || !(soon || all)) continue;
-      out.push({ pk: 'groups', sk: id, name: g.name, tag: g.tag, col: g.col, open: g.open, made: g.made, xp: g.xp, monday: g.monday, men: Object.fromEntries(g.men), asks: g.asks, bans: g.bans, off: g.off });
+      out.push({ pk: 'groups', sk: id, name: g.name, tag: g.tag, col: g.col, open: g.open, made: g.made, xp: g.xp, monday: g.monday, men: Object.fromEntries(g.men), asks: g.asks, bans: g.bans, base: g.base, hour: g.hour, off: g.off });
       this.dirtyG.delete(id);
       if (g.off) this.groups.delete(id);
     }
@@ -107,6 +107,10 @@ export class Groups {
     for (const r of g.men.keys()) if (this.where(r).on) on++;
     return { id: g.id, name: g.name, tag: g.tag, col: g.col, open: g.open, n: g.men.size, xp: g.xp, wk: this.week(g), on };
   }
+  /** ms its happy hour still lasts */
+  private left(g: Group): number { return Math.max(0, g.hour + HOUR - this.now()); }
+  own(ref: string): Down | null { const g = this.groups.get(this.at(ref)?.group ?? ''); return g ? { t: 'own', base: g.base, hour: this.left(g), rank: rank(g.xp), name: g.name, g: [g.tag, g.col] } : null; }
+  private tellOwn(g: Group): void { const d = this.own([...g.men.keys()][0] ?? ''); if (d) this.all(g, d); }
   private week(g: Group): number { if (g.monday !== this.monday) return 0; let n = 0; for (const m of g.men.values()) n += m.wk; return n; }
   best(n = 30): GroupCard[] { return [...this.groups.values()].filter((g) => !g.off).map((g) => ({ g, w: this.week(g) })).sort((a, b) => b.w - a.w || b.g.xp - a.g.xp).slice(0, n).map((x) => this.card(x.g)); }
 
@@ -133,7 +137,7 @@ export class Groups {
     return {
       did, me: p.ref, friends: pals(p.list), asks: pals(p.asks),
       group: g && me ? {
-        ...this.card(g), role: me.role, asks: me.role ? pals(g.asks) : [], say: g.say, ...(g.meet && g.meet.till > this.now() ? { meet: { x: g.meet.x, z: g.meet.z, by: g.meet.by } } : {}),
+        ...this.card(g), role: me.role, ...(g.base ? { base: g.base } : {}), hour: this.left(g), had: this.now() - g.hour < 20 * 3600_000, asks: me.role ? pals(g.asks) : [], say: g.say, ...(g.meet && g.meet.till > this.now() ? { meet: { x: g.meet.x, z: g.meet.z, by: g.meet.by } } : {}),
         list: [...g.men].map(([r, m]) => ({ ...this.pal(r), name: m.name, n: m.n, role: m.role, xp: m.xp, wk: fresh ? m.wk : 0 })).sort((a, b) => Number(b.on) - Number(a.on) || b.role - a.role || b.wk - a.wk),
       } : null,
       ...(x.best ? { best: this.best() } : {}), ...out,
@@ -169,8 +173,21 @@ export class Groups {
     if (what === 'set') {
       const col = Number(x.col);
       if (typeof x.open === 'boolean') g.open = x.open;
-      if (COLOURS[col] && rank(g.xp) >= 1) { g.col = col; for (const q of g.men.keys()) this.tagged(q, g.id, [g.tag, g.col]); }
+      if (COLOURS[col] && rank(g.xp) >= MAY.colour) { g.col = col; for (const q of g.men.keys()) this.tagged(q, g.id, [g.tag, g.col]); }
       this.touch(g);
+      return 'ok';
+    }
+    if (what === 'base') {
+      const [bx, bz] = [Number(x.x), Number(x.z)];
+      if (rank(g.xp) < MAY.base || !(Math.abs(bx) < 4000 && Math.abs(bz) < 4000)) return 'may';
+      g.base = [Math.round(bx), Math.round(bz)];
+      this.touch(g); this.tellOwn(g);
+      return 'ok';
+    }
+    if (what === 'hour') { // twice the money for driving together, once a day
+      if (rank(g.xp) < MAY.hour || this.now() - g.hour < 20 * 3600_000) return 'may';
+      g.hour = this.now();
+      this.touch(g); this.tellOwn(g);
       return 'ok';
     }
     if (!r) return 'gone';
@@ -226,7 +243,7 @@ export class Groups {
     for (const g of this.groups.values()) if (!g.off && (plain(g.name) === low || g.tag === tag)) return 'taken';
     let id = '';
     do id = Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (this.groups.has(id));
-    const g: Group = { id, name, tag, col: COLOURS[col] ? col : 0, open: x.open !== false, made: this.now(), xp: 0, monday: this.monday, men: new Map(), asks: [], bans: [], say: [], next: 1, meet: null, off: false };
+    const g: Group = { id, name, tag, col: COLOURS[col] ? col : 0, open: x.open !== false, made: this.now(), xp: 0, monday: this.monday, men: new Map(), asks: [], bans: [], say: [], next: 1, meet: null, base: null, hour: 0, off: false };
     this.groups.set(id, g);
     this.enter(g, p, 2);
     return 'ok';

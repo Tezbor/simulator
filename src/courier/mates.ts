@@ -1,10 +1,11 @@
 // The other players of the shared city, as this one sees them. News of them is always a little old, so everybody is drawn
 // where he must be by now: his last place, carried on at his speed and round his bend. What the next news corrects fades in.
 import * as THREE from 'three';
-import { FOOT, GARAGE, WHEEL, type Moment, type Parked, type Who } from '../../server/src/wire';
+import { COLOURS, FOOT, GARAGE, WHEEL, type Moment, type Parked, type Tag, type Who } from '../../server/src/wire';
 import { h } from '../shared/dom';
 import { t } from '../shared/i18n';
 import { tidy } from '../shared/tidy';
+import { isPal } from '../shared/club';
 import { EMOTES } from '../shared/emotes';
 import { buildCar, type CarMesh } from '../engine/cars';
 import { anyBody } from '../engine/packcar';
@@ -43,6 +44,8 @@ export class Mate {
   id: number; name = ''; n: number; m: number; plate = ''; logo = '';
   /** his level, and what he has on */
   lv = 0; kit: string[] = [];
+  /** his mark among friends, his group's letters, his place among last week's best */
+  ref = ''; g: Tag | null = null; w = 0;
   spec!: CarSpec;
   park: Parked | null;
   /** the latest news, and the moment on this phone's clock that it speaks of */
@@ -82,9 +85,11 @@ export class Mate {
   private steer = 0;
   private skin = '';
   private clothes = '';
-  tagLv = -1;
+  /** what stands before his name: drawn anew when it changes */
+  face = '';
 
   constructor(w: Who) {
+    this.ref = w.r ?? ''; this.g = w.g ?? null; this.w = w.w ?? 0;
     this.id = w.id; this.n = w.n; this.m = w.m; this.park = w.park; this.mic = !!w.mic; this.still = !!w.still;
     this.body = { x: 0, z: 0, heading: 0, len: 4, wid: 1.7, mass: 1500, vx: 0, vz: 0, w: 0, v: 0, loose: false, mesh: undefined } as unknown as AiCar & Loose;
     this.be(w);
@@ -211,6 +216,9 @@ export class Mates {
   drop(id: number): void { const m = this.list.get(id); if (!m) return; m.gone(this.g); this.list.delete(id); this.sorted = this.sorted.filter((q) => q !== m); }
   clear(): void { for (const id of [...this.list.keys()]) this.drop(id); }
 
+  /** somebody has tapped a name */
+  tapped: (m: Mate) => void = () => {};
+  byRef(ref: string): Mate | null { for (const m of this.list.values()) if (m.ref === ref) return m; return null; }
   /** Everybody in the streets, the nearest first. */
   get near(): Mate[] { return this.sorted; }
 
@@ -252,8 +260,17 @@ export class Mates {
       }
       if (!vis) { if (m.tag) m.tag.hidden = true; continue; }
       n++;
-      if (!m.tag) { this.host.appendChild((m.tag = h('div', { class: 'mate' }, h('i', { class: 'mate-lv' }), h('span')))); m.tagLv = -1; }
-      if (m.tagLv !== m.lv) { m.tagLv = m.lv; m.tag.firstElementChild!.innerHTML = m.lv ? badge(m.lv) : ''; }
+      if (!m.tag) { this.host.appendChild((m.tag = h('div', { class: 'mate', onclick: () => this.tapped(m) }, h('i', { class: 'mate-lv' }), h('span')))); m.face = ''; }
+      const face = m.lv + (m.g?.join('') ?? '') + m.w + (m.ref && isPal(m.ref) ? 'p' : '');
+      if (m.face !== face) {
+        m.face = face;
+        const lv = m.tag.firstElementChild!;
+        lv.innerHTML = m.lv ? badge(m.lv) : '';
+        while (lv.nextElementSibling !== m.tag.lastElementChild) lv.nextElementSibling!.remove();
+        if (m.g) lv.after(h('i', { class: 'mate-g', style: { background: COLOURS[m.g[1]] ?? COLOURS[0] } }, m.g[0]));
+        if (m.w) lv.after(h('i', { class: 'mate-w' }, ['🥇', '🥈', '🥉'][m.w - 1] ?? ''));
+        m.tag.classList.toggle('pal', face.endsWith('p'));
+      }
       const at = race?.placeOf(m.id) ?? 0, text = (at ? at + ' · ' : '') + m.name + (m.where === WHEEL || m.where === FOOT ? '' : ' · ' + t('c.tg.inside'));
       const word = m.tag.lastElementChild!;
       if (word.textContent !== text) word.textContent = text;
@@ -266,7 +283,7 @@ export class Mates {
       m.tag.classList.toggle('mic', m.mic && !m.still);
       m.tag.style.opacity = String(Math.min(1, 1.25 - m.far / reach));
       // the nearest keeps his place, and whoever stands behind him in the picture has his name above
-      const size = Math.max(0.78, 1.05 - m.far / 260), x = ((this.v.x + 1) / 2) * w, half = (text.length * 7 + (m.mic ? 32 : 18)) * size / 2;
+      const size = Math.max(0.78, 1.05 - m.far / 260), x = ((this.v.x + 1) / 2) * w, half = (text.length * 7 + (m.mic ? 32 : 18) + (m.g ? 34 : 0) + (m.w ? 18 : 0)) * size / 2;
       let y = ((1 - this.v.y) / 2) * hgt;
       for (const o of this.placed) if (Math.abs(o.x - x) < o.half + half && Math.abs(o.y - y) < 23) y = o.y - 23;
       this.placed.push({ x, y, half });
