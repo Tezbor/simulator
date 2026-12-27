@@ -13,6 +13,7 @@ import { beamTexture } from './nightlights';
 import { blobTexture } from './textures';
 import { buildPackCar, disposePackCars, usePlates } from './packcar';
 import { buildTank } from './tank';
+import { buildTow } from './lorry';
 
 export type BodyType = 'hatch' | 'sedan' | 'van' | 'suv';
 
@@ -285,13 +286,14 @@ function wear(out: CarMesh, key: string, tpl: Template, look: CarLook): void {
   }
 }
 
-function blobMesh(): THREE.Mesh {
+export function blobMesh(): THREE.Mesh {
   const s = shared();
   return new THREE.Mesh(s.shadowGeo, s.shadowMat);
 }
 
 export function buildCar(d: CarDims, look: CarLook): CarMesh {
   if (d.model === 'tank') return buildTank(blobMesh);
+  if (d.model === 'evak') return buildTow(blobMesh);
   const s = shared();
   usePlates({ tex: atlas(), count: PLATES, uv: (n) => {
     const x = (n % PLATE_COLS) * PLATE_W + 2, y = Math.floor(n / PLATE_COLS) * PLATE_H + 3;

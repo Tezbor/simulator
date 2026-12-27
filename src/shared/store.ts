@@ -95,6 +95,9 @@ export interface CourierSave {
   home: LifeSave;
   /** missions finished, contracts after them, whether he has ever been phoned; the car on credit, or the one that was taken */
   ms: { n: number; x: number; met: boolean; loan: Loan | null; lost: { id: string; left: number; part: number } | null };
+  /** what he lives on (courier/work.ts), and how often he has done each of the other jobs */
+  work: 'fargo' | 'taxi' | 'tow';
+  jobs: { taxi: number; tow: number; truck: number };
 }
 
 /** What a courier did today. One field per kind of daily goal. */
@@ -190,7 +193,7 @@ const KEY = 'tezbor.simulator.v1';
 const ONE = 'one';
 
 /** What has changed since a player was here last is told once (shared/news.ts). */
-export const NEWS = 8;
+export const NEWS = 9;
 
 /** what anybody starts with */
 const START = 300_000;
@@ -228,6 +231,8 @@ function freshCourier(money = START): CourierSave {
     sights: [],
     home: freshLife(),
     ms: { n: 0, x: 0, met: false, loan: null, lost: null },
+    decks: {},
+    work: 'fargo', jobs: { taxi: 0, tow: 0, truck: 0 },
   };
 }
 
@@ -288,7 +293,8 @@ function merge<T>(base: T, got: unknown): T {
     const b = out[k];
     const g = (got as Record<string, unknown>)[k];
     if (g === undefined || g === null) continue;
-    if (b && typeof b === 'object' && !Array.isArray(b)) out[k] = merge(b, g);
+    // an empty one is a list by name (decks): it is taken as it is
+    if (b && typeof b === 'object' && !Array.isArray(b)) out[k] = Object.keys(b).length ? merge(b, g) : typeof g === 'object' && !Array.isArray(g) ? g : b;
     else if (typeof g === typeof b || b === null) out[k] = g;
   }
   return out as T;

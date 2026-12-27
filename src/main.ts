@@ -16,7 +16,7 @@ import { startFriends } from './shared/friends';
 import { openChat } from './shared/chat';
 
 type Unmount = () => void;
-type Route = 'hub' | 'kuryer' | 'depo' | 'tezride' | 'story';
+type Route = 'hub' | 'kuryer' | 'depo' | 'tezride' | 'story' | 'fura';
 
 const app = document.getElementById('app')!;
 let unmount: Unmount | null = null;
@@ -25,7 +25,7 @@ let token = 0;
 
 function routeFromHash(): Route {
   const p = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
-  return p === 'kuryer' || p === 'depo' || p === 'tezride' || p === 'story' ? p : 'hub';
+  return p === 'kuryer' || p === 'depo' || p === 'tezride' || p === 'story' || p === 'fura' ? p : 'hub';
 }
 
 export function go(route: Route): void {
@@ -49,7 +49,7 @@ async function render(): Promise<void> {
   current = route;
   document.body.dataset.route = route;
   window.scrollTo(0, 0);
-  playing(route === 'kuryer' ? 'courier' : route);
+  playing(route === 'kuryer' || route === 'fura' ? 'courier' : route);
 
   if (route === 'hub') {
     unmount = mountHub(app, go);
@@ -60,7 +60,7 @@ async function render(): Promise<void> {
   }
   app.appendChild(h('div', { class: 'boot' }, h('div', { class: 'boot-spin' }), h('p', null, t('ui.loading'))));
   try {
-    const mod = route === 'kuryer' ? await import('./courier/index') : route === 'depo' ? await import('./depo/index') : route === 'story' ? await import('./story/index') : await import('./tezride/index');
+    const mod = route === 'kuryer' ? await import('./courier/index') : route === 'depo' ? await import('./depo/index') : route === 'story' ? await import('./story/index') : route === 'fura' ? await import('./truck/index') : await import('./tezride/index');
     if (my !== token) return; // the player already went somewhere else
     clear(app);
     unmount = mod.mount(app, () => go('hub'));

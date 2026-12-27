@@ -88,6 +88,12 @@ export const CARS: CarSpec[] = [
     color: 0xc4161f, size: 'L', fuel: 'petrol', range: 30, top: 74, accel: 4, grip: 8, price: 0,
     blurb: ['Tirbandlik degan narsa endi yo‘q. Posilka ham kechikmaydi.', 'Пробок больше не существует. Посылка не опоздает.', 'Traffic jams no longer exist. Nor do late parcels.'],
   },
+  {
+    // the tow truck of whoever works with it (trades.ts): never in the garage
+    id: 'evak', make: 'Isuzu', name: 'Evakuator', body: 'suv', model: 'evak', len: 7.3, wid: 2.3, hgt: 2.5, wheelR: 0.42,
+    color: 0xf2b61c, size: 'L', fuel: 'petrol', range: 30, top: 118, accel: 3.6, grip: 8, price: 0,
+    blurb: ['Boshqalarning mashinasi shu yerda dam oladi.', 'Здесь отдыхают чужие машины.', 'Where other people’s cars take a rest.'],
+  },
 ];
 
 export const carById = (id: string): CarSpec => CARS.find((c) => c.id === id) ?? CARS[0];

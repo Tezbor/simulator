@@ -1,10 +1,10 @@
 // The games the counter knows, and the steps on the way into each of them. A device reaches every step once; between which
 // two of them most people leave is the most useful thing the counter can tell. The games report the number of the step
 // (src/shared/count.ts), so new ones go at the end of a list.
-export const GAMES = ['hub', 'courier', 'depo', 'tezride', 'story', 'missions'] as const;
+export const GAMES = ['hub', 'courier', 'depo', 'tezride', 'story', 'missions', 'work'] as const;
 export type GameId = (typeof GAMES)[number];
 
-export const GAME_NAMES: Record<GameId, string> = { hub: 'Start page', courier: 'Fargo with others', depo: 'Depo+', tezride: 'Tezride', story: 'Fargo alone', missions: 'Missions' };
+export const GAME_NAMES: Record<GameId, string> = { hub: 'Start page', courier: 'Fargo with others', depo: 'Depo+', tezride: 'Tezride', story: 'Fargo alone', missions: 'Missions', work: 'Other jobs' };
 
 export const STEPS: Record<GameId, readonly string[]> = {
   hub: [],
@@ -13,6 +13,7 @@ export const STEPS: Record<GameId, readonly string[]> = {
   tezride: ['Opened the game', 'Published a trip', 'Set off', 'Finished a trip', 'Finished 5 trips'],
   story: ['Opened the story', 'Saw the film', 'Finished a working day', 'Finished a month', 'Finished 3 months'],
   missions: ['Was phoned', ...Array.from({ length: 30 }, (_, i) => `Mission ${i + 1} done`)],
+  work: ['Chose another job', '1 job done', '5 jobs done', '20 jobs done', '50 jobs done'],
 };
 
 /** The levels by parcels, as in the game (src/courier/levels.ts). */

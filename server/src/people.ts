@@ -78,7 +78,7 @@ export class People {
   private furthest(p: Person): string {
     if (done(p)) return STEPS.missions[p.far[MS] - 1];
     let best = '', b = 0;
-    GAMES.forEach((g, i) => { const n = STEPS[g].length, k = g === 'missions' || !n ? 0 : p.far[i] / n; if (k > b) { b = k; best = STEPS[g][p.far[i] - 1] ?? ''; } });
+    GAMES.forEach((g, i) => { const n = STEPS[g].length, k = g === 'missions' || g === 'work' || !n ? 0 : p.far[i] / n; if (k > b) { b = k; best = STEPS[g][p.far[i] - 1] ?? ''; } });
     return best || 'Looked around';
   }
 

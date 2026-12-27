@@ -398,7 +398,7 @@ export class Game {
     const old = this.car;
     if (this.carMesh) { this.world.scene.remove(this.carMesh.group); this.carMesh.free?.(); }
     this.spec = spec;
-    this.carMesh = buildCar({ body: spec.body, model: spec.model, len: spec.len, wid: spec.wid, hgt: spec.hgt, wheelR: spec.wheelR }, { ...this.look(spec), brand: sticker ? s.logo : undefined, number: s.cars.includes(id) ? s.plate : undefined, liveWheels: true });
+    this.carMesh = buildCar({ body: spec.body, model: spec.model, len: spec.len, wid: spec.wid, hgt: spec.hgt, wheelR: spec.wheelR }, { ...this.look(spec), brand: sticker ? s.logo : undefined, number: s.cars.includes(id) ? s.plate : undefined, taxi: s.work === 'taxi' && s.cars.includes(id) && id !== 'tank', liveWheels: true });
     this.world.scene.add(this.carMesh.group);
     this.car = new Car({ len: spec.len, wid: spec.wid, wheelbase: this.carMesh.wheelbase, top: spec.top / 3.6, accel: spec.accel, grip: spec.grip }, spec.model);
     if (old) { this.car.place(old.x, old.z, old.heading); this.car.yf = this.car.yr = old.y; }
@@ -435,7 +435,7 @@ export class Game {
   /** in the garage: how far down the free part of the screen has its middle, and for how long to look at the car from behind */
   middle = 0.5; fromBehind = 0;
   private behindK = 0;
-  private outfit(id: string): string { const s = save().courier; return [id, s.plate, s.sticker && s.logo, s.cars.includes(id), this.kit].join(); }
+  private outfit(id: string): string { const s = save().courier; return [id, s.plate, s.sticker && s.logo, s.cars.includes(id), this.kit, s.work === 'taxi'].join(); }
   /** The same, but only when the car, its number or its mark has changed. */
   showCar(id: string): void { if (this.worn !== this.outfit(id)) this.setCar(id); }
 

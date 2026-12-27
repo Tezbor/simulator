@@ -815,3 +815,17 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
 @media (max-height: 460px) { .sh-panel { max-height: none; } .sh-item { min-height: 84px; } .g-lv { width: 46px; height: 46px; } }
 .sh-panel .g-marks { padding: 0 12px; }
 @media (max-width: 350px) { .g-side .chat-pill b { display: none; } }
+
+/* the main job (courier/work.ts) */
+.wk-sub { margin: 0 0 10px; font-size: 14px; line-height: 1.35; }
+.wk-row { display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 0; border: 2px solid transparent; border-radius: 17px; background: #f1f5f2; color: #17211b; text-align: left; font: inherit; cursor: pointer; }
+.wk-row.on { border-color: #1fae4b; }
+.wk-in { display: flex; align-items: center; gap: 12px; padding: 10px 13px; min-height: 44px; }
+.wk-in > i { font-size: 29px; font-style: normal; flex: none; }
+.wk-in > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.wk-in b { font: 800 16.5px/1.15 var(--display); } .wk-in small { font-size: 13px; line-height: 1.3; color: #4d5a52; } .wk-in em { font-size: 12.5px; font-style: normal; font-weight: 700; color: #137a35; }
+.wk-in u { text-decoration: none; font: 800 14px var(--display); color: #137a35; flex: none; }
+.offer-flex { margin: 0 0 7px; font-size: 14px; font-weight: 700; line-height: 1.3; }
+@media (min-aspect-ratio: 1/1) { .g-links { flex-wrap: wrap; } .g-links .btn { flex: 1 0 28%; } .g-links .g-wide { flex-basis: 42%; } }
+@media (min-aspect-ratio: 1/1) and (max-height: 800px) { .g-blurb, .g-stats { display: none; } }
+@media (max-width: 340px) { .offer-actions { gap: 5px; } .offer-actions .btn { padding: 0 7px; font-size: 12.5px; } .offer-actions .btn-go { font-size: 15.5px; } .offer-actions .offer-calm { flex-basis: 44px; width: 44px; min-width: 44px; } }

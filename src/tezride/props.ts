@@ -533,10 +533,10 @@ export function addProps(ctx: Ctx): void {
     // the tall sign
     const tx = -(er + 2.2);
     b.box(tx - 0.16, 0, -21.16, tx + 0.16, 8.5, -20.84, 0xe9e9e4);
-    boardBack(sg, b, tx, 6.6, -21.2, 4.4, 1.5, atlas.cell(SIGNS.methane) as UV);
+    boardBack(sg, b, tx, 6.6, -21.2, 4.4, 1.5, atlas.cell(plan.diesel ? { ...SIGNS.methane, text: 'DIZEL' } : SIGNS.methane) as UV);
     ctx.place(b, s, 'flat');
     ctx.place(sg, s, 'sign');
-    textSign(s - 300, { text: 'METAN · 300 m', bg: '#0b6fb8', fg: '#ffffff', accent: '#6fd0ff' }, 4.4, 1.15, 2.3, 2.3);
+    textSign(s - 300, { text: plan.diesel ? 'DIZEL · 300 m' : 'METAN · 300 m', bg: '#0b6fb8', fg: '#ffffff', accent: '#6fd0ff' }, 4.4, 1.15, 2.3, 2.3);
     parked(s - 4, -(er + 3.4), 0, { body: 'sedan', len: 4.33, wid: 1.69, hgt: 1.5, wheelR: 0.3 }, { color: TRAFFIC_COLORS[3] });
     parked(s - 11, -(er + 3.4), 0, { body: 'van', len: 3.49, wid: 1.4, hgt: 1.92, wheelR: 0.27 }, { color: 0xf5f5f5 });
   }

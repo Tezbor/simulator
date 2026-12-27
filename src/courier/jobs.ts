@@ -265,6 +265,7 @@ export class Jobs {
         h('span', { class: 'chip' }, t('c.offer.size', o.size)),
         h('span', { class: 'grow' }),
         h('span', { class: 'offer-till' }, t('c.offer.till', mmss(o.allow)))),
+      g.works.side ? h('p', { class: 'offer-flex' }, t('wk.flex', som(o.price))) : null,
       h('div', { class: 'offer-way' }, h('i', { class: 'dot a' }), h('span', null, tr(o.from.name)), h('i', { class: 'dot b' }), h('span', null, toName)),
       h('div', { class: 'offer-meta' }, t('c.offer.meta', km(away), km(o.km * 1000))),
       h('div', { class: 'offer-money' }, this.priceEl, this.eachEl, this.upEl),
@@ -292,7 +293,7 @@ export class Jobs {
   }
   /** Not this one: the next takes longer to ring, and longer still after that. */
   private unwanted(): void {
-    this.nextT = OFFER_GAP[Math.min(this.no++, OFFER_GAP.length - 1)] * (0.9 + Math.random() * 0.2);
+    this.nextT = OFFER_GAP[Math.min(this.no++, OFFER_GAP.length - 1)] * (this.g.works.side ? 2.5 : 1) * (0.9 + Math.random() * 0.2);
     if (this.no === 2 && !this.calm && this.g.cool('bell', 600)) toast(t('c.calm.tip'), 'info', 5200);
   }
 
@@ -868,7 +869,7 @@ export class Jobs {
       if (this.nextT <= 0) {
         const first = !save().courier.tutorialDone;
         // the day's route is offered once, early; otherwise express work keeps coming
-        const wantRoute = !this.routeDone && !first && g.clock < SHIFT.startMin + 200 && Math.random() < 0.45;
+        const wantRoute = !this.routeDone && !first && !g.works.side && g.clock < SHIFT.startMin + 200 && Math.random() < 0.45;
         const made = wantRoute ? this.makeRoute() : this.makeExpress();
         if (made) { if (first) made.locked = false; this.wanted = false; this.ring(made); if (this.tut === 0) this.tut = 1; } else this.nextT = 3;
       }

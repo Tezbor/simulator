@@ -239,3 +239,17 @@ while it films: every scene loads the page from the dev server anew.
   he signs in at `#/admin`, and only the salted hash of his password is in the table (`admin | key`, read when the server starts).
 - No telephone numbers, mail or addresses are ever kept, and the chat refuses them.
 - Money and cars come with parcels only: no secret word may give them.
+
+## Missions, the tank and other jobs
+
+- `src/courier/missions.ts` is the engine (a mission is an `async` script of steps: go, fetch, flee, follow, race), the thirty
+  missions are in `missions.data.ts`, loaded when a shift starts. `works.ts` joins them to the game: whatever has the player's
+  attention asks `g.works.on` first. Progress is `CourierSave.ms`; it is the same alone and in the city.
+- Cars on credit and those who come for the money: `CourierSave.ms.loan`. A car goes away only after warnings.
+- The tank shoots at traffic and police only. Players shoot at players in `arena.ts` alone, where nobody loses anything.
+- The main job is `CourierSave.work` (`work.ts` has the list and the sheet). Taxi fares and tow truck calls are short scripts in
+  `trades.ts`, told with the engine of the missions. In another job a Fargo parcel rings between two fares. The yellow
+  tow truck (`evak`) is lent, never owned.
+- `src/truck/` is the long road (`#/fura`): it drives on the roads of `src/tezride/`, with `src/engine/lorry.ts`. It is the only
+  place where fuel counts.
+- The counting page (`server/page/`) has the players, the steps where they stop, and the chat for its admin.

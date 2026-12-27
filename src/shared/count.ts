@@ -7,7 +7,7 @@ import { parcels, save } from './store';
 
 /** The server behind the games, for example https://live.example.uz; '' for none. */
 export const LIVE: string = (import.meta.env.VITE_LIVE ?? '').replace(/\/$/, '');
-export type GameId = 'hub' | 'courier' | 'depo' | 'tezride' | 'story' | 'missions';
+export type GameId = 'hub' | 'courier' | 'depo' | 'tezride' | 'story' | 'missions' | 'work';
 
 const KEY = 'tezbor.simulator.me', EVERY = 60_000, IDLE = 5 * 60_000;
 interface Me {
@@ -100,7 +100,7 @@ export function playing(g: GameId): void {
 
 /** A step on the way into a game (server/src/steps.ts has their names). Only its own game may report one: the story lends the others. */
 export function reached(g: GameId, step: number): void {
-  if (!LIVE || (g !== game && g !== 'missions')) return;
+  if (!LIVE || (g !== game && g !== 'missions' && g !== 'work')) return;
   const f = known().f;
   if ((f[g] ?? 0) >= step) return;
   f[g] = step;

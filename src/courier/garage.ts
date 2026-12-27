@@ -5,7 +5,8 @@ import { dec, km, num, onLang, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { invite } from '../shared/friends';
-import { ICON, countUp, fargoLogo, langButton, soundButton, toast } from '../shared/ui';
+import { ICON, countUp, fargoLogo, langButton, sheet, soundButton, toast } from '../shared/ui';
+import { WORK_ICON, openWork } from './work';
 import { links, openLink } from '../shared/links';
 import { askName } from '../shared/name';
 import { showNews } from '../shared/news';
@@ -208,7 +209,7 @@ export class Garage {
           h('div', null, h('b', null, num(s.delivered)), h('small', null, t('c.m.delivered'))),
           h('div', null, h('b', null, levelName(rank)), h('small', null, nextRank ? t('c.g.nextRank', nextRank.at - s.delivered) : t('c.g.topRank'))),
           h('div', null, h('b', null, Math.round(s.reliability) + '%'), h('small', null, t('c.g.rel')))),
-        h('div', { class: 'g-links' }, owned ? btn([svg(TUNE_ICON), t('sh.title')], () => { sfx.tap(); this.shopping = true; this.draw(); }, 'btn g-tune') : null, btn(t('life.title'), () => { sfx.tap(); void this.life('home'); }, 'btn btn-ghost'), btn(t('c.g.how'), () => this.how(), 'btn btn-ghost g-wide'), btn(t('c.cta.courier'), () => openLink(links.courier()), 'btn btn-ghost g-wide')),
+        h('div', { class: 'g-links' }, owned ? btn([svg(TUNE_ICON), t('sh.title')], () => { sfx.tap(); this.shopping = true; this.draw(); }, 'btn g-tune') : null, btn(`${WORK_ICON[s.work]} ${t('wk.short')}`, () => { sfx.tap(); openWork(g.works, () => '', (c, o) => sheet(c, { ...o, host: g.el }), () => this.draw()); }, 'btn g-work'), btn(t('life.title'), () => { sfx.tap(); void this.life('home'); }, 'btn btn-ghost'), btn(t('c.g.how'), () => this.how(), 'btn btn-ghost g-wide'), btn(t('c.cta.courier'), () => openLink(links.courier()), 'btn btn-ghost g-wide')),
       ),
     );
     restore(el);

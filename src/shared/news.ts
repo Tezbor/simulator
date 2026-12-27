@@ -28,11 +28,14 @@ addTable({
   'news.20': ['Garajda TANK bor. Uning qismlarini missiyalarda topasiz.', 'В гараже ТАНК. Его детали находят в миссиях.', 'There is a TANK in the garage. Its parts turn up in the missions.'],
   'news.21': ['Kuchli mashinani nasiyaga oling. Faqat to‘lashni unutmang: Nosirning yigitlari kelib qoladi.', 'Мощную машину можно взять в рассрочку. Только платите: у Носира есть ребята.', 'Take a strong car on credit. Just remember to pay: Nosir has his boys.'],
   'news.22': ['Yoqilg‘i haqida o‘ylamaysiz: bak doim to‘la.', 'О топливе можно забыть: бак всегда полный.', 'Forget about fuel: the tank is always full.'],
+  'news.23': ['Yangi ishlar: taksi, evakuator va fura haydovchisi. Garajdagi “Ish” tugmasini bosing.', 'Новые профессии: такси, эвакуатор и дальнобойщик. Нажмите «Работа» в гараже.', 'New jobs: taxi, tow truck and long-distance driver. Press “Job” in the garage.'],
+  'news.24': ['Fura bilan Toshkentdan Samarqandga: raqib Rustam, banditlar va bir fura qovun.', 'На фуре из Ташкента в Самарканд: соперник Рустам, бандиты и полный кузов дынь.', 'By lorry from Tashkent to Samarkand: your rival Rustam, bandits and a load of melons.'],
+  'news.25': ['Fargo cho‘ntagingizda qoladi: bo‘sh vaqtda yo‘l-yo‘lakay posilka yetkazib, qo‘shimcha pul toping.', 'Fargo остаётся в кармане: в свободное время берите посылки по пути и зарабатывайте ещё.', 'Fargo stays in your pocket: deliver parcels on your way in your spare time and earn more.'],
   'news.ok': ['Zo‘r, ketdik!', 'Отлично, поехали!', 'Great, let’s go!'],
 });
 
 /** What came with which update (NEWS), the latest first. */
-const LIST: [number, number[]][] = [[8, [19, 20, 21, 22]], [7, [14, 15, 16, 17, 18]], [6, [11, 12, 13]], [5, [10]], [3, [8]], [2, [5, 6, 7]], [1, [1, 2, 3, 4]]];
+const LIST: [number, number[]][] = [[9, [23, 24, 25]], [8, [19, 20, 21, 22]], [7, [14, 15, 16, 17, 18]], [6, [11, 12, 13]], [5, [10]], [3, [8]], [2, [5, 6, 7]], [1, [1, 2, 3, 4]]];
 
 /** Shows it if there is anything he has not read. Resolves when it is closed. */
 export function showNews(open: (c: (Node | string)[], o: SheetOpts) => Sheet = sheet): Promise<void> {

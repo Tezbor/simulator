@@ -1,0 +1,67 @@
+/* The long-distance driver: choosing a load, what stands on the glass, and the bill at the end. */
+.fu { position: absolute; inset: 0; background: #14171c; color: #fff; --text: #fff; }
+.fu-drive .hidden { display: none; }
+.fu-pick { position: absolute; inset: 0; overflow-y: auto; box-sizing: border-box; padding: calc(12px + var(--safe-t)) 14px calc(20px + var(--safe-b)); display: flex; flex-direction: column; gap: 9px; background: linear-gradient(170deg, #2b2016, #14171c 55%); }
+.fu-pick > * { width: 100%; max-width: 640px; margin-inline: auto; box-sizing: border-box; flex: none; }
+.fu-pick header { display: flex; align-items: center; gap: 12px; }
+.fu-pick h1 { margin: 0; font: 800 25px/1.1 var(--display); }
+.fu-pick header small, .fu-pick > p { font-size: 13.5px; color: rgba(255, 255, 255, 0.78); margin-block: 0; }
+.fu-pick .icon-btn { width: 46px; height: 46px; border-radius: 15px; background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 20px; flex: none; }
+.fu-row { padding: 0; border: 0; border-radius: 19px; background: rgba(255, 255, 255, 0.09); color: #fff; text-align: left; cursor: pointer; font: inherit; }
+.fu-row:hover { background: rgba(255, 255, 255, 0.15); }
+.fu-row.shut { opacity: 0.55; cursor: default; }
+.fu-load { display: grid; grid-template-columns: 46px 1fr; gap: 2px 12px; align-items: center; padding: 12px 14px; }
+.fu-load > i { font-size: 32px; font-style: normal; text-align: center; }
+.fu-load > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fu-load b { font: 800 17px/1.15 var(--display); }
+.fu-load small { font-size: 13.5px; line-height: 1.3; opacity: 0.86; }
+.fu-load em { font-size: 12.5px; font-style: normal; font-weight: 650; color: #ffcf7a; }
+.fu-load strong { grid-column: 2; font: 800 17px var(--display); color: #7dffa0; }
+@media (min-width: 620px) { .fu-load { grid-template-columns: 46px 1fr auto; } .fu-load strong { grid-column: 3; } }
+
+.fu-top { position: absolute; z-index: 6; top: calc(10px + var(--safe-t)); left: 10px; right: 10px; display: flex; align-items: center; gap: 9px; }
+.fu-pause, .fu-horn { width: 46px; height: 46px; border-radius: 15px; background: rgba(12, 14, 18, 0.62); color: #fff; font-size: 16px; flex: none; }
+.fu-way { flex: 1; min-width: 0; max-width: 520px; margin-inline: auto; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; border-radius: 15px; background: rgba(12, 14, 18, 0.62); }
+.fu-way small { font-size: 11.5px; font-weight: 700; }
+.fu-line { position: relative; flex: 1; height: 5px; border-radius: 4px; background: rgba(255, 255, 255, 0.3); }
+.fu-line i { position: absolute; top: 50%; transform: translate(-50%, -50%); font-style: normal; font-size: 18px; line-height: 1; }
+.fu-line .me { transform: translate(-50%, -62%) scaleX(-1); }
+.fu-line .him { width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; background: #1d5bb0; font: 800 11px var(--display); }
+.fu-place { width: 74px; height: 46px; border-radius: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(29, 91, 176, 0.85); flex: none; }
+.fu-place.first { background: rgba(23, 133, 62, 0.9); }
+.fu-place b { font: 800 14px/1.1 var(--display); white-space: nowrap; } .fu-place small { font-size: 11.5px; font-weight: 700; }
+.fu-bars { position: absolute; z-index: 5; top: calc(64px + var(--safe-t)); left: 10px; display: grid; gap: 6px; }
+.fu-bar { display: flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 12px; background: rgba(12, 14, 18, 0.62); font-size: 12.5px; }
+.fu-bar small { font-weight: 700; width: 42px; } .fu-bar b { width: 37px; text-align: right; font: 800 12.5px var(--display); }
+.fu-track { width: 62px; height: 8px; border-radius: 5px; overflow: hidden; background: rgba(255, 255, 255, 0.24); }
+.fu-track i { display: block; height: 100%; border-radius: 5px; background: #43d06f; } .fu-bar.fuel .fu-track i { background: #ffb02e; }
+.fu-bar.low { background: rgba(176, 26, 26, 0.88); }
+.fu-goal, .fu-say { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(calc(100% - 28px), 460px); box-sizing: border-box; padding: 9px 14px; border-radius: 14px; text-align: center; font-size: 14.5px; font-weight: 700; line-height: 1.3; pointer-events: none; }
+.fu-goal { top: calc(140px + var(--safe-t)); background: #ffd23f; color: #221a00; }
+.fu-say { bottom: calc(196px + var(--safe-b)); background: rgba(12, 14, 18, 0.8); }
+.fu-speed { position: absolute; z-index: 4; left: 50%; bottom: calc(148px + var(--safe-b)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 13px; background: rgba(12, 14, 18, 0.62); pointer-events: none; }
+.fu-speed b { font: 800 21px var(--display); min-width: 38px; text-align: right; } .fu-speed small { font-size: 11.5px; opacity: 0.8; }
+.fu-speed i { width: 27px; height: 27px; border-radius: 50%; border: 3px solid #e02b2b; background: #fff; color: #111; display: grid; place-items: center; box-sizing: border-box; font: 800 10.5px var(--display); }
+.fu-speed.over b { color: #ff7a6e; }
+.fu-help, .fu-drive .fu-horn { position: absolute; z-index: 6; right: 10px; }
+.fu-help { top: calc(64px + var(--safe-t)); min-height: 46px; padding: 0 15px; border-radius: 15px; background: #e52a2f; color: #fff; font-weight: 800; animation: fu-help 1s infinite alternate; }
+@keyframes fu-help { to { box-shadow: 0 0 0 7px rgba(229, 42, 47, 0.3); } }
+.fu-drive .fu-horn { bottom: calc(148px + var(--safe-b)); }
+.fu-card { position: absolute; z-index: 20; left: 50%; bottom: calc(18px + var(--safe-b)); transform: translateX(-50%); width: min(calc(100% - 20px), 430px); box-sizing: border-box; display: flex; flex-direction: column; gap: 9px; padding: 16px; border-radius: 24px; background: rgba(18, 20, 26, 0.95); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5); }
+.fu-card p { margin: 0; font-size: 16.5px; line-height: 1.38; font-weight: 600; } .fu-pic { font-size: 40px; line-height: 1; }
+.fu-card .btn { min-height: 50px; } .fu-card .btn:not(.btn-primary) { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.fu-over { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; overflow-y: auto; padding: 16px; background: rgba(8, 9, 12, 0.6); }
+.fu-done { width: min(100%, 400px); box-sizing: border-box; display: flex; flex-direction: column; gap: 9px; padding: 20px; border-radius: 26px; background: #fff; color: #17211b; text-align: center; --text: #17211b; }
+.fu-done h2 { margin: 0; font: 800 26px/1.1 var(--display); } .fu-done p { margin: 0; font-size: 15px; line-height: 1.35; }
+.fu-sum { font: 800 32px var(--display); color: #137a35; }
+.fu-done ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; font-size: 14.5px; } .fu-done li { display: flex; justify-content: space-between; gap: 10px; }
+.fu-done li.good b { color: #137a35; } .fu-done li.bad b { color: #b3261e; }
+.fu-new { padding: 9px 12px; border-radius: 14px; background: #fff3cf; font-weight: 700; }
+.fu-done .btn { min-height: 50px; }
+@media (max-height: 480px) { .fu-goal { top: calc(62px + var(--safe-t)); } .fu-say { bottom: 14px; } .fu-speed { bottom: 16px; } .fu-bars { gap: 4px; } }
+body[data-route='fura'] .toasts { top: calc(200px + var(--safe-t)); }
+@media (max-height: 480px) { body[data-route='fura'] .toasts { top: calc(64px + var(--safe-t)); } }
+body:has(.fu-over) .toasts, .fu:has(.fu-over) :is(.fu-goal, .fu-say, .fu-help) { display: none; }
+@media (hover: hover) and (pointer: fine) { .fu-speed, .fu-drive .fu-horn { bottom: 18px; } .fu-say { bottom: 74px; } }
+@media (max-height: 480px) { .fu-goal { top: auto; bottom: 62px; max-width: 42vw; } .fu-drive .fu-horn { bottom: calc(150px + var(--safe-b)); } body[data-route='fura'] .toasts { max-width: 46vw; margin-inline: auto; } }
+.fu .tz-bubble.shout { color: #17130f; }

@@ -29,7 +29,7 @@ import './strings.missions';
 
 type Tr = [string, string, string];
 type Spot = string;
-type Said = string | { pick: string[]; then: string[][] };
+type Said = string | { pick: string[]; then: string[][]; /** which answer it was */ got?: (n: number) => void };
 type M2 = Omit<Make, 'does' | 'look'> & { look?: string; near?: number };
 export interface Go { text: Tr; time?: number; gentle?: boolean; keep?: number; who?: string; turn?: string[]; least?: number; far?: number }
 export type M = Missions;
@@ -68,6 +68,8 @@ export class Missions {
   private waiting: { p: Person; x: number; z: number } | null = null;
   private shocks: number[] = [];
   private said = '';
+  /** hard knocks since this one began */
+  knocks = 0;
 
   constructor(private g: Game, private w: Works) {
     this.gang = new Gang(g);
@@ -105,7 +107,7 @@ export class Missions {
     if (this.waiting) { const q = this.waiting, me = g.services.me; q.p.group.rotation.y = Math.atan2(me.x - q.x, me.z - q.z); q.p.pose = Math.hypot(me.x - q.x, me.z - q.z) < 45 ? 'wave' : 'idle'; animatePerson(q.p, dt, 0); }
     if (g.street.scene || g.blocking) return;
     this.cur?.tick(dt);
-    if (this.w.on || this.card) return;
+    if (this.w.on || this.card || this.w.asking) return;
     this.gap -= dt;
     if (this.gap > 0) return;
     if (!this.free() || (g.jobs.calm && this.ms.met)) { this.gap = 3; return; }
@@ -184,7 +186,7 @@ export class Missions {
     const g = this.g, w = this.w, mine = ++this.epoch;
     w.on = true; w.ringing = false;
     this.was = { damage: g.damage, flat: save().courier.flat };
-    this.ease = 0;
+    this.ease = 0; this.knocks = 0;
     this.now = { title: (n > 0 ? this.kicker(n) + ': ' : '') + tr(m.title), quit: () => void this.leave() };
     g.jobs.hush(); g.jobs.closeOffer();
     g.street.stop(); g.hud.setHint(null);
@@ -219,13 +221,13 @@ export class Missions {
     w.on = false; w.hour = null; w.timer = '';
     this.now = null; this.shocks.length = 0;
     if (!on) return;
-    if (this.lent) { const id = save().courier.car; this.lent = ''; g.curtain(0.9); g.setCar(id); g.refreshCar(); }
+    if (this.lent) { const id = this.w.rig; this.lent = ''; g.curtain(0.9); g.setCar(id); g.refreshCar(); }
     // the old mechanic sees to the dents: a mission costs nothing
     g.damage = this.was.damage; save().courier.flat = this.was.flat;
     g.wear();
     g.hud.setAlert(null);
     g.setTarget(null);
-    if (g.mode !== 'menu') { g.jobs.sync(); g.jobs.wake(6); }
+    if (g.mode !== 'menu') { g.jobs.sync(); g.jobs.wake(this.w.side ? 40 : 6); }
   }
   private won(m: Mission, n: number): void {
     const g = this.g, s = save().courier, ms = s.ms;
@@ -309,11 +311,20 @@ export class Missions {
       lanePoint(g.city, n.seg, dir, Math.max(0, g.city.lanes(n.seg, dir) - 1), Math.max(6, Math.min(n.seg.len - 6, n.s)), out);
       return { x: out.x, z: out.z, dx: 0, dz: 0, label: tr(l.name) };
     }
+    if (k === 'at' && this.fixed?.at === at) return this.fixed;
     if (k === 'here') return { x: c.x, z: c.z, dx: 0, dz: 0, label: '' };
     const list = (k === 'hub' ? [g.city.hub] : g.city.poisOf(k as 'hall')).map((p) => ({ p, d: Math.hypot(p.front.cx - c.x, p.front.cz - c.z) })).sort((a, b) => a.d - b.d);
     const p = (list.find((x) => x.d >= least) ?? list[list.length - 1]).p;
     return f(p.front, tr(p.name));
   }
+  private fixed: { at: Spot; x: number; z: number; dx: number; dz: number; label: string } | null = null;
+  /** Settles on a place now, so that a script can put something there and come back to it. */
+  place(at: Spot): { at: Spot; x: number; z: number; dx: number; dz: number } {
+    const q = this.spot(at);
+    return (this.fixed = { ...q, at: `at:${q.x.toFixed(1)},${q.z.toFixed(1)}` });
+  }
+  /** Whoever waited at the kerb is in the car now. */
+  calm(): void { this.wait4(null); }
   /** Somebody who looks out for him at the kerb. */
   private wait4(who: string | null, x = 0, z = 0): void {
     if (this.waiting) { this.g.world.scene.remove(this.waiting.p.group); this.waiting = null; }
@@ -347,7 +358,7 @@ export class Missions {
       all.forEach((id, i) => { const q = on.at(2.7 + i * 0.35, 1.2 - i * 1.1); on.add(id, lookOf(id), q.x, q.z, g.car.heading - Math.PI / 2); });
       for (const l of lines) {
         if (typeof l === 'string') await s.say(l);
-        else { const n = await s.pick(...l.pick); await s.say(...l.then[n]); }
+        else { const n = await s.pick(...l.pick); l.got?.(n); await s.say(...l.then[n]); }
       }
     });
     this.ok(mine, 0);
@@ -629,7 +640,7 @@ export class Missions {
 
   // ---- hands and eyes --------------------------------------------------------------------------------------------------
 
-  hit(impact: number): void { if (this.w.on) this.shocks.push(impact); }
+  hit(impact: number): void { if (this.w.on) { this.shocks.push(impact); if (impact > 5) this.knocks++; } }
 
   actions(out: Action[]): void {
     const g = this.g;
