@@ -7,6 +7,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { Board } from './board.ts';
 import { Bot } from './bot.ts';
 import { Chat } from './chat.ts';
+import { isPlace } from './wire.ts';
 import { readPing, Counter } from './count.ts';
 import { Friends, refOf } from './friends.ts';
 import { Groups } from './groups.ts';
@@ -90,13 +91,13 @@ function talk(x: Record<string, unknown>): object {
     else if (boss && x.do === 'say') did = chat.announce(d.id, text.slice(0, 800), !!x.pin, Number(x.re) || 0);
     else if (boss && x.do === 'pin') did = chat.pin(id, !!x.v);
     else if (boss && x.do === 'off') did = chat.remove(id, !!x.v);
-    else if (x.do === 'say') did = chat.write(p, text.slice(0, 600), Number(x.re) || 0);
+    else if (x.do === 'say') did = chat.write(p, text.slice(0, 600), Number(x.re) || 0, isPlace(x.at) ? x.at : undefined);
     else if (x.do === 'vote') did = chat.vote(p, id, Number(x.v) || 0);
     else if (x.do === 'face') did = chat.react(p, id, Number(x.v));
     if (x.do === 'say' && did === 'ok') counter.chat++;
   }
   const me = p ? refOf(p.id) : '', high = boss || !!pass;
-  return { did, me, n: p?.parcels ?? 0, elder: !!p && Chat.elder(p), silent: me ? chat.silent(me) : 0, list: chat.read(me, high), ...(high ? { boss: true } : {}), ...(pass ? { pass } : {}) };
+  return { did, me, n: p?.parcels ?? 0, elder: !!p && Chat.elder(p), silent: me ? chat.silent(me) : 0, list: chat.read(me, high, isPlace(x.in) ? x.in : ''), ...(high ? { boss: true } : {}), ...(pass ? { pass } : {}) };
 }
 
 /** How many want to be his friend, for the red dot. Read for the first time, it is known at the next ping. */

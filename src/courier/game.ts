@@ -298,7 +298,8 @@ export class Game {
   private hintSide = 0;
 
   /** to another city, into a friend's company there if there is one (index.ts) */
-  travel: ((to: Town, room?: string) => void) | null = null;
+  /** To another city; `drive`: down the long road, with parcels in the boot. */
+  travel: ((to: Town, room?: string, drive?: boolean) => void) | null = null;
 
   constructor(private root: HTMLElement, public exit: () => void, public lead: Lead | null = null) {
     this.quality = pickQuality();
@@ -412,7 +413,7 @@ export class Game {
     const old = this.car;
     if (this.carMesh) { this.world.scene.remove(this.carMesh.group); this.carMesh.free?.(); }
     this.spec = spec;
-    this.carMesh = buildCar({ body: spec.body, model: spec.model, len: spec.len, wid: spec.wid, hgt: spec.hgt, wheelR: spec.wheelR }, { ...this.look(spec), brand: sticker ? s.logo : undefined, number: s.cars.includes(id) ? s.plate : undefined, taxi: s.work === 'taxi' && s.cars.includes(id) && id !== 'tank', liveWheels: true });
+    this.carMesh = buildCar({ body: spec.body, model: spec.model, len: spec.len, wid: spec.wid, hgt: spec.hgt, wheelR: spec.wheelR }, this.livery(spec, sticker));
     this.world.scene.add(this.carMesh.group);
     this.car = new Car({ len: spec.len, wid: spec.wid, wheelbase: this.carMesh.wheelbase, top: spec.top / 3.6, accel: spec.accel, grip: spec.grip }, spec.model);
     if (old) { this.car.place(old.x, old.z, old.heading); this.car.yf = this.car.yr = old.y; }
@@ -420,6 +421,8 @@ export class Game {
     this.wear();
     this.worn = this.outfit(id);
   }
+  /** Paint, tuning, the mark and the number plate he drives with. */
+  livery(spec: CarSpec, sticker = save().courier.sticker): NonNullable<Parameters<typeof buildCar>[1]> { const s = save().courier, own = s.cars.includes(spec.id); return { ...this.look(spec), brand: sticker ? s.logo : undefined, number: own ? s.plate : undefined, taxi: s.work === 'taxi' && own && spec.id !== 'tank', liveWheels: true }; }
   private worn = '';
   /** in the tuning shop: what is being tried on, and whether the driver is on show instead of the car */
   trying: string[] | null = null;

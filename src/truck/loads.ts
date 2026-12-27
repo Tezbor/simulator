@@ -6,7 +6,7 @@ const S = (s: number): Piece => ({ s });
 const A = (a: number, r: number): Piece => ({ a, r });
 
 /** Tashkent – Samarkand: the plain, the Gates of Tamerlane, the valley. */
-const PLAN_SAMARKAND: SectionDef[] = [
+export const PLAN_SAMARKAND: SectionDef[] = [
   { region: 'city', name: 'Toshkent', pieces: [S(280), A(9, 420), S(90)] },
   { region: 'steppe', look: 'cotton', pieces: [S(120), A(-20, 330), S(210), A(18, 340), S(150)], rise: -3 },
   { region: 'village', name: 'Chinoz', pieces: [S(100), A(-11, 270), S(110)] },

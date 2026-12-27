@@ -1,6 +1,10 @@
 .tw-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.tw-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 14px; min-height: 168px; border: 2px solid transparent; border-radius: 18px; color: #fff; text-align: left; font: inherit; cursor: pointer; overflow: hidden; background: linear-gradient(160deg, #1f7a8c, #123f5a); }
+.tw-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 14px; min-height: 150px; border: 2px solid transparent; border-radius: 18px; color: #fff; text-align: left; font: inherit; cursor: pointer; overflow: hidden; background: linear-gradient(160deg, #1f7a8c, #123f5a); }
 .tw-card.tw-samarqand { background: linear-gradient(160deg, #1b8fb0, #a5773a); }
+.tw-card.tw-buxoro { background: linear-gradient(160deg, #b27a34, #5c3a22); }
+.tw-card.tw-namangan { background: linear-gradient(160deg, #c2417c, #51306f); }
+.tw-card.tw-andijon { background: linear-gradient(160deg, #2f6fd0, #1a2f63); }
+.tw-card.tw-fargona { background: linear-gradient(160deg, #2f8f5b, #174a3b); }
 .tw-card i { display: block; width: 58px; height: 58px; margin-bottom: auto; }
 .tw-card i svg, .tw-big svg { width: 100%; height: 100%; display: block; }
 .tw-card b { font-size: 18px; }
@@ -21,3 +25,10 @@
   .g-who .g-wallet b { font-size: clamp(15px, 4.6vw, 20px); white-space: nowrap; }
   .g-town { min-width: 0; padding: 6px 8px; font-size: 11.5px; }
 }
+.tw-way { display: grid; gap: 10px; }
+.tw-way button { display: grid; grid-template-columns: 44px 1fr; gap: 2px 12px; align-items: center; padding: 14px 16px; border: 0; border-radius: 18px; color: #fff; font: inherit; text-align: left; cursor: pointer; background: rgba(255, 255, 255, 0.12); }
+.tw-way button.go { background: linear-gradient(160deg, #22a94f, #13713a); }
+.tw-way i { grid-row: span 2; font-size: 32px; font-style: normal; line-height: 1; text-align: center; }
+.tw-way b { font-size: 17.5px; } .tw-way span { font-size: 14px; line-height: 1.35; opacity: 0.95; }
+.tw-way button:focus-visible { outline: 3px solid #ffd94a; outline-offset: 2px; }
+.tw-from { margin: 0 0 12px; text-align: center; font-size: 15px; font-weight: 700; }

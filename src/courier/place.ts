@@ -16,18 +16,26 @@ export interface PlaceDef {
   /** the street without a name */
   street: string;
 }
-export const PLACE_NAME: Record<Place, [string, string, string]> = { toshkent: ['Toshkent', 'Ташкент', 'Tashkent'], samarqand: ['Samarqand', 'Самарканд', 'Samarkand'] };
+export const PLACE_NAME: Record<Place, [string, string, string]> = { toshkent: ['Toshkent', 'Ташкент', 'Tashkent'], samarqand: ['Samarqand', 'Самарканд', 'Samarkand'],
+  buxoro: ['Buxoro', 'Бухара', 'Bukhara'], namangan: ['Namangan', 'Наманган', 'Namangan'], andijon: ['Andijon', 'Андижан', 'Andijan'], fargona: ['Farg‘ona', 'Фергана', 'Fergana'] };
 
 /** What is loaded now. */
 export let HERE: PlaceDef, MAPFILE = '';
 /** The middle of the race track and the fields: south of the last street of every town (z, metres). */
 export const OUT = 2800;
 
+type Files = () => [Promise<PlaceDef>, Promise<string>];
+const FILES: Record<Place, Files> = {
+  toshkent: () => [import('./places/toshkent').then((m) => m.PLACE), import('./data/toshkent.json?raw').then((m) => m.default)],
+  samarqand: () => [import('./places/samarqand').then((m) => m.PLACE), import('./data/samarqand.json?raw').then((m) => m.default)],
+  buxoro: () => [import('./places/buxoro').then((m) => m.PLACE), import('./data/buxoro.json?raw').then((m) => m.default)],
+  namangan: () => [import('./places/namangan').then((m) => m.PLACE), import('./data/namangan.json?raw').then((m) => m.default)],
+  andijon: () => [import('./places/andijon').then((m) => m.PLACE), import('./data/andijon.json?raw').then((m) => m.default)],
+  fargona: () => [import('./places/fargona').then((m) => m.PLACE), import('./data/fargona.json?raw').then((m) => m.default)],
+};
 let last: Place | null = null;
 export async function loadPlace(id: Place): Promise<void> {
   if (last === id) return;
-  const [def, raw] = await (id === 'samarqand'
-    ? Promise.all([import('./places/samarqand').then((m) => m.PLACE), import('./data/samarqand.json?raw').then((m) => m.default)])
-    : Promise.all([import('./places/toshkent').then((m) => m.PLACE), import('./data/toshkent.json?raw').then((m) => m.default)]));
+  const [def, raw] = await Promise.all(FILES[id]());
   HERE = def; MAPFILE = raw; last = id;
 }

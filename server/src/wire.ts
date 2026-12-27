@@ -6,7 +6,7 @@
  *  the page again. */
 export const WIRE = 2, BEFORE = 1;
 /** The cities one can play in: the name of the map file in src/courier/data. */
-export const PLACES = ['toshkent', 'samarqand'] as const;
+export const PLACES = ['toshkent', 'samarqand', 'buxoro', 'namangan', 'andijon', 'fargona'] as const;
 export type Place = (typeof PLACES)[number];
 export const isPlace = (x: unknown): x is Place => (PLACES as readonly unknown[]).includes(x);
 
@@ -209,7 +209,7 @@ export const CODE = /^[BCDFGHJKMNPQRTVXZ2346789]{5}$/, LETTERS = 'BCDFGHJKMNPQRT
 export const SHUT = { taken: 4000, noise: 4001, again: 1012 };
 
 /** A message of the chat, as one reader sees it. */
-export interface Shown { id: number; t: number; by: string; name: string; n: number; text: string; /** votes for it minus votes against */ up: number; /** what this reader voted: 1, -1 or 0 */ my: number; faces: number[]; face: number; hid?: true; re?: number; adm?: true; pin?: true }
+export interface Shown { /** the city it was written in; none: for everybody */ at?: string; id: number; t: number; by: string; name: string; n: number; text: string; /** votes for it minus votes against */ up: number; /** what this reader voted: 1, -1 or 0 */ my: number; faces: number[]; face: number; hid?: true; re?: number; adm?: true; pin?: true }
 
 // ---- friends and groups (groups.ts, asked for at /club) --------------------------------------------------
 

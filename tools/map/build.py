@@ -14,6 +14,14 @@ CITIES = {
     'toshkent': (41.3113, 69.2797, -4000, 2100, -2450, 2380, 45, 110),
     # the Registan; from the university boulevard to Shohi Zinda and the Siyob bazaar
     'samarqand': (39.6547, 66.9758, -2250, 1750, -1750, 1500, 55, 95),
+    # the Kalyan minaret; from the Samanid park to the Kukaldosh and on into the new town
+    'buxoro': (39.7758, 64.4150, -2100, 2100, -1700, 1900, 55, 95),
+    # the Bobur park
+    'namangan': (40.9983, 71.6726, -2000, 2000, -1700, 1700, 95, 190),
+    # the Bobur square and the Juma mosque
+    'andijon': (40.7821, 72.3442, -2000, 2000, -1700, 1700, 90, 180),
+    # the fortress of the Russian town, where all its streets meet
+    'fargona': (40.3842, 71.7843, -2000, 2000, -1700, 1700, 60, 110),
 }
 CITY = sys.argv[1] if len(sys.argv) > 1 else 'toshkent'
 

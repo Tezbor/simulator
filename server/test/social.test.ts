@@ -110,3 +110,15 @@ test('the admin', async () => {
   await st.put(x.rows()); const y = new Chat(st, c.now); await y.load(); assert.equal(y.read('')[0].pin, true);
   x.pin(1, false); assert.equal(x.read('').some((m) => m.id === 1), false);
 });
+
+test('each city has its own chat, and the admin speaks to all of them', async () => {
+  const c = clock(), st = new MemoryStore(), x = new Chat(st, c.now); await x.load();
+  const who = (id: string) => ({ id, name: 'Olim', parcels: 50, sec: 9000 });
+  assert.equal(x.write(who('aaaaaaaaaa'), 'Toshkentdan salom'), 'ok');
+  assert.equal(x.write(who('bbbbbbbbbb'), 'Buxorodan salom', 0, 'buxoro'), 'ok');
+  assert.equal(x.announce('cccccccccc', 'Hammaga', false), 'ok');
+  assert.deepEqual(x.read('', false, 'buxoro').map((m) => m.text), ['Buxorodan salom', 'Hammaga']);
+  assert.equal(x.read('').length, 3);
+  await st.put(x.rows()); const y = new Chat(st, c.now); await y.load();
+  assert.deepEqual(y.read('', false, 'toshkent').map((m) => m.text), ['Toshkentdan salom', 'Hammaga']);
+});

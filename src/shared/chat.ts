@@ -3,12 +3,14 @@
 import '../styles/chat.css';
 import type { Shown } from '../../server/src/wire';
 import { btn, clear, h, svg } from './dom';
-import { addTable, getLang, num, t } from './i18n';
+import { addTable, getLang, num, t, tr } from './i18n';
 import { sfx } from './audio';
 import { LIVE, deviceId, keepMine, mine, news, tell } from './count';
 import { groupLink } from './friends';
 import { askName, playerName } from './name';
-import { parcels } from './store';
+import { parcels, save } from './store';
+import { PLACE_NAME } from '../courier/place';
+import { isPlace, type Place } from '../../server/src/wire';
 import { badge, levelName, levelOf } from '../courier/levels';
 import { ask, ICON, sheet, toast, type Sheet, type SheetOpts } from './ui';
 
@@ -16,6 +18,7 @@ const FACES = ['❤️', '😂', '🔥', '👏', '😮'], WRITE = 3;
 addTable({
   'ch.title': ['O‘yinchilar chati', 'Чат игроков', 'Players’ chat'], 'ch.open': ['Chat', 'Чат', 'Chat'],
   'ch.note': ['Bolalar ham o‘qiydi: telefon, manzil va havola yozmang. Yomon xabarni pastga ovoz bilan yashiramiz.', 'Читают и дети: без телефонов, адресов и ссылок. Плохое сообщение скрываем голосами «против».', 'Children read this too: no phone numbers, addresses or links. Bad messages are voted away.'],
+  'ch.all': ['Hamma shaharlar', 'Все города', 'All cities'],
   'ch.say': ['Xabar yozing…', 'Напишите сообщение…', 'Write a message…'], 'ch.send': ['Yuborish', 'Отправить', 'Send'],
   'ch.few1': ['Ovoz berish uchun 1 ta posilka yetkazing', 'Чтобы голосовать, доставьте 1 посылку', 'Deliver 1 parcel to vote'],
   'ch.few3': ['Yozish uchun {0} ta posilka yetkazing. Hozir: {1}', 'Чтобы писать, доставьте посылок: {0}. Сейчас: {1}', 'Deliver {0} parcels to write. So far: {1}'],
@@ -36,8 +39,10 @@ const QUIET = 'tezbor.simulator.quiet', SEEN = 'tezbor.simulator.chat';
 const read = <T>(k: string, or: T): T => { try { return (JSON.parse(localStorage.getItem(k) ?? 'null') as T) ?? or; } catch { return or; } };
 const keep = (k: string, v: unknown): void => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* until the page is closed */ } };
 
+/** the city he works in: he reads and writes there */
+const home = (): Place => { const c = save().courier.city; return isPlace(c) ? c : 'toshkent'; };
 async function call(x: object = {}): Promise<Answer> {
-  const r = await fetch(LIVE + '/chat', { method: 'POST', body: JSON.stringify({ i: deviceId(), n: playerName(), ...(mine().k ? { k: mine().k } : {}), ...x }) });
+  const r = await fetch(LIVE + '/chat', { method: 'POST', body: JSON.stringify({ i: deviceId(), n: playerName(), at: home(), ...(mine().k ? { k: mine().k } : {}), ...x }) });
   if (!r.ok) throw new Error(String(r.status));
   return (await r.json()) as Answer;
 }
@@ -53,10 +58,12 @@ let shown: Sheet | null = null;
 /** `open`: how the game shows a page, so that it waits meanwhile. */
 export function openChat(open: (c: (Node | string)[], o: SheetOpts) => Sheet = sheet, admin = false): void {
   if (!LIVE || shown) return;
-  let a: Answer | null = null, re: Shown | null = null, timer = 0, faces = 0, was = '', away = false, gate = admin, busy = false, turn = 0;
+  let a: Answer | null = null, re: Shown | null = null, timer = 0, faces = 0, was = '', away = false, gate = admin, busy = false, turn = 0, wide = false;
   let quiet = new Set(read<string[]>(QUIET, []));
   const top = h('div', { class: 'ch-top' }), list = h('div', { class: 'ch-list', role: 'log' }), foot = h('div', { class: 'ch-foot' });
-  const s = open([h('div', { class: 'ch' }, top, list, foot)], { title: t('ch.title'), dismissable: true, cls: 'chat-sheet', onClose: () => { away = true; shown = null; window.clearTimeout(timer); document.removeEventListener('visibilitychange', wake); } });
+  const tab = (all: boolean): HTMLButtonElement => h('button', { type: 'button', class: all === wide ? 'on' : '', 'aria-pressed': String(all === wide), onclick: () => { if (wide === all) return; sfx.tap(); wide = all; was = ''; [...tabs.children].forEach((e, i) => { e.classList.toggle('on', !!i === wide); e.setAttribute('aria-pressed', String(!!i === wide)); }); void send(); } }, all ? t('ch.all') : tr(PLACE_NAME[home()]));
+  const tabs = h('div', { class: 'ch-tabs' }, tab(false), tab(true));
+  const s = open([h('div', { class: 'ch' }, tabs, top, list, foot)], { title: t('ch.title'), dismissable: true, cls: 'chat-sheet', onClose: () => { away = true; shown = null; window.clearTimeout(timer); document.removeEventListener('visibilitychange', wake); } });
   shown = s;
   const few = (): boolean => !!a && !a.boss && a.n < 1;
   const time = (ms: number): string => { const d = new Date(ms), day = d.toDateString() !== new Date().toDateString(); return d.toLocaleString(getLang() === 'ru' ? 'ru-RU' : 'en-GB', { hour: '2-digit', minute: '2-digit', ...(day ? { day: 'numeric', month: 'numeric' } : {}) }); };
@@ -66,7 +73,7 @@ export function openChat(open: (c: (Node | string)[], o: SheetOpts) => Sheet = s
     window.clearTimeout(timer);
     const my = ++turn;
     try {
-      const r = await call(x);
+      const r = await call({ ...x, ...(wide ? {} : { in: home() }) });
       if (away) return r.did;
       if (my === turn) { a = r; draw(); }
       if (r.did && r.did !== 'ok') { sfx.bad(); toast(r.did === 'few' ? (r.n < 1 ? t('ch.few1') : t('ch.few3', WRITE, r.n)) : t('ch.no.' + r.did), 'bad', 3200); }
@@ -88,7 +95,7 @@ export function openChat(open: (c: (Node | string)[], o: SheetOpts) => Sheet = s
   const row = (m: Shown, pinned = false): HTMLElement => {
     const own = m.by === a?.me, lv = levelOf(m.n), q = m.re ? a!.list.find((x) => x.id === m.re) : undefined;
     const head = m.adm ? h('div', { class: 'ch-head' }, h('b', null, 'Tezbor'), h('span', { class: 'ch-adm' }, t('ch.admin')), h('time', null, time(m.t)))
-      : h('div', { class: 'ch-head' }, h('b', null, m.name), h('small', null, levelName(lv)), h('time', null, time(m.t)));
+      : h('div', { class: 'ch-head' }, h('b', null, m.name), h('small', null, levelName(lv) + (wide && isPlace(m.at) ? ' · ' + tr(PLACE_NAME[m.at]) : '')), h('time', null, time(m.t)));
     if (m.hid && !a?.boss) return h('div', { class: 'ch-m hid' }, h('p', null, t('ch.hid')));
     const vote = (v: number) => () => { if (few()) { sfx.bad(); toast(t('ch.few1'), 'info', 2600); return; } sfx.tap(); void send({ do: 'vote', id: m.id, v: m.my === v ? 0 : v }); };
     const face = (i: number) => () => { faces = 0; if (few()) { sfx.bad(); toast(t('ch.few1'), 'info', 2600); return; } sfx.tap(); void send({ do: 'face', id: m.id, v: i }); };
@@ -139,7 +146,7 @@ export function openChat(open: (c: (Node | string)[], o: SheetOpts) => Sheet = s
       busy = true;
       try {
         if (k === 'gate') {
-          const r = await call({ do: 'enter', text });
+          const r = await call({ do: 'enter', text, ...(wide ? {} : { in: home() }) });
           box.value = '';
           if (!r.pass) { sfx.bad(); toast(t('ch.no.' + (r.did === 'few' ? 'slow' : 'wrong')), 'bad', 3000); if (r.did === 'few') tell(0); return; }
           keepMine({ k: r.pass }); gate = false; a = r; sfx.fanfare(); toast(t('ch.hello'), 'good', 3000); draw(true);
