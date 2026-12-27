@@ -14,6 +14,7 @@ addTable({
   'ms.next': ['Keyingi missiya', 'Следующая миссия', 'Next mission'],
   'ms.rest': ['Biroz posilka tashiyman', 'Пока повожу посылки', 'I’ll deliver parcels for a while'],
   'ms.fail': ['Uddalanmadi', 'Не получилось', 'That didn’t work'],
+  'ms.pass': ['Bu qismni o‘tkazib yuborish', 'Пропустить эту часть', 'Skip this part'],
   'ms.again': ['Shu joydan qayta', 'Ещё раз отсюда', 'Try again from here'],
   'ms.quit': ['Missiyani to‘xtatish', 'Прервать миссию', 'Leave the mission'],
   'ms.quit.ask': ['Missiya to‘xtatilsinmi? Uni xohlagan paytda boshidan boshlaysiz.', 'Прервать миссию? Её можно начать заново в любое время.', 'Leave the mission? You can start it again at any time.'],

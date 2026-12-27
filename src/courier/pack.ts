@@ -89,11 +89,12 @@ export class Gang implements Pack {
   get prey(): Prey { const a = this.cur.after; return a ? { x: a.x, z: a.z, wx: a.body.vx, wz: a.body.vz, fx: Math.sin(a.heading), fz: Math.cos(a.heading) } : this.g.car; }
   limit(u: Unit, d: number): number {
     const r = u as Rider, c = this.g.services.me;
-    if (r.calm) return r.top;
     const p = Math.hypot(c.x - u.x, c.z - u.z);
+    // the one being followed, and a friend's lorry, wait a little for whoever fell behind
+    if (r.calm) return r.top * (p > 90 ? 0.35 : p > 65 ? 0.75 : 1);
     // whoever flees lets nobody fall behind for good, and a rival is never out of reach either
     if (r.does === 'flee') return r.top * (p > 110 ? 0.5 : p > 60 ? 0.78 : 1);
-    if (r.does === 'goal') { const his = r.dest ? Math.hypot(c.x - r.dest.x, c.z - r.dest.z) : d; return r.top * clamp(1 - (his - d) / 420, 0.72, 1.12); }
+    if (r.does === 'goal') { const his = r.dest ? Math.hypot(c.x - r.dest.x, c.z - r.dest.z) : d; return r.top * clamp(1 - (his - d) / 320, 0.5, 1.1); }
     return r.top + clamp((d - 45) / 40, 0, 1) * 8;
   }
   keepRight(pts: { x: number; z: number }[]): { x: number; z: number }[] { return this.g.services.keepRight(pts); }

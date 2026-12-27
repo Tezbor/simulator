@@ -277,9 +277,11 @@ export class Missions {
       this.wait4(null); this.gang.clear();
       sfx.lost();
       this.ease = Math.min(3, this.ease + 1);
-      const r = await this.g.choose(t('ms.fail'), t('ms.f.' + why) + (i > 0 ? ' ' + t('ms.easy') : ''), [{ label: t('ms.again'), cls: 'btn btn-go btn-lg' }, { label: t('ms.quit'), cls: 'btn btn-ghost' }]);
+      const r = await this.g.choose(t('ms.fail'), t('ms.f.' + why) + (i > 0 ? ' ' + t('ms.easy') : ''), [{ label: t('ms.again'), cls: 'btn btn-go btn-lg' }, { label: t('ms.quit'), cls: 'btn btn-ghost' }, ...(i > 1 ? [{ label: t('ms.pass'), cls: 'btn btn-ghost' }] : [])]);
       this.ok(mine, 0);
       if (r === 1) throw new Cut();
+      // nobody is stuck for ever: after the third time the story goes on without this part
+      if (r === 2) return null;
     }
   }
   /** What has to be done, in one line at the edge of the picture. */
@@ -413,6 +415,8 @@ export class Missions {
         tg.x = u.x; tg.z = u.z;
         if (u.run.out) { this.gang.onOut = () => undefined; return over(null); }
         const d = this.far(u.x, u.z);
+        // pressed against him with the pedal down: that wears him out too
+        if (d < 6 && g.mode === 'drive' && g.input.drive.throttle > 0.3) hurtCar(g, this.gang, u, dt * 8 / u.tough);
         lost = d > 330 ? lost + dt : 0;
         this.goal(`${tr(text)} · ${t('ms.d.m', Math.round(d))}  ${full(Math.ceil(u.run.hp / 25), 4)}`, d > 180);
         // he tires: nobody is hunted for ever
@@ -440,7 +444,7 @@ export class Missions {
         this.w.timer = mmss(Math.max(0, left));
         this.goal(d < 17 ? t('ms.close') + ' ' + full(Math.ceil(5 + ease - seen), 5) : d > 110 ? t('ms.wide') : `${tr(text)} · ${t('ms.d.m', Math.round(d))}`, d < 17 || d > 110);
         if (seen > 5 + ease * 2) return over('seen');
-        if (lost > 10 + ease * 4) return over('gone');
+        if (lost > 14 + ease * 4) return over('gone');
         if (left <= 0) over(null);
       } };
     });
@@ -471,7 +475,7 @@ export class Missions {
       let q = this.spot(at);
       // he may be standing right next to it
       if (byRoad(g, q.x, q.z) < 420) q = this.spot('addr:480-900');
-      const u = this.gang.add(this.make(m, 'goal', { top: (m.top ?? 21) * (1 - ease * 0.12) }), roadSpot(g, c.x, c.z, 16, c.heading));
+      const u = this.gang.add(this.make(m, 'goal', { top: (m.top ?? 21) * (1 - ease * 0.17) }), roadSpot(g, c.x, c.z, 16, c.heading));
       this.gang.send(u, { x: q.x, z: q.z });
       this.goTo(q.x, q.z, q.label || tr(text));
       return { tick: () => {
@@ -498,16 +502,20 @@ export class Missions {
       void start;
       return { tick: (dt) => {
         time += dt; next -= dt;
-        tg.x = u.x; tg.z = u.z;
         const up = this.gang.up('hunt'), d = this.far(u.x, u.z);
+        // the arrow shows whom to ram: the one closest to the lorry
+        let foe = u, least = 45;
+        for (const q of up) { const e = Math.hypot(q.x - u.x, q.z - u.z); if (e < least) { least = e; foe = q; } }
+        tg.x = foe.x; tg.z = foe.z;
         if (todo.length && next <= 0 && up.length < 2 + (cars.length > 4 ? 1 : 0)) {
-          const q = this.gang.add({ model: todo.shift()!, color: 0x15161a, does: 'hunt', top: 21 * (1 - ease * 0.08), tough: 0.75 }, roadSpot(g, u.x, u.z, 70, u.heading + Math.PI));
+          const q = this.gang.add({ model: todo.shift()!, color: 0x15161a, does: 'hunt', top: 21 * (1 - ease * 0.08), tough: 0.5 }, roadSpot(g, u.x, u.z, 70, u.heading + Math.PI));
           q.after = u; next = 9;
           sfx.whoosh();
           if (line && !said && todo.length < cars.length / 2) { said = true; this.say(line).catch(() => undefined); }
         }
-        for (const q of up) if (Math.hypot(q.x - u.x, q.z - u.z) < 6.5) load -= dt * 2.4 / (1 + ease * 0.4);
-        away = d > 170 ? away + dt : 0;
+        // a lorry is not helpless: whoever leans on it wears out as well, only slower than under the player's bumper
+        for (const q of up) if (Math.hypot(q.x - u.x, q.z - u.z) < 6) { load -= dt * 1.8 / (1 + ease * 0.4); hurtCar(g, this.gang, q, dt * 3.2 * (1 + ease * 0.4)); }
+        away = d > 210 ? away + dt : 0;
         this.goal(`${tr(text)} · ${Math.max(0, Math.round(load))}%${up.length ? '  ' + '▲'.repeat(up.length) : ''}`, load < 40 || away > 0);
         if (load <= 0) return over('lost');
         if (away > 14) return over('far');
