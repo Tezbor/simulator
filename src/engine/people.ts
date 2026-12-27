@@ -56,12 +56,18 @@ export type Pose = 'idle' | 'walk' | 'wave' | 'shake' | 'give' | 'punch' | 'angr
   /** a wedding: the hand on the heart, open palms for good wishes, a meal at a table, a long horn, a frame drum */
   | 'heart' | 'bless' | 'omin' | 'dine' | 'horn' | 'drum'
   /** a parcel swung up to be thrown; both hands out for it; one of the moves of moves.ts */
-  | 'heave' | 'catch' | 'dance';
+  | 'heave' | 'catch' | 'dance'
+  /** after a blow: the head flies back and he staggers; up again over one knee; bent, a hand on the side that hurts */
+  | 'reel' | 'rise' | 'ache';
+/** How long he takes to get up, s. */
+export const RISE = 0.95;
 
 interface Anim {
   cur: Float32Array;
   tgt: Float32Array;
   started: boolean;
+  /** the pose of the last picture, and for how long, s */
+  was?: Pose; pt?: number;
   t: number;
   thigh: number;
   shin: number;
@@ -372,7 +378,7 @@ const FIST: Partial<Record<Pose, [number, number]>> = { punch: [0.95, 1], jab: [
 const SITS = new Set<Pose>(['drive', 'floor', 'eat', 'play']);
 
 /** Blows are quick; everything else flows. */
-const QUICK = new Set<Pose>(['punch', 'jab', 'kick', 'aim', 'throw', 'dance']);
+const QUICK = new Set<Pose>(['punch', 'jab', 'kick', 'aim', 'throw', 'dance', 'reel', 'fallen']);
 
 const sm = (a: number, b: number, x: number): number => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -389,6 +395,8 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
   if (moving || (pose === 'hurry' && speed > 0.2)) p.phase += dt * ((Math.PI / 2) * speed) / ((a.thigh + a.shin + 0.08) * sc * Math.sin(A)) * (1 - 0.15 * run);
   else p.phase += dt * 4;
   a.t += dt;
+  a.pt = a.was === pose ? (a.pt ?? 0) + dt : 0; a.was = pose;
+  const since = a.pt;
   const ph = p.phase;
   const s = Math.sin(ph), c = Math.cos(ph);
   let spin = 0;
@@ -593,10 +601,38 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
       T[LLX] = -0.5; T[SLX] = 0.62; T[LRX] = 0.3; T[SRX] = 0.28;
       break;
     }
-    case 'fallen':
-      T[BRX] = -Math.PI / 2; T[BY] = 0.13; T[ALZ] = 0.6; T[ARZ] = -0.45; T[FLX] = -0.3; T[FRX] = -0.5;
-      T[LLX] = -0.3; T[SLX] = 0.55; T[LRX] = -0.04; T[SRX] = 0.08; T[NRY] = 0.35; T[CRX] = 0; T[NRX] = 0;
+    case 'fallen': {
+      // off his feet: the head goes first, the legs fly up, the ground, and there he lies and does not know what day it is
+      const fly = 1 - sm(0.16, 0.5, since), daze = sm(0.7, 1.1, since), k = Math.sin(a.t * 2.3 + a.seed);
+      T[BRX] = -Math.PI / 2 * Math.min(1, 0.25 + since * 3.6); T[BY] = 0.13 + 0.16 * fly * Math.min(1, since * 8);
+      T[ALZ] = 0.6 + 0.95 * fly; T[ARZ] = -0.45 - 1.1 * fly; T[ALX] = -0.9 * fly; T[ARX] = -0.7 * fly - 0.5 * daze; T[FLX] = -0.3; T[FRX] = -0.5 - 1.6 * daze; T[FRZ] = 0.35 * daze;
+      T[LLX] = -0.3 - 1.0 * fly - 0.12 * daze * Math.max(0, k); T[SLX] = 0.55 + 0.4 * fly; T[LRX] = -0.04 - 0.75 * fly; T[SRX] = 0.08 + 0.7 * fly;
+      T[NRY] = 0.35 * (1 - daze) + 0.42 * daze * k; T[CRX] = 0; T[NRX] = -0.5 * fly + 0.1 * daze;
       break;
+    }
+    case 'reel': {
+      const k = Math.exp(-since * 4.2), w = Math.sin(since * 13);
+      T[NRX] = -0.75 * k; T[NRY] = 0.7 * k; T[CRX] = -0.42 * k + 0.12; T[CRY] = 0.75 * k; T[CRZ] = 0.16 * w * k; T[HRZ] = -0.1 * w * k; T[BRX] = -0.2 * k;
+      T[ALX] = -0.5 * k; T[ALZ] = 0.5 + 0.9 * k; T[ARX] = 0.7 * k; T[ARZ] = -0.5 - 0.7 * k; T[FLX] = -0.7; T[FRX] = -0.9;
+      T[LLX] = 0.42 * k; T[SLX] = 0.45; T[LRX] = -0.4 * k - 0.1; T[SRX] = 0.45;
+      break;
+    }
+    case 'rise': {
+      // sits up, one foot under him, a hand on the knee, and up with the back bent
+      const sit = sm(0, 0.32, since), kneel = sm(0.26, 0.56, since), up2 = sm(0.55, RISE, since);
+      T[BRX] = -Math.PI / 2 * (1 - sit); T[BY] = 0.13 * (1 - sit) - 0.62 * sit * (1 - kneel);
+      T[CRX] = 0.45 * sit + 0.35 * kneel - 0.42 * up2; T[NRX] = 0.25 * sit - 0.2 * kneel;
+      T[LLX] = -0.3 * (1 - sit) - 1.5 * sit + 1.36 * up2; T[SLX] = 0.55 * (1 - sit) + 1.45 * sit - 1.2 * up2;
+      T[LRX] = -1.35 * sit + 1.4 * kneel - 0.1 * up2; T[SRX] = 1.35 * sit + 0.3 * kneel - 1.4 * up2;
+      T[ALX] = -0.95 * kneel * (1 - up2); T[FLX] = -0.5 - 0.3 * kneel; T[ALZ] = 0.2; T[ARX] = 0.55 * sit * (1 - kneel) + 0.15; T[ARZ] = -0.5; T[FRX] = -0.4 - 1.0 * up2; T[FRZ] = 1.1 * up2;
+      break;
+    }
+    case 'ache': {
+      const k = Math.sin(a.t * 2.6 + a.seed);
+      T[CRX] = 0.38 + 0.04 * k; T[CRZ] = -0.14; T[NRX] = 0.1 + 0.08 * k; T[NRY] = 0.16 * k; T[HRZ] = 0.05;
+      T[ARX] = 0.12; T[ARZ] = -0.42; T[FRX] = -1.35; T[FRZ] = 1.2; T[ALX] = -0.35; T[ALZ] = 0.12; T[FLX] = -0.45; T[LLX] = -0.24; T[SLX] = 0.4; T[LRX] = 0.04; T[SRX] = 0.26;
+      break;
+    }
     default: {
       // standing: breathing, a small shift of weight, looking about
       const b = Math.sin(a.t * 1.3 + a.seed);
@@ -645,7 +681,7 @@ export function animatePerson(p: Person, dt: number, speed = 0): void {
   if (p.folk) {
     const f = (pose === 'dance' ? MOVE_HANDS[p.move ?? ''] : FIST[pose]) ?? [0.24, 0.24], k = 1 - Math.exp(-dt * 10);
     p.folk.fist[0] += (f[0] - p.folk.fist[0]) * k; p.folk.fist[1] += (f[1] - p.folk.fist[1]) * k;
-    p.folk.follow(B, dt, pose !== 'fallen');
+    p.folk.follow(B, dt, pose !== 'fallen' && pose !== 'rise');
   }
 }
 

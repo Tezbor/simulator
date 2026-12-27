@@ -125,6 +125,13 @@ export class Brawl {
     sfx.swing();
   }
 
+  /** The moment a blow lands: a flash, and for an eighth of a second the world holds its breath. */
+  smack(x: number, y: number, z: number, k: number): void {
+    const g = this.g;
+    g.fume.flash(x, y, z, 0.34 + 0.34 * k);
+    if (k < 0.9 || g.tempo !== 1) return;
+    g.tempo = 0.22; window.setTimeout(() => { if (g.tempo === 0.22) g.tempo = 1; }, 130);
+  }
   private jar(k: number): void { this.g.jar(k); if (save().settings.vibrate) vibrate(30 + k * 60); }
 
   /** Somebody gets it: with the fist, the foot, or what is in the hand. */
@@ -141,7 +148,11 @@ export class Brawl {
     this.jar(0.45);
     p.hp -= hard > 0.65 ? 2 : 1;
     g.fume.dust(p.x, p.y + 0.4, p.z, dx * 2, dz * 2, 0.25);
-    g.peds.knock(p, 1.2 + Math.random() * 0.6, dx * (3 + hard * 2), dz * (3 + hard * 2));
+    // the first blow makes him stagger, the next one lays him out
+    const light = p.hp > 0 && hard <= 0.65 && !p.reeled && Math.random() < 0.7;
+    p.reeled = light;
+    this.smack(p.x, p.y + 1.5, p.z, light ? 0.5 : 1);
+    if (light) g.peds.knock(p, 0.62, dx * 2.6, dz * 2.6, true); else g.peds.knock(p, 1.3 + Math.random() * 0.6, dx * (4 + hard * 3), dz * (4 + hard * 3));
     if (Math.random() < 0.45) this.later(0.2, () => g.mouth.say(this.g.mouth.next('x.m1', 'x.m2'), f.at, 'b-me'));
     this.offence(p, 1);
   }
@@ -208,8 +219,9 @@ export class Brawl {
     this.jar(0.6);
     g.flash('hit');
     g.hurt(8);
+    this.smack(f.x, f.y + 1.5, f.z, 0.5);
     if (++p.blows % 3 === 0) f.fall(1.1, ((f.x - p.x) / d) * 4, ((f.z - p.z) / d) * 4, 1.4);
-    else { f.vx += ((f.x - p.x) / d) * 3; f.vz += ((f.z - p.z) / d) * 3; }
+    else { f.reel = 0.4; f.vx += ((f.x - p.x) / d) * 3; f.vz += ((f.z - p.z) / d) * 3; }
   }
 
   /** What the others do who saw it. */

@@ -8,7 +8,7 @@ import { save } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { toast } from '../shared/ui';
 import { vibrate } from '../shared/dom';
-import { animatePerson, buildPerson, type Person, type PersonLook, type Pose } from '../engine/people';
+import { RISE, animatePerson, buildPerson, type Person, type PersonLook, type Pose } from '../engine/people';
 import { insideSolid, pushOut, type Push, type Solid } from '../engine/solid';
 import { bodiesNear, topAt, type Body } from './bodies';
 import { CURB_H } from './citymesh';
@@ -49,6 +49,9 @@ export class Foot {
   private edge = 0;
   /** seconds he still lies on the ground */
   down = 0;
+  /** seconds he still staggers from a blow; seconds he still holds his side */
+  reel = 0;
+  private ache = 0;
   /** a sore knee slows him for a moment */
   private sore = 0;
   private around: Body[] = [];
@@ -152,7 +155,7 @@ export class Foot {
 
   /** Off his feet, thrown along (vx, vz). */
   fall(sec: number, vx = 0, vz = 0, up = 0): void {
-    this.down = Math.max(this.down, sec);
+    this.down = Math.max(this.down, sec + RISE * 0.8);
     this.vx = vx; this.vz = vz;
     if (up > 0) { this.vy = up; this.air = true; }
     this.on = null;
@@ -226,7 +229,7 @@ export class Foot {
     if (!p) return;
     p.group.position.set(this.x, this.y, this.z);
     p.group.rotation.y = this.heading;
-    p.pose = this.down > 0 ? 'fallen' : this.forced ?? (this.carrying ? 'carry' : 'idle');
+    p.pose = this.down > 0 ? (this.down > RISE ? 'fallen' : 'rise') : this.reel > 0 && !this.loaded ? 'reel' : this.forced ?? (this.carrying ? 'carry' : this.ache > 0 && this.speed < 0.5 ? 'ache' : 'idle');
     const up = this.air && this.down <= 0 ? 1 : 0;
     p.air = up ? Math.min(1, (p.air ?? 0) + dt * 9) : Math.max(0, (p.air ?? 0) - dt * 12);
     animatePerson(p, dt, this.air ? 0 : this.speed);
@@ -237,7 +240,8 @@ export class Foot {
     bodiesNear(g, this.x, this.z, 3, this.around);
     this.sore -= dt;
     this.wantJump -= dt;
-    this.down -= dt;
+    if (this.down > 0 && this.down <= dt) this.ache = 1.8;
+    this.down -= dt; this.reel -= dt; this.ache -= dt;
     const host = g.jobs.guest, aim = this.aimAt, free = !this.talking && this.down <= 0 && !host && !aim && !g.party.on;
     if (host || aim) { const q = (host ?? aim)!; this.heading += angle(Math.atan2(q.x - this.x, q.z - this.z) - this.heading) * Math.min(1, dt * 9); }
     if (aim) this.yaw += angle(this.heading - this.yaw) * Math.min(1, dt * 3.4);

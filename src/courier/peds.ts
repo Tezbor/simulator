@@ -2,7 +2,7 @@
 // on the pavement, and a few of them have something going on (a quarrel, a friend, a grumbler).
 // Whoever is hit falls, gets up and has his own ideas: he runs, rings the police, or comes after the courier.
 import * as THREE from 'three';
-import { animatePerson, buildPerson, randomLook, type Person } from '../engine/people';
+import { RISE, animatePerson, buildPerson, randomLook, type Person } from '../engine/people';
 import { canvasTexture } from '../engine/geo';
 import { allFolk, hasFolk } from '../engine/folk';
 import type { Vehicle } from '../engine/vehicle';
@@ -54,6 +54,8 @@ export interface Ped {
   rush: number;
   /** how much of it he takes before he has had enough */
   hp: number;
+  /** the last blow only made him stagger */
+  reeled?: boolean;
   /** seconds to his next blow, to the moment it lands, and how many he has struck */
   atk: number;
   hitT: number;
@@ -472,8 +474,9 @@ export class Peds {
         }
         case 'down':
           ped.t -= dt;
+          if (ped.p.pose === 'fallen' && ped.t < RISE) ped.p.pose = 'rise';
           if (ped.fx || ped.fz) { const v = Math.hypot(ped.fx, ped.fz); this.go(ped, ped.fx / v, ped.fz / v, v, dt); const k = Math.exp(-dt * 4.5); ped.fx *= k; ped.fz *= k; if (v < 0.1) ped.fx = ped.fz = 0; }
-          if (ped.t <= 0) { ped.p.pose = 'angry'; ped.state = 'idle'; ped.t = 3; ped.fx = ped.fz = 0; if (ped.home) this.giveUp(ped); this.onUp(ped); }
+          if (ped.t <= 0) { ped.p.pose = ped.hp <= 0 ? 'ache' : 'angry'; ped.state = 'idle'; ped.t = 3; ped.fx = ped.fz = 0; if (ped.home) this.giveUp(ped); this.onUp(ped); }
           break;
         case 'chase': {
           const q = ped.back && ped.home ? { x: ped.home.x + Math.cos(ped.home.heading) * 1.4, z: ped.home.z - Math.sin(ped.home.heading) * 1.4, down: 0 } : this.prey;
@@ -541,11 +544,11 @@ export class Peds {
     return null;
   }
 
-  /** Off his feet for `sec` seconds, sliding along (vx, vz) at first. */
-  knock(ped: Ped, sec: number, vx = 0, vz = 0): void {
-    ped.p.pose = 'fallen';
+  /** Off his feet (`light`: he only staggers) for `sec` seconds, sliding along (vx, vz) at first. */
+  knock(ped: Ped, sec: number, vx = 0, vz = 0, light = false): void {
+    ped.p.pose = light ? 'reel' : 'fallen';
     ped.state = 'down';
-    ped.t = sec;
+    ped.t = light ? sec : sec + RISE * 0.8;
     ped.fx = vx; ped.fz = vz;
   }
 

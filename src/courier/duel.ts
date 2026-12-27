@@ -55,6 +55,7 @@ export class Duel {
     const k = hard * (this.wind < 25 ? 0.4 : 1), d = Math.hypot(m.x - f.x, m.z - f.z) || 1;
     sfx.punch();
     g.jar(0.4);
+    g.brawl.smack(m.x, m.y + 1.5, m.z, 0.5);
     g.fume.dust(m.x, m.y + 0.5, m.z, ((m.x - f.x) / d) * 2, ((m.z - f.z) / d) * 2, 0.25);
     this.rival = { id: m.id, at: performance.now() };
     this.send({ t: 'hit', id: m.id, k: Math.round(k * 100) / 100 });
@@ -84,7 +85,8 @@ export class Duel {
       f.fall(LIES, nx * 4, nz * 4, 1.8);
       toast(t('c.du.down', m.name), 'bad', 3800);
     } else if (++this.n % 4 === 0) f.fall(0.9, nx * 4, nz * 4, 1.3);
-    else { f.vx += nx * 3.4; f.vz += nz * 3.4; }
+    else { f.reel = 0.4; f.vx += nx * 3.4; f.vz += nz * 3.4; }
+    g.brawl.smack(f.x, f.y + 1.5, f.z, 0.5);
     this.tell();
   }
   private tell(): void { this.told = Math.round(this.g.health); this.send({ t: 'hp', hp: this.told, safe: this.safe > 0 }); }

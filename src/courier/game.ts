@@ -36,6 +36,7 @@ import { Biz } from './biz';
 import { carryFor } from '../engine/box';
 import { Horn } from './horn';
 import { Nitro } from './nitro';
+import { Dizzy } from './dizzy';
 import { KEYS } from './strings.play';
 import { Mouth } from './mouth';
 import type { Place } from '../life/actors';
@@ -159,6 +160,7 @@ export class Game {
   temper: Temper;
   horn: Horn;
   nitro!: Nitro;
+  private dizzy: Dizzy;
   /** a parcel on its way through the air */
   throwing: Throwing;
   /** songs, dances and what else the wheel offers */
@@ -346,6 +348,7 @@ export class Game {
     this.temper = new Temper(this);
     this.horn = new Horn(this);
     this.nitro = new Nitro(this);
+    this.dizzy = new Dizzy(this.world.scene);
     this.throwing = new Throwing(this);
     this.party = new Party(this);
     this.biz = new Biz(this);
@@ -1314,6 +1317,12 @@ export class Game {
     this.yards.obstacles(ob);
     if (withPlayer && this.online) { this.online.mates.obstacles(ob); this.online.mates.push(); }
     this.peds.update(dt, this.time, px, pz, withPlayer && this.mode === 'drive' ? this.car : null, ob);
+    // stars over everybody who lies there
+    this.dizzy.begin();
+    if (this.foot.active && this.foot.person?.pose === 'fallen') this.dizzy.over(this.foot.person);
+    for (const p of this.peds.list) if (p.p.pose === 'fallen' && Math.hypot(p.x - px, p.z - pz) < 40) this.dizzy.over(p.p);
+    if (this.online) for (const m of this.online.mates.near) if (m.person?.pose === 'fallen' && m.far < 40) this.dizzy.over(m.person);
+    this.dizzy.end();
     this.traffic.update(dt, this.time, px, pz, ob);
     if (this.traffic.honked) this.temper.hooted(this.traffic.honkAt.x, this.traffic.honkAt.z, this.time - this.horn.at < 4);
     if (this.traffic.honked && (this.mode === 'drive' || this.mode === 'foot')) hornSound(this.traffic.honkPitch, 0.25 + Math.random() * 0.5, 0.12, this.pan(this.traffic.honkAt.x, this.traffic.honkAt.z), Math.random() < 0.45 ? 2 : 1);
@@ -1645,6 +1654,7 @@ export class Game {
     this.garage.dispose();
     this.online?.dispose();
     this.nitro.dispose();
+    this.dizzy.dispose();
     this.wreck.clear();
     this.works.dispose();
     this.throwing.dispose();

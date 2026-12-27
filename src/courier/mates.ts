@@ -23,7 +23,7 @@ import { dress, parse, tuneOf } from './parts';
 import type { AiCar, Obstacle } from './traffic';
 
 /** What a courier on foot may be seen doing. The number of a move is DANCE + its place in EMOTES. New ones go at the end. */
-const STANCES: Stance[] = ['idle', 'walk', 'carry', 'wave', 'angry', 'punch', 'fallen', 'hips', 'phone', 'ask', 'cheer', 'shake', 'give', 'flex', 'fold', 'fright', 'jab', 'kick', 'aim', 'throw', 'pick'];
+const STANCES: Stance[] = ['idle', 'walk', 'carry', 'wave', 'angry', 'punch', 'fallen', 'hips', 'phone', 'ask', 'cheer', 'shake', 'give', 'flex', 'fold', 'fright', 'jab', 'kick', 'aim', 'throw', 'pick', 'reel', 'rise', 'ache'];
 const JUMP = 60;
 export const DANCE = 64;
 /** how many cars and couriers are drawn, within how many metres */
