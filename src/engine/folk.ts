@@ -2,6 +2,7 @@
 // look and hung on the bones that people.ts moves. When the pack is missing, people.ts draws its own.
 import * as THREE from 'three';
 import type { PersonLook } from './people';
+import { roomy } from './world';
 import { clothMaterial, dropParts, hairMaterial, part, pic, skinMaterial, wantPart, wantPic, type ClothLook, type Meta, type Part } from './folkparts';
 
 type V3 = [number, number, number];
@@ -515,6 +516,7 @@ const M_HAIR = ['short', 'side', 'wavy', 'crop', 'receding'], F_HAIR = ['long', 
 
 /** One named set of clothes, hair or hat for somebody special. */
 export async function wantFolk(sex: 'm' | 'f', o: { wear?: string[]; hair?: string[]; gear?: string[]; beard?: string[] }, small = false): Promise<void> {
+  small ||= !roomy();
   const h = small ? '-h' : '';
   await Promise.all([
     ...(o.wear ?? []).flatMap((n) => [wantPart(`wear-${sex}-${n}`), wantPic(`wear-${sex}-${n}`, false, `wear-${sex}-${n}${small && !/patrol|chapan|atlas/.test(n) ? h : ''}`), wantPic(`wear-${sex}-${n}-n`, false, `wear-${sex}-${n}-n${h}`)]),
@@ -528,7 +530,8 @@ const faces = (s: 'm' | 'f', which: string[]): Promise<unknown>[] => which.map((
 /** Bring in what the first crowd needs: enough to make every passer-by a person. `few` (weak phones) takes smaller pictures. */
 export async function loadFolk(few: boolean, onStep?: (k: number) => void): Promise<boolean> {
   if (ready) return true;
-  const h = few ? '-h' : '', all: Promise<unknown>[] = [];
+  // half-sized clothes on every phone: nobody can tell on such a screen, and they are a fifth to download
+  const h = few || !roomy() ? '-h' : '', all: Promise<unknown>[] = [];
   for (const s of ['m', 'f'] as const) {
     all.push(wantPart('body-' + s), wantPic(`skin-${s}-young`, true, `skin-${s}-young${h}`), wantPic(`skin-${s}-young-n`, false, `skin-${s}-young-n${h}`), wantPic('strands-' + s, false, `strands-${s}${h}`));
     all.push(...faces(s, ['a', 'c', 'e']), wantPic(`face-${s}-young-n`, false, `face-${s}-young-n${h}`));
@@ -548,7 +551,7 @@ export const allFolk = (): boolean => complete;
 export function restOfFolk(few: boolean, all = true): Promise<void> {
   return (rest ??= (async () => {
     await loadFolk(few);
-    const h = few ? '-h' : '', S = ['m', 'f'] as const;
+    const h = few || !roomy() ? '-h' : '', S = ['m', 'f'] as const;
     if (!few) await wantFolk('m', { wear: ['suit'], hair: ['receding', 'wavy'] });
     await Promise.all([wantFolk('m', { wear: ['ypxs'], hair: ['side'], gear: ['ypxcap', 'glasses'], beard: ['short', 'full'] }, few), wantFolk('f', { hair: few ? ['braids'] : ['wavy', 'braids'], gear: ['glasses'] }, few)]);
     await Promise.all(S.flatMap((s) => [...(few ? [] : faces(s, ['b', 'd'])), ...['middle', 'old'].map((a) => wantPic(`face-${s}-${a}-n`, false, `face-${s}-${a}-n${h}`))]));

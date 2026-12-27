@@ -12,8 +12,9 @@ export const asset = (path: string): string => PACK + path + V;
 /** A picture from the pack that lies over whatever was drawn in its place, and goes away if there is none. */
 export function packPicture(path: string, cls: string): HTMLImageElement {
   const img = h('img', { class: cls, alt: '', decoding: 'async' }) as HTMLImageElement;
-  img.onerror = () => img.remove();
+  // the smaller kind first; a browser that cannot read it, or a pack without it, takes the other
+  img.onerror = () => { img.onerror = () => img.remove(); img.src = asset(path); };
   img.onload = () => img.classList.add('here');
-  img.src = asset(path);
+  img.src = asset(path.replace(/\.webp$/, '.avif'));
   return img;
 }

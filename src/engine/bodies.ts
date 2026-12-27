@@ -2,6 +2,7 @@
 // pictures (shape, colour, finish) and one material that knows paint, glass, lamps and scratches.
 // Without the pack `bodyNow` returns null and cars.ts draws its own, simpler shapes.
 import * as THREE from 'three';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { packBuffer, packJson, packTexture } from './pack';
 
 export type Lod = 'hi' | 'mid' | 'lo';
@@ -61,24 +62,43 @@ let infos: Promise<Record<string, Info> | null> | null = null;
 const loads = new Map<string, Promise<Body | null>>();
 const ready = new Map<string, Body>();
 
-/** Read a body file: a header (vertices, triangles, windscreen vertices), then positions, normals, uv, indices of the right half. */
+interface Streams { n: number; t: number; p: Int16Array; /** numbers from one corner to the next, for places and for normals */ w: number; nn: Int16Array; ns: number; u: Uint16Array; ix: Uint16Array }
+/** The parts of a body file: a header (vertices, triangles, windscreen vertices), then places, normals, uv, corners of the right half. */
+function streams(buf: ArrayBuffer): Streams {
+  const h = new Uint32Array(buf, 0, 3);
+  if (h[0] !== 0xffffffff) {
+    const [n, t] = h;
+    let at = 12;
+    const p = new Int16Array(buf, at, n * 3); at += n * 6;
+    const nn = new Int16Array(buf, at, n * 3); at += n * 6;
+    const u = new Uint16Array(buf, at, n * 2); at += n * 4;
+    return { n, t, p, w: 3, nn, ns: 3, u, ix: new Uint16Array(buf, at, t * 3) };
+  }
+  // the packed kind: corners, places, normals and uv, each through meshopt
+  const [n, t] = [h[1], h[2]], l = new Uint32Array(buf, 12, 4);
+  let at = 28;
+  const next = (i: number, count: number, size: number, mode: string, filter = 'NONE'): ArrayBuffer => {
+    const out = new Uint8Array(count * size);
+    MeshoptDecoder.decodeGltfBuffer(out, count, size, new Uint8Array(buf, at, l[i]), mode, filter);
+    at += l[i];
+    return out.buffer;
+  };
+  const ix = new Uint16Array(next(0, t * 3, 2, 'TRIANGLES')), p = new Int16Array(next(1, n, 8, 'ATTRIBUTES')), nn = new Int16Array(next(2, n, 8, 'ATTRIBUTES', 'OCTAHEDRAL')), u = new Uint16Array(next(3, n, 4, 'ATTRIBUTES'));
+  return { n, t, p, w: 4, nn, ns: 4, u, ix };
+}
+/** The whole body out of its right half. */
 function readBody(buf: ArrayBuffer): THREE.BufferGeometry {
-  const [n, t] = new Uint32Array(buf, 0, 3);
-  let at = 12;
-  const p = new Int16Array(buf, at, n * 3); at += n * 6;
-  const nn = new Int16Array(buf, at, n * 3); at += n * 6;
-  const u = new Uint16Array(buf, at, n * 2); at += n * 4;
-  const ix = new Uint16Array(buf, at, t * 3);
+  const { n, t, p, w, nn, ns, u, ix } = streams(buf);
   const pos = new Float32Array(n * 6), nor = new Float32Array(n * 6), uv = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) {
     for (const half of [0, 1]) {
       const o = half * n + i, s = half ? 1 : -1; // turned by 180°: their +x is our −x
-      pos[o * 3] = (s * p[i * 3]) / 12000;
-      pos[o * 3 + 1] = p[i * 3 + 1] / 12000;
-      pos[o * 3 + 2] = -p[i * 3 + 2] / 12000;
-      nor[o * 3] = (s * nn[i * 3]) / 32767;
-      nor[o * 3 + 1] = nn[i * 3 + 1] / 32767;
-      nor[o * 3 + 2] = -nn[i * 3 + 2] / 32767;
+      pos[o * 3] = (s * p[i * w]) / 12000;
+      pos[o * 3 + 1] = p[i * w + 1] / 12000;
+      pos[o * 3 + 2] = -p[i * w + 2] / 12000;
+      nor[o * 3] = (s * nn[i * ns]) / 32767;
+      nor[o * 3 + 1] = nn[i * ns + 1] / 32767;
+      nor[o * 3 + 2] = -nn[i * ns + 2] / 32767;
       uv[o * 2] = u[i * 2] / 65535;
       uv[o * 2 + 1] = u[i * 2 + 1] / 65535;
     }
@@ -117,6 +137,7 @@ export function loadBody(id: string, lod: Lod): Promise<Body | null> {
       const at = `cars/${id}/${lod}`;
       const [buf, N, Cc, M] = await Promise.all([packBuffer(at + '.bin'), packTexture(at + '-N.webp'), packTexture(at + '-C.webp', { srgb: true }), packTexture(at + '-M.webp')]);
       if (!buf || !N || !Cc || !M) return null;
+      await MeshoptDecoder.ready;
       const b: Body = { id, lod, geometry: readBody(buf), maps: [N, Cc, M], info, axles: AXLES[id] };
       ready.set(key, b);
       return b;

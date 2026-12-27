@@ -2,7 +2,7 @@
 // A poster is a line of data below; a layout paints it. People and cars on them come from the picture
 // pack: without it a poster shows the mark of its company instead.
 import * as THREE from 'three';
-import { asset } from '../shared/asset';
+import { packImage } from './pack';
 import { FARGO } from '../shared/ui';
 
 type Brand = 'tezbor' | 'fargo' | 'depo' | 'all';
@@ -365,7 +365,7 @@ export function posterKit(): Promise<Kit> {
     ]);
     const pics: Pics = new Map();
     await Promise.all([
-      ...names.map(async (n) => { pics.set(n, await image(asset(`ads/${n}.webp`))); }),
+      ...names.map(async (n) => { pics.set(n, await packImage(`ads/${n}.webp`)); }),
       // the letters for Latin and for Russian come in separate files
       ...['Toshkent o‘g‘il', 'Посылка'].flatMap((s) => [650, 850].map((w) => document.fonts.load(font(40, w), s).catch(() => []))),
     ]);
