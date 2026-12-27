@@ -161,3 +161,72 @@ export async function door(role, tale, kind = 'plain', away = 1.2, more = {}) {
 export const tap = (part) => { const e = [...document.querySelectorAll('.stage-ui .hot')].find((x) => x.textContent.includes(part)); e?.click(); return !!e; };
 /** A button with these words, wherever it is. */
 export const click = (part, sel = 'button') => { const e = [...document.querySelectorAll(sel)].find((x) => x.offsetParent && x.textContent.includes(part)); e?.click(); return !!e; };
+
+/** A shift in which one story of the taxi or the tow truck rings at once; `fargo` only brings the missions along. */
+export async function trade(work, key, clock) {
+  await until(() => window.__sim?.g, 90000);
+  const s = window.__sim.save().courier;
+  Object.assign(s.ms, { n: 6, met: true, loan: null, lost: null }); s.work = work; s.decks = { wtaxi: [key], wtow: [key] };
+  const g = await shift(clock), w = g.works;
+  if (work !== 'fargo' && !w.t) w.other();
+  remember();
+  await until(() => w.m && (work === 'fargo' || w.t), 20000);
+  w.m.gap = 1e9;
+  if (work === 'taxi') { g.setCar(g.spec.id); g.refreshCar(); }
+  if (work !== 'fargo') { g.jobs.wake(1e9); w.t.no = 0; w.t.gap = 0.1; await until(() => document.querySelector('.td-card'), 20000); }
+  return g;
+}
+/** The lorry driver who knows the way; he answers the cards after they could be read. */
+export function trucker() {
+  const T = window.__haul, D = { steer: 0, throttle: 0, brake: 0, handbrake: false }, old = T.input;
+  T.input = {
+    drive: D, setMode() {}, dispose: () => old.dispose(),
+    update() {
+      const c = T.car, st = T.plan.metan.s, stop = !T.filled && T.fuel < 40 && st > T.s - 6 ? st : T.finish, left = stop - T.s;
+      let v = left < 260 ? Math.max(left < 6 ? 0 : 3, Math.sqrt(Math.max(0, left - 3) * 5)) : Math.min(27, (T.path.sections[T.path.sec[Math.min(T.path.n - 1, T.spot.i + 12)]].limit / 3.6) * 1.05), want = left < 130 ? -5.6 : -1.85;
+      const ahead = T.traffic.aheadOf(T.s, T.d, 3), g = T.gang.find((x) => !x.out && Math.abs(x.s - T.s) < 9);
+      if (g && left > 200) want = Math.max(-4.5, Math.min(4.6, g.d));
+      else if (ahead.found && ahead.gap < 60 && left > 260) { if (T.traffic.oncomingGap(T.s) > 230) want = 1.9; else v = Math.min(v, ahead.gap < 22 ? ahead.v - 1 : ahead.v + 3); }
+      else if (T.d > 0 && T.rival.s < T.s + 12 && T.rival.s > T.s - 24) want = 1.9;
+      if (window.__pass && T.rival.s > T.s - 22 && T.rival.s < T.s + 60 && T.traffic.oncomingGap(T.s) > 90) want = 2;
+      const he = Math.atan2(Math.sin(c.heading - T.path.h[T.spot.i]), Math.cos(c.heading - T.path.h[T.spot.i])), aim = Math.max(-0.12, Math.min(0.12, (want - T.d) * 0.05));
+      D.steer = Math.max(-1, Math.min(1, -(aim - he) * 9)); D.throttle = c.v < v - 0.5 ? 1 : 0; D.brake = c.v > v + 1.5 ? 1 : 0;
+    },
+  };
+  let since = 0;
+  setInterval(() => { if (!T.held || T.done) { since = 0; return; } since ||= performance.now(); if (performance.now() - since > 3200) { since = 0; document.querySelector('.fu-card .btn, .sheet .btn')?.click(); } }, 100);
+}
+
+/** Along the street at `v` m/s, `side` metres from its middle, whatever the lights say; `hunt`: a little aside for a car worth driving over. */
+export function cruise(v, side = 5, hunt = false, also) {
+  const g = G(), d = g.input.drive, c = g.car;
+  let seg = null, dir = 1;
+  g.input.update = (dt) => {
+    d.handbrake = false; d.throttle = c.v < v ? 1 : 0; d.brake = c.v > v + 3 ? 0.6 : 0; d.steer = 0;
+    const l = g.city.locate(c.x, c.z);
+    let want = c.heading;
+    if (l.seg) {
+      const q = g.city.pose(l.seg, l.s, { x: 0, z: 0, tx: 0, tz: 0 });
+      if (seg !== l.seg) { seg = l.seg; dir = q.tx * c.fx + q.tz * c.fz >= 0 ? 1 : -1; }
+      const tx = q.tx * dir, tz = q.tz * dir, off = (c.x - q.x) * -tz + (c.z - q.z) * tx;
+      want = Math.atan2(tx, tz) + Math.max(-0.35, Math.min(0.35, (off - side) * 0.06));
+    }
+    if (hunt) {
+      let near = 42;
+      for (const o of g.traffic.cars) { if (o.flat) continue; const x = o.x - c.x, z = o.z - c.z, k = Math.hypot(x, z), a = Math.atan2(x, z), e = Math.atan2(Math.sin(a - c.heading), Math.cos(a - c.heading)); if (k < near && Math.abs(e) < 0.42) { near = k; want = a; } }
+    }
+    const e = Math.atan2(Math.sin(want - c.heading), Math.cos(want - c.heading));
+    d.steer = Math.max(-1, Math.min(1, -e * 2.2));
+    also?.(dt);
+  };
+}
+
+/** From in front of the car, looking back at those who follow. */
+export function lookBack(far = 9, up = 2.2) { const g = G(); let y = null; camera(() => { const c = g.car, h = g.city.heightAt(c.x, c.z, 0); y = y === null ? h : y + (h - y) * 0.1; return [c.x + c.fx * far + c.fz * 1.6, y + up, c.z + c.fz * far - c.fx * 1.6, c.x - c.fx * 8, y + 1, c.z - c.fz * 8]; }); }
+
+/** Back to the avenue where the shift began. */
+let start = null;
+export const remember = () => { const c = G().car; start = [c.x, c.z, c.heading]; };
+export function home(v = 8) { const [x, z, h] = start; put(x, z, h, v, 60); free(x, z, 45); }
+/** Those who follow sit right behind him. */
+export function follow(first = 13, gap = 8) { const g = G(), c = g.car; g.works.m.gang.units.forEach((u, i) => { const d = first + i * gap; const w = i % 2 ? 2.4 : -1.2; u.x = c.x - c.fx * d - c.fz * w; u.z = c.z - c.fz * d + c.fx * w; u.heading = c.heading; u.v = c.v; if (u.body) { u.body.vx = c.fx * c.v; u.body.vz = c.fz * c.v; } }); }

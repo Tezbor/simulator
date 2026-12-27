@@ -604,4 +604,88 @@ export const SCENES = {
     },
     play: (r) => r.frames(SEC || 9),
   },
+  // ---- missions, the tank and other jobs -------------------------------------------------------------------
+  /** The tank on the avenue: whoever is in the way is not in the way for long. */
+  tank: {
+    car: 'cobalt', max: 200, css: '.hud-actions,.g-panel{display:none!important}',
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H; const g = await H.trade('fargo', '', 17 * 60);
+      g.setCar('tank'); g.refreshCar(); const C = g.works.m.cannon; window.__fire = false; await H.nap(300);
+      H.cruise(15, +(new URLSearchParams(location.search).get('side') ?? 3), true, () => { if (window.__fire && C.aim()) C.fire(); }); await H.nap(1200);
+    },
+    play: async (r) => { r.mark('roll'); await r.frames(4); await r.ev(() => { window.__fire = true; }); r.mark('fire'); await r.frames(SEC || 16);
+      await r.ev(() => { const g = window.H.G(); window.H.camera((t) => { const c = g.car, a = c.heading + 0.75 + t * 0.1, y = g.city.heightAt(c.x, c.z, 0); return [c.x + Math.sin(a) * 9, y + 1.7, c.z + Math.cos(a) * 9, c.x, y + 1.5, c.z]; }); }); r.mark('front'); await r.frames(6); },
+  },
+  /** Four tanks and one yard. */
+  arena: {
+    car: 'cobalt', max: 200,
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H; const g = await H.trade('fargo', '', 13 * 60);
+      g.jobs.openPhone('tasks'); await H.nap(500); document.querySelector('.ms-arena .btn-go').click(); await H.until(() => g.derby?.marks, 15000); await H.nap(3000);
+      const inp = g.input.drive; g.input.update = () => { const a = g.derby; if (!a?.marks) return; const c = g.car, m = a.marks(0).sort((p, q) => Math.hypot(p.x - c.x, p.z - c.z) - Math.hypot(q.x - c.x, q.z - c.z))[0]; if (!m) return; const dh = Math.atan2(m.x - c.x, m.z - c.z) - c.heading, e = Math.atan2(Math.sin(dh), Math.cos(dh)); inp.steer = Math.max(-1, Math.min(1, -e * 2)); inp.throttle = Math.hypot(m.x - c.x, m.z - c.z) > 16 ? 0.9 : 0.25; inp.brake = 0; if (Math.abs(e) < 0.12) (a.fire ?? a.shoot)?.call(a); };
+    },
+    play: async (r) => { r.mark('go'); await r.frames(SEC || 24); },
+  },
+  /** The long road: melons, Rustam, bandits, sheep. */
+  fura: {
+    route: 'fura', max: 700, calm: 0, css: '.fu-foot,.fu-horn,.fu-pause{display:none!important}',
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H;
+      await H.until(() => document.querySelector('.fu-row')); await H.nap(400); document.querySelector('.fu-row').click(); await H.until(() => window.__haul, 20000); await H.nap(1200); H.trucker();
+    },
+    play: async (r) => {
+      r.mark('start'); await r.frames(6);
+      const till = (code) => r.off(`async () => { for (let i = 0; i < 9000; i++) { const H = window.__haul; if (H.done || (${code})) return; await new Promise((q) => setTimeout(q, 33)); } }`);
+      await till('Math.abs(H.rival.s - H.s) < 40 && H.s > 300'); r.mark('rival'); await r.frames(5);
+      await till('H.gang.length > 0'); await r.off(4); r.mark('gang'); await r.frames(26, () => window.__haul.gang.some((x) => x.out > 2.2));
+      await till('H.held'); r.mark('card'); await r.frames(4.5);
+      await r.ev(() => { const H = window.__haul; H.rival.s = H.s + 48; window.__pass = true; setInterval(() => { if (H.rival.s > H.s - 60) H.rival.v = Math.min(H.rival.v, 15); }, 30); }); r.mark('pass'); await r.frames(12, () => window.__haul.rival.s < window.__haul.s - 26);
+      await till('H.flock && H.flock.onRoad && H.flock.s > H.s && H.flock.s - H.s < 70'); r.mark('sheep'); await r.frames(6);
+      await till('H.finish - H.s < 90'); r.mark('end'); await r.frames(9);
+    },
+  },
+  /** The bride who runs away from her wedding, and the brothers behind the taxi. */
+  bride: {
+    car: 'cobalt', max: 260, css: '.hud-actions{display:none!important}',
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H; const g = await H.trade('taxi', 'tx.bride', 18 * 60);
+      H.hold();
+    },
+    play: async (r) => {
+      r.mark('card'); await r.frames(3.6); await r.ev(() => document.querySelector('.td-card .btn-go').click()); await r.off(1);
+      await r.off(async () => { const H = window.H, g = H.G(); await H.until(() => g.target); window.__sim.toTarget(); await H.nap(100); });
+      r.mark('in'); await r.frames(2.5);
+      await r.off(async () => { const H = window.H, g = H.G(); await H.until(() => g.works.m.gang.units.length, 20000); H.home(12); H.cruise(15, 4); await H.nap(900); H.follow(20, 9); H.lookBack(); }); r.mark('back'); await r.frames(5); await r.ev(() => window.H.camera(null)); r.mark('chase'); await r.frames(SEC || 6);
+      await r.off(async () => { const H = window.H, g = H.G(), m = g.works.m; for (let i = 0; i < 40 && m.gang.units.length && !g.target; i++) { for (const u of m.gang.units) m.gang.struck(u.x, u.z, 5); await H.nap(300); } });
+      await r.off(async () => { const H = window.H, g = H.G(); await H.until(() => g.target && !g.street.scene, 20000); window.__sim.toTarget(); H.hold(); H.replies([0, 0, 0], 1.4); await H.until(() => g.street.scene, 9000); }); r.mark('meet'); await r.frames(16, () => !window.H.G().street.scene);
+    },
+  },
+  /** A dear car on the yellow tow truck; Fargo rings on the way. */
+  tow: {
+    car: 'cobalt', max: 260, css: '.hud-actions{display:none!important}',
+    setup: async () => { const H = await import('/tools/video/help.js'); window.H = H; await H.trade('tow', 'tw.rich', 11 * 60); H.hold(); },
+    play: async (r) => {
+      r.mark('card'); await r.frames(3.4); await r.ev(() => document.querySelector('.td-card .btn-go').click());
+      await r.off(async () => { const H = window.H, g = H.G(); await H.until(() => g.target); window.__sim.toTarget(); H.hold(); await H.until(() => g.works.t.bed, 20000); });
+      r.mark('load'); await r.frames(2.5); await r.off(async () => { const H = window.H, g = H.G(); await H.until(() => g.works.t.bed && !g.street.scene, 15000); H.home(6); H.cruise(12, 4); await H.nap(2500); });
+      r.mark('drive'); await r.frames(5);
+      await r.ev(() => { const g = window.H.G(); window.H.camera((t) => { const c = g.car, a = c.heading + 2.5 - t * 0.12; return [c.x + Math.sin(a) * 8.5, g.city.heightAt(c.x, c.z, 0) + 2.6, c.z + Math.cos(a) * 8.5, c.x, g.city.heightAt(c.x, c.z, 0) + 1.5, c.z]; }); }); r.mark('side'); await r.frames(6);
+    },
+  },
+  /** Between two fares: a Fargo parcel on the way. */
+  flex: {
+    car: 'cobalt', max: 200, css: '.hud-actions{display:none!important}',
+    setup: async () => { const H = await import('/tools/video/help.js'); window.H = H; const g = await H.trade('taxi', 'tx.egg', 15 * 60); document.querySelector('.td-card .btn-dark').click(); g.works.t.gap = 1e9; H.home(6); H.cruise(12, 4); await H.nap(1500); },
+    play: async (r) => { r.mark('drive'); await r.frames(1.5); await r.ev(() => { const g = window.H.G(); g.jobs.rest = false; g.jobs.wake(0.1); }); r.mark('ring'); await r.frames(6); await r.ev(() => document.querySelector('.offer-card .btn-go')?.click()); r.mark('yes'); await r.frames(3); },
+  },
+  /** The car was on credit. The money was not paid. */
+  debt: {
+    car: 'm5', max: 220, css: '.hud-actions{display:none!important}',
+    setup: async () => {
+      const H = await import('/tools/video/help.js'); window.H = H; const g = await H.trade('fargo', '', 20 * 60), s = window.__sim.save().courier;
+      s.ms.loan = { id: g.spec.id, left: 63e6, part: 3.5e6, t: 1, miss: 1 }; s.money = 0; H.far(0); await H.pilot(1.9);
+      const up = g.input.update, d = g.input.drive; g.input.update = (dt) => { up(dt); if (window.__run && g.car.v < 19) { d.throttle = 1; d.brake = 0; } };
+    },
+    play: async (r) => { r.mark('drive'); await r.frames(3); await r.off(async () => { await window.H.until(() => window.H.G().works.m.gang.units.length, 30000); }); r.mark('hunt'); await r.off(async () => { window.H.home(12); window.H.cruise(16, 4); window.H.follow(20); }); await r.frames(5); await r.ev(() => window.H.lookBack()); r.mark('back'); await r.frames(5); await r.ev(() => window.H.camera(null)); r.mark('caught'); await r.ev(() => { window.H.hold(); }); await r.frames(SEC || 24); },
+  },
 };
