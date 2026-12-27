@@ -18,7 +18,7 @@
 .ms-btns .btn-go { flex: 1.7; font-size: 18px; }
 .courier:has(.ms-card) :is(.hud-actions, .hud-speed, .hud-toots) { visibility: hidden; }
 
-.ms-title { position: absolute; z-index: 30; inset: 26% 0 auto; padding: 16px; text-align: center; color: #fff; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(10, 10, 12, 0.72) 22% 78%, transparent); animation: ms-title 0.5s ease both; }
+.ms-title { position: absolute; z-index: 30; inset: 40% 0 auto; padding: 16px; text-align: center; color: #fff; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(10, 10, 12, 0.72) 22% 78%, transparent); animation: ms-title 0.5s ease both; }
 .ms-title.out { opacity: 0; transition: opacity 0.45s; }
 .ms-title small { display: block; font-size: 14px; font-weight: 700; color: #ffd23f; }
 .ms-title b { font: 800 clamp(26px, 8vw, 46px)/1.1 var(--display); }
@@ -49,7 +49,7 @@
 .ms-chapters li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: #f1f5f2; color: #7b867f; font-size: 14px; }
 .ms-chapters li:is(.now, .done) { color: #17211b; }
 .ms-chapters small { letter-spacing: 2px; color: #137a35; }
-.ph-tabs.six { grid-template-columns: repeat(3, 1fr); }
+.ph-tabs.ph-tabs.six { grid-template-columns: repeat(3, 1fr); }
 
 .hud-actions .btn-fire { background: #ed1f2b; color: #fff; }
 .tidy .hud-actions .btn-fire { min-width: 92px; min-height: 64px; border-radius: 32px; font-size: 19px; }
