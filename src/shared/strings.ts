@@ -24,6 +24,7 @@ addTable({
   'hub.brand': ['simulyator', 'симулятор', 'simulator'],
   'hub.fargo.title': ['Kuryer', 'Курьер', 'Courier'],
   'hub.fargo.pitch': ['Toshkent bo‘ylab posilka yetkazing: GAI, choyxona, poyga va o‘z uyingizgacha yo‘l.', 'Развозите посылки по Ташкенту: ГАИ, чайхана, гонки и путь к своему дому.', 'Deliver parcels around Tashkent: traffic police, a teahouse, races and the road to a home of your own.'],
+  'hub.shop': ['Do‘kon', 'Магазин', 'Shop'],
   'hub.how': ['Qanday o‘ynaymiz?', 'Как будем играть?', 'How shall we play?'],
   'hub.with': ['Boshqalar bilan', 'С другими', 'With others'],
   'hub.with.sub': ['Bitta shahar, haqiqiy o‘yinchilar', 'Один город, живые игроки', 'One city, real players'],
@@ -75,9 +76,9 @@ addTable({
   ],
   'hub.now': ['Hozir o‘ynayapti: {0}', 'Сейчас играют: {0}', 'Playing now: {0}'],
   'hub.foot.count': [
-    'O‘yinchilar soni qurilmaning tasodifiy raqami va o‘yindagi ism bo‘yicha sanaladi; telefon va manzil yozilmaydi.',
-    'Игроков считаем по случайному номеру устройства и имени в игре; телефон и адрес не записываются.',
-    'Players are counted by a random number of the device and the name in the game; no phone or address is stored.',
+    'O‘yinchilar soni qurilmaning tasodifiy raqami va o‘yindagi ism bo‘yicha sanaladi; telefon va manzil yozilmaydi. Do‘stlaringiz, guruhingiz va guruh chatidagi xabarlar saqlanadi. Telegram ismingiz va hisob raqami faqat botda o‘zingiz rozi bo‘lsangiz yoziladi, /stop hammasini o‘chiradi.',
+    'Игроков считаем по случайному номеру устройства и имени в игре; телефон и адрес не записываются. Сохраняются ваши друзья, группа и сообщения в её чате. Имя и номер аккаунта в Telegram записываем, только если вы сами согласились в боте; /stop удаляет всё.',
+    'Players are counted by a random number of the device and the name in the game; no phone or address is stored. Your friends, your group and the messages in its chat are kept. Your Telegram name and account number are kept only if you agree to it in the bot; /stop deletes them.',
   ],
   'hub.reset': ['Natijalarni o‘chirish', 'Сбросить прогресс', 'Reset progress'],
   'hub.reset.ask': [

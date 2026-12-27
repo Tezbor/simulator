@@ -22,7 +22,7 @@
     <h1>Simulator admin</h1>
     <p><span id="time"></span> <button id="out" type="button" class="quiet">Sign out</button></p>
   </header>
-  <nav id="nav" aria-label="Pages"><button type="button" data-t="now">Overview</button><button type="button" data-t="people">Players</button><button type="button" data-t="how">Progress</button><button type="button" data-t="chat">Chat</button></nav>
+  <nav id="nav" aria-label="Pages"><button type="button" data-t="now">Overview</button><button type="button" data-t="people">Players</button><button type="button" data-t="how">Progress</button><button type="button" data-t="chat">Chat</button><button type="button" data-t="groups">Groups</button><button type="button" data-t="news">Telegram</button></nav>
   <div class="tab" id="t-now">
 
   <section class="now card">
@@ -132,6 +132,26 @@
       <div class="top2"><h2>Messages</h2><div class="tabs" id="cf" role="group" aria-label="Which messages"><button type="button" data-f="">All</button><button type="button" data-f="pin">Pinned</button><button type="button" data-f="bad">Disliked</button><button type="button" data-f="off">Removed</button></div></div>
       <ul class="chat" id="chat"></ul>
     </section>
+  </div>
+  <div class="tab" id="t-groups" hidden>
+    <section class="card">
+      <div class="top2"><h2>Groups</h2><p class="note" id="gcount"></p></div>
+      <p class="note">The largest first. Tap a group to read its chat. Removing one cannot be undone.</p>
+      <div id="groups" class="groups"></div>
+      <p class="note" id="gsaid" role="status"></p>
+    </section>
+  </div>
+  <div class="tab" id="t-news" hidden>
+    <section class="card">
+      <h2>Send news on Telegram</h2>
+      <p class="note" id="bstate"></p>
+      <form id="post"><textarea id="ntext" rows="5" maxlength="3500" aria-label="News" placeholder="News to everybody who joined the bot"></textarea>
+        <div class="ask"><input type="search" id="nlabel" maxlength="40" placeholder="Words on the button (optional)" aria-label="Words on the button"><input type="search" id="nurl" inputmode="url" placeholder="https:// link (optional)" aria-label="Link of the button"></div>
+        <div class="ask"><label>Try it on <select id="nto"></select></label><button type="button" class="small" id="ntest">Send only to them</button><button id="nsend" class="go">Send to everybody</button></div></form>
+      <p class="note" id="nsaid" role="status"></p>
+    </section>
+    <section class="card"><h2>Sent</h2><div class="wide" id="nlist"></div></section>
+    <section class="card"><h2>Who has joined</h2><p class="note">Only people who agreed in the bot. Their name in Telegram, and who they are in the game.</p><div class="wide" id="fans"></div></section>
   </div>
   <p class="note" id="foot"></p>
 </main>

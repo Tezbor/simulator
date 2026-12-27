@@ -220,6 +220,7 @@ export const sfx = {
   tick: () => tone(1200, 0.03, 'square', 0.05),
   /** the relay of a turn indicator: one click on, a lower one off */
   blink: (on: boolean) => tone(on ? 1500 : 1050, 0.022, 'square', 0.045),
+  nitro: () => { noise(0.9, 0.2, 2600, 0.7, 0, 'highpass'); noise(1.1, 0.24, 420, 0.8, 0, 'bandpass'); },
   whoosh: () => noise(0.25, 0.12, 900, 0.5, 0, 'bandpass'),
   /** a policeman's whistle, with the pea in it */
   whistle: () => { for (let i = 0; i < 16; i++) tone(i % 2 ? 2750 : 3050, 0.05, 'sine', 0.13, i * 0.034); noise(0.55, 0.05, 3000, 6, 0, 'bandpass'); },

@@ -16,7 +16,8 @@ import { CARS, FAMILY_GOAL, PAY, REWARDS, SHIFT, STARTERS, leastOf, nextMile, ty
 import { chatButton, openChat } from '../shared/chat';
 import { clubButton, openClub } from '../shared/club';
 import { LEVELS, badge, levelName, levelOf } from './levels';
-import { TUNE_ICON, TuneShop, restore } from './shop';
+import { TuneShop, restore, SHOP_ICON, shopFront } from './shop';
+import { doorway } from '../shared/doorway';
 import { CAR_LADDER, carPlus, carRank } from '../life/data';
 import { closeMonth, takeCar } from '../life/life';
 import { carPicture } from '../life/thumbs';
@@ -77,6 +78,7 @@ export class Garage {
     g.hud.show('menu');
     const s = save().courier;
     this.idx = Math.max(0, this.list.findIndex((c) => c.id === s.car));
+    g.settle();
     g.parkAt(g.city.home);
     this.el = h('div', { class: 'garage' });
     g.el.appendChild(this.el);
@@ -87,9 +89,12 @@ export class Garage {
       await showNews((c, o) => g.modal(c, o));
       if (!save().named) await askName((c, o) => g.modal(c, o));
       if (!s.chosen && g.mode === 'menu') await this.first();
+      if (doorway.shop) { doorway.shop = false; if (g.mode === 'menu') this.front(); }
       if (g.online?.state.guest && g.mode === 'menu') toast(t('c.tg.friend'), 'good', 5200);
     })();
   }
+  /** Perhaps he lives somewhere else now: the car stands before the new house. */
+  private moveIn(): void { const g = this.g, was = g.city.home; g.settle(); if (g.city.home !== was) g.parkAt(g.city.home); }
   /** Something about the player has changed. */
   refresh(): void { this.idx = Math.max(0, Math.min(this.idx, this.list.length - 1)); this.draw(); }
 
@@ -210,7 +215,7 @@ export class Garage {
           h('div', null, h('b', null, num(s.delivered)), h('small', null, t('c.m.delivered'))),
           h('div', null, h('b', null, levelName(rank)), h('small', null, nextRank ? t('c.g.nextRank', nextRank.at - s.delivered) : t('c.g.topRank'))),
           h('div', null, h('b', null, Math.round(s.reliability) + '%'), h('small', null, t('c.g.rel')))),
-        h('div', { class: 'g-links' }, owned ? btn([svg(TUNE_ICON), t('sh.title')], () => { sfx.tap(); this.shopping = true; this.draw(); }, 'btn g-tune') : null, btn(`${WORK_ICON[s.work]} ${t('wk.short')}`, () => { sfx.tap(); openWork(g.works, () => '', (c, o) => sheet(c, { ...o, host: g.el }), () => this.draw()); }, 'btn g-work'), btn(t('life.title'), () => { sfx.tap(); void this.life('home'); }, 'btn btn-ghost'), btn(t('c.g.how'), () => this.how(), 'btn btn-ghost g-wide'), btn(t('c.cta.courier'), () => openLink(links.courier()), 'btn btn-ghost g-wide')),
+        h('div', { class: 'g-links' }, btn([svg(SHOP_ICON), t('sh.all')], () => this.front(), 'btn g-tune g-shop'), btn(`${WORK_ICON[s.work]} ${t('wk.short')}`, () => { sfx.tap(); openWork(g.works, () => '', (c, o) => sheet(c, { ...o, host: g.el }), () => this.draw()); }, 'btn g-work'), btn(t('life.title'), () => { sfx.tap(); void this.life('home'); }, 'btn btn-ghost'), btn(t('c.g.how'), () => this.how(), 'btn btn-ghost g-wide'), btn(t('c.cta.courier'), () => openLink(links.courier()), 'btn btn-ghost g-wide')),
       ),
     );
     restore(el);
@@ -240,6 +245,16 @@ export class Garage {
     const s = save().courier, l = s.ms.loan;
     if (!l) return null;
     return h('div', { class: 'g-owes' }, h('span', null, t('cr.left', som(l.left)) + ' · ' + som(dueOf(l))), s.money >= l.left ? btn(t('cr.payall', som(l.left)), () => { if (payOff()) { persist(); sfx.cash(); this.draw(); } }, '') : null);
+  }
+
+  /** The shop: cars, homes, nitro, colours, clothes, all behind one button. */
+  front(): void {
+    const g = this.g, s = save().courier;
+    sfx.tap();
+    const p = g.modal(shopFront({
+      life: (tab) => { p.close(); void this.life(tab); },
+      tune: (x) => { p.close(); this.idx = Math.max(0, this.list.findIndex((c) => c.id === s.car)); this.shop.at(x); this.shopping = true; this.draw(); },
+    }), { title: t('sh.all'), dismissable: true, cls: 'shop-sheet' });
   }
 
   /** With the others or alone, and how many are in the streets just now. */
@@ -276,6 +291,7 @@ export class Garage {
     const was = s.plate;
     await openLife({ ...this.ctx(), go: t('ui.back') }, this.g.el, tab);
     if (s.plate !== was) this.g.fromBehind = 6;
+    this.moveIn();
     this.g.prog.check();
     this.idx = Math.max(0, this.list.findIndex((c) => c.id === s.car));
     this.draw();

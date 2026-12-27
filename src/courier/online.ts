@@ -1,7 +1,7 @@
 // Together in one city: the other couriers are players too (server/src/rooms.ts). Everybody delivers parcels of his own; they
 // see each other, hoot, greet, dance and race on a track of their own (derby.ts). Nothing in the game depends on it: without the server, or
 // when the player would rather be alone, the city is his as before.
-import { COLOURS, CODE, FOOT, GARAGE, INSIDE, LETTERS, SIZE, SPEECH, STATE, WHEEL, read, write, type Down, type Kind, type Look, type Moment, type Parked, type Heat, type Tag } from '../../server/src/wire';
+import { COLOURS, CODE, FOOT, GARAGE, INSIDE, LETTERS, SIZE, SPEECH, STATE, WHEEL, read, spot, write, type Down, type Kind, type Look, type Moment, type Parked, type Heat, type Tag } from '../../server/src/wire';
 import { btn, clear, h, svg } from '../shared/dom';
 import { t } from '../shared/i18n';
 import { persist, save } from '../shared/store';
@@ -44,7 +44,7 @@ const loud = (far: number): number => 1 - 0.75 * Math.min(1, Math.max(0, (far - 
 const INAPP = /Instagram|FBA[NV]|Telegram|TikTok|musical_ly|Bytedance/i;
 
 /** The words for a contest: each kind has its own. */
-const ofKind = (k: Kind | undefined, what: 'ask' | 'off' | 'mine' | 'call' | 'note', ...a: string[]): string => t(k === 'tank' ? 'ta.' + what : k === 'drift' || k === 'show' ? (what === 'off' || what === 'mine' ? 'ga.' + what : `ga.${k}.${what}`) : 'c.tg.race' + what[0].toUpperCase() + what.slice(1), ...a);
+const ofKind = (k: Kind | undefined, what: 'ask' | 'off' | 'mine' | 'call' | 'note', ...a: string[]): string => t(k === 'tank' ? 'ta.' + what : spot(k) ? (what === 'off' || what === 'mine' ? 'ga.' + what : `ga.${k}.${what}`) : 'c.tg.race' + what[0].toUpperCase() + what.slice(1), ...a);
 const mmss = (ms: number): string => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const newCode = (): string => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => LETTERS[b % LETTERS.length]).join('');
 
@@ -253,6 +253,7 @@ export class Online {
     const m = this.mates.list.get(id), g = this.g;
     if (!m || (g.mode !== 'drive' && g.mode !== 'foot' && g.mode !== 'race')) return;
     if (k === 'horn') { hornSound(0.86 + (id % 7) * 0.05, 0.34, 0.3 * Math.min(1, 12 / (6 + m.far)), g.pan(m.x, m.z)); m.said = performance.now() + 700; return; }
+    if (k === 'nitro') { m.boost = performance.now() + 1500; return; }
     if (k === 'hornm') { if (m.far < 160) tune(0.3 * Math.min(1, 12 / (6 + m.far)), g.pan(m.x, m.z)); m.said = performance.now() + 1400; return; }
     if (!/^(em|tg)\.[a-z]+\.\d$/.test(k) || lineOf(k) === 'v.' + k || m.far > 45) return;
     if (g.mouth.say(k, m, 'b-mate')) m.said = performance.now() + 2600;
@@ -491,7 +492,7 @@ export class Online {
   /** The race begins in a moment: he leaves the town as soon as he has his hands free, or the others go without him. */
   private toGrid(now: number): void {
     const g = this.g, r = this.heat;
-    if (g.derby || r?.s !== 'grid' || r.k === 'drift' || r.k === 'show' || !r.in.includes(this.id) || !this.line.up) return;
+    if (g.derby || r?.s !== 'grid' || spot(r.k) || !r.in.includes(this.id) || !this.line.up) return;
     if ((g.mode === 'drive' || g.mode === 'foot') && !g.blocking && !g.camScene && !g.street.scene && !g.party.on && !g.works.on) {
       if (r.k === 'tank') { this.toArena(r); return; }
       g.derby = new Derby(g, r, this.id, this.till, { send: (d) => this.line.send({ t: 'lap', d }), home: (ms) => this.line.send({ t: 'done', ms }), quit: () => this.line.send({ t: 'quit' }), name: (id) => this.nameOf(id), done: () => { g.derby = null; } });
@@ -534,7 +535,7 @@ export class Online {
     sfx.tap();
     const list = h('div', { class: 'crew-list' }), note = h('p', { class: 'goal-note' });
     const ask = btn('', () => { if (this.heat?.s === 'call') this.join(); else { sfx.ok(); this.line.send({ t: 'heat' }); } s.close(); }, 'btn btn-race');
-    const call = (k: Kind): HTMLElement => btn(t('cb.k.' + k), () => { s.close(); this.gather.call(k); }, 'btn'), tank = h('div', { class: 'crew-calls' }, call('tank'), call('drift'), call('show'), btn(t('cb.meet'), () => { s.close(); this.gather.meet(); }, 'btn btn-go'));
+    const call = (k: Kind): HTMLElement => btn(t('cb.k.' + k), () => { s.close(); this.gather.call(k); }, 'btn'), tank = h('div', { class: 'crew-calls' }, call('tank'), call('drag'), call('drift'), call('show'), btn(t('cb.meet'), () => { s.close(); this.gather.meet(); }, 'btn btn-go'));
     const s: Sheet = g.modal([note, list, ask, tank, clubButton('crew-chat club-pill', () => { s.close(); openClub((c, o) => g.modal(c, o), 'friends'); }, true) ?? '', chatButton('crew-chat', () => { s.close(); openChat((c, o) => g.modal(c, o)); }) ?? '', btn([svg(PEOPLE), t('c.tg.invite')], () => this.invite(), 'btn btn-go'), this.talk.hears ? btn(t('c.tk.leave'), () => { save().settings.talk = false; persist(); s.close(); this.silence(true); }, 'btn') : '', btn(t('c.tg.leave'), () => { save().courier.alone = true; persist(); s.close(); this.quit(); }, 'btn btn-ghost')],
       { title: t('c.tg.crew', this.mates.list.size + 1), dismissable: true, cls: 'crew-sheet', onClose: () => { this.page = null; } });
     const title = s.el.querySelector('h2')!;

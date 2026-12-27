@@ -16,6 +16,7 @@ import { COURIER_LOOK, VEST, animatePerson, buildPerson, speak, type Person, typ
 import { CURB_H } from './citymesh';
 import { carById, type CarSpec } from './config';
 import { moveOf } from './party';
+import { flames } from './nitro';
 import type { Game } from './game';
 import { badge } from './levels';
 import { dress, parse, tuneOf } from './parts';
@@ -73,6 +74,8 @@ export class Mate {
   safe = 0;
   /** seconds the two cars have been leaning on each other */
   lean = 0;
+  /** until when flames come out of his car */
+  boost = 0;
   /** until when (performance.now) he cannot push this player's car again */
   struck = 0;
   /** where he is in the song he dances to */
@@ -224,7 +227,7 @@ export class Mates {
 
   update(dt: number, px: number, pz: number): void {
     const now = performance.now(), g = this.g;
-    for (const m of this.list.values()) { m.step(g, dt, now); m.far = m.where === GARAGE ? 1e9 : Math.hypot(m.x - px, m.z - pz); }
+    for (const m of this.list.values()) { if (m.boost > now && m.mesh && m.far < 90 && m.car.on) flames(g, m.car.x, m.car.z, m.car.heading, m.car.y, m.spec.len, m.spec.wid); m.step(g, dt, now); m.far = m.where === GARAGE ? 1e9 : Math.hypot(m.x - px, m.z - pz); }
     this.lookT -= dt; this.built -= dt;
     if (this.lookT <= 0) {
       this.lookT = 0.25;

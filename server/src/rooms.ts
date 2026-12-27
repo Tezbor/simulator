@@ -325,6 +325,7 @@ export class Rooms {
       this.spread(r, c);
     } else if (c.k === 'race') c.far.set(p.id, whole(d, 20_000));
     // nobody slides for more than so many points in a second
+    else if (c.k === 'drag') c.far.set(p.id, Math.max(c.far.get(p.id) ?? 0, Math.min(whole(d, 1500), Math.ceil(((this.now() - c.go) / 1000) * 90))));
     else if (c.k === 'drift') c.far.set(p.id, Math.max(c.far.get(p.id) ?? 0, Math.min(whole(d, 60_000), Math.ceil(((this.now() - c.go) / 1000) * 400))));
   }
   /** The arena. Who struck whom the shooter's own page says, but who is struck, how often and what it is worth is counted here. */
@@ -383,7 +384,7 @@ export class Rooms {
       for (const id of [...c.in]) if (!here(id) && ![...r.gone.values()].some((g) => g.id === id && t - g.at < AWAY)) this.quit(r, id);
       if ((c.s as string) !== 'run') return;
       // points in the street are shown while it lasts
-      if (c.k === 'drift' && t - (c.told ?? 0) > 1500) { c.told = t; this.spread(r, c); }
+      if ((c.k === 'drift' || c.k === 'drag') && t - (c.told ?? 0) > (c.k === 'drag' ? 900 : 1500)) { c.told = t; this.spread(r, c); }
       // nobody waits for somebody who is not there any more
       if (t < c.till && [...c.in].some((id) => here(id) && !c.done.has(id))) return;
       this.spread(r, Object.assign(c, { s: 'end', till: t + HEAT.rest }));

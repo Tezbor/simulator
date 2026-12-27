@@ -4,11 +4,12 @@ import { sfx } from '../shared/audio';
 import { addTable, t } from '../shared/i18n';
 import { toast } from '../shared/ui';
 import { SEAT } from './actors';
-import type { HomeId } from './data';
+import { insideOf, type HomeId, type Inside } from './data';
 import type { SetId } from './rooms';
 import type { Hot, Stage } from './stage';
 
-export const SET_OF: Record<HomeId, SetId> = { room: 'shared', studio: 'studio', one: 'one', flat: 'own', house: 'house' };
+const SETS: Record<Inside, SetId> = { room: 'shared', studio: 'studio', one: 'one', flat: 'own', house: 'house' };
+export const setOf = (id: HomeId): SetId => SETS[insideOf(id)];
 
 addTable({
   'visit.door': ['Chiqish', 'Выйти', 'Leave'],
@@ -48,7 +49,7 @@ addTable({
 
 interface Do { id: string; x: number; z: number; y: number; at?: [number, number]; /** where he settles: x, z, heading, height */ rest?: [number, number, number, number]; pose?: Pose }
 const PI = Math.PI;
-const DO: Record<HomeId, Do[]> = {
+const DO: Record<Inside, Do[]> = {
   room: [
     { id: 'sock', x: 0.3, z: 0.32, y: 2.35, at: [0.3, 0.75], pose: 'angry' },
     { id: 'eat', x: 0.45, z: -1.55, y: 1.35, at: [0.4, -0.95], pose: 'stir' },
@@ -77,21 +78,21 @@ const DO: Record<HomeId, Do[]> = {
   ],
 };
 /** The way out: its label, and where one stands to open it. */
-export const DOOR: Record<HomeId, { x: number; z: number; at: { x: number; z: number } }> = {
+export const DOOR: Record<Inside, { x: number; z: number; at: { x: number; z: number } }> = {
   room: { x: -0.92, z: -2.3, at: { x: -0.92, z: -1.9 } }, studio: { x: -2.55, z: 1.15, at: { x: -2.15, z: 1.15 } }, one: { x: -3.35, z: 1.45, at: { x: -2.95, z: 1.45 } },
   flat: { x: -4.15, z: 1.6, at: { x: -3.7, z: 1.6 } }, house: { x: -5.7, z: 2.45, at: { x: -5.2, z: 2.45 } },
 };
 
 /** Where one sinks down after work in each home: x, z, heading, height, pose. */
 export function restAt(id: HomeId): { at: [number, number, number, number]; pose: Pose } {
-  const d = DO[id].find((q) => q.rest)!;
+  const d = DO[insideOf(id)].find((q) => q.rest)!;
   return { at: d.rest!, pose: d.pose ?? 'idle' };
 }
 
 /** What there is to try in this home, as labels for the stage. */
 export function thingsAt(s: Stage, id: HomeId): Hot[] {
-  return DO[id].map((d) => ({
-    x: d.x, z: d.z, y: d.y, at: d.at && { x: d.at[0], z: d.at[1] }, label: t(`visit.${id}.${d.id}`),
+  return DO[insideOf(id)].map((d) => ({
+    x: d.x, z: d.z, y: d.y, at: d.at && { x: d.at[0], z: d.at[1] }, label: t(`visit.${insideOf(id)}.${d.id}`),
     run: async () => {
       const m = s.me;
       if (!m) return;
@@ -99,7 +100,7 @@ export function thingsAt(s: Stage, id: HomeId): Hot[] {
       if (d.rest) { [m.x, m.z] = d.rest; m.heading = d.rest[2]; m.lift = d.rest[3]; m.face(m.x + Math.sin(d.rest[2]), m.z + Math.cos(d.rest[2]), true); }
       m.pose = d.pose ?? 'idle';
       sfx.tap();
-      toast(t(`visit.${id}.${d.id}.s`), 'info', 4200);
+      toast(t(`visit.${insideOf(id)}.${d.id}.s`), 'info', 4200);
       await s.wait(d.rest ? 3.4 : 2.4);
       m.pose = 'idle';
       if (d.rest) { m.x = back.x; m.z = back.z; m.lift = 0; }
@@ -109,7 +110,7 @@ export function thingsAt(s: Stage, id: HomeId): Hot[] {
 
 /** Resolves when the visitor leaves. */
 export function visit(s: Stage, id: HomeId, look: PersonLook): Promise<void> {
-  const d = DOOR[id], c = s.layout.cam;
+  const d = DOOR[insideOf(id)], c = s.layout.cam;
   s.add('me', look, d.at.x * 0.8, Math.min(1.2, d.at.z + 0.8), Math.atan2(c[0] - d.at.x, c[2] - d.at.z));
   return new Promise((done) => s.roam([...thingsAt(s, id), { x: d.x, z: d.z, y: 2.2, at: d.at, label: t('visit.door'), main: true, run: () => { sfx.door(); done(); } }], true, done));
 }

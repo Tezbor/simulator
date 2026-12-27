@@ -8,11 +8,12 @@ let names = [], tab = '';
 const badge = (lv) => el('i', { class: 'lv', style: `--r:${RING[lv]}`, title: names[lv]?.name, text: String(lv + 1) });
 
 // ---- which page ----
-const PAGES = ['now', 'people', 'how', 'chat'];
+const PAGES = ['now', 'people', 'how', 'chat', 'groups', 'news'];
 function open(t) {
   tab = PAGES.includes(t) ? t : 'now';
   for (const p of PAGES) $('t-' + p).hidden = p !== tab;
   document.querySelectorAll('#nav button').forEach((b) => b.setAttribute('aria-current', b.dataset.t === tab ? 'page' : 'false'));
+  document.querySelector('#nav [aria-current=page]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   // the period is chosen on two of the pages, with the same buttons
   const pick = document.querySelector('.pick');
   if (tab === 'now') $('pickhere').append(pick); else if (tab === 'how') $('pickhow').append(pick);
@@ -25,9 +26,9 @@ let last = 0;
 function refresh(now) {
   if (!data) return;
   if (tab === 'how') issues();
-  if (!now && Date.now() - last < (tab === 'chat' ? 8000 : 55_000)) return;
+  if (!now && Date.now() - last < (tab === 'chat' || tab === 'groups' || tab === 'news' ? 8000 : 55_000)) return;
   last = Date.now();
-  if (tab === 'people') { void people(); void progress(); } else if (tab === 'how') void progress(); else if (tab === 'chat') void chat();
+  if (tab === 'people') { void people(); void progress(); } else if (tab === 'how') void progress(); else if (tab === 'chat') void chat(); else if (tab === 'groups') void groups(); else if (tab === 'news') void news();
 }
 let first = true;
 after.push(() => { if (first) { first = false; queueMicrotask(() => open(location.hash.slice(1))); } else refresh(false); });
@@ -128,4 +129,48 @@ function draw() {
 document.querySelectorAll('#cf button').forEach((b) => { b.onclick = () => { only = b.dataset.f; draw(); }; });
 $('answers').onclick = () => { re = 0; $('answers').hidden = true; };
 $('say').onsubmit = async (e) => { e.preventDefault(); if (await act({ do: 'say', text: $('text').value, pin: $('pinit').checked ? 1 : 0, re })) { $('text').value = ''; $('pinit').checked = false; re = 0; $('answers').hidden = true; $('said').textContent = 'Sent to all players.'; } };
+
+// ---- groups ----
+let openG = '', gAsk = '';
+const knob = (text, f, cls = 'small') => { const e = el('button', { type: 'button', class: cls, text }); e.onclick = f; return e; };
+async function groups(x) {
+  const r = await get('groups', x);
+  if (!r) { $('gsaid').textContent = 'No answer from the server.'; return; }
+  $('gsaid').textContent = x ? (r.did ? 'Done.' : 'It is no longer there.') : '';
+  $('gcount').textContent = `${num(r.list.length)} groups, ${num(sum(r.list.map((g) => g.n)))} people in them, ${num(sum(r.list.map((g) => g.on)))} playing now`;
+  $('groups').replaceChildren(...(r.list.length ? r.list.map((g) => {
+    const box = el('details', {}, el('summary', {}, el('b', { class: 'gtag', text: g.tag }), el('span', { class: 'gname' }, el('b', { text: g.name }), el('small', { text: `${num(g.n)} people, ${num(g.on)} playing · ${num(g.wk)} parcels this week, ${num(g.xp)} in all · owner ${g.owner || 'No name'}` }))),
+      ...(g.say.length ? g.say.slice().reverse().map((m) => el('div', { class: 'gsay' }, el('p', {}, el('b', { text: m.name || 'No name' }), ' ' + when(m.t), el('br'), m.text), knob('Remove', () => void groups({ do: 'hush', id: g.id, m: m.id }), 'small bad'))) : [el('p', { class: 'note', text: 'Nothing written yet.' })]),
+      gAsk === g.id ? el('div', { class: 'do' }, el('span', { text: `Remove “${g.name}” with ${num(g.n)} people for good?` }), knob('Yes, remove', () => { gAsk = ''; void groups({ do: 'remove', id: g.id }); }, 'small bad'), knob('Keep it', () => { gAsk = ''; void groups(); })) : knob('Remove the whole group', () => { gAsk = g.id; void groups(); }, 'small bad'));
+    box.open = openG === g.id; box.ontoggle = () => { if (box.open) openG = g.id; else if (openG === g.id) openG = ''; };
+    return box;
+  }) : [el('p', { class: 'note', text: 'There are no groups yet.' })]));
+}
+
+// ---- Telegram ----
+const SENT = { ok: 'Sent.', empty: 'There is nothing written.', link: 'The link must begin with https://', gone: 'It did not reach them: they may have blocked the bot.', nobot: 'There is no bot yet.', nobody: 'Nobody has joined yet.', busy: 'The news before this one is still going out.' };
+let total = 0, sure = false;
+async function news(x) {
+  const r = await get('bot', x);
+  if (!r) { $('nsaid').textContent = 'No answer from the server.'; return; }
+  total = r.total ?? 0;
+  if (x) $('nsaid').textContent = SENT[r.did] ?? '';
+  $('bstate').textContent = r.bot ? `The bot is @${r.bot}. ${num(total)} people have joined.` : r.set ? 'The bot has a key but Telegram does not answer to it yet.' : 'There is no bot yet: its key is not set on the server.';
+  for (const id of ['ntest', 'nsend']) $(id).disabled = !r.bot || !total;
+  const to = $('nto').value;
+  $('nto').replaceChildren(...(r.fans ?? []).slice(0, 200).map((f) => el('option', { value: f.id, text: f.name + (f.user ? ` (@${f.user})` : '') }))); if (to) $('nto').value = to;
+  $('nlist').replaceChildren(r.news?.length ? table(['When', 'News', 'Reached', 'Did not reach', ''], r.news.map((n) => [when(n.at), el('span', { class: 'nm', text: n.text.slice(0, 90) }), num(n.sent) + ' of ' + num(n.all), num(n.gone), n.over ? 'Finished' : 'On its way'])) : el('p', { class: 'note', text: 'Nothing sent yet.' }));
+  $('fans').replaceChildren(r.fans?.length ? table(['Name', 'Telegram', 'In the game', 'Language', 'Joined'], r.fans.map((f) => [f.name, f.user ? '@' + f.user : '–', knob(f.ref, () => { $('q').value = f.ref; $('named').checked = false; $('lv').value = ''; at = 0; location.hash = 'people'; }), f.lang, when(f.at)])) : el('p', { class: 'note', text: 'Nobody yet.' }));
+  return r.did;
+}
+const post = (what) => ({ do: what, to: $('nto').value, text: $('ntext').value, label: $('nlabel').value, url: $('nurl').value.trim() });
+$('ntest').onclick = () => void news(post('test'));
+const calm = () => { sure = false; $('nsend').textContent = 'Send to everybody'; };
+$('ntext').oninput = calm;
+$('post').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!sure) { sure = true; $('nsend').textContent = `Yes, send to ${num(total)} people`; return; }
+  calm();
+  if (await news(post('send')) === 'ok') { $('ntext').value = ''; $('nsaid').textContent = 'On its way to everybody.'; }
+};
 if (data) for (const f of after) f();

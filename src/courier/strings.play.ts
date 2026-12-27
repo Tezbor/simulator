@@ -54,6 +54,7 @@ addTable({
   'c.k.hit': ['Musht', 'Удар', 'Punch'],
   'c.k.grab': ['Olish, otish', 'Взять, бросить', 'Pick up, throw'],
   'c.k.run': ['Yugurish', 'Бег', 'Run'],
+  'c.k.nitro': ['Nitro (mashinada)', 'Нитро (в машине)', 'Nitro (in the car)'],
 
   'c.skip': ['O‘tkazib yuborish', 'Пропустить', 'Skip'],
 
@@ -76,6 +77,6 @@ addTable({
 
 /** For whoever has a keyboard: the key, and the text of what it does. */
 export const KEYS: readonly (readonly [string, string])[] = [
-  ['W A S D', 'c.k.drive'], ['Space', 'c.k.hand'], ['E', 'c.k.act'], ['Shift', 'c.k.run'], ['H', 'c.k.horn'], ['J', 'c.k.haz'], ['T', 'c.k.talk'], ['Z X', 'c.k.ind'], ['M', 'c.k.map'], ['P', 'c.k.phone'],
+  ['W A S D', 'c.k.drive'], ['Space', 'c.k.hand'], ['E', 'c.k.act'], ['Shift', 'c.k.run'], ['Shift', 'c.k.nitro'], ['H', 'c.k.horn'], ['J', 'c.k.haz'], ['T', 'c.k.talk'], ['Z X', 'c.k.ind'], ['M', 'c.k.map'], ['P', 'c.k.phone'],
   ['B', 'c.k.emote'], ['C', 'c.k.view'], ['Q', 'c.k.shout'], ['F', 'c.k.hit'], ['G', 'c.k.grab'],
 ];

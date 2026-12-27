@@ -364,3 +364,15 @@ test('a meeting place, letters over the car, and one city for friends', () => {
   c.ref = 'CCCCCCC'; r.mates = () => ['CCCCCCC'];
   const [d] = club(r, 'Eldor', 'somebody-else-024'); assert.equal(d.room, c.room);
 });
+
+test('a drag race: metres are believed only as fast as a car can go, and the farthest wins', () => {
+  const r = make(), [a, la] = club(r, 'Aziz', 'somebody-else-031'), [b] = club(r, 'Bobur', 'somebody-else-032'), all = [a, b];
+  for (const p of all) r.said(p, { t: 'heat', k: 'drag' });
+  run(r, all, HEAT.hurry + 5_300); assert.equal(la.last('heat').heat.s, 'run');
+  run(r, all, 2_000); r.said(a, { t: 'lap', d: 1_400 }); r.said(b, { t: 'lap', d: 90 }); r.said(b, { t: 'lap', d: 40 });
+  run(r, all, 15_000);
+  const h = la.last('heat').heat;
+  assert.equal(h.s, 'end');
+  assert.deepEqual(h.list.map((x) => x[0]), [a.id, b.id]);
+  assert.ok(h.list[0][2] < 300 && h.list[1][2] === 90);
+});

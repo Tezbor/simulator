@@ -19,7 +19,7 @@ import type { HomeId } from '../life/data';
 import { ROOMS, type SetId } from '../life/rooms';
 import { Stage } from '../life/stage';
 import { byMonths, openLife, showMonth } from '../life/ui';
-import { SET_OF, visit } from '../life/visit';
+import { setOf, visit } from '../life/visit';
 import { DEPTH, FEES3D, GOODS, ON_RACK, RACK_WEIGHT, SERVICE, TRADE, goodName, starsOf } from './marketData';
 import { SHELVES, STANDS, blocked, buildShop, slotPos, wayBetween, type Pt, type ShopScene } from './marketScene';
 import { customerHeard, ownerHeard, customerSays, ownerSays, type OwnerLine, type ShopLine, type Voice } from './marketVoice';
@@ -719,7 +719,7 @@ export class Market {
 
   /** The owner at home. */
   private async visit(id: HomeId): Promise<void> {
-    await visit(this.openRoom(SET_OF[id]), id, this.wearing);
+    await visit(this.openRoom(setOf(id)), id, this.wearing);
     this.closeRoom();
   }
   private wearing: PersonLook;

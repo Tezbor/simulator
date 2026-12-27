@@ -35,13 +35,14 @@ import { Party } from './party';
 import { Biz } from './biz';
 import { carryFor } from '../engine/box';
 import { Horn } from './horn';
+import { Nitro } from './nitro';
 import { KEYS } from './strings.play';
 import { Mouth } from './mouth';
 import type { Place } from '../life/actors';
 import type { HomeId } from '../life/data';
 import { ROOMS, type SetId } from '../life/rooms';
 import { Stage, type SetOf } from '../life/stage';
-import { SET_OF, visit } from '../life/visit';
+import { setOf, visit } from '../life/visit';
 import { COURIER_LOOK, VEST, animatePerson, buildPerson, type Person, type PersonLook } from '../engine/people';
 import type { Tune } from '../engine/cars';
 import { dress, gain, tuneOf } from './parts';
@@ -157,6 +158,7 @@ export class Game {
   brawl: Brawl;
   temper: Temper;
   horn: Horn;
+  nitro!: Nitro;
   /** a parcel on its way through the air */
   throwing: Throwing;
   /** songs, dances and what else the wheel offers */
@@ -243,6 +245,7 @@ export class Game {
   /** 0 behind the car, 1 further back, 2 from the bonnet */
   camView = 0;
   private camKmh = 0;
+  private camPush = 0;
   fumeSky = new THREE.Color();
   private fumeSun = new THREE.Color();
 
@@ -255,7 +258,7 @@ export class Game {
   private fx = h('div', { class: 'fx' });
   private beacon: THREE.Mesh;
   private ring: THREE.Mesh;
-  private slow = 0;
+  slow = 0;
   private navT = 0;
   private dayT = 0;
   private actT = 0;
@@ -317,6 +320,7 @@ export class Game {
       onTap: (k) => { if (k === 'dance') { if (this.mode === 'stage') this.danceHere?.(); else this.party.toggle(); } else if (!this.party.choosing) this.brawl.tap(k); }, taps: { dance: t('c.tap.dance'), jump: t('c.tap.jump'), hit: t('c.tap.hit'), grab: t('c.tap.grab'), throw: t('c.tap.throw'), shout: t('c.tap.shout') },
     });
 
+    this.city.moveHome(save().courier.home.home);
     const home = this.city.home;
     this.sign = new LevelSign(this.world.scene);
     this.offGift = onGift((n) => { this.pay(n, 'bonus', true); if (this.mode === 'menu') this.garage.refresh(); });
@@ -341,6 +345,7 @@ export class Game {
     this.brawl = new Brawl(this);
     this.temper = new Temper(this);
     this.horn = new Horn(this);
+    this.nitro = new Nitro(this);
     this.throwing = new Throwing(this);
     this.party = new Party(this);
     this.biz = new Biz(this);
@@ -1098,12 +1103,15 @@ export class Game {
   /** other clothes, for the story */
   dress: PersonLook | null = null;
 
+  /** Lives somewhere else since the last time: the shift begins there from now on. */
+  settle(): void { if (this.city.moveHome(save().courier.home.home)) this.hud.redrawMap(); }
+
   /** A home from inside; ends where it began. */
   async visit(id: HomeId): Promise<void> {
     const back = this.mode, hud = this.hud.shown, menu = back === 'menu';
     // the garage's page lies over the city, so there is nothing to fade
     if (!menu) { this.curtain(1.1); await this.wait(0.45); }
-    const s = this.openStage(SET_OF[id]);
+    const s = this.openStage(setOf(id));
     await visit(s, id, this.me);
     if (!menu) { this.curtain(1.1); await s.wait(0.45); }
     if (s.gone) return;
@@ -1324,7 +1332,7 @@ export class Game {
     // a tired driver reacts late
     if (this.energy < 12) { this.tired += dt; d.steer += Math.sin(this.tired * 1.3) * 0.12; }
     const extra = gain(save().courier.on);
-    c.powerK = extra.power * (1 - (this.damage / 100) * 0.4) * (this.energy < 12 ? 0.8 : 1) * this.octane * (this.lucky.turbo ? 2.2 : 1);
+    c.powerK = extra.power * (1 - (this.damage / 100) * 0.4) * (this.energy < 12 ? 0.8 : 1) * this.octane * (this.lucky.turbo ? 2.2 : 1) * this.nitro.update(dt);
     c.gripK = extra.grip * (this.lucky.turbo ? 1.5 : 1);
     // on the rims: slow, loose and noisy
     c.flat = save().courier.flat;
@@ -1474,7 +1482,8 @@ export class Game {
     const c = this.car, cam = this.world.camera, portrait = cam.aspect < 1, sp = Math.hypot(c.v, c.vy);
     this.camKmh += (c.kmh - this.camKmh) * Math.min(1, dt * 2.2);
     const { x: jx, y: jy } = this.jolt(dt);
-    this.world.zoom(1 - Math.min(0.13, this.camKmh * 0.0013));
+    this.camPush += ((this.nitro.active ? 0.14 : 0) - this.camPush) * Math.min(1, dt * 5);
+    this.world.zoom(1 - Math.min(0.13, this.camKmh * 0.0013) - this.camPush);
     if (this.camView === 2 && this.mode !== 'scene') {
       this.camYaw = c.heading;
       const o = this.spec.len * 0.16, y = this.spec.hgt * 0.86;
@@ -1635,6 +1644,7 @@ export class Game {
     stopSiren();
     this.garage.dispose();
     this.online?.dispose();
+    this.nitro.dispose();
     this.wreck.clear();
     this.works.dispose();
     this.throwing.dispose();

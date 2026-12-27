@@ -229,7 +229,7 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
   const board = (x: number, y: number, z: number, nx: number, nz: number, w: number, h: number, st: SignStyle, both = false) => kitAt(x, z).sign(x, y, z, nx, nz, w, h, paint.sign(st), both);
   let shopNo = 0;
   for (const p of city.pois) {
-    if (p.station || p.plot) continue;
+    if (p.station || p.plot || p.type === 'home') continue; // people move: no board says whose house it is
     const st = SIGNS[p.type] ?? shopSign(p.name[0], shopNo++);
     board(p.doorX + p.front.ix * 0.25, 3.3, p.doorZ + p.front.iz * 0.25, -p.front.ix, -p.front.iz, p.type === 'hub' ? 9 : 5.4, p.type === 'hub' ? 1.6 : 0.95, st);
   }

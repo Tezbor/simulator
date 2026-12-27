@@ -1,7 +1,10 @@
 // The ladder of a life in Tashkent: where a person lives, what it costs, what the bank lends. Rounded
 // real prices of December 2026, in so‘m. One day that is played stands for a month of work.
 
-export type HomeId = 'room' | 'studio' | 'one' | 'flat' | 'house';
+export type HomeId = 'room' | 'studio' | 'one' | 'flat' | 'hovli' | 'house' | 'villa' | 'saroy';
+/** The rooms one walks through inside: the big houses share those of the smaller ones. */
+export type Inside = Exclude<HomeId, 'hovli' | 'villa' | 'saroy'>;
+export const insideOf = (id: HomeId): Inside => (id === 'hovli' ? 'flat' : id === 'villa' || id === 'saroy' ? 'house' : id);
 export interface Home { id: HomeId; rent: number; price: number; sign: string }
 export const HOMES: readonly Home[] = [
   // one bed in a room for five
@@ -10,7 +13,10 @@ export const HOMES: readonly Home[] = [
   { id: 'one', rent: 5_500_000, price: 0, sign: '🚪' },
   // 55 m² at 13 million a metre
   { id: 'flat', rent: 0, price: 715_000_000, sign: '🔑' },
+  { id: 'hovli', rent: 0, price: 1_900_000_000, sign: '🏡' },
   { id: 'house', rent: 0, price: 3_200_000_000, sign: '🏙️' },
+  { id: 'villa', rent: 0, price: 7_500_000_000, sign: '🏊' },
+  { id: 'saroy', rent: 0, price: 18_000_000_000, sign: '🏰' },
 ];
 export const homeOf = (id: HomeId): Home => HOMES.find((h) => h.id === id) ?? HOMES[0];
 export const homeRank = (id: HomeId): number => HOMES.findIndex((h) => h.id === id);

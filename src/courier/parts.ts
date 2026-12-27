@@ -3,7 +3,7 @@
 import type { PersonLook } from '../engine/people';
 import type { Tune } from '../engine/cars';
 
-export type Shelf = 'turbo' | 'wing' | 'neon' | 'paint' | 'rims' | 'art' | 'wear' | 'hat';
+export type Shelf = 'nitro' | 'turbo' | 'wing' | 'neon' | 'paint' | 'rims' | 'art' | 'wear' | 'hat';
 type Names = [string, string, string];
 export interface Piece { id: string; shelf: Shelf; name: Names; price: number; /** the level it takes (levels.ts) */ lv: number; /** a dot of this colour stands for it in the shop */ hue?: number }
 
@@ -12,6 +12,9 @@ export const PIECES: readonly Piece[] = [
   { id: 't1', shelf: 'turbo', name: ['Turbo 1', 'Турбо 1', 'Turbo 1'], price: 2 * M, lv: 1 },
   { id: 't2', shelf: 'turbo', name: ['Turbo 2', 'Турбо 2', 'Turbo 2'], price: 8 * M, lv: 3 },
   { id: 't3', shelf: 'turbo', name: ['Turbo 3', 'Турбо 3', 'Turbo 3'], price: 20 * M, lv: 5 },
+  { id: 'b1', shelf: 'nitro', name: ['Nitro 1', 'Нитро 1', 'Nitro 1'], price: 3 * M, lv: 1 },
+  { id: 'b2', shelf: 'nitro', name: ['Nitro 2', 'Нитро 2', 'Nitro 2'], price: 12 * M, lv: 3 },
+  { id: 'b3', shelf: 'nitro', name: ['Nitro 3', 'Нитро 3', 'Nitro 3'], price: 35 * M, lv: 5 },
   { id: 's1', shelf: 'wing', name: ['Kichik spoyler', 'Малый спойлер', 'Lip spoiler'], price: 1.5 * M, lv: 1 },
   { id: 's2', shelf: 'wing', name: ['Sport qanot', 'Спортивное крыло', 'Sport wing'], price: 5 * M, lv: 2 },
   { id: 's3', shelf: 'wing', name: ['Poyga qanoti', 'Гоночное крыло', 'Race wing'], price: 12 * M, lv: 4 },
@@ -54,7 +57,7 @@ export const PIECES: readonly Piece[] = [
 ];
 const BY = new Map(PIECES.map((p) => [p.id, p]));
 export const piece = (id: string): Piece | undefined => BY.get(id);
-export const SHELVES: readonly Shelf[] = ['turbo', 'wing', 'paint', 'neon', 'rims', 'art', 'wear', 'hat'];
+export const SHELVES: readonly Shelf[] = ['nitro', 'turbo', 'wing', 'paint', 'neon', 'rims', 'art', 'wear', 'hat'];
 /** "t2.s1" as pieces; whatever is not known here is left out. */
 export const parse = (kit: string): string[] => kit.split('.').filter((x) => BY.has(x));
 const of = (on: readonly string[], s: Shelf): Piece | undefined => { for (const id of on) { const p = BY.get(id); if (p?.shelf === s) return p; } return undefined; };
@@ -66,6 +69,8 @@ export function gain(on: readonly string[]): { power: number; grip: number } {
   const t = Number(of(on, 'turbo')?.id[1] ?? 0), s = Number(of(on, 'wing')?.id[1] ?? 0);
   return { power: [1, 1.15, 1.32, 1.55][t], grip: [1, 1.03, 1.06, 1.1][s] };
 }
+/** Seconds of nitro in a full bottle; 0 without one. */
+export const nitroOf = (on: readonly string[]): number => [0, 2.2, 3.4, 5][Number(of(on, 'nitro')?.id[1] ?? 0)];
 const ART = { k1: 'stripes', k2: 'flames', k3: 'atlas', k4: 'chequers', k5: 'stars', k6: 'bolt' } as const;
 /** How the car is changed; `color` is what the factory gave it. */
 export function tuneOf(on: readonly string[], color: number): { color: number; tune: Tune } {

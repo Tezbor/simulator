@@ -12,6 +12,7 @@ import { persist, save } from '../shared/store';
 import { askReset, setupButton } from '../shared/setup';
 import { FARGO, ICON, depoLogo, fargoLogo, langButton, soundButton } from '../shared/ui';
 import { links, openLink } from '../shared/links';
+import { doorway } from '../shared/doorway';
 import { sfx, unlockAudio } from '../shared/audio';
 import { packPicture } from '../shared/asset';
 
@@ -202,6 +203,7 @@ export function mountHub(root: HTMLElement, go: Go): () => void {
       h('div', { class: 'row' }, langButton(), soundButton(), setupButton({ part: null, changed: () => go('hub') })),
     ),
     fargo,
+    h('button', { type: 'button', class: 'fg-chat fg-shop', onclick: () => { doorway.shop = true; play('kuryer'); } }, h('span', { class: 'fg-goods' }, '🚗 🏡 🎨 🚀'), h('b', null, t('hub.shop'))),
     LIVE ? h('div', { class: 'fg-two' }, clubButton('fg-chat fg-club', () => openClub(), true), chatButton('fg-chat', () => openChat())) : '',
     friendsCard(),
     h('h3', { class: 'hub-more' }, t('hub.more')),

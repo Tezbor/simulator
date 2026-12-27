@@ -9,6 +9,7 @@ import type { City } from './city';
 import { CREDIT } from './city';
 import type { Route, Turn } from './nav';
 import { RELIABILITY, RULES } from './config';
+import { short } from '../life/ui';
 
 export interface Action {
   id: string;
@@ -256,6 +257,8 @@ export class Hud {
     return cv;
   }
 
+  /** Something has moved on it: his home. */
+  redrawMap(): void { this.mapImg = this.drawMap(); }
   /** The whole map as an image, for the big map in the phone. */
   mapCanvas(): { img: HTMLCanvasElement; scale: number; ox: number; oz: number } {
     return { img: this.mapImg, scale: this.scale, ox: this.ox, oz: this.oz };
@@ -327,7 +330,7 @@ export class Hud {
 
   // ---- values ------------------------------------------------------------------------------------
 
-  setMoney(n: number): void { this.money.textContent = num(n); this.money.parentElement!.classList.toggle('neg', n < 0); }
+  setMoney(n: number): void { this.money.textContent = Math.abs(n) < 1e10 ? num(n) : short(n); this.money.parentElement!.classList.toggle('neg', n < 0); }
   setClock(min: number, late: boolean): void { this.clk.textContent = clock(min); this.clk.parentElement!.classList.toggle('late', late); }
 
   setHealth(v: number): void { const el = this.bars.health; el.style.width = Math.round(Math.max(0, v)) + '%'; const g = el.parentElement!.parentElement!.classList; g.toggle('low', v < 35); g.toggle('soon', v < 70); }

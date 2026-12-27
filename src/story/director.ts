@@ -25,20 +25,20 @@ import { pauseText } from '../shared/donate';
 import { Market } from '../depo/market';
 import { SEAT, type Actor } from '../life/actors';
 import { LOOKS } from '../life/cast';
-import { homeOf, homeRank, type HomeId } from '../life/data';
+import { homeOf, homeRank, insideOf, type HomeId, type Inside } from '../life/data';
 import { held } from '../life/held';
 import { closeMonth, homeDeposit, nextHome } from '../life/life';
 import type { SetId } from '../life/rooms';
 import type { Stage } from '../life/stage';
 import { byMonths, byParcels, openLife, short, showMonth } from '../life/ui';
-import { DOOR, SET_OF, restAt, thingsAt, visit } from '../life/visit';
+import { DOOR, setOf, restAt, thingsAt, visit } from '../life/visit';
 import { caption, confetti, endCard, memory, morningCard, shopCard, sumCard, titleCard } from './cards';
 import { Corner, kerbSide } from './corner';
 import { Film } from './film';
 import { signPapers } from './sign';
 
 /** The evening at home, filmed so that the one who came back tired is in the picture. */
-const REST: Record<HomeId, [number, number, number, number, number, number, number]> = {
+const REST: Record<Inside, [number, number, number, number, number, number, number]> = {
   room: [0.35, 1.9, 2.9, -1.95, 0.25, 1.15, 0.88], studio: [-0.4, 1.5, 2.6, 1.5, 0.8, 0, 0.78], one: [-0.4, 1.5, 1.5, 1.7, 0.85, -1.3, 0.88], flat: [-0.6, 1.5, 1.7, 1.1, 0.9, -1.4, 0.86], house: [-0.6, 1.7, 2.6, 0.4, 1, -1.8, 0.95],
 };
 
@@ -261,7 +261,7 @@ export class Story implements Lead {
   }
   /** Walk about the home, try things, and leave by the door. */
   private async walkOut(s: Stage, id: HomeId, label: string): Promise<void> {
-    const d = DOOR[id];
+    const d = DOOR[insideOf(id)];
     if (!this.saw('roam')) { toast(t('st.roam'), 'info', 5200); this.mark('roam'); }
     await this._(new Promise<void>((r) => { s.hasty = false; this.skipping(r); s.roam([...thingsAt(s, id), { x: d.x, z: d.z, y: 2.2, at: d.at, label: t(label), main: true, run: () => { sfx.door(); r(); } }]); }));
     this.skipping(null);
@@ -515,7 +515,7 @@ export class Story implements Lead {
     await this.sleep(700);
     await this._(showMonth(r, st.money, this.host));
     if (!this.saw('d1') && this.g && what === 'work') { this.mark('d1'); await this._(s.wait(0.6)); await this._(this.g.calls.line.call('d1')); }
-    await this._(openLife({ life: l, purse, shops: this.owner, cars, plates: cars, plus: true, part: 'story', wait: (id) => { const a = byParcels(cars.delivered)(id), b = byMonths(l.month)(id); return a && b && (this.owner ? b : a); }, look: async (id) => { await visit(this.open(SET_OF[id]), id, this.look); s = this.atHome(); }, go: t('st.on') }, this.host, this.owner ? 'shops' : 'home'));
+    await this._(openLife({ life: l, purse, shops: this.owner, cars, plates: cars, plus: true, part: 'story', wait: (id) => { const a = byParcels(cars.delivered)(id), b = byMonths(l.month)(id); return a && b && (this.owner ? b : a); }, look: async (id) => { await visit(this.open(setOf(id)), id, this.look); s = this.atHome(); }, go: t('st.on') }, this.host, this.owner ? 'shops' : 'home'));
     persist();
     if (l.home !== was.home) await this.moved(l.home, was.home);
     if (cars.car !== was.car) await this.newCar();
@@ -527,10 +527,10 @@ export class Story implements Lead {
 
   /** The player on his own sofa, or on the mattress between the others. */
   private atHome(): Stage {
-    const id = this.st.home.home, s = this.open(SET_OF[id]), r = restAt(id), me = s.add('me', this.look, r.at[0], r.at[1], r.at[2], r.pose, r.at[3]);
+    const id = this.st.home.home, s = this.open(setOf(id)), r = restAt(id), me = s.add('me', this.look, r.at[0], r.at[1], r.at[2], r.pose, r.at[3]);
     if (id === 'room') { this.mates(s); me.shot = null; }
     this.barOn(false); this.skipping(null);
-    const v = REST[id], low = innerWidth < innerHeight ? 0.75 : 0; // on a phone the bill covers the lower half
+    const v = REST[insideOf(id)], low = innerWidth < innerHeight ? 0.75 : 0; // on a phone the bill covers the lower half
     s.cut(v[0], v[1], v[2], v[3], v[4] - low, v[5], v[6]);
     return s;
   }
@@ -541,9 +541,9 @@ export class Story implements Lead {
     this.mark('home:' + to);
     if (to === 'flat' && this.st.home.homeLoan.left) await this.bank();
     await this.fade();
-    const s = this.open(SET_OF[to]), d = DOOR[to], me = s.add('me', this.look, d.at.x * 0.86, d.at.z, Math.atan2(-d.at.x, 0.2));
+    const s = this.open(setOf(to)), d = DOOR[insideOf(to)], me = s.add('me', this.look, d.at.x * 0.86, d.at.z, Math.atan2(-d.at.x, 0.2));
     this.barOn(true); this.skipping(() => s.rush());
-    caption(this.host, 'st.cap.' + to);
+    caption(this.host, 'st.cap.' + insideOf(to));
     s.whole();
     sfx.fanfare(); confetti(this.host);
     if (to === 'studio' || to === 'one') {

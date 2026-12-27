@@ -1,7 +1,7 @@
 // What players do together right in the streets: meeting at a place, driving in convoy, a drift contest and a car show on the
 // spot, the group's own place, and the way to a friend. Nobody leaves the town for it (the track and the arena: derby.ts).
 import * as THREE from 'three';
-import { COLOURS, MAY, WHEEL, type Down, type Heat, type Kind } from '../../server/src/wire';
+import { COLOURS, MAY, WHEEL, type Down, type Heat, type Kind, spot } from '../../server/src/wire';
 import { btn, clear, h } from '../shared/dom';
 import { addTable, num, som, t } from '../shared/i18n';
 import { sfx } from '../shared/audio';
@@ -15,12 +15,14 @@ import type { Online } from './online';
 import { prizeFor } from './derby';
 
 addTable({
-  'ga.drift.ask': ['Drift?', 'Дрифт?', 'Drift?'], 'ga.show.ask': ['Avto-shou?', 'Автошоу?', 'Car show?'],
+  'ga.drift.ask': ['Drift?', 'Дрифт?', 'Drift?'], 'ga.drag.ask': ['Drag?', 'Драг?', 'Drag race?'], 'ga.show.ask': ['Avto-shou?', 'Автошоу?', 'Car show?'],
+  'ga.drag.note': ['Drag: joyingizdan turib, 15 soniyada to‘g‘riga eng uzoq ketgan yutadi. Nitro mumkin!', 'Драг: с места, кто за 15 секунд уедет дальше по прямой. Нитро можно!', 'Drag race: from a standstill, whoever gets farthest straight ahead in 15 seconds wins. Nitro allowed!'],
   'ga.drift.note': ['Drift: 1 daqiqa shu shaharda yonlab haydang, ko‘p ochko yig‘gan yutadi.', 'Дрифт: минуту едете боком прямо в городе, побеждает набравший больше очков.', 'Drift: go sideways right in the city for a minute, the most points win.'],
   'ga.show.note': ['Avto-shou: mashinangizni ko‘rsating, hamma eng zo‘riga ovoz beradi.', 'Автошоу: покажите свою машину, все голосуют за лучшую.', 'Car show: show off your car, everybody votes for the best.'],
+  'ga.drag.call': ['{0} drag poygaga chaqiryapti!', '{0} зовёт на драг-рейсинг!', '{0} is calling a drag race!'],
   'ga.drift.call': ['{0} drift musobaqasiga chaqiryapti!', '{0} зовёт на дрифт-соревнование!', '{0} is calling a drift contest!'], 'ga.show.call': ['{0} avto-shouga chaqiryapti!', '{0} зовёт на автошоу!', '{0} is calling a car show!'],
   'ga.mine': ['Hammani chaqirdik! Kamida bir kishi qo‘shilsa, boshlaymiz.', 'Всех позвали! Начнём, как только кто-нибудь присоединится.', 'Everybody has been called. We start as soon as somebody joins.'], 'ga.off': ['Hech kim qo‘shilmadi. Keyinroq yana chaqiring!', 'Никто не пришёл. Позовите ещё раз позже!', 'Nobody came. Try again later!'],
-  'ga.ready': ['Tayyorlaning… {0}', 'Приготовьтесь… {0}', 'Get ready… {0}'], 'ga.drift': ['Drift', 'Дрифт', 'Drift'], 'ga.show': ['Eng zo‘r mashina qaysi?', 'Чья машина лучше?', 'Whose car is the best?'],
+  'ga.ready': ['Tayyorlaning… {0}', 'Приготовьтесь… {0}', 'Get ready… {0}'], 'ga.drag': ['Drag', 'Драг', 'Drag race'], 'ga.m': ['{0} m', '{0} м', '{0} m'], 'ga.drift': ['Drift', 'Дрифт', 'Drift'], 'ga.show': ['Eng zo‘r mashina qaysi?', 'Чья машина лучше?', 'Whose car is the best?'],
   'ga.vote': ['Ovoz bering', 'Голосуйте', 'Vote'], 'ga.points': ['{0} ochko', 'очков: {0}', '{0} points'], 'ga.votes': ['{0} ovoz', 'голосов: {0}', '{0} votes'], 'ga.won': ['Siz yutdingiz!', 'Вы победили!', 'You have won!'], 'ga.at': ['{0}-o‘rin', '{0}-е место', 'Place {0}'], 'ga.win': ['G‘olib: {0}', 'Победитель: {0}', 'The winner: {0}'],
   'ga.meet': ['{0} shu yerga chaqiryapti', '{0} зовёт всех к себе', '{0} calls everybody together'], 'ga.meetG': ['Guruh: {0} chaqiryapti', 'Группа: {0} собирает всех', 'Group: {0} calls you together'], 'ga.meet.go': ['Uchrashuvga borish', 'Ехать на встречу', 'Drive to the meeting'], 'ga.meet.at': ['Uchrashuv: {0}', 'Встреча: {0}', 'Meeting: {0}'], 'ga.meet.done': ['Hammani shu yerga chaqirdik', 'Всех позвали сюда', 'Everybody has been called here'],
   'ga.to': ['{0} tomon', 'К игроку {0}', 'To {0}'], 'ga.join': ['{0} shahriga o‘tyapmiz…', 'Едем в город к игроку {0}…', 'Going to the city of {0}…'], 'ga.start': ['Smenani boshlang: do‘stingizning shahriga tushasiz', 'Начните смену: попадёте в город друга', 'Start the shift: you will be in your friend’s city'], 'ga.left': ['Do‘stingiz bu shahardan ketibdi', 'Ваш друг уже уехал из этого города', 'Your friend has left this city'],
@@ -219,11 +221,22 @@ export class Gather {
     if (this.chip.textContent !== text) this.chip.textContent = text;
   }
 
-  /** The drift contest and the car show. */
+  /** where he stood when the drag race began */
+  private from: [number, number] | null = null;
+  /** The drift contest, the drag race and the car show. */
   private contest(dt: number, now: number): void {
-    const o = this.o, r = o.heat, g = this.g, on = !!r && (r.k === 'drift' || r.k === 'show') && r.in.includes(o.id) && r.s !== 'call' && !g.derby;
+    const o = this.o, r = o.heat, g = this.g, on = !!r && spot(r.k) && r.in.includes(o.id) && r.s !== 'call' && !g.derby;
     this.drawT -= dt;
-    if (!on) { if (!this.box.classList.contains('hidden') && r?.s !== 'end') this.box.classList.add('hidden'); if (r?.s !== 'end') { this.pts = 0; this.voted = 0; this.paid = null; } if (r?.s !== 'end' || !(r.k === 'drift' || r.k === 'show') || !r.names?.[o.id]) return; }
+    if (!on) { if (!this.box.classList.contains('hidden') && r?.s !== 'end') this.box.classList.add('hidden'); if (r?.s !== 'end') { this.pts = 0; this.voted = 0; this.paid = null; } if (r?.s !== 'end' || !spot(r.k) || !r.names?.[o.id]) return; }
+    if (r!.k === 'drag') {
+      if (r!.s === 'grid') { this.from = null; g.slow = Math.max(g.slow, 0.15); }
+      else if (r!.s === 'run' && g.mode === 'drive') {
+        this.from ??= [g.car.x, g.car.z];
+        this.pts = Math.max(this.pts, Math.hypot(g.car.x - this.from[0], g.car.z - this.from[1]));
+        this.tellT -= dt;
+        if (this.tellT <= 0) { this.tellT = 0.5; o.line.send({ t: 'lap', d: Math.round(this.pts) }); }
+      }
+    }
     if (r!.s === 'run' && r!.k === 'drift' && g.mode === 'drive' && !g.blocking) {
       const c = g.car, v = Math.hypot(c.wx, c.wz), side = Math.abs(-c.wx * c.fz + c.wz * c.fx) / (v || 1);
       // the more sideways and the faster, and the longer without a break
@@ -243,15 +256,15 @@ export class Gather {
   }
   private key = '';
   private paint(r: Heat, _now: number): void {
-    const o = this.o, left = Math.max(0, Math.ceil(o.left / 1000)), drift = r.k === 'drift', key = JSON.stringify([r.s, r.list, left, Math.round(this.pts / 10), this.voted]);
+    const o = this.o, left = Math.max(0, Math.ceil(o.left / 1000)), drift = r.k === 'drift' || r.k === 'drag', key = JSON.stringify([r.s, r.list, left, Math.round(this.pts / (r.k === 'drag' ? 1 : 10)), this.voted]);
     this.box.classList.toggle('hidden', !this.free);
     if (key === this.key) return;
     this.key = key;
-    const name = (id: number): string => r.names?.[id] ?? o.nameOf(id), many = (n: number): string => t(drift ? 'ga.points' : 'ga.votes', num(n)), at = r.list.findIndex((l) => l[0] === o.id) + 1;
+    const name = (id: number): string => r.names?.[id] ?? o.nameOf(id), many = (n: number): string => t(r.k === 'drag' ? 'ga.m' : drift ? 'ga.points' : 'ga.votes', num(n)), at = r.list.findIndex((l) => l[0] === o.id) + 1;
     clear(this.box);
     if (r.s === 'grid') { this.box.append(h('b', null, t('ga.ready', left)), h('small', null, t(`ga.${r.k}.note`))); return; }
     if (r.s === 'end') { this.box.append(h('b', null, at === 1 ? t('ga.won') : t('ga.win', name(r.list[0]?.[0] ?? 0))), ...r.list.slice(0, 3).map((l, i) => h('span', { class: l[0] === o.id ? 'me' : '' }, ['🥇', '🥈', '🥉'][i], ' ', name(l[0]), h('em', null, many(l[2])))), at > 3 ? h('small', null, t('ga.at', at)) : ''); return; }
-    if (drift) { this.box.append(h('b', null, t('ga.drift') + ' · ' + mmss(left)), h('strong', null, num(Math.round(this.pts))), ...r.list.slice(0, 3).map((l, i) => h('span', { class: l[0] === o.id ? 'me' : '' }, String(i + 1) + ' ', name(l[0]), h('em', null, num(l[2]))))); return; }
+    if (drift) { this.box.append(h('b', null, t('ga.' + r.k) + ' · ' + mmss(left)), h('strong', null, many(Math.round(this.pts))), ...r.list.slice(0, 3).map((l, i) => h('span', { class: l[0] === o.id ? 'me' : '' }, String(i + 1) + ' ', name(l[0]), h('em', null, num(l[2]))))); return; }
     this.box.append(h('b', null, t('ga.show') + ' · ' + left), ...r.in.filter((id) => id !== o.id).slice(0, 8).map((id) => { const m = o.mates.list.get(id); return btn([h('span', null, name(id), h('small', null, m?.spec.name ?? '')), this.voted === id ? h('b', null, '✓') : ''], () => { sfx.ok(); this.voted = id; o.line.send({ t: 'lap', d: id }); this.key = ''; this.drawT = 0; }, 'ga-vote' + (this.voted === id ? ' on' : '')); }));
   }
 

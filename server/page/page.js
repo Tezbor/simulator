@@ -138,7 +138,7 @@ function draw(again) {
   $('top').replaceChildren(d.top.length ? table(['Name', 'Friends who played', 'Friends who came', 'Times shared'], d.top.map((x) => [x.name || 'No name', num(x.done), num(x.came), num(x.shares)])) : el('p', { class: 'note', text: 'Nobody has shared yet.' }));
   for (const f of after) f();
   document.querySelectorAll('.range button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.n === preset)));
-  $('foot').textContent = `Counted since ${dayName(d.since)}. A device counts once a day and once a month, so somebody with a phone and a computer counts as two, and a browser that is cleared counts as new. Kept are a random number, the name chosen in the game and the numbers on this page; no phone numbers, e-mails or addresses.`;
+  $('foot').textContent = `Counted since ${dayName(d.since)}. A device counts once a day and once a month, so somebody with a phone and a computer counts as two, and a browser that is cleared counts as new. Kept are a random number, the name chosen in the game, friends, groups and their chats, the numbers on this page and, of people who agreed to it in the bot, their name in Telegram; no phone numbers, e-mails or addresses.`;
 }
 
 async function load() {

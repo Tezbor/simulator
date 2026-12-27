@@ -133,10 +133,14 @@ export type Down =
  *  everybody goes to the track (call), until the lights go out (grid), until it is called off (run). */
 export interface Heat { s: 'call' | 'grid' | 'run' | 'end' | 'off'; by: number; left: number; in: number[]; list: Placed[]; names?: Record<number, string>; /** something else than a race: the third number of `list` is points */ k?: Exclude<Kind, 'race'>; /** only for his group */ g?: 1 }
 /** What can be played together. `away`: on a field of its own outside the town; the others are played right in the street. `most`: how many. */
-export type Kind = 'race' | 'tank' | 'drift' | 'show';
+export type Kind = 'race' | 'tank' | 'drift' | 'show' | 'drag';
+/** The contests held right in the street, wherever everybody is. */
+export const spot = (k: Kind | undefined): boolean => k === 'drift' || k === 'show' || k === 'drag';
 export const PLAY: Record<Kind, { away: boolean; grid: number; run: number; most: number; knows: number }> = {
   race: { away: true, grid: 11_000, run: 300_000, most: 10, knows: 0 }, tank: { away: true, grid: 11_000, run: 150_000, most: 10, knows: 1 },
   drift: { away: false, grid: 4_000, run: 60_000, most: 20, knows: 2 }, show: { away: false, grid: 3_000, run: 25_000, most: 20, knows: 2 },
+  /** who gets farthest in a straight line from a standing start, in metres */
+  drag: { away: false, grid: 5_000, run: 15_000, most: 20, knows: 2 },
 };
 /** Number, ms (0: did not finish), metres. */
 export type Placed = [number, number, number];

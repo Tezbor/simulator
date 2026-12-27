@@ -1,17 +1,21 @@
 // The tuning shop in the garage: shelves along the top, the pieces under them, and the car (or the driver) on show behind.
 // A tap tries a piece on, the button pays for it. What he owns goes on and off with a tap.
 import { btn, h, svg } from '../shared/dom';
-import { addTable, som, t, tr } from '../shared/i18n';
+import { addTable, dec, som, t, tr } from '../shared/i18n';
 import { persist, save } from '../shared/store';
 import { sfx } from '../shared/audio';
 import { ICON, toast } from '../shared/ui';
 import { short } from '../life/ui';
+import { CAR_LADDER } from '../life/data';
 import { LEVELS, badge, levelName, levelOf } from './levels';
-import { PIECES, SHELVES, gain, piece, swap, type Piece, type Shelf } from './parts';
+import { PIECES, SHELVES, gain, nitroOf, piece, swap, type Piece, type Shelf } from './parts';
 import type { Game } from './game';
 
 addTable({
   'sh.title': ['Tyuning', 'Тюнинг', 'Tuning'],
+  'sh.nitro': ['Nitro', 'Нитро', 'Nitro'], 'sh.boost': ['{0} soniya kuchli tezlanish. NITRO tugmasini bosib turing', '{0} с мощного ускорения. Держите кнопку НИТРО', '{0} s of strong push. Hold the NITRO button'],
+  'sh.all': ['Do‘kon', 'Магазин', 'Shop'], 'sh.cars': ['Mashinalar', 'Машины', 'Cars'], 'sh.homes': ['Uylar va villalar', 'Дома и виллы', 'Homes and villas'], 'sh.plates': ['Davlat raqami', 'Номера', 'Number plates'],
+  'sh.car': ['Mashina va tyuning', 'Машина и тюнинг', 'Car and tuning'], 'sh.me': ['Siz uchun', 'Для вас', 'For you'],
   'sh.turbo': ['Turbo', 'Турбо', 'Turbo'], 'sh.wing': ['Spoyler', 'Спойлер', 'Spoiler'], 'sh.paint': ['Rang', 'Цвет', 'Paint'], 'sh.neon': ['Neon', 'Неон', 'Neon'],
   'sh.rims': ['Disk', 'Диски', 'Rims'], 'sh.art': ['Stiker', 'Наклейки', 'Stickers'], 'sh.wear': ['Kiyim', 'Одежда', 'Clothes'], 'sh.hat': ['Bosh kiyim', 'Головной убор', 'Headwear'],
   'sh.none': ['Zavodniki', 'Заводское', 'As it was'],
@@ -26,6 +30,7 @@ addTable({
 
 const I = (d: string): string => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`.replace('1.900', '1.9');
 const SHELF_ICON: Record<Shelf, string> = {
+  nitro: I('<path d="M9 8h6v11a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2zM10 8V5h4v3M12 5V3M9 12h6"/>'),
   turbo: I('<path d="M4 16a8 8 0 1 1 16 0"/><path d="m12 16 4-6"/><circle cx="12" cy="16" r="1.600"/>'.replace('1.600', '1.6')),
   wing: I('<path d="M3 8h18l-2 3H5z"/><path d="M8 11v6M16 11v6M4 19h16"/>'),
   paint: I('<path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/>'.replace(/500/g, '5')),
@@ -37,11 +42,24 @@ const SHELF_ICON: Record<Shelf, string> = {
 };
 export const TUNE_ICON = SHELF_ICON.rims;
 
+const CAR_ICON = I('<path d="M4 16v-3l2-5a2 2 0 0 1 2-1h8a2 2 0 0 1 2 1l2 5v3zM4 13h16"/><circle cx="7.5" cy="16.5" r="1.6"/><circle cx="16.5" cy="16.5" r="1.6"/>'), HOME_ICON = I('<path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/>'), PLATE_ICON = I('<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 10v4M10 10h2v4h-2zM15 10h2v4h-2z"/>');
+export const SHOP_ICON = I('<path d="M4 9h16l-1 11H5zM8 9V7a4 4 0 0 1 8 0v2"/>');
+/** Everything there is to buy, on one page: each door leads to its own shelf. */
+export function shopFront(to: { life: (tab: 'car' | 'home' | 'plate') => void; tune: (x: Shelf | 'logo') => void }): HTMLElement[] {
+  const s = save().courier, lv = levelOf(s.delivered), door = (icon: string, name: string, note: string, run: () => void, cls = ''): HTMLElement => h('button', { type: 'button', class: 'sf-door ' + cls, onclick: () => { sfx.tap(); run(); } }, svg(icon), h('b', null, name), h('small', null, note));
+  const shelf = (x: Shelf): HTMLElement => { const all = PIECES.filter((p) => p.shelf === x), own = all.filter((p) => s.kit.includes(p.id)).length, open = all.filter((p) => p.lv <= lv).length; return door(SHELF_ICON[x], t('sh.' + x), own ? `✓ ${own} / ${all.length}` : `${open} / ${all.length}`, () => to.tune(x)); };
+  return [h('p', { class: 'sf-purse' }, som(s.money)), h('div', { class: 'sf-grid two' }, door(CAR_ICON, t('sh.cars'), `${s.cars.length} / ${CAR_LADDER.length}`, () => to.life('car'), 'big'), door(HOME_ICON, t('sh.homes'), t('life.home.' + s.home.home), () => to.life('home'), 'big')),
+    h('h3', null, t('sh.car')), h('div', { class: 'sf-grid' }, ...(['nitro', 'turbo', 'paint', 'rims', 'wing', 'neon', 'art'] as const).map(shelf), door(PLATE_ICON, t('sh.plates'), s.plate, () => to.life('plate')), door(CAR_ICON, 'Logo', s.sticker ? s.logo : '', () => to.tune('logo'))),
+    h('h3', null, t('sh.me')), h('div', { class: 'sf-grid' }, shelf('wear'), shelf('hat'))];
+}
+
 export class TuneShop {
   private shelf: Shelf | 'logo' = 'paint';
   private pick: string | null = null;
   constructor(private g: Game, private redraw: () => void) {}
 
+  /** Opens at this shelf. */
+  at(x: Shelf | 'logo'): void { this.shelf = x; this.pick = null; }
   close(): void { this.pick = null; this.g.trying = null; this.g.fitting = false; this.g.showCar(this.g.spec.id); }
 
   private view(): void {
@@ -79,7 +97,7 @@ export class TuneShop {
       toast(t('sh.got'), 'good', 2600);
       this.redraw();
     }, 'btn btn-lg btn-block ' + (s.money < p.price ? 'btn-off' : 'btn-go'));
-    const g = p ? gain([p.id]) : null, note = g && g.power > 1 ? t('sh.power', Math.round((g.power - 1) * 100)) : g && g.grip > 1 ? t('sh.grip', Math.round((g.grip - 1) * 100)) : '';
+    const g = p ? gain([p.id]) : null, note = p?.shelf === 'nitro' ? t('sh.boost', dec(nitroOf([p.id]))) : g && g.power > 1 ? t('sh.power', Math.round((g.power - 1) * 100)) : g && g.grip > 1 ? t('sh.grip', Math.round((g.grip - 1) * 100)) : '';
     return h('div', { class: 'g-panel sh-panel' },
       h('div', { class: 'sh-head' }, btn(svg(ICON.back), () => { sfx.tap(); this.close(); back(); }, 'icon-btn', { 'aria-label': t('ui.back') }), h('b', null, t('sh.title')), h('span', null, som(s.money))),
       h('div', { class: 'sh-tabs' }, [...SHELVES, 'logo' as const].map(tab)),

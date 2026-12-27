@@ -7,6 +7,8 @@ import { inPoly, insideSolid, polyOf, type Poly, type Solid } from '../engine/so
 import { CLASS_GREEN, SIDEWALK, SIGNAL, districtAt } from './config';
 import { LANDMARKS, busStop, metroEntrance, placePoint, type ModelDef } from './landmarks';
 import { HALLS, PLOT, saroy } from './saroy';
+import { VILLAS, villaModel } from './villa';
+import type { HomeId } from '../life/data';
 import { SIGHTS } from './sights';
 
 interface MapFile {
@@ -220,6 +222,7 @@ export class City {
     this.makeStations();
     this.makePois();
     this.makeHalls();
+    this.makeHomes();
     this.makeSights();
     this.makeCameras();
     this.makeProps();
@@ -713,29 +716,61 @@ export class City {
     }
   }
 
+  /** Free ground by a street, w × d metres, as near as possible to a place. */
+  private plotNear(hx: number, hz: number, w: number, d: number, most: number, apart: number): Plot | null {
+    const pose: Pose = { x: 0, z: 0, tx: 0, tz: 0 };
+    let best: Plot | null = null, score = most;
+    for (const seg of this.segs) {
+      if (!seg.walkR || !seg.open || seg.len < w + 24 || seg.road.cls > 2) continue;
+      for (let s = w / 2 + 11; s < seg.len - w / 2 - 11; s += 4) {
+        this.pose(seg, s, pose);
+        const off = seg.road.half + SIDEWALK, vx = -pose.tz, vz = pose.tx, x = pose.x + vx * off, z = pose.z + vz * off, far = Math.hypot(hx - x, hz - z);
+        if (far >= score || this.plots.some((q) => Math.hypot(q.x - x, q.z - z) < apart)) continue;
+        let ok = true;
+        for (let u = -w / 2; u <= w / 2 && ok; u += 3.2) for (let v = 1; v <= d && ok; v += 3.2) {
+          const px = x + pose.tx * u + vx * v, pz = z + pose.tz * u + vz * v, loc = this.locate(px, pz);
+          ok = !loc.seg && !loc.node && !this.cell(this.solidGrid, px, pz).some((q) => insideSolid(q, px, pz, 1)) && !this.areas.some((a) => a.kind === 'w' && inPoly(a.poly.pts, px, pz));
+        }
+        if (!ok) continue;
+        score = far;
+        const kerb = seg.road.half - 1.5;
+        best = { x, z, ux: pose.tx, uz: pose.tz, vx, vz, w, d, front: { seg, s, dir: 1, cx: pose.x + vx * kerb, cz: pose.z + vz * kerb, dx: pose.tx, dz: pose.tz, ix: vx, iz: vz } };
+      }
+    }
+    return best;
+  }
+
+  /** Where one can live: a block of flats for each of the small homes, and houses of their own (villa.ts). Only the one he lives in is on the map. */
+  private homes2: Partial<Record<HomeId, Poi>> = {};
+  private makeHomes(): void {
+    const all = this.pois.length, name: [string, string, string] = ['Uyim', 'Мой дом', 'My home'];
+    this.homes2.room = this.home;
+    const flat = (x: number, z: number): Poi => this.poiFrom(this.take((b) => b.kind !== 'mahalla' && b.kind !== 'industrial' && b.floors >= 4 && b.front.seg.road.cls <= 2 && b.front.seg.len > 60, x, z), 'home', name);
+    this.homes2.studio = flat(-300, 480); this.homes2.one = flat(420, 260); this.homes2.flat = flat(-120, 60); this.homes2.house = flat(-520, 160);
+    for (const v of VILLAS) {
+      const p = this.plotNear(v.x, v.z, v.w, v.d, 900, 60);
+      if (!p) continue;
+      this.plots.push(p);
+      const x = p.x + (p.vx * v.d) / 2, z = p.z + (p.vz * v.d) / 2;
+      this.placeSolid(villaModel(v), x, z, Math.atan2(-p.vx, -p.vz));
+      this.homes2[v.id] = { id: 0, type: 'home', name, x: p.front.cx, z: p.front.cz, r: 12, front: p.front, doorX: p.x - p.vx * v.door, doorZ: p.z - p.vz * v.door, plot: p, district: this.districtAt(x, z) };
+    }
+    this.pois.length = all;
+    for (const p of Object.values(this.homes2)) p.id = this.home.id;
+  }
+  /** He has moved: from now on the shift begins and ends there. True if it is somewhere else than before. */
+  moveHome(id: HomeId): boolean {
+    const p = this.homes2[id] ?? this.homes2.room!, i = this.pois.indexOf(this.home);
+    if (p === this.home) return false;
+    this.pois[i] = this.home = p;
+    return true;
+  }
+
   /** The wedding halls, each on the free ground nearest to where it was meant to be. */
   private makeHalls(): void {
-    const pose: Pose = { x: 0, z: 0, tx: 0, tz: 0 }, { w, d } = PLOT;
+    const { w, d } = PLOT;
     for (const h of HALLS) {
-      let best: Plot | null = null, score = 260;
-      for (const seg of this.segs) {
-        if (!seg.walkR || !seg.open || seg.len < w + 24 || seg.road.cls > 2) continue;
-        for (let s = w / 2 + 11; s < seg.len - w / 2 - 11; s += 4) {
-          this.pose(seg, s, pose);
-          const off = seg.road.half + SIDEWALK, vx = -pose.tz, vz = pose.tx, x = pose.x + vx * off, z = pose.z + vz * off, far = Math.hypot(h.x - x, h.z - z);
-          if (far >= score || this.plots.some((q) => Math.hypot(q.x - x, q.z - z) < 74)) continue;
-          let ok = true;
-          for (let u = -w / 2; u <= w / 2 && ok; u += 3.2) for (let v = 1; v <= d && ok; v += 3.2) {
-            const px = x + pose.tx * u + vx * v, pz = z + pose.tz * u + vz * v, loc = this.locate(px, pz);
-            ok = !loc.seg && !loc.node && !this.cell(this.solidGrid, px, pz).some((q) => insideSolid(q, px, pz, 1)) && !this.areas.some((a) => a.kind === 'w' && inPoly(a.poly.pts, px, pz));
-          }
-          if (!ok) continue;
-          score = far;
-          const kerb = seg.road.half - 1.5;
-          best = { x, z, ux: pose.tx, uz: pose.tz, vx, vz, w, d, front: { seg, s, dir: 1, cx: pose.x + vx * kerb, cz: pose.z + vz * kerb, dx: pose.tx, dz: pose.tz, ix: vx, iz: vz } };
-        }
-      }
-      const p = best as Plot | null;
+      const p = this.plotNear(h.x, h.z, w, d, 260, 74);
       if (!p) continue;
       this.plots.push(p);
       const mid = { x: p.x + (p.vx * d) / 2, z: p.z + (p.vz * d) / 2 }, away = d / 2 - PLOT.arch;
