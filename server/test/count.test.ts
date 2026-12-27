@@ -20,8 +20,8 @@ test('minutes go to the game he was in, a closed page stops the clock', async ()
   c.look(); assert.equal(c.crowd, 0);
   t += 30 * MIN; await c.ping(p(1, 'depo'));
   const s = c.sums();
-  assert.deepEqual(s.sec, [60, 570, 0, 0, 0]);
-  assert.deepEqual(s.who, [1, 1, 1, 0, 0]);
+  assert.deepEqual(s.sec, [60, 570, 0, 0, 0, 0]);
+  assert.deepEqual(s.who, [1, 1, 1, 0, 0, 0]);
   assert.equal(s.visits, 2);
   assert.equal(s.uniq, 1);
   assert.deepEqual(s.reach[1], [1, 1, 1, 1, 1, 0, 0, 0]);

@@ -15,4 +15,7 @@ export const STEPS: Record<GameId, readonly string[]> = {
   missions: ['Was phoned', ...Array.from({ length: 30 }, (_, i) => `Mission ${i + 1} done`)],
 };
 
+/** The levels by parcels, as in the game (src/courier/levels.ts). */
+export const LEVELS = [[0, 'Newcomer'], [1, 'Apprentice'], [10, 'Quick one'], [30, 'Neighbourhood courier'], [60, 'Master'], [100, 'Road lion'], [200, 'Star'], [400, 'Sultan'], [800, 'Hero'], [1500, 'Legend']].map(([at, name]) => ({ at: Number(at), name: String(name) }));
+
 export const LANGS = ['uz', 'ru', 'en'] as const;

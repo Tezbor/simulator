@@ -69,3 +69,8 @@
 /* somebody speaks: his words take the place of whatever else is written there */
 .courier:has(.talk.low:not([hidden])) .hud-alert { visibility: hidden; }
 html.tidy:has(.talk.low:not([hidden])) .toasts { translate: 0 76px; }
+.ms-arena { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding: 12px; border-radius: 14px; background: #fdeceb; color: #3a1210; }
+.ms-arena small { font-size: 12.5px; line-height: 1.3; color: #74403c; }
+.ms-arena > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.ms-arena .btn { flex: 1 1 130px; min-height: 48px; font-size: 15px; }
+.crew-sheet .btn-fire { background: #ed1f2b; color: #fff; }

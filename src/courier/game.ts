@@ -56,7 +56,7 @@ import { Places } from './places';
 import { Forecourts } from './forecourt';
 import { Foot } from './onfoot';
 import { Garage } from './garage';
-import type { Derby } from './derby';
+import type { Outing } from './derby';
 import { Online } from './online';
 import { LIVE, reached } from '../shared/count';
 import { Progress, dayKey, type Sight } from './progress';
@@ -724,7 +724,7 @@ export class Game {
   }
 
   private key(k: string): void {
-    if (this.derby) { if (k === 't') this.online?.tapMic(); else if (k === 'c' || k === 'v') this.nextView(); return; }
+    if (this.derby) { if (k === 't') this.online?.tapMic(); else if (k === 'c' || k === 'v') this.nextView(); else this.derby.key?.(k); return; }
     if (this.blocking || this.party.key(k)) return;
     if (k === 'e' || k === 'enter') this.hud.runFirst();
     else if (k === 'p' || k === 'tab') this.jobs.openPhone();
@@ -1250,7 +1250,7 @@ export class Game {
   }
 
   /** he races on the closed track, and the town waits */
-  derby: Derby | null = null;
+  derby: Outing | null = null;
   private race(dt: number): void {
     const w = this.world, c = this.car, cam = w.camera;
     this.derby!.update(dt, !!this.online?.line.up);

@@ -3,6 +3,7 @@
 //
 // The rows (pk | sk):   d#<device> | me      what is known about a device over all days
 //                       day#<date> | device  one device on one day, so that a restart forgets nothing (kept for 40 days)
+//                       all        | device  the same for all finished days, one list for the page (people.ts)
 //                       top        | link    who shared the game, and how many came (friends.ts)
 //                       days       | date    the sums of a day
 //                       curve      | date    how many were there at the same time, every five minutes
@@ -48,7 +49,7 @@ export interface DaySums {
 const N = GAMES.length, MIN = 60_000;
 export const GONE = 100_000, SAVE_EVERY = 5 * MIN, NEW_VISIT = 5 * MIN, SLOTS = 288;
 const zeros = (n: number): number[] => new Array(n).fill(0);
-const nums = (x: unknown, n: number): number[] => { const a = Array.isArray(x) ? x : []; return Array.from({ length: n }, (_, i) => Number(a[i]) || 0); };
+export const nums = (x: unknown, n: number): number[] => { const a = Array.isArray(x) ? x : []; return Array.from({ length: n }, (_, i) => Number(a[i]) || 0); };
 /** Tashkent is five hours ahead the whole year round. */
 export const local = (ms: number): Date => new Date(ms + 5 * 60 * MIN);
 export const dayOf = (ms: number): string => local(ms).toISOString().slice(0, 10);
@@ -85,6 +86,8 @@ export class Counter {
   /** how many messages were written today before this start */
   chat = 0;
   friends: Friends | null = null;
+  /** a day is over and written down */
+  onTurn: () => void = () => {};
   private came = new Set<string>();
   private start = 0;
   private prev = new Map<string, Dev>();
@@ -253,6 +256,7 @@ export class Counter {
     this.city = this.races = this.mics = this.shares = this.done = this.chat = 0;
     this.came.clear();
     await this.store.put([...rows, { pk: 'days', sk: day, ...done }, { pk: 'curve', sk: day, v: curve, peak: done.peak, peakAt: done.peakAt }]);
+    this.onTurn();
   }
 }
 

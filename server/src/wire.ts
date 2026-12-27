@@ -74,7 +74,7 @@ export type Score = [number, number, number];
 
 export type Up =
   /** the first word: `room` from a friend's link or from before the line broke, `key` made up by this page */
-  | ({ t: 'hi'; v: number; key: string; room: string } & Look)
+  | ({ t: 'hi'; v: number; key: string; room: string; /** this page knows the tank arena */ tk?: 1 } & Look)
   | ({ t: 'me' } & Look)
   | { t: 'park'; at: Parked | null }
   /** something to be seen or heard by those near by: a horn, a greeting */
@@ -85,7 +85,9 @@ export type Up =
   /** what a fight has left of his health; `safe`: just up again, nobody can touch him */
   | { t: 'hp'; hp: number; safe?: boolean }
   /** calls everybody to the start, or comes along when somebody has called */
-  | { t: 'heat' }
+  | { t: 'heat'; k?: 'tank' }
+  /** in the arena: a shot in the direction `a`, or with `id` whom it has struck */
+  | { t: 'gun'; a?: number; id?: number }
   /** does not come after all, or gives up */
   | { t: 'quit' }
   /** metres he has driven since the lights went out, once a second */
@@ -109,6 +111,8 @@ export type Down =
   | { t: 'hit'; id: number; k: number }
   | { t: 'hp'; id: number; hp: number; safe?: boolean }
   | { t: 'heat'; heat: Heat }
+  /** in the arena: `by` has fired in the direction `a`, or has struck `id`, who has `hp` left (0: blown up, back in a moment) */
+  | { t: 'gun'; by: number; a?: number; id?: number; hp?: number }
   | { t: 'mic'; id: number; on: boolean; still?: boolean }
   /** `now`: the server's clock, by which the traffic lights of a city go */
   | { t: 'echo'; c: number; now: number }
@@ -116,11 +120,13 @@ export type Down =
 
 /** A race on the closed track (src/courier/circuit.ts). `in`: who drives, in the order of the grid. `left` in ms: until
  *  everybody goes to the track (call), until the lights go out (grid), until it is called off (run). */
-export interface Heat { s: 'call' | 'grid' | 'run' | 'end' | 'off'; by: number; left: number; in: number[]; list: Placed[]; names?: Record<number, string> }
+export interface Heat { s: 'call' | 'grid' | 'run' | 'end' | 'off'; by: number; left: number; in: number[]; list: Placed[]; names?: Record<number, string>; /** a fight of tanks in the arena instead of a race: the third number of `list` is points */ k?: 'tank' }
 /** Number, ms (0: did not finish), metres. */
 export type Placed = [number, number, number];
 /** `wait`: how long the others may still drive when the first is home; `least`: nobody can be faster than that. */
 export const HEAT = { call: 25_000, hurry: 4_000, grid: 11_000, run: 300_000, wait: 45_000, rest: 8_000, least: 40_000, most: 10 };
+/** The arena (src/courier/arena.ts): `run` ms it lasts, `hp` hits a tank takes, `rest` ms until a new one stands there, `load` ms between two shots at the least; points for a hit and for the last one. */
+export const TANK = { run: 150_000, hp: 3, rest: 3_500, load: 1_000, hit: 1, last: 3 };
 /** A room's name: no vowels, so that no word comes of it, and nothing that looks like something else. */
 export const CODE = /^[BCDFGHJKMNPQRTVXZ2346789]{5}$/, LETTERS = 'BCDFGHJKMNPQRTVXZ2346789';
 /** How the line was closed: moved to another page, too much noise, the server starts anew. */

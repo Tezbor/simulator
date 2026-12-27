@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Players · Tezbor Simulator</title>
+<title>Admin · Tezbor Simulator</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ed1c24'/%3E%3Cpath d='M8 21v-5M14 21v-9M20 21v-7M26 21V9' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/stats/page.css">
 </head>
 <body>
 <form id="door" hidden>
-  <h1>Players</h1>
+  <h1>Simulator admin</h1>
   <input type="text" name="username" autocomplete="username" value="simulator" hidden>
   <label for="pw">Password</label>
   <input id="pw" type="password" autocomplete="current-password" required>
@@ -19,20 +19,24 @@
 </form>
 <main id="page" hidden>
   <header>
-    <h1>Players of the simulator</h1>
+    <h1>Simulator admin</h1>
     <p><span id="time"></span> <button id="out" type="button" class="quiet">Sign out</button></p>
   </header>
+  <nav id="nav" aria-label="Pages"><button type="button" data-t="now">Overview</button><button type="button" data-t="people">Players</button><button type="button" data-t="how">Progress</button><button type="button" data-t="chat">Chat</button></nav>
+  <div class="tab" id="t-now">
 
   <section class="now card">
     <div class="hero"><p class="label"><i class="dot"></i> Playing now</p><p class="big" id="on">0</p></div>
     <div class="split"><div class="seg" id="seg"></div><ul class="legend" id="segkey"></ul></div>
   </section>
 
+  <div id="pickhere">
   <section class="card pick">
     <h2 id="period">Today</h2>
     <div class="range" role="group" aria-label="Period"><button data-n="1">Today</button><button data-n="y">Yesterday</button><button data-n="2">2 days</button><button data-n="3">3 days</button><button data-n="5">5 days</button><button data-n="7">7 days</button><button data-n="30">Month</button><button data-n="all">All</button></div>
     <div class="dates"><button type="button" id="prev" class="quiet" aria-label="Earlier">‹</button><label>From <input type="date" id="from"></label><label>To <input type="date" id="to"></label><button type="button" id="next" class="quiet" aria-label="Later">›</button></div>
   </section>
+  </div>
   <section class="tiles" id="tiles"></section>
   <section class="card">
     <h2 id="curveH">Playing at the same time</h2>
@@ -49,12 +53,6 @@
   <section class="card">
     <h2>Which game</h2>
     <div class="wide" id="games"></div>
-  </section>
-  <section class="card">
-    <h2>Where people stop</h2>
-    <p class="note">How many devices came to each step for the first time.</p>
-    <div class="tabs" id="tabs" role="group" aria-label="Game"></div>
-    <ol class="steps" id="steps"></ol>
   </section>
   <section class="card">
     <h2>Where new players come from</h2>
@@ -74,9 +72,70 @@
     <h2>Months</h2>
     <div class="wide" id="months"></div>
   </section>
+  </div>
+  <div class="tab" id="t-people" hidden>
+    <section class="podium" id="podium" aria-label="The best players"></section>
+    <section class="card">
+      <div class="top2"><h2>Everybody who ever played</h2><p class="note" id="pcount"></p></div>
+      <div class="ask"><input type="search" id="q" placeholder="Search a name" aria-label="Search a name" autocomplete="off">
+        <label>Sort by <select id="sort"><option value="parcels">Parcels and level</option><option value="missions">Missions</option><option value="time">Time played</option><option value="days">Days played</option><option value="last">Played last</option><option value="first">Newest</option></select></label>
+        <label>Level <select id="lv"><option value="">All</option></select></label>
+        <label class="check"><input type="checkbox" id="named" checked> Only with a name</label></div>
+      <div class="wide" id="people"></div>
+      <div class="pager"><button type="button" class="quiet" id="pprev">‹ Before</button><span id="pno"></span><button type="button" class="quiet" id="pnext">Next ›</button></div>
+    </section>
+  </div>
+  <div class="tab" id="t-how" hidden>
+    <section class="tiles" id="htiles"></section>
+    <div id="pickhow"></div>
+    <section class="card">
+      <h2>Where the issues are</h2>
+      <p class="note" id="issuesN"></p>
+      <ol class="issues" id="issues"></ol>
+    </section>
+  <section class="card">
+    <h2>Where people stop</h2>
+    <p class="note">How many devices came to each step for the first time.</p>
+    <div class="tabs" id="tabs" role="group" aria-label="Game"></div>
+    <ol class="steps" id="steps"></ol>
+  </section>
+    <section class="card">
+      <h2>Missions: how many people got how far</h2>
+      <p class="note">All days together. Each bar is one mission of the thirty; the height is how many people have finished it.</p>
+      <div class="plot" id="miss"></div>
+      <details><summary>Show as a table</summary><div class="wide" id="missT"></div></details>
+    </section>
+    <section class="card">
+      <h2>Levels</h2>
+      <p class="note">All days together: how many people are at each level now. Tap a level to see who.</p>
+      <ol class="steps" id="levels"></ol>
+    </section>
+    <div class="two">
+      <section class="card"><h2>Time played, all together</h2><ol class="steps slim" id="ptime"></ol></section>
+      <section class="card"><h2>Days they have played</h2><ol class="steps slim" id="pdays"></ol></section>
+    </div>
+    <section class="card">
+      <h2>Do they come back?</h2>
+      <p class="note">By the first day: how many of the new players have played on another day since then.</p>
+      <div class="wide" id="back"></div>
+    </section>
+  </div>
+  <div class="tab" id="t-chat" hidden>
+    <section class="card">
+      <h2>Write to everybody</h2>
+      <p class="note">It shows in the game's chat under the name Admin. Links are allowed.</p>
+      <form id="say"><p id="answers" hidden></p><textarea id="text" rows="2" maxlength="400" aria-label="Message" placeholder="Message to all players"></textarea><div><label class="check"><input type="checkbox" id="pinit"> Pin it at the top</label><button id="send">Send</button></div></form>
+      <p class="note" id="said" role="status"></p>
+    </section>
+    <section class="card">
+      <div class="top2"><h2>Messages</h2><div class="tabs" id="cf" role="group" aria-label="Which messages"><button type="button" data-f="">All</button><button type="button" data-f="pin">Pinned</button><button type="button" data-f="bad">Disliked</button><button type="button" data-f="off">Removed</button></div></div>
+      <ul class="chat" id="chat"></ul>
+    </section>
+  </div>
   <p class="note" id="foot"></p>
 </main>
 <div id="tip" hidden></div>
 <script type="module" src="/stats/page.js"></script>
+<script type="module" src="/stats/admin.js"></script>
 </body>
 </html>

@@ -633,6 +633,15 @@ export class Missions {
   }
   blips(out: { x: number; z: number; col: string }[]): void { this.gang.blips(out); this.cur?.blips?.(out); }
 
+  /** The way into the tank arena: against robots at once, against players when there are any. */
+  private arena(close: () => void): HTMLElement {
+    const g = this.g, on = g.online, away = (f: () => void) => (): void => { close(); window.setTimeout(() => { if (g.derby || g.blocking || this.w.on || (g.mode !== 'drive' && g.mode !== 'foot')) toast(t('ta.busy'), 'info', 3000); else f(); }, 80); };
+    const some = !!on?.others;
+    return h('div', { class: 'ms-arena' }, h('b', null, t('ta.title')), h('small', null, t('ta.about')),
+      h('div', null, btn(t('ta.bots'), away(() => void import('./arena').then(({ Arena, alone }) => { if (!g.derby && !g.blocking) g.derby = new Arena(g, alone()); })), 'btn btn-go'),
+        some ? btn(t('ta.all'), away(() => { if (!on!.tanks()) toast(t('ta.busy'), 'info', 3000); }), 'btn btn-dark') : null), some ? null : h('small', null, t('ta.nobody')));
+  }
+
   // ---- in the phone -----------------------------------------------------------------------------------------------------
 
   tab(body: HTMLElement, close: () => void): void {
@@ -648,6 +657,7 @@ export class Missions {
     body.append(h('div', { class: 'ms-now' }, h('div', { class: 'ms-top' }, h('div', { class: 'ms-pic' }, h('span', null, nameOf(m.who)[0]), img), h('div', { class: 'ms-who' }, h('small', null, this.kicker(n) + ' · ' + nameOf(m.who)), h('b', null, tr(m.title)))),
       h('p', null, lineOf(id)), h('div', { class: 'ms-pay' }, h('b', null, '+' + som(m.pay)), h('span', null, t('ms.plus', 5))), btn(t('ms.start'), () => { close(); this.start(); }, 'btn btn-go btn-block')));
     this.credit.tab(body, close);
+    body.append(this.arena(close));
     const parts = Math.min(5, Math.floor(ms.n / 5));
     body.append(h('div', { class: 'ms-crates' }, crates(parts), h('b', null, t('tk.parts', parts)), h('small', null, t('tk.how'))));
     if (ms.n >= 30) { body.append(h('p', { class: 'ph-foot' }, t('ms.tab.end', String(ms.x)))); return; }

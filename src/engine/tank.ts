@@ -99,3 +99,15 @@ export function buildTank(shadow: () => THREE.Mesh): CarMesh {
     pose: (_, front) => { for (const w of wheels) w.rotation.x = front; barrel.position.z += (1.1 - barrel.position.z) * 0.14; },
   };
 }
+
+let green: THREE.Material | null = null;
+/** Somebody else's tank in the arena: the same one in army green, so that nobody shoots at the wrong one. */
+export function rival(m: CarMesh): void {
+  const s = shapes();
+  if (!green) {
+    const g = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.15 });
+    g.onBeforeCompile = (x) => { x.fragmentShader = x.fragmentShader.replace('#include <color_fragment>', 'float rd = max(0.0, vColor.r - max(vColor.g, vColor.b));\ndiffuseColor.rgb *= mix(vColor.rgb, vec3(vColor.r * 0.34, vColor.r * 0.5, vColor.r * 0.16), smoothstep(0.05, 0.12, rd));'); };
+    green = g;
+  }
+  m.group.traverse((o) => { const q = o as THREE.Mesh; if (q.material === s.paint) q.material = green!; });
+}

@@ -4,12 +4,16 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { timeOf, type Counter } from './count.ts';
+import type { Chat } from './chat.ts';
 import { SOURCES } from './friends.ts';
+import type { People } from './people.ts';
 import { GAMES, GAME_NAMES, LANGS, STEPS } from './steps.ts';
 
 const DAYS = 90, MOST = 400;
+/** whose hand it is when the admin writes from this page */
+const BOSS = 'admin-of-the-stats-page';
 const read = (name: string): string => readFileSync(new URL('../page/' + name, import.meta.url), 'utf8');
-const FILES: Record<string, [string, string]> = { '/stats': ['text/html', read('index.html')], '/stats/page.css': ['text/css', read('page.css')], '/stats/page.js': ['text/javascript', read('page.js')] };
+const FILES: Record<string, [string, string]> = { '/stats': ['text/html', read('index.html')], '/stats/page.css': ['text/css', read('page.css')], '/stats/page.js': ['text/javascript', read('page.js')], '/stats/admin.js': ['text/javascript', read('admin.js')] };
 const SAFE = {
   'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
   'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
@@ -20,6 +24,10 @@ export class Stats {
   private c: Counter;
   private password: string;
   private cities: () => number[];
+  /** the list of players and the chat; without them these pages stay empty */
+  people: People | null = null;
+  chat: Chat | null = null;
+  onSaid: () => void = () => {};
   constructor(c: Counter, password: string, cities: () => number[] = () => []) { this.c = c; this.password = password; this.cities = cities; setInterval(() => { this.tries = 0; }, 60_000).unref(); }
 
   private sign(until: string): string { return createHmac('sha256', this.password).update('stats ' + until).digest('base64url'); }
@@ -41,6 +49,13 @@ export class Stats {
     }
     if (path === '/stats/out' && req.method === 'POST') return send(200, 'application/json', '{}', { 'set-cookie': 'stats=; Path=/stats; Max-Age=0' });
     if (path === '/stats/data') return this.inside(req) ? send(200, 'application/json', JSON.stringify(this.data())) : send(401, 'application/json', '{}');
+    if (path === '/stats/people' || path === '/stats/progress' || path === '/stats/chat') {
+      if (!this.inside(req)) return send(401, 'application/json', '{}');
+      const json = (x: unknown): void => send(200, 'application/json', JSON.stringify(x ?? {})), q = query;
+      if (path === '/stats/progress') return json(await this.people?.progress());
+      if (path === '/stats/people') return json(await this.people?.page({ q: (q.get('q') ?? '').slice(0, 40), sort: q.get('sort') ?? '', page: Number(q.get('page')) || 0, lv: q.has('lv') ? Number(q.get('lv')) : undefined, named: q.get('named') === '1' }));
+      return json(req.method === 'POST' ? this.moderate(JSON.parse(await body()) as Record<string, unknown>) : { list: this.chat?.read(BOSS, true) ?? [] });
+    }
     if (path === '/stats/range') {
       if (!this.inside(req)) return send(401, 'application/json', '{}');
       // one period: how many different devices, and the curve of its last day
@@ -50,6 +65,16 @@ export class Stats {
       return send(200, 'application/json', JSON.stringify({ a, b, uniq: await this.c.different(known), curve: await this.c.curves(b) }));
     }
     send(404, 'text/plain', 'not found');
+  }
+
+  /** The admin's hand in the chat. Whoever is inside this page is the admin; the cookie never comes from another site. */
+  private moderate(x: Record<string, unknown>): object {
+    const c = this.chat, id = Number(x.id) || 0;
+    let did = 'gone';
+    if (c && x.do === 'say') { did = c.announce(BOSS, String(x.text ?? '').slice(0, 800), !!x.pin, Number(x.re) || 0); if (did === 'ok') this.onSaid(); }
+    else if (c && x.do === 'pin') did = c.pin(id, !!x.v);
+    else if (c && x.do === 'off') did = c.remove(id, !!x.v);
+    return { did, list: c?.read(BOSS, true) ?? [] };
   }
 
   /** All the page needs, at once. */

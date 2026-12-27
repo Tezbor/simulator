@@ -21,10 +21,29 @@ const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? 
 const angle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 export const lapTime = (ms: number): string => { const s = ms / 1000; return Math.floor(s / 60) + ':' + (s % 60).toFixed(1).padStart(4, '0'); };
 
+/** What the rest of the game knows of a place outside the town where the players meet: the race track, or the arena (arena.ts). */
+export interface Outing {
+  placeOf(id: number): number;
+  air(id: number): boolean;
+  news(heat: Heat): void;
+  update(dt: number, up: boolean): void;
+  leave(at?: number): void;
+  dispose(): void;
+  key?(k: string): void;
+  shots?(m: { by: number; a?: number; id?: number; hp?: number }): void;
+}
+/** Money for whoever came home, if there was somebody to play against. The first few times a day it is worth the most. */
+export function prizeFor(at: number, of: number): number {
+  if (!at || of < 2) return 0;
+  const s = save().courier, day = new Date().toLocaleDateString('en-CA'), [was, n] = s.raced.split(' '), k = was === day ? Number(n) || 0 : 0;
+  s.raced = day + ' ' + (k + 1);
+  return RACE.prize[Math.min(at, 3) - 1] / (k < RACE.full ? 1 : 10);
+}
+
 /** How far somebody has come: metres since the line, less than 0 before it. */
 interface Run { i: number; s: number; d: number }
 
-export class Derby {
+export class Derby implements Outing {
   private back: { mode: Mode; foot: boolean; x: number; z: number; heading: number; yaw: number; time: number; ring: boolean; beacon: boolean };
   private mesh: CircuitMesh;
   private boxes: Solid[] = [];
@@ -298,7 +317,7 @@ export class Derby {
     const g = this.g, at = r.list.findIndex((l) => l[0] === this.id) + 1;
     this.ui.classList.add('over');
     if (at === 1 && !this.mine) sfx.fanfare();
-    const prize = this.prize(at, r.list.length);
+    const prize = prizeFor(at, r.list.length);
     const s = (this.sheet = g.modal([
       prize ? h('p', { class: 'dr-prize' }, t('c.dr.prize', som(prize))) : '',
       h('div', { class: 'crew-list' }, ...r.list.map(([id, ms], i) => h('div', { class: 'crew-row' + (id === this.id ? ' me' : '') + (i === 0 ? ' first' : '') }, h('i', null, String(i + 1)), h('div', null, h('b', null, r.names?.[id] || this.hooks.name(id), id === this.id ? h('small', null, t('c.tg.you')) : null)), h('em', null, ms ? lapTime(ms) : i === 0 ? t('c.dr.alone') : t('c.dr.out'))))),
@@ -306,14 +325,6 @@ export class Derby {
     ], { title: at === 1 ? t('c.dr.won') : at ? t('c.dr.mine', at) : t('c.dr.over'), cls: 'crew-sheet', onClose: () => { this.sheet = null; this.leave(at); if (prize) g.later(1.4, () => g.pay(prize, 'bonus')); } }));
     // whoever puts the telephone down does not stand here for ever
     window.setTimeout(() => { if (this.sheet === s) s.close(); }, 20_000);
-  }
-
-  /** Money for whoever came home, if there was somebody to race against. */
-  private prize(at: number, of: number): number {
-    if (!at || of < 2) return 0;
-    const s = save().courier, day = new Date().toLocaleDateString('en-CA'), [was, n] = s.raced.split(' '), k = was === day ? Number(n) || 0 : 0;
-    s.raced = day + ' ' + (k + 1);
-    return RACE.prize[Math.min(at, 3) - 1] / (k < RACE.full ? 1 : 10);
   }
 
   private gone = false;

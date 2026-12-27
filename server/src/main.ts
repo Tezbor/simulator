@@ -10,6 +10,7 @@ import { Friends, refOf } from './friends.ts';
 import { LARGEST, Saves } from './saves.ts';
 import { Rooms, type Line, type Player } from './rooms.ts';
 import { MemoryStore, TableStore } from './store.ts';
+import { People } from './people.ts';
 import { Stats } from './stats.ts';
 
 const env = process.env, PORT = Number(env.PORT ?? 8080), ORIGINS = (env.ORIGINS ?? '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -21,7 +22,9 @@ rooms.onJoin = (key, named) => counter.joined(key, named);
 rooms.onRace = () => { counter.races++; };
 rooms.onMic = () => { counter.mics++; };
 rooms.talk = env.TALK !== 'off';
-const stats = new Stats(counter, env.STATS_PASSWORD ?? '', () => rooms.sizes);
+const stats = new Stats(counter, env.STATS_PASSWORD ?? '', () => rooms.sizes), people = new People(store, counter);
+stats.people = people; stats.chat = chat; stats.onSaid = () => { counter.chat++; };
+counter.onTurn = () => void people.close().catch((e: Error) => console.error('list of players:', e.message));
 
 export const allowed = (origin: string | undefined): boolean => ORIGINS.includes('*') || (!!origin && ORIGINS.includes(origin));
 /** The address the load balancer saw. It is only used to stop floods, and forgotten after a minute. */
@@ -86,7 +89,7 @@ async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const r = path === '/save' ? await saves.put(x) : await saves.get(x, from(req));
     return say(r.code, r.body);
   }
-  if (path === '/stats' || path.startsWith('/stats/')) return stats.answer(req, res, path, () => body(req, 400), url.searchParams);
+  if (path === '/stats' || path.startsWith('/stats/')) return stats.answer(req, res, path, () => body(req, 2000), url.searchParams);
   res.writeHead(404, { 'content-type': 'text/plain' }).end('not found');
 }
 
@@ -123,13 +126,14 @@ let ready = false;
 const every = (ms: number, f: () => unknown): void => void setInterval(async () => { try { await f(); } catch (e) { console.error('later:', (e as Error).message); } }, ms);
 await Promise.all([counter.load(), friends.load(), chat.load()]);
 ready = true;
+counter.onTurn();
 every(10_000, () => counter.look());
 every(60_000, () => counter.save());
 /** Links and messages: a few rows, soon after they change. */
 const keep = async (): Promise<void> => { const r = [...friends.rows(), ...chat.rows()]; if (r.length) await store.put(r); };
 every(15_000, keep);
 every(60_000, () => chat.minute());
-every(3600_000, () => saves.hour());
+every(3600_000, () => { saves.hour(); people.forget(); });
 every(50, () => rooms.tick());
 every(1000, () => rooms.second());
 server.listen(PORT, () => console.log('listening on ' + PORT + (env.TABLE ? '' : ', numbers only in memory')));

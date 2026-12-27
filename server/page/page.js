@@ -7,7 +7,11 @@ const SVG = 'http://www.w3.org/2000/svg', sv = (tag, at = {}, text) => { const e
 const num = (n) => Math.round(n).toLocaleString('en-GB'), pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '–'), sum = (a) => a.reduce((x, y) => x + y, 0);
 const dur = (sec) => { const m = Math.round(sec / 60); return m < 1 ? (sec > 0 ? '<1 min' : '0 min') : m < 600 ? m + ' min' : num(m / 60) + ' h'; };
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], dayName = (d) => Number(d.slice(8)) + ' ' + MONTH[Number(d.slice(5, 7)) - 1];
-let data = null, game = 'courier';
+export let data = null;
+let game = 'courier';
+export { $, el, sv, num, pct, dur, dayName, sum, table, frame, roof, showTip, hideTip, shown, words };
+/** called with every new answer of the server */
+export const after = [];
 // the period that is shown: a button (preset) that moves on with the days, or two dates
 let preset = '1', from = '', to = '', extra = null, asked = '';
 const shift = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
@@ -120,19 +124,19 @@ function draw(again) {
     tile('Chat', num(add('chat')), 'messages'),
     tile('This month', num(month.uniq), num(d.total) + ' since ' + dayName(d.since)),
   );
-  drawCurve();
-  drawDays();
+  if ($('days').clientWidth) { drawCurve(); drawDays(); }
   $('who').replaceChildren(d.list.length ? table(['Name', 'Game', 'Came as far as', 'Here for', 'Device', 'Language'], d.list.map((x) => { const g = d.games[x.game]; return [x.name || 'No name', g.name, g.steps[x.step - 1] || 'Looking around', x.min + ' min', (x.phone ? 'Phone' : 'Computer') + (x.again ? '' : ', new'), { uz: 'Uzbek', ru: 'Russian', en: 'English' }[d.langs[x.lang]]]; })) : el('p', { class: 'note', text: 'Nobody at the moment.' }));
   const secs = d.games.map((_, i) => sum(list.map((x) => x.sec[i]))), whos = d.games.map((_, i) => sum(list.map((x) => x.who[i]))), mostSec = Math.max(...secs, 1);
   $('games').replaceChildren(table(['Game', 'Playing now', 'Players on the last day', 'Players a day', 'Time per player a day', 'Time together'], ORDER.map((g) => { const i = at(g), name = el('span', {}, el('i', { c: COLOR[g] }), d.games[i].name), t = el('span', {}, dur(secs[i])); t.append(el('span', { class: 'lane90' }, el('span', { class: 'bar', style: `--c:var(${COLOR[g]});width:${Math.max(2, Math.round((90 * secs[i]) / mostSec))}px` }))); return [name, num(d.on[i]), num(list.at(-1)?.who[i] ?? 0), num(whos[i] / list.length), dur(secs[i] / Math.max(1, whos[i])), t]; })));
   const gi = at(game), steps = d.games[gi].steps, reach = steps.map((_, k) => sum(list.map((x) => x.reach[gi][k]))), lost = reach.map((n, k) => (k + 1 < reach.length ? n - reach[k + 1] : 0)), worst = reach[0] > 4 ? lost.indexOf(Math.max(...lost)) : -1;
-  $('tabs').replaceChildren(...['courier', 'depo', 'tezride', 'story'].map((g) => { const b = el('button', { type: 'button', text: d.games[at(g)].name, 'aria-pressed': String(g === game) }); b.onclick = () => { game = g; draw(); }; return b; }));
+  $('tabs').replaceChildren(...['courier', 'missions', 'story', 'depo', 'tezride'].map((g) => { const b = el('button', { type: 'button', text: d.games[at(g)].name, 'aria-pressed': String(g === game) }); b.onclick = () => { game = g; draw(); }; return b; }));
   $('steps').replaceChildren(...steps.map((s, k) => el('li', {}, el('span', { text: s }), el('div', { class: 'lane' }, el('div', { class: 'track', style: `width:${reach[0] ? Math.min(100, (100 * reach[k]) / Math.max(...reach)) : 0}%` })), el('b', { text: num(reach[k]) }),
     k + 1 < steps.length && lost[k] > 0 ? el('small', { class: k === worst ? 'most' : null, text: (k === worst ? '▼ Most stop here: ' : '') + num(lost[k]) + ' went no further (' + pct(lost[k], reach[k]) + ')' }) : null)));
   $('months').replaceChildren(table(['Month', 'Players', 'New'], [...d.months].reverse().map((m) => [MONTH[Number(m.month.slice(5)) - 1] + ' ' + m.month.slice(0, 4), num(m.uniq), num(m.fresh)])));
   const src = d.sources.map((name, k) => [name[0].toUpperCase() + name.slice(1), sum(list.map((x) => x.from?.[k] ?? 0))]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]), news = sum(src.map((x) => x[1]));
   $('from2').replaceChildren(src.length ? table(['From', 'New players', 'Share'], src.map(([name, n]) => [name, num(n), pct(n, news)])) : el('p', { class: 'note', text: 'Nothing counted in this period.' }));
   $('top').replaceChildren(d.top.length ? table(['Name', 'Friends who played', 'Friends who came', 'Times shared'], d.top.map((x) => [x.name || 'No name', num(x.done), num(x.came), num(x.shares)])) : el('p', { class: 'note', text: 'Nobody has shared yet.' }));
+  for (const f of after) f();
   document.querySelectorAll('.range button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.n === preset)));
   $('foot').textContent = `Counted since ${dayName(d.since)}. A device counts once a day and once a month, so somebody with a phone and a computer counts as two, and a browser that is cleared counts as new. Kept are a random number, the name chosen in the game and the numbers on this page; no phone numbers, e-mails or addresses.`;
 }

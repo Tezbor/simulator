@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Rooms, type Line, type Player } from '../src/rooms.ts';
-import { CODE, FOOT, GARAGE, HEAT, SIZE, SPEECH, STATE, STATES, THIN, VOICE, WHEEL, WIRE, read, write, type Down, type Moment } from '../src/wire.ts';
+import { CODE, FOOT, GARAGE, HEAT, SIZE, SPEECH, STATE, STATES, TANK, THIN, VOICE, WHEEL, WIRE, read, write, type Down, type Moment } from '../src/wire.ts';
 import { pack, thin, unpack } from '../src/speech.ts';
 
 let clock = 1_000_000;
@@ -289,4 +289,26 @@ test('the badge and the tuning reach the others, cleaned', () => {
   assert.match(all(a), /\\"lv\\":20,\\"kit\\":\\"\\"|"lv":20,"kit":""/);
   r.said(first, { t: 'me', name: 'Aziz', car: 'cobalt', logo: '', plate: '', lv: 6, kit: 'p2' });
   assert.match(all(b), /\\"lv\\":6,\\"kit\\":\\"p2\\"|"lv":6,"kit":"p2"/);
+});
+
+test('the arena: only for pages that know it, and the server counts the hits', () => {
+  const r = make(), join = (name: string, tk?: 1) => { const l = new Fake(), p = r.hello(l, { t: 'hi', v: WIRE, key: 'key-of-' + name, room: '', name, car: 'cobalt', logo: '', plate: '', tk }); assert.ok(p); return [p, l] as const; };
+  const [a, la] = join('Aziz', 1), [b, lb] = join('Bobur', 1), [c, lc] = join('Diyor'), all = [a, b, c];
+  const pass = (ms: number): void => { for (let i = 0; i < ms; i += 50) { clock += 50; if (i % 1000 === 0) { for (const p of all) if (p.room) r.moved(p, moment(0, 0)); r.second(); } r.tick(); } };
+  pass(1000);
+  r.said(c, { t: 'heat', k: 'tank' }); assert.equal(r.rooms.values().next().value!.heat, null);
+  r.said(a, { t: 'heat', k: 'tank' }); r.said(c, { t: 'heat' }); r.said(b, { t: 'heat' });
+  assert.deepEqual([lb.last('heat').heat.k, lb.last('heat').heat.in, lb.last('heat').heat.left, lc.count('heat')], ['tank', [a.id, b.id], HEAT.hurry, 0]);
+  pass(HEAT.hurry + HEAT.grid + 300); assert.equal(la.last('heat').heat.s, 'run');
+  const hit = (): void => { r.said(a, { t: 'gun', a: 1 }); r.said(a, { t: 'gun', id: b.id }); };
+  // without a shot nobody is struck, and one shot strikes once
+  r.said(a, { t: 'gun', id: b.id }); assert.equal(lb.count('gun'), 0);
+  hit(); assert.deepEqual(lb.last('gun'), { t: 'gun', by: a.id, id: b.id, hp: TANK.hp - 1 });
+  r.said(a, { t: 'gun', id: b.id }); assert.equal(lb.last('gun').hp, TANK.hp - 1);
+  pass(TANK.load + 50); hit(); pass(TANK.load + 50); hit(); assert.equal(la.last('gun').hp, 0);
+  // a wreck neither shoots nor can be struck again
+  pass(TANK.load + 50); hit(); assert.equal(la.last('gun').hp, 0); r.said(b, { t: 'gun', a: 1 }); assert.equal(la.last('gun').by, a.id);
+  pass(TANK.rest); hit(); assert.equal(lb.last('gun').hp, TANK.hp - 1);
+  r.said(a, { t: 'done', ms: 60_000 }); pass(TANK.run); assert.equal(la.last('heat').heat.s, 'end');
+  assert.deepEqual(la.last('heat').heat.list, [[a.id, 0, 2 * TANK.hit + TANK.last + TANK.hit], [b.id, 0, 0]]);
 });

@@ -3,7 +3,7 @@
 // after a restart the games come back by themselves and bring the name of their city along.
 import { randomInt } from 'node:crypto';
 import { cleanName } from './names.ts';
-import { CODE, FOOT, GARAGE, HEAT, LETTERS, SHUT, SIZE, SPEECH, STATE, STATES, THIN, VOICE, WIRE, type Down, type Heat, type Look, type Parked, type Placed, type Who } from './wire.ts';
+import { CODE, FOOT, GARAGE, HEAT, LETTERS, SHUT, SIZE, SPEECH, STATE, STATES, TANK, THIN, VOICE, WIRE, type Down, type Heat, type Look, type Parked, type Placed, type Who } from './wire.ts';
 import { lighter, type Pen } from './speech.ts';
 
 /** One player's connection. `waiting`: bytes that have not gone out yet. */
@@ -45,6 +45,9 @@ export class Player {
   pen: Pen = { at: 0, k: 0 };
   /** when he last hit somebody */
   struck = 0;
+  /** his page knows the arena; there: when he last fired and struck */
+  tanks = false;
+  fired = 0;
   room: Room | null = null;
   line: Line;
   constructor(line: Line) { this.line = line; }
@@ -56,7 +59,7 @@ export class Player {
 
 interface Gone { id: number; n: number; m: number; at: number }
 /** A race: `far` how many metres each has driven, `done` who is home and in how many ms. */
-interface Contest { s: 'call' | 'grid' | 'run' | 'end'; by: number; till: number; in: Set<number>; go: number; far: Map<number, number>; done: Map<number, number>; names: Map<number, string>; home: boolean }
+interface Contest { s: 'call' | 'grid' | 'run' | 'end'; by: number; till: number; in: Set<number>; go: number; far: Map<number, number>; done: Map<number, number>; names: Map<number, string>; home: boolean; tank: boolean; /** the arena: what is left of each tank, and until when it is only a wreck */ hp: Map<number, number>; out: Map<number, number> }
 interface Room { code: string; list: Map<number, Player>; gone: Map<string, Gone>; heat: Contest | null; empty: number }
 
 const text = (x: unknown, re: RegExp): string => (typeof x === 'string' && re.test(x) ? x : '');
@@ -103,13 +106,14 @@ export class Rooms {
     if (!room) return null;
     p.id ||= this.number(room);
     Object.assign(p, look(x));
+    p.tanks = x.tk === 1;
     p.name = this.unlike(room, p);
     p.room = room;
     p.state[1] = GARAGE;
     room.empty = 0;
     this.say(room, { t: 'new', who: p.who(), back: !!again || !!was });
     room.list.set(p.id, p);
-    this.tell(p, { t: 'in', id: p.id, room: room.code, max: this.max, full, who: [...room.list.values()].filter((q) => q !== p).map((q) => q.who()), heat: this.heatOf(room), now: this.now(), talk: this.talk });
+    this.tell(p, { t: 'in', id: p.id, room: room.code, max: this.max, full, who: [...room.list.values()].filter((q) => q !== p).map((q) => q.who()), heat: room.heat?.tank && !p.tanks ? null : this.heatOf(room), now: this.now(), talk: this.talk });
     this.onJoin(key, !!code);
     return p;
   }
@@ -203,9 +207,10 @@ export class Rooms {
       p.mic = on; p.still = still;
       if (on && !still && !spoke && !p.counted) { p.counted = true; this.onMic(); }
       this.say(r, { t: 'mic', id: p.id, on, still }, p);
-    } else if (x.t === 'heat') this.call(r, p);
+    } else if (x.t === 'heat') this.call(r, p, x.k === 'tank');
+    else if (x.t === 'gun') this.gun(r, p, x);
     else if (x.t === 'quit') this.quit(r, p.id);
-    else if (x.t === 'lap') { const c = r.heat; if (c?.s === 'run' && c.in.has(p.id) && !c.done.has(p.id)) c.far.set(p.id, whole(x.d, 20_000)); }
+    else if (x.t === 'lap') { const c = r.heat; if (c?.s === 'run' && !c.tank && c.in.has(p.id) && !c.done.has(p.id)) c.far.set(p.id, whole(x.d, 20_000)); }
     else if (x.t === 'done') this.home(r, p, whole(x.ms, HEAT.run));
   }
   /** A piece of speech: at once to the nearest few who want to talk, and then it is gone. */
@@ -230,14 +235,16 @@ export class Rooms {
   // ---- the race -----------------------------------------------------------------------------------
 
   /** The first one calls, the others come along. */
-  private call(r: Room, p: Player): void {
+  private call(r: Room, p: Player, tank = false): void {
     const c = r.heat, t = this.now();
+    if (tank && !p.tanks) return;
     if (c?.s === 'call') {
+      if (c.tank && !p.tanks) return;
       if (c.in.has(p.id) || c.in.size >= HEAT.most) return;
       c.in.add(p.id);
       // nobody is left to wait for
-      if (c.in.size >= Math.min(HEAT.most, [...r.list.values()].filter((q) => q.where !== GARAGE || c.in.has(q.id)).length)) c.till = Math.min(c.till, t + HEAT.hurry);
-    } else if (!c || c.s === 'end') r.heat = { s: 'call', by: p.id, till: t + HEAT.call, in: new Set([p.id]), go: 0, far: new Map(), done: new Map(), names: new Map(), home: false };
+      if (c.in.size >= Math.min(HEAT.most, [...r.list.values()].filter((q) => (q.where !== GARAGE && (q.tanks || !c.tank)) || c.in.has(q.id)).length)) c.till = Math.min(c.till, t + HEAT.hurry);
+    } else if (!c || c.s === 'end') r.heat = { s: 'call', by: p.id, till: t + HEAT.call, in: new Set([p.id]), go: 0, far: new Map(), done: new Map(), names: new Map(), home: false, tank, hp: new Map(), out: new Map() };
     else return;
     this.spread(r);
   }
@@ -254,19 +261,44 @@ export class Rooms {
   /** Over the line. The time is the one on his own clock, as long as it can be true: a slow line costs nobody his place. */
   private home(r: Room, p: Player, ms: number): void {
     const c = r.heat, t = this.now(), by = t - (c?.go ?? 0);
-    if (c?.s !== 'run' || !c.in.has(p.id) || c.done.has(p.id) || by < HEAT.least) return;
+    if (c?.s !== 'run' || c.tank || !c.in.has(p.id) || c.done.has(p.id) || by < HEAT.least) return;
     c.done.set(p.id, ms > by + 500 || ms < by - 4000 ? by : ms);
     if (!c.home) { c.home = true; c.till = Math.min(c.till, t + HEAT.wait); }
     this.spread(r);
+  }
+  /** The arena. Who struck whom the shooter's own page says, but who is struck, how often and what it is worth is counted here. */
+  private gun(r: Room, p: Player, x: Record<string, unknown>): void {
+    const c = r.heat, t = this.now(), there = (id: number): boolean => c!.in.has(id) && t >= (c!.out.get(id) ?? 0);
+    if (c?.s !== 'run' || !c.tank || !c.in.has(p.id)) return;
+    let m: Down;
+    if (typeof x.id === 'number') {
+      const id = x.id;
+      // a shell is under way for a second at the most, and there is one for every shot
+      if (id === p.id || !there(id) || t - p.fired > 2_500 || p.struck === p.fired) return;
+      p.struck = p.fired;
+      const hp = (c.hp.get(id) ?? TANK.hp) - 1;
+      c.hp.set(id, hp || TANK.hp);
+      if (!hp) c.out.set(id, t + TANK.rest);
+      c.far.set(p.id, (c.far.get(p.id) ?? 0) + (hp ? TANK.hit : TANK.last));
+      m = { t: 'gun', by: p.id, id, hp };
+    } else {
+      if (!there(p.id) || t - p.fired < TANK.load) return;
+      p.fired = t;
+      m = { t: 'gun', by: p.id, a: Number(x.a) || 0 };
+    }
+    const s = JSON.stringify(m);
+    for (const id of c.in) { const q = r.list.get(id); if (q && (q !== p || m.id)) q.line.send(s); }
   }
   private heatOf(r: Room): Heat | null {
     const c = r.heat;
     if (!c) return null;
     const far = (id: number): number => c.far.get(id) ?? 0, ids = c.s === 'end' ? [...c.names.keys()] : [...c.in];
     const list: Placed[] = c.s === 'run' || c.s === 'end' ? ids.map((id): Placed => [id, c.done.get(id) ?? 0, far(id)]).sort((a, b) => (a[1] || 1e9) - (b[1] || 1e9) || b[2] - a[2]) : [];
-    return { s: c.s, by: c.by, left: Math.max(0, c.till - this.now()), in: [...c.in], list, ...(c.s === 'end' ? { names: Object.fromEntries(c.names) } : {}) };
+    return { s: c.s, by: c.by, left: Math.max(0, c.till - this.now()), in: [...c.in], list, ...(c.s === 'end' ? { names: Object.fromEntries(c.names) } : {}), ...(c.tank ? { k: 'tank' as const } : {}) };
   }
-  private spread(r: Room): void { const heat = this.heatOf(r); if (heat) this.say(r, { t: 'heat', heat }); }
+  private spread(r: Room): void { const heat = this.heatOf(r); if (heat) this.hail(r, heat); }
+  /** The arena is told only to those whose page knows it. */
+  private hail(r: Room, heat: Heat): void { const s = JSON.stringify({ t: 'heat', heat } satisfies Down); for (const q of r.list.values()) if (heat.k !== 'tank' || q.tanks) q.line.send(s); }
   private off(r: Room): void { this.say(r, { t: 'heat', heat: { s: 'off', by: 0, left: 0, in: [], list: [] } }); }
 
   /** Called ten times a second, so that the lights go out for everybody at the same moment. */
@@ -284,7 +316,7 @@ export class Rooms {
       for (const id of c.in) if (!here(id)) c.in.delete(id);
       if (c.in.size < 2) { r.heat = null; this.off(r); return; }
       for (const id of c.in) c.names.set(id, r.list.get(id)!.name);
-      c.s = 'run'; c.till = t + HEAT.run;
+      c.s = 'run'; c.till = t + (c.tank ? TANK.run : HEAT.run);
       this.onRace();
       this.spread(r);
     } else if (c.s === 'run') {

@@ -13,7 +13,9 @@ import type { Game } from './game';
 import type { Gang } from './pack';
 
 export interface Mark { x: number; z: number }
-interface Shell { x: number; z: number; y: number; vx: number; vz: number; left: number; mesh: THREE.Mesh; mine: boolean }
+/** `by` 0 is the player himself. */
+export interface Field { marks(by: number): Mark[]; walls(x: number, z: number): Solid[]; boom(x: number, z: number, by: number): void }
+interface Shell { x: number; z: number; y: number; vx: number; vz: number; left: number; mesh: THREE.Mesh; by: number }
 
 const angle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const boxes: Solid[] = [];
@@ -27,15 +29,14 @@ export class Cannon {
   private crushT = 0;
   /** what went to pieces since the last look */
   count = 0;
-  /** told of every shell that goes off: the arena wants to know */
-  onBoom: ((x: number, z: number, mine: boolean) => void) | null = null;
-  /** other things to aim at than the traffic: the arena */
-  marks: (() => Mark[]) | null = null;
+  /** other things to aim at than the traffic, other walls, and somebody who wants to know where a shell goes off: the arena */
+  arena: Field | null = null;
 
   constructor(private g: Game, private gang: Gang) {}
 
-  private get aims(): Mark[] {
-    if (this.marks) return this.marks();
+  private aims(by = 0): Mark[] {
+    if (this.arena) return this.arena.marks(by);
+    if (by) return [];
     const g = this.g;
     return [...this.gang.up().filter((u) => u.col !== '#35c26a'), ...g.services.units.filter((u) => u.kind === 'police' && !u.run.out), ...g.traffic.cars.filter((c) => !c.flat)];
   }
@@ -43,7 +44,7 @@ export class Cannon {
   aim(): Mark | null {
     const c = this.g.car;
     let best: Mark | null = null, bk = 0.62;
-    for (const m of this.aims) {
+    for (const m of this.aims()) {
       const dx = m.x - c.x, dz = m.z - c.z, d = Math.hypot(dx, dz);
       if (d > REACH || d < 4) continue;
       const off = Math.abs(angle(Math.atan2(dx, dz) - c.heading)), k = off + d / 160;
@@ -60,18 +61,19 @@ export class Cannon {
       mesh.gun.turret.rotation.y = this.yaw;
     }
     for (const s of [...this.shells]) {
+      const aims = this.aims(s.by);
       const n = Math.max(1, Math.ceil((SPEED * dt) / 1.6));
       let gone = false;
       for (let i = 0; i < n && !gone; i++) {
         s.x += (s.vx * dt) / n; s.z += (s.vz * dt) / n; s.left -= (SPEED * dt) / n;
-        gone = s.left <= 0 || this.g.city.collidersNear(s.x, s.z, boxes).some((b) => insideSolid(b, s.x, s.z)) || (s.mine && this.aims.some((m) => Math.abs(m.x - s.x) + Math.abs(m.z - s.z) < 2.6));
+        gone = s.left <= 0 || (this.arena ? this.arena.walls(s.x, s.z) : this.g.city.collidersNear(s.x, s.z, boxes)).some((b) => insideSolid(b, s.x, s.z)) || aims.some((m) => Math.abs(m.x - s.x) + Math.abs(m.z - s.z) < 2.6);
       }
       s.mesh.position.set(s.x, s.y, s.z);
       this.g.fume.engine(s.x, s.y, s.z, 0, 0, 0.3);
       if (!gone) continue;
       this.g.world.scene.remove(s.mesh);
       this.shells.splice(this.shells.indexOf(s), 1);
-      this.boom(s.x, s.z, s.mine);
+      this.boom(s.x, s.z, s.by);
     }
   }
 
@@ -84,13 +86,13 @@ export class Cannon {
     if (g.carMesh.gun) g.carMesh.gun.barrel.position.z = 0.5;
     c.jolt(0.8);
     c.v -= Math.cos(this.yaw) * 1.1;
-    this.shoot(c.x, c.z, a1, true, m ? Math.hypot(m.x - c.x, m.z - c.z) + 2 : REACH);
+    this.shoot(c.x, c.z, a1, 0, m ? Math.hypot(m.x - c.x, m.z - c.z) + 2 : REACH);
     vibrate([50, 30, 90]);
     g.jar(0.55);
     return { x: c.x, z: c.z, a: a1 };
   }
   /** A shot of anybody's. */
-  shoot(x: number, z: number, a: number, mine: boolean, far = REACH): void {
+  shoot(x: number, z: number, a: number, by: number, far = REACH): void {
     const g = this.g, sx = x + Math.sin(a) * 4.4, sz = z + Math.cos(a) * 4.4, d = Math.hypot(sx - g.car.x, sz - g.car.z), near = 26 / (26 + d);
     g.fume.flash(sx, 1.75, sz, 1.5);
     for (let i = 0; i < 5; i++) g.fume.steam(sx, 1.7, sz, 2);
@@ -98,10 +100,10 @@ export class Cannon {
     const mesh = new THREE.Mesh(geo, fire);
     mesh.position.set(sx, 1.65, sz);
     g.world.scene.add(mesh);
-    this.shells.push({ x: sx, z: sz, y: 1.55, vx: Math.sin(a) * SPEED, vz: Math.cos(a) * SPEED, left: Math.max(4, far - 4), mesh, mine });
+    this.shells.push({ x: sx, z: sz, y: 1.55, vx: Math.sin(a) * SPEED, vz: Math.cos(a) * SPEED, left: Math.max(4, far - 4), mesh, by });
   }
 
-  boom(x: number, z: number, mine: boolean): void {
+  boom(x: number, z: number, by: number): void {
     const g = this.g, f = g.fume, d = Math.hypot(x - g.car.x, z - g.car.z);
     f.flash(x, 1, z, 5);
     for (let i = 0; i < 9; i++) f.engine(x + (Math.random() - 0.5) * 3, 0.6 + Math.random() * 1.4, z + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7, 0.55 + Math.random() * 0.45);
@@ -109,8 +111,7 @@ export class Cannon {
     f.shards(x, 0.7, z, 0, 0, 0, 0, 1, 0x333333);
     sfx.boom(20 / (20 + d));
     g.jar(Math.min(0.8, 12 / (12 + d)));
-    this.onBoom?.(x, z, mine);
-    if (this.marks) return;
+    if (this.arena) { this.arena.boom(x, z, by); return; }
     for (const c of g.traffic.cars) {
       const dx = c.x - x, dz = c.z - z, q = Math.hypot(dx, dz) || 1;
       if (q < BLAST && !c.flat) this.wreck(c, (dx / q) * 8, (dz / q) * 8);
