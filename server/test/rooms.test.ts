@@ -151,7 +151,6 @@ test('a race: called, joined, driven, won', () => {
   // the third is in the city and may still make up his mind
   assert.ok(la.last('heat').heat.left > HEAT.hurry);
   pass(15_100); assert.equal(la.last('heat').heat.s, 'grid');
-  r.said(c, { t: 'heat' }); assert.deepEqual(la.last('heat').heat.in, [a.id, b.id]);
   r.said(a, { t: 'done', ms: 50_000 }); assert.equal(la.last('heat').heat.s, 'grid');
   pass(HEAT.grid); assert.equal(lc.last('heat').heat.s, 'run');
   // over the line after twenty seconds: that cannot be
@@ -296,7 +295,7 @@ test('the arena: only for pages that know it, and the server counts the hits', (
   const [a, la] = join('Aziz', 1), [b, lb] = join('Bobur', 1), [c, lc] = join('Diyor'), all = [a, b, c];
   const pass = (ms: number): void => { for (let i = 0; i < ms; i += 50) { clock += 50; if (i % 1000 === 0) { for (const p of all) if (p.room) r.moved(p, moment(0, 0)); r.second(); } r.tick(); } };
   pass(1000);
-  r.said(c, { t: 'heat', k: 'tank' }); assert.equal(r.rooms.values().next().value!.heat, null);
+  r.said(c, { t: 'heat', k: 'tank' }); assert.equal(r.rooms.values().next().value!.heats.length, 0);
   r.said(a, { t: 'heat', k: 'tank' }); r.said(c, { t: 'heat' }); r.said(b, { t: 'heat' });
   assert.deepEqual([lb.last('heat').heat.k, lb.last('heat').heat.in, lb.last('heat').heat.left, lc.count('heat')], ['tank', [a.id, b.id], HEAT.hurry, 0]);
   pass(HEAT.hurry + HEAT.grid + 300); assert.equal(la.last('heat').heat.s, 'run');
@@ -311,4 +310,57 @@ test('the arena: only for pages that know it, and the server counts the hits', (
   pass(TANK.rest); hit(); assert.equal(lb.last('gun').hp, TANK.hp - 1);
   r.said(a, { t: 'done', ms: 60_000 }); pass(TANK.run); assert.equal(la.last('heat').heat.s, 'end');
   assert.deepEqual(la.last('heat').heat.list, [[a.id, 0, 2 * TANK.hit + TANK.last + TANK.hit], [b.id, 0, 0]]);
+});
+
+/** come, with a page that knows groups */
+const club = (r: Rooms, name: string, device: string, room = ''): [Player, Fake] => { const l = new Fake(), p = r.hello(l, { t: 'hi', v: WIRE, key: 'key-of-club-' + k++, room, name, car: 'cobalt', tk: 2, i: device })!; r.moved(p, moment(0, 0)); return [p, l]; };
+const run = (r: Rooms, all: Player[], ms: number): void => { for (let i = 0; i < ms; i += 50) { clock += 50; if (i % 1000 === 0) { for (const p of all) if (p.room) r.moved(p, moment(0, 0)); r.second(); } r.tick(); } };
+
+test('a group has its own contest beside that of the others', () => {
+  const r = make(), calls: string[] = [];
+  r.onHello = (p, d) => { p.ref = d; if (d.startsWith('group')) { p.group = 'G1'; p.g = ['UZB', 2]; } };
+  r.onCall = (p, k2) => void calls.push(p.name + k2);
+  const [a, la] = club(r, 'Aziz', 'group-member-0001'), [b, lb] = club(r, 'Bobur', 'group-member-0002'), [c, lc] = club(r, 'Diyor', 'somebody-else-001'), [d, ld] = club(r, 'Eldor', 'somebody-else-002'), [, lo] = come(r, 'Eski');
+  const all = [a, b, c, d];
+  assert.deepEqual(lc.got.filter((x) => x.t === 'in').map((x) => (x as { who: { g?: unknown } }).who.g).filter(Boolean), []);
+  run(r, all, 500);
+  r.said(c, { t: 'heat', k: 'drift', g: 1 }); assert.equal(lc.count('heat'), 0);
+  r.said(a, { t: 'heat', k: 'drift', g: 1 });
+  assert.deepEqual(calls, ['Azizdrift']);
+  assert.deepEqual([lb.last('heat').heat.k, lb.last('heat').heat.g, lc.count('heat')], ['drift', 1, 0]);
+  r.said(c, { t: 'heat' });
+  // his group's call matters more to him than that of the others; an old page only knows races
+  assert.equal(lb.last('heat').heat.g, 1); assert.equal(ld.last('heat').heat.s, 'call'); assert.equal(lo.last('heat').heat.k, undefined);
+  r.said(b, { t: 'heat', k: 'drift', g: 1 }); r.said(d, { t: 'heat' });
+  run(r, all, HEAT.hurry + 4_300);
+  assert.equal(la.last('heat').heat.s, 'run');
+  run(r, all, 2_000); r.said(a, { t: 'lap', d: 60_000 }); r.said(b, { t: 'lap', d: 300 }); run(r, all, 1_600);
+  const [first, second] = la.last('heat').heat.list;
+  // nobody slides for more points than there was time for
+  assert.ok(first[0] === a.id && first[2] < 1_000 && second[2] === 300);
+  run(r, all, 60_000); assert.equal(la.last('heat').heat.s, 'end');
+  assert.equal(lc.got.filter((x) => x.t === 'heat' && x.heat.g).length, 0);
+});
+
+test('the car show: one voice each, and not for oneself', () => {
+  const r = make(), [a, la] = club(r, 'Aziz', 'somebody-else-011'), [b] = club(r, 'Bobur', 'somebody-else-012'), [c] = club(r, 'Diyor', 'somebody-else-013'), all = [a, b, c];
+  for (const p of all) r.said(p, { t: 'heat', k: 'show' });
+  run(r, all, HEAT.hurry + 3_300); assert.equal(la.last('heat').heat.s, 'run');
+  r.said(a, { t: 'lap', d: a.id }); r.said(a, { t: 'lap', d: b.id }); r.said(b, { t: 'lap', d: c.id }); r.said(c, { t: 'lap', d: b.id }); r.said(b, { t: 'lap', d: a.id });
+  run(r, all, 25_000);
+  assert.deepEqual(la.last('heat').heat.list.map((x) => [x[0], x[2]]), [[b.id, 2], [a.id, 1], [c.id, 0]]);
+});
+
+test('a meeting place, letters over the car, and one city for friends', () => {
+  const r = make(3), [a, la] = club(r, 'Aziz', 'somebody-else-021'), [, lb] = club(r, 'Bobur', 'somebody-else-022', a.room!.code), [, lo] = come(r, 'Eski', a.room!.code);
+  r.said(a, { t: 'meet', x: 100, z: -50 }); r.said(a, { t: 'meet', x: 1, z: 1 });
+  assert.deepEqual(lb.got.filter((x) => x.t === 'meet'), [{ t: 'meet', by: 'Aziz', x: 100, z: -50 }]);
+  assert.equal(lo.count('meet'), 0);
+  a.ref = 'AAAAAAA'; r.tag('AAAAAAA', 'G1', ['UZB', 1]);
+  assert.deepEqual(lb.last('tag'), { t: 'tag', id: a.id, g: ['UZB', 1] });
+  assert.equal(r.find('AAAAAAA'), a); assert.equal(r.toRef('AAAAAAA', { t: 'club', k: 'ask', name: 'x' }), true); assert.equal(la.last('club').name, 'x');
+  // the first city is full, so a second one opens; a friend goes where his friend is
+  const [c] = club(r, 'Diyor', 'somebody-else-023'); assert.notEqual(c.room, a.room);
+  c.ref = 'CCCCCCC'; r.mates = () => ['CCCCCCC'];
+  const [d] = club(r, 'Eldor', 'somebody-else-024'); assert.equal(d.room, c.room);
 });

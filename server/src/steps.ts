@@ -20,3 +20,6 @@ export const STEPS: Record<GameId, readonly string[]> = {
 export const LEVELS = [[0, 'Newcomer'], [1, 'Apprentice'], [10, 'Quick one'], [30, 'Neighbourhood courier'], [60, 'Master'], [100, 'Road lion'], [200, 'Star'], [400, 'Sultan'], [800, 'Hero'], [1500, 'Legend']].map(([at, name]) => ({ at: Number(at), name: String(name) }));
 
 export const LANGS = ['uz', 'ru', 'en'] as const;
+
+/** The same names in Uzbek and Russian, for the bot. */
+export const LEVEL_UZ = ['Yangi kuryer', 'Shogird', 'Chaqqon', 'Mahalla kuryeri', 'Usta', 'Yo‘l sheri', 'Yulduz', 'Sulton', 'Qahramon', 'Afsona'], LEVEL_RU = ['Новичок', 'Ученик', 'Шустрый', 'Курьер махалли', 'Мастер', 'Лев дорог', 'Звезда', 'Султан', 'Герой', 'Легенда'];

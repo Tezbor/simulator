@@ -30,6 +30,8 @@ interface Dev {
   sec0: number; days0: number; day0: string;
   /** where he came from the first time, whose link it was, and whether that one has been thanked */
   src: number; ref: string; paid: boolean; parcels: number;
+  /** parcels he was seen to deliver today, no faster than anybody can (board.ts) */
+  got: number;
   dirty: boolean; saved: number;
 }
 
@@ -88,6 +90,8 @@ export class Counter {
   friends: Friends | null = null;
   /** a day is over and written down */
   onTurn: () => void = () => {};
+  /** somebody has delivered so many more */
+  onParcels: (id: string, n: number) => void = () => {};
   private came = new Set<string>();
   private start = 0;
   private prev = new Map<string, Dev>();
@@ -132,6 +136,8 @@ export class Counter {
     d.phone = !!p.p;
     GAMES.forEach((g, i) => { d.far[i] = Math.max(d.far[i], p.f?.[g] ?? 0); });
     if (STEPS[p.g].length) d.far[d.game] = Math.max(d.far[d.game], 1);
+    const more = Math.min((p.v ?? 0) - d.parcels, 3 + Math.ceil((Math.min(gap, 2 * MIN) / MIN) * 4));
+    if (more > 0) { d.got += more; this.onParcels(d.id, more); }
     d.parcels = Math.max(d.parcels, p.v ?? 0);
     const fr = this.friends;
     if (p.h && fr) { this.shares += p.h; fr.shared(refOf(d.id), d.name, p.h); }
@@ -152,7 +158,7 @@ export class Counter {
         const last = String(x?.last ?? ''), far = nums(x?.far, N);
         const d: Dev = {
           id, name: '', lang: 0, phone: false, fresh: !x, month: last.slice(0, 7) !== day.slice(0, 7), first: t, last: t, since: t, on: false, game: 0,
-          sec: zeros(N), visits: 0, far0: far, far: [...far], sec0: Number(x?.sec) || 0, days0: Number(x?.days) || 0, day0: String(x?.first ?? day), src: Number(x?.src) || 0, ref: String(x?.ref ?? ''), paid: !!x?.paid, parcels: Number(x?.n) || 0, dirty: true, saved: 0,
+          sec: zeros(N), visits: 0, far0: far, far: [...far], sec0: Number(x?.sec) || 0, days0: Number(x?.days) || 0, day0: String(x?.first ?? day), src: Number(x?.src) || 0, ref: String(x?.ref ?? ''), paid: !!x?.paid, got: 0, parcels: Number(x?.n) || 0, dirty: true, saved: 0,
         };
         if (this.day === day) this.devs.set(id, d);
         return d;
@@ -270,12 +276,12 @@ function toRows(d: Dev, day: string, t: number): Item[] {
   const sec = d.sec.map(Math.round);
   return [
     { pk: 'd#' + d.id, sk: 'me', name: d.name, first: d.day0, last: day, days: d.days0 + 1, sec: Math.round(d.sec0 + sec.reduce((a, x) => a + x, 0)), far: d.far, src: d.src, ref: d.ref, paid: d.paid, n: d.parcels, ttl: ttl(t, 400) },
-    { pk: 'day#' + day, sk: d.id, name: d.name, lang: d.lang, phone: d.phone, fresh: d.fresh, month: d.month, first: d.first, at: d.last, since: d.since, on: d.on, game: d.game, sec, visits: d.visits, far0: d.far0, far: d.far, sec0: d.sec0, days0: d.days0, day0: d.day0, src: d.src, ref: d.ref, paid: d.paid, n: d.parcels, ttl: ttl(t, 40) },
+    { pk: 'day#' + day, sk: d.id, name: d.name, lang: d.lang, phone: d.phone, fresh: d.fresh, month: d.month, first: d.first, at: d.last, since: d.since, on: d.on, game: d.game, sec, visits: d.visits, far0: d.far0, far: d.far, sec0: d.sec0, days0: d.days0, day0: d.day0, src: d.src, ref: d.ref, paid: d.paid, n: d.parcels, got: d.got, ttl: ttl(t, 40) },
   ];
 }
 function fromRow(x: Item): Dev {
   return {
     id: x.sk, name: String(x.name ?? ''), lang: Number(x.lang) || 0, phone: !!x.phone, fresh: !!x.fresh, month: !!x.month, first: Number(x.first) || 0, last: Number(x.at) || 0, since: Number(x.since) || 0, on: !!x.on, game: Number(x.game) || 0,
-    sec: nums(x.sec, N), visits: Number(x.visits) || 0, far0: nums(x.far0, N), far: nums(x.far, N), sec0: Number(x.sec0) || 0, days0: Number(x.days0) || 0, day0: String(x.day0 ?? ''), src: Number(x.src) || 0, ref: String(x.ref ?? ''), paid: !!x.paid, parcels: Number(x.n) || 0, dirty: false, saved: Number(x.at) || 0,
+    sec: nums(x.sec, N), visits: Number(x.visits) || 0, far0: nums(x.far0, N), far: nums(x.far, N), sec0: Number(x.sec0) || 0, days0: Number(x.days0) || 0, day0: String(x.day0 ?? ''), src: Number(x.src) || 0, ref: String(x.ref ?? ''), paid: !!x.paid, parcels: Number(x.n) || 0, got: Number(x.got) || 0, dirty: false, saved: Number(x.at) || 0,
   };
 }

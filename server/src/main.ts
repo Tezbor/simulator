@@ -4,13 +4,17 @@
 // (without it there is no page), ORIGINS (the sites that may talk to it, by commas; * for all), CITY (players in one city).
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { Board } from './board.ts';
+import { Bot } from './bot.ts';
 import { Chat } from './chat.ts';
 import { readPing, Counter } from './count.ts';
 import { Friends, refOf } from './friends.ts';
+import { Groups } from './groups.ts';
 import { LARGEST, Saves } from './saves.ts';
 import { Rooms, type Line, type Player } from './rooms.ts';
+import { LEVELS, LEVEL_RU, LEVEL_UZ } from './steps.ts';
 import { MemoryStore, TableStore } from './store.ts';
-import { People } from './people.ts';
+import { People, levelOf } from './people.ts';
 import { Stats } from './stats.ts';
 
 const env = process.env, PORT = Number(env.PORT ?? 8080), ORIGINS = (env.ORIGINS ?? '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -24,7 +28,32 @@ rooms.onMic = () => { counter.mics++; };
 rooms.talk = env.TALK !== 'off';
 const stats = new Stats(counter, env.STATS_PASSWORD ?? '', () => rooms.sizes), people = new People(store, counter);
 stats.people = people; stats.chat = chat; stats.onSaid = () => { counter.chat++; };
-counter.onTurn = () => void people.close().catch((e: Error) => console.error('list of players:', e.message));
+// friends, groups, the board of the best and the bot
+const groups = new Groups(store), board = new Board(counter, people, store), bot = new Bot(env.TG_TOKEN ?? '', env.GAME_URL ?? 'https://simulator.tezbor.uz/', store);
+stats.groups = groups; stats.bot = bot;
+/** marks are worked out from the number of a device; asked for so often that they are kept */
+const marks = new Map<string, string>(), mark = (id: string): string => { let r = marks.get(id); if (!r) { if (marks.size > 50_000) marks.clear(); marks.set(id, (r = refOf(id))); } return r; };
+let here = new Set<string>();
+groups.where = (ref) => { const p = rooms.find(ref); return p ? { on: true, room: p.room?.code } : { on: here.has(ref) }; };
+groups.push = (ref, d) => void rooms.toRef(ref, d);
+groups.tagged = (ref, group, g) => rooms.tag(ref, group, g);
+groups.known = (ref) => !bot.name || bot.has(ref);
+rooms.mates = (device) => groups.near(mark(device));
+rooms.onHello = (p, device) => {
+  if (!device) return;
+  p.w = board.crown(device);
+  const ref = mark(device), was = groups.at(ref);
+  p.ref = was?.ref ?? ref; p.group = was?.group ?? ''; p.g = groups.tagOf(was);
+  // not known yet: his letters come a moment later
+  if (!was) void groups.person(ref).then((q) => { if (!p.room) return; p.ref = q.ref; if (q.group) rooms.tag(q.ref, q.group, groups.tagOf(q)); }).catch(() => undefined);
+};
+rooms.onCall = (p, k, room) => groups.call(p.ref, { t: 'club', k: 'call', name: p.name, what: k, room });
+rooms.onMeet = (p, x, z) => groups.meet(p.ref, x, z, p.room?.code ?? '');
+counter.onParcels = (id, n) => void groups.person(mark(id)).then((p) => groups.earned(p.ref, n)).catch(() => undefined);
+saves.onMove = (from, to) => void groups.moved(mark(from), mark(to)).then(() => bot.moved(mark(from), mark(to))).catch((e: Error) => console.error('friends:', e.message));
+bot.same = (ref) => groups.at(ref)?.ref ?? ref;
+bot.card = async (ref) => { const p = await groups.person(ref), i = levelOf(p.n), l = LEVELS[i], g = groups.groups.get(p.group); return { name: p.name, n: p.n, level: [LEVEL_UZ[i], LEVEL_RU[i], l.name], group: g ? `${g.name} [${g.tag}]` : '', place: board.placeOf(p.ref) }; };
+counter.onTurn = () => { groups.monday = board.monday; void people.close().then(() => board.load()).catch((e: Error) => console.error('list of players:', e.message)); };
 
 export const allowed = (origin: string | undefined): boolean => ORIGINS.includes('*') || (!!origin && ORIGINS.includes(origin));
 /** The address the load balancer saw. It is only used to stop floods, and forgotten after a minute. */
@@ -68,6 +97,16 @@ function talk(x: Record<string, unknown>): object {
   return { did, me, n: p?.parcels ?? 0, elder: !!p && Chat.elder(p), silent: me ? chat.silent(me) : 0, list: chat.read(me, high), ...(high ? { boss: true } : {}), ...(pass ? { pass } : {}) };
 }
 
+/** Friends and groups, or the board. */
+async function club(x: Record<string, unknown>, best: boolean): Promise<object> {
+  const d = typeof x.i === 'string' ? counter.devs.get(x.i) : undefined;
+  if (best) return board.show(d?.id ?? '', groups.best(20));
+  // only somebody the counter knows from today
+  if (!d) return { did: 'soon', me: '', friends: [], asks: [], group: null, bot: bot.name, tg: false };
+  const a = await groups.ask(mark(d.id), typeof x.n === 'string' ? x.n : d.name, d.parcels, x);
+  return { ...a, bot: bot.name, tg: bot.has(a.me), ...(x.do === 'tg' && bot.name ? { code: bot.word(a.me), did: 'ok' } : {}) };
+}
+
 async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://x'), path = url.pathname, origin = req.headers.origin;
   if (path === '/health') return void res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
@@ -79,17 +118,18 @@ async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return void res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': origin ?? '*', vary: 'origin', 'cache-control': 'no-store' }).end(JSON.stringify({ on: Math.max(1, counter.crowd), city: rooms.players, chat: chat.last, ...mine(p.i) }));
   }
   // what the games ask for with a sent text: the saved game, and the chat
-  if (req.method === 'POST' && ['/save', '/load', '/chat'].includes(path)) {
+  if (req.method === 'POST' && ['/save', '/load', '/chat', '/club', '/board'].includes(path)) {
     if (!allowed(origin) || flood(from(req))) return void res.writeHead(403).end();
     const say = (code: number, x: object): void => void res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': origin ?? '*', vary: 'origin', 'cache-control': 'no-store' }).end(JSON.stringify(x));
     let x: Record<string, unknown>;
     try { x = JSON.parse(await body(req, path === '/save' ? LARGEST + 400 : 1200)) as Record<string, unknown>; } catch { return say(400, { no: 'form' }); }
     if (!x || typeof x !== 'object') return say(400, { no: 'form' });
     if (path === '/chat') return say(200, talk(x));
+    if (path === '/club' || path === '/board') return say(200, await club(x, path === '/board'));
     const r = path === '/save' ? await saves.put(x) : await saves.get(x, from(req));
     return say(r.code, r.body);
   }
-  if (path === '/stats' || path.startsWith('/stats/')) return stats.answer(req, res, path, () => body(req, 2000), url.searchParams);
+  if (path === '/stats' || path.startsWith('/stats/')) return stats.answer(req, res, path, () => body(req, 9000), url.searchParams);
   res.writeHead(404, { 'content-type': 'text/plain' }).end('not found');
 }
 
@@ -124,18 +164,21 @@ function welcome(ws: WebSocket): void {
 
 let ready = false;
 const every = (ms: number, f: () => unknown): void => void setInterval(async () => { try { await f(); } catch (e) { console.error('later:', (e as Error).message); } }, ms);
-await Promise.all([counter.load(), friends.load(), chat.load()]);
+await Promise.all([counter.load(), friends.load(), chat.load(), groups.load(), bot.load()]);
 ready = true;
+void bot.run();
 counter.onTurn();
-every(10_000, () => counter.look());
+every(10_000, () => { counter.look(); here = new Set(counter.online().map((d) => groups.at(mark(d.id))?.ref ?? mark(d.id))); });
 every(60_000, () => counter.save());
-/** Links and messages: a few rows, soon after they change. */
-const keep = async (): Promise<void> => { const r = [...friends.rows(), ...chat.rows()]; if (r.length) await store.put(r); };
+/** Links, messages, friends: a few rows, soon after they change; the parcels of the groups every five minutes. */
+let round = 0;
+const keep = async (): Promise<void> => { const r = [...friends.rows(), ...chat.rows(), ...groups.rows(++round % 20 === 0 || !ready)]; if (r.length) await store.put(r); };
 every(15_000, keep);
-every(60_000, () => chat.minute());
+every(60_000, () => { chat.minute(); bot.minute(); });
 every(3600_000, () => { saves.hour(); people.forget(); });
 every(50, () => rooms.tick());
 every(1000, () => rooms.second());
+every(1000, () => bot.second());
 server.listen(PORT, () => console.log('listening on ' + PORT + (env.TABLE ? '' : ', numbers only in memory')));
 
 async function stop(): Promise<void> {
@@ -144,6 +187,7 @@ async function stop(): Promise<void> {
   console.log('closing');
   server.close();
   rooms.shut();
+  bot.stop();
   await keep().catch((e: Error) => console.error('last words lost:', e.message));
   await counter.save(true).catch((e: Error) => console.error('last save failed:', e.message));
   process.exit(0);

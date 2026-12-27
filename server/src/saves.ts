@@ -30,6 +30,8 @@ export class Saves {
   private codes = new Map<string, string>();
   private wrong = new Map<string, number>();
   private last = new Map<string, number>();
+  /** the player behind a code goes on with another device */
+  onMove: (from: string, to: string) => void = () => {};
   private store: Store;
   private now: () => number;
   constructor(store: Store, now: () => number = Date.now) { this.store = store; this.now = now; }
@@ -93,7 +95,7 @@ export class Saves {
     const m = await this.metaOf(code);
     if (!m) return miss();
     if (r !== null && (m.by === i || m.r <= r)) return { code: 200, body: { same: true } };
-    if (r === null) { this.codes.set(i, code); await this.store.put([{ pk: 'd#' + i, sk: 'code', code, ttl: this.ttl() }]); }
+    if (r === null) { if (m.by !== i) this.onMove(m.by, i); this.codes.set(i, code); await this.store.put([{ pk: 'd#' + i, sk: 'code', code, ttl: this.ttl() }]); }
     return this.read(code);
   }
 }
