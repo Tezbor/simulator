@@ -42,7 +42,7 @@ async function people() {
   at = r.page;
   $('pcount').textContent = `${num(r.total)} devices since ${dayName(data.since)}, ${num(r.named)} of them with a name`;
   $('people').replaceChildren(r.list.length ? table(['', 'Name', 'Level', 'Parcels', 'Missions', 'Came as far as', 'Played', 'Days', 'First day', 'Last day', 'Device'], r.list.map((p, i) => [
-    num(r.from + i + 1), el('span', { class: 'nm' }, p.on ? el('i', { class: 'dot', title: 'Playing now' }) : null, p.name || 'No name (' + p.ref + ')'), el('span', {}, badge(p.lv), names[p.lv]?.name ?? ''), num(p.n), p.ms ? p.ms + ' of 30' : '–', el('span', { text: p.step }), dur(p.sec), num(p.days), dayName(p.first), p.on ? 'Now' : dayName(p.last), p.phone ? 'Phone' : 'Computer',
+    num(r.from + i + 1), el('span', { class: 'nm' }, p.on ? el('i', { class: 'dot', title: 'Playing now' }) : null, p.name || 'No name (' + p.ref + ')'), el('span', {}, badge(p.lv), names[p.lv]?.name ?? ''), num(p.n) + (p.least ? '+' : ''), p.ms ? p.ms + ' of 30' : '–', el('span', { text: p.step }), dur(p.sec), num(p.days), dayName(p.first), p.on ? 'Now' : dayName(p.last), p.phone ? 'Phone' : 'Computer',
   ])) : el('p', { class: 'note', text: 'Nobody found.' }));
   $('pno').textContent = r.found ? `${num(r.from + 1)}–${num(r.from + r.list.length)} of ${num(r.found)}` : '';
   $('pprev').disabled = !r.page; $('pnext').disabled = r.page + 1 >= r.pages;

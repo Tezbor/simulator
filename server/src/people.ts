@@ -5,10 +5,10 @@
 import { dayOf, nums, type Counter } from './count.ts';
 import { refOf } from './friends.ts';
 import { plain } from './names.ts';
-import { GAMES, LEVELS, STEPS } from './steps.ts';
+import { GAMES, LEVELS, STEPS, type GameId } from './steps.ts';
 import type { Item, Store } from './store.ts';
 
-export interface Person { id: string; name: string; first: string; last: string; days: number; sec: number; far: number[]; n: number; phone: boolean; lang: number; src: number }
+export interface Person { id: string; name: string; first: string; last: string; days: number; sec: number; far: number[]; n: number; phone: boolean; lang: number; src: number; least?: boolean }
 const FRESH = 10 * 60_000, PAGE = 50, MS = GAMES.indexOf('missions');
 /** missions done: the first step is only the telephone call */
 const done = (p: Person): number => Math.max(0, p.far[MS] - 1);
@@ -18,6 +18,9 @@ const SORT: Record<string, (a: Person, b: Person) => number> = {
   days: (a, b) => b.days - a.days || b.sec - a.sec, last: (a, b) => (a.last < b.last ? 1 : a.last > b.last ? -1 : b.sec - a.sec), first: (a, b) => (a.first < b.first ? 1 : a.first > b.first ? -1 : b.sec - a.sec),
 };
 const from = (x: Item, id: string): Person => ({ id, name: String(x.name ?? ''), first: String(x.first ?? ''), last: String(x.last ?? ''), days: Number(x.days) || 1, sec: Number(x.sec) || 0, far: nums(x.far, GAMES.length), n: Number(x.n) || 0, phone: !!x.phone, lang: Number(x.lang) || 0, src: Number(x.src) || 0 });
+/** Parcels are counted since 27 Dec 2026. Of those who came before, only the steps are known: then this is the least it can be. */
+const LEAST: [GameId, string, number][] = [['courier', 'Delivered 100 parcels', 100], ['courier', 'Finished 3 shifts', 6], ['courier', 'Delivered a parcel', 1], ['story', 'Finished a working day', 1]];
+const least = (p: Person): number => LEAST.find(([g, step]) => p.far[GAMES.indexOf(g)] > STEPS[g].indexOf(step))?.[2] ?? 0;
 
 export class People {
   private store: Store;
@@ -54,7 +57,7 @@ export class People {
     if (!this.kept || t - this.at > FRESH) { this.kept = new Map((await this.store.all('all')).map((x) => [x.sk, from(x, x.sk)])); this.at = t; }
     const out = new Map(this.kept);
     for (const d of this.c.devs.values()) out.set(d.id, { id: d.id, name: d.name || out.get(d.id)?.name || '', first: d.day0, last: this.c.day, days: d.days0 + 1, sec: d.sec0 + d.sec.reduce((a, v) => a + v, 0), far: d.far, n: d.parcels, phone: d.phone, lang: d.lang, src: d.src });
-    return [...out.values()];
+    return [...out.values()].map((p) => { const l = least(p); return l > p.n ? { ...p, n: l, least: true } : p; });
   }
   /** For the memory's sake the list is not kept when nobody looks at the page. */
   forget(): void { if (this.kept && this.now() - this.at > FRESH * 2) this.kept = null; }
@@ -69,7 +72,7 @@ export class People {
     if (o.lv !== undefined && o.lv >= 0) list = list.filter((p) => levelOf(p.n) === o.lv);
     list.sort(SORT[o.sort ?? ''] ?? SORT.parcels);
     const pages = Math.max(1, Math.ceil(list.length / PAGE)), page = Math.max(0, Math.min(pages - 1, Math.floor(o.page ?? 0)));
-    return { total, named, found: list.length, page, pages, from: page * PAGE, list: list.slice(page * PAGE, (page + 1) * PAGE).map((p) => ({ ref: refOf(p.id), name: p.name, lv: levelOf(p.n), n: p.n, ms: done(p), step: this.furthest(p), days: p.days, sec: Math.round(p.sec), first: p.first, last: p.last, phone: p.phone, lang: p.lang, on: on.has(p.id) })) };
+    return { total, named, found: list.length, page, pages, from: page * PAGE, list: list.slice(page * PAGE, (page + 1) * PAGE).map((p) => ({ ref: refOf(p.id), name: p.name, lv: levelOf(p.n), n: p.n, least: !!p.least, ms: done(p), step: this.furthest(p), days: p.days, sec: Math.round(p.sec), first: p.first, last: p.last, phone: p.phone, lang: p.lang, on: on.has(p.id) })) };
   }
   /** The last step of the game he has come furthest in. */
   private furthest(p: Person): string {

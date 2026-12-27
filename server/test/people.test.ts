@@ -13,7 +13,7 @@ test('everybody who ever played stays in the list, with level and missions', asy
   let t = Date.parse('2026-12-27T08:00:00Z');
   const store = new MemoryStore(), c = new Counter(store, () => t), people = new People(store, c, () => t);
   await c.load();
-  const ping = (i: string, n: string, v: number, missions: number): Promise<void> => c.ping(readPing(JSON.stringify({ i, g: 'courier', n, v, f: { courier: 5, missions } }))!);
+  const ping = (i: string, n: string, v: number, missions: number, courier = 2): Promise<void> => c.ping(readPing(JSON.stringify({ i, g: 'courier', n, v, f: { courier, missions } }))!);
   await ping(A, 'Aziz', 65, 4); await ping(B, '', 0, 0); await ping(C, 'Ғайрат', 3, 1);
   t += 60_000; await ping(A, 'Aziz', 66, 4);
   const now = await people.page({}) as Page;
@@ -32,6 +32,10 @@ test('everybody who ever played stays in the list, with level and missions', asy
   assert.deepEqual([how.total, how.levels.slice(0, 5), how.missions.slice(0, 7), how.days.slice(0, 2)], [3, [1, 0, 1, 0, 1], [2, 1, 1, 1, 1, 1, 0], [1, 2]]);
   assert.deepEqual(how.back, [['2026-12-27', 3, 2]]);
   assert.equal(how.best.missions[0].name, 'Aziz');
+  // somebody whose parcels were not counted yet, but who did three shifts
+  await ping('device-ddddddddddddd', 'Eski', 0, 0, 7);
+  const old = (await people.page({ q: 'eski' }) as { list: { n: number; least: boolean }[] }).list[0];
+  assert.deepEqual([old.n, old.least], [6, true]);
   // the number of the device itself never leaves the server
   assert.ok(!JSON.stringify([p, how]).includes('device-'));
 });
