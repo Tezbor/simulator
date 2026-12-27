@@ -24,6 +24,7 @@ import { bazm } from './bazm';
 import { PARTY, TOY } from './config';
 import type { Game } from './game';
 import { PLOT } from './saroy';
+import { guests } from './together';
 import type { Street } from './street';
 import type { AiCar } from './traffic';
 
@@ -132,7 +133,7 @@ export class Wedding {
   private bay(u: number): { x: number; z: number; h: number } { const k = this.at, back = PLOT.arch + DEEP + 1.4 - BAY_Z; return { x: k.x + k.tx * u + k.nx * back, z: k.z + k.tz * u + k.nz * back, h: Math.atan2(-k.nx, -k.nz) }; }
   /** Osh is eaten in the morning, and once a day. */
   private get early(): boolean { return this.g.clock < TOY.till && !this.s.osh; }
-  get label(): string { return t(this.early ? 'c.act.toy' : 'c.act.bazm'); }
+  get label(): string { const n = this.early ? 0 : guests(this.g, this.g.city.poisOf('hall').indexOf(this.poi)); return t(this.early ? 'c.act.toy' : 'c.act.bazm') + (n ? ` · 👥 ${n}` : ''); }
 
   /** A place in front of the doors: metres along the street, and towards the house. */
   spot(u: number, v: number): { x: number; z: number } { const k = this.at; return { x: k.x + k.tx * u + k.nx * (1.4 + v), z: k.z + k.tz * u + k.nz * (1.4 + v) }; }

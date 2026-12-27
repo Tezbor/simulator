@@ -23,7 +23,7 @@ import { dress, parse, tuneOf } from './parts';
 import type { AiCar, Obstacle } from './traffic';
 
 /** What a courier on foot may be seen doing. The number of a move is DANCE + its place in EMOTES. New ones go at the end. */
-const STANCES: Stance[] = ['idle', 'walk', 'carry', 'wave', 'angry', 'punch', 'fallen', 'hips', 'phone', 'ask', 'cheer', 'shake', 'give', 'flex', 'fold', 'fright', 'jab', 'kick', 'aim', 'throw', 'pick', 'reel', 'rise', 'ache'];
+const STANCES: Stance[] = ['idle', 'walk', 'carry', 'wave', 'angry', 'punch', 'fallen', 'hips', 'phone', 'ask', 'cheer', 'shake', 'give', 'flex', 'fold', 'fright', 'jab', 'kick', 'aim', 'throw', 'pick', 'reel', 'rise', 'ache', 'sit', 'dine', 'heart'];
 const JUMP = 60;
 export const DANCE = 64;
 /** how many cars and couriers are drawn, within how many metres */
@@ -197,7 +197,7 @@ export class Mate {
     if (this.mesh) this.mesh.group.visible = this.where !== GARAGE && this.car.on;
     this.body.mesh = this.mesh as CarMesh;
     const foot = on && this.where === FOOT;
-    if (this.person && (!foot || this.clothes !== this.kit.join() + this.logo)) { g.world.scene.remove(this.person.group); this.person = null; }
+    if (this.person && (!foot || this.clothes !== this.kit.join() + this.logo)) { this.person.group.removeFromParent(); this.person = null; }
     if (foot && !this.person) { this.clothes = this.kit.join() + this.logo; this.person = buildPerson(this.kit.length ? dress(VEST[this.logo as 'fargo'] ?? COURIER_LOOK, this.kit) : VEST[this.logo as 'fargo'] ?? COURIER_LOOK); g.world.scene.add(this.person.group); }
   }
   gone(g: Game): void { this.show(g, false); this.tag?.remove(); this.tag = null; }
@@ -219,6 +219,8 @@ export class Mates {
   drop(id: number): void { const m = this.list.get(id); if (!m) return; m.gone(this.g); this.list.delete(id); this.sorted = this.sorted.filter((q) => q !== m); }
   clear(): void { for (const id of [...this.list.keys()]) this.drop(id); }
 
+  /** in a hall: its camera, and where it lies on the map of the others */
+  view: { cam: THREE.Camera; ox: number; oz: number } | null = null;
   /** somebody has tapped a name */
   tapped: (m: Mate) => void = () => {};
   byRef(ref: string): Mate | null { for (const m of this.list.values()) if (m.ref === ref) return m; return null; }
@@ -249,16 +251,16 @@ export class Mates {
 
   /** Names over cars and heads: few on a phone, and none for somebody behind the camera. */
   private names(px: number, pz: number): void {
-    const small = tidy(), cam = this.g.world.camera, w = this.host.clientWidth, hgt = this.host.clientHeight, most = this.g.derby ? 9 : small ? 4 : 9, reach = this.g.derby ? 220 : small ? 75 : 120;
-    const now = performance.now(), play = this.g.mode === 'drive' || this.g.mode === 'foot' || this.g.mode === 'scene' || this.g.mode === 'race', race = this.g.derby;
+    const small = tidy(), hall = this.view, cam = hall?.cam ?? this.g.world.camera, w = this.host.clientWidth, hgt = this.host.clientHeight, most = this.g.derby ? 9 : small ? 4 : 9, reach = this.g.derby ? 220 : small ? 75 : 120;
+    const now = performance.now(), play = this.g.mode === 'drive' || this.g.mode === 'foot' || this.g.mode === 'scene' || this.g.mode === 'race' || !!hall, race = this.g.derby;
     let n = 0;
     this.placed.length = 0;
     for (const m of this.sorted) {
       // a car too close to the eye is not drawn, and then its name would hang on his own car
-      let vis = play && n < most && m.far < reach && m.car.on && (m.where !== WHEEL || !m.mesh || m.mesh.group.visible);
+      let vis = play && n < most && m.far < (hall ? 26 : reach) && (m.car.on || !!hall) && (m.where !== WHEEL || !m.mesh || m.mesh.group.visible);
       if (vis) {
         const foot = m.where === FOOT;
-        this.v.set(m.x, m.y + (foot ? 2.05 : m.spec.hgt + 0.55), m.z).project(cam);
+        if (hall) this.v.set(m.x - hall.ox, (m.person?.group.position.y ?? 0) + 2.05, m.z - hall.oz).project(cam); else this.v.set(m.x, m.y + (foot ? 2.05 : m.spec.hgt + 0.55), m.z).project(cam);
         vis = this.v.z < 1 && Math.abs(this.v.x) < 1.05 && Math.abs(this.v.y) < 1.05;
       }
       if (!vis) { if (m.tag) m.tag.hidden = true; continue; }

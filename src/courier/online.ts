@@ -19,7 +19,7 @@ import { Gather, tune } from './gather';
 import { chatButton, openChat } from '../shared/chat';
 import { ICON, share, toast, type Sheet } from '../shared/ui';
 import { short } from '../life/ui';
-import { lineOf } from '../talk/talk';
+import { lineOf, voice } from '../talk/talk';
 import { Derby } from './derby';
 import { Duel } from './duel';
 import { Line } from './line';
@@ -251,11 +251,12 @@ export class Online {
   /** Something to be heard or seen of somebody near by. */
   private act(id: number, k: string): void {
     const m = this.mates.list.get(id), g = this.g;
-    if (!m || (g.mode !== 'drive' && g.mode !== 'foot' && g.mode !== 'race')) return;
+    if (!m || (g.mode !== 'drive' && g.mode !== 'foot' && g.mode !== 'race' && !g.hall)) return;
     if (k === 'horn') { hornSound(0.86 + (id % 7) * 0.05, 0.34, 0.3 * Math.min(1, 12 / (6 + m.far)), g.pan(m.x, m.z)); m.said = performance.now() + 700; return; }
     if (k === 'nitro') { m.boost = performance.now() + 1500; return; }
     if (k === 'hornm') { if (m.far < 160) tune(0.3 * Math.min(1, 12 / (6 + m.far)), g.pan(m.x, m.z)); m.said = performance.now() + 1400; return; }
     if (!/^(em|tg)\.[a-z]+\.\d$/.test(k) || lineOf(k) === 'v.' + k || m.far > 45) return;
+    if (g.hall) { void voice(k, { volume: Math.max(0.2, 1 - m.far / 20), p: m.person ?? undefined }); m.said = performance.now() + 2600; return; }
     if (g.mouth.say(k, m, 'b-mate')) m.said = performance.now() + 2600;
     if (/salom|\.hi\./.test(k) && m.far < 30) this.hail = { m, till: performance.now() + 9000 };
   }
@@ -266,15 +267,15 @@ export class Online {
   did(k: string): void { if (this.line.up && this.mates.near.some((m) => m.far < 150)) this.line.send({ t: 'do', k }); }
 
   private tell(now: number): void {
-    const g = this.g, c = g.car, f = g.foot, m = this.mine, stop = g.blocking > 0;
+    const g = this.g, c = g.car, f = g.hall ?? g.foot, m = this.mine, stop = g.blocking > 0;
     this.held = stop ? this.held || now : 0;
-    const where = g.mode === 'menu' ? GARAGE : g.mode === 'stage' || g.mode === 'call' || document.hidden ? INSIDE : f.active ? FOOT : g.derby ? WHEEL : stop && now - this.held > 2500 ? INSIDE : WHEEL;
+    const where = g.mode === 'menu' ? GARAGE : g.hall && !document.hidden ? FOOT : g.mode === 'stage' || g.mode === 'call' || document.hidden ? INSIDE : f.active ? FOOT : g.derby ? WHEEL : stop && now - this.held > 2500 ? INSIDE : WHEEL;
     // the car stays where he left it
     if (where === FOOT || where === INSIDE) {
       const p = this.park;
       if (!p || Math.hypot(p[0] - c.x, p[1] - c.z) > 0.3 || Math.abs(p[2] - c.heading) > 0.05) { this.park = [Math.round(c.x * 100) / 100, Math.round(c.z * 100) / 100, Math.round(c.heading * 1000) / 1000]; this.line.send({ t: 'park', at: this.park }); }
     } else this.park = null;
-    const on = where === FOOT, go = !stop && (g.mode === 'drive' || g.mode === 'foot' || g.mode === 'race') && where !== INSIDE, hz = g.hazards;
+    const on = where === FOOT, go = !stop && (g.mode === 'drive' || g.mode === 'foot' || g.mode === 'race' || !!g.hall) && where !== INSIDE, hz = g.hazards;
     m.where = where;
     m.x = on ? f.x : c.x; m.z = on ? f.z : c.z; m.heading = on ? f.heading : c.heading;
     m.vx = go ? (on ? Math.sin(f.heading) * f.pace : c.wx) : 0; m.vz = go ? (on ? Math.cos(f.heading) * f.pace : c.wz) : 0;
@@ -307,7 +308,7 @@ export class Online {
 
   /** Also while a question has stopped this player's own world: the others drive on. */
   update(dt: number): void {
-    const g = this.g, now = performance.now(), foot = g.foot.active, px = foot ? g.foot.x : g.car.x, pz = foot ? g.foot.z : g.car.z;
+    const g = this.g, now = performance.now(), hall = g.hall, foot = g.foot.active || !!hall, px = hall ? hall.x : foot ? g.foot.x : g.car.x, pz = hall ? hall.z : foot ? g.foot.z : g.car.z;
     // who sits in the garage for long leaves the place to somebody else
     if (g.mode === 'menu') { this.sat += dt; if (this.sat > SIT && this.line.wanted) { this.wants = false; this.line.close(); } } else this.sat = 0;
     if (this.line.up) { this.tell(now); this.tally(now); g.city.beat = this.beat(now); }

@@ -21,6 +21,7 @@ import { PARTY, TOY } from './config';
 import type { Game } from './game';
 import { tug } from './minigames';
 import { CROWD, Notes, Words, moveOf } from './party';
+import { Hall } from './together';
 import { guestsOf, meet, showStar, starOf, type Star } from './stars';
 
 addTable({
@@ -90,6 +91,9 @@ export async function bazm(g: Game, hall: number, back: 'drive' | 'foot'): Promi
     folk.push(a);
   }
   const me = s.add('me', g.me, 0, 7.4, PI);
+  // everybody else in the city who is at this wedding
+  const all = (g.hall = new Hall(g, s, me, hall, () => [...ring, boy]));
+  const leave = (): void => { if (g.hall === all) g.hall = null; all.dispose(); };
 
   // ---- music, and everybody in time with it
   let music = new Music('tanovar', 'me', 0.3), song: { w: Words; who: Actor } | null = null, show = 0, noise = 2;
@@ -348,11 +352,12 @@ export async function bazm(g: Game, hall: number, back: 'drive' | 'foot'): Promi
   music.stop();
   (song as { w: Words } | null)?.w.remove(); song = null;
   g.danceHere = null; g.el.classList.remove('can-dance');
-  if (!ok || s.gone) { notes.dispose(); return false; }
+  if (!ok || s.gone) { leave(); notes.dispose(); return false; }
   s.free = false; s.offer([]);
   void me.walk({ x: 0, z: 8.4 }, 1.8);
   g.curtain(1.4);
   await s.wait(0.6);
+  leave();
   notes.dispose();
   if (s.gone) return false;
   g.closeStage(back);

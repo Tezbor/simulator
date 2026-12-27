@@ -7,6 +7,7 @@ import { save } from '../shared/store';
 import { toast } from '../shared/ui';
 import { FOOT } from '../../server/src/wire';
 import type { Up } from '../../server/src/wire';
+import type { Fighter } from './together';
 import type { Game } from './game';
 import type { Mate } from './mates';
 
@@ -31,9 +32,12 @@ export class Duel {
 
   constructor(private g: Game, private send: (m: Up) => void, private mates: () => Mate[]) {}
 
+  /** himself: in the street, or in the wedding hall */
+  private get f(): Fighter { return this.g.hall ?? this.g.foot; }
+
   /** The player he means: in front of him, near, and on his feet. */
   mark(reach: number, half: number): Mate | null {
-    const f = this.g.foot, fx = Math.sin(f.heading), fz = Math.cos(f.heading);
+    const f = this.f, fx = Math.sin(f.heading), fz = Math.cos(f.heading);
     let best: Mate | null = null, bd = Infinity;
     for (const m of this.mates()) {
       if (m.far > reach + 1) break;
@@ -48,7 +52,7 @@ export class Duel {
 
   /** His own blow lands. */
   blow(m: Mate, hard: number): void {
-    const g = this.g, f = g.foot;
+    const g = this.g, f = this.f;
     f.turnTo(m.x, m.z);
     // whoever has just got up, or carries a parcel, is left in peace
     if (m.safe > performance.now() || m.last?.full) { sfx.swing(); if (g.cool('peace', 5)) toast(t(m.last?.full ? 'c.du.parcel' : 'c.du.safe', m.name), 'info', 2600); return; }
@@ -70,8 +74,8 @@ export class Duel {
 
   /** Somebody else's blow lands on him. */
   taken(m: Mate, k: number): void {
-    const g = this.g, f = g.foot;
-    if (!f.active || g.mode !== 'foot' || this.safe > 0 || this.lying || f.down > 0 || f.held || f.loaded || g.blocking || g.lucky.lion) return;
+    const g = this.g, f = this.f;
+    if (!f.active || (g.mode !== 'foot' && !g.hall) || this.safe > 0 || this.lying || f.down > 0 || f.held || f.loaded || g.blocking || g.lucky.lion) return;
     const d = Math.hypot(f.x - m.x, f.z - m.z) || 1, nx = (f.x - m.x) / d, nz = (f.z - m.z) / d;
     sfx.punch();
     g.jar(0.6);
@@ -100,7 +104,7 @@ export class Duel {
   }
 
   update(dt: number): void {
-    const g = this.g, f = g.foot;
+    const g = this.g, f = this.f;
     this.since += dt;
     this.puffT -= dt;
     this.wind = Math.min(100, this.wind + BREATH * dt);

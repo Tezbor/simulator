@@ -134,7 +134,10 @@
 /* in a room nobody jumps or hits; in the wedding hall one dances */
 .courier[data-mode='stage'] .controls[data-mode='foot'] .tap-pads { display: none; }
 .courier.can-dance[data-mode='stage'] .controls[data-mode='foot'] .tap-pads { display: block; }
-.can-dance[data-mode='stage'] .tap:not(.tap-dance) { display: none; }
+.can-dance[data-mode='stage'] .tap:not(.tap-dance):not(.tap-hit) { display: none; }
+.can-dance[data-mode='stage'] .tap-hit { right: 104px; bottom: 26px; width: 66px; height: 66px; }
+.can-dance[data-mode='stage']:not(.in-hall) .tap-hit { display: none; }
+.courier.in-hall .hud[data-mode='scene'] > .mates { display: block; }
 .can-dance[data-mode='stage'] .tap-dance { right: 16px; bottom: 26px; width: 78px; height: 78px; background: rgba(160, 32, 100, 0.72); }
 .can-dance[data-mode='stage'] .tap-dance .ctl-ico { width: 36px; height: 36px; }
 .can-dance[data-mode='stage'] .tap-dance small { display: block; }

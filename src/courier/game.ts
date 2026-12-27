@@ -36,6 +36,7 @@ import { Biz } from './biz';
 import { carryFor } from '../engine/box';
 import { Horn } from './horn';
 import { Nitro } from './nitro';
+import type { Hall } from './together';
 import { Dizzy } from './dizzy';
 import { KEYS } from './strings.play';
 import { Mouth } from './mouth';
@@ -319,7 +320,7 @@ export class Game {
     this.hud = new Hud(this.el, this.city, { menu: () => this.askLeave(), phone: () => this.jobs.openPhone(), map: () => this.map.open(), view: () => this.nextView(), signal: (side) => this.signal(side), horn: () => this.horn.toot(), hazard: () => this.hazard() });
     this.input = new Input(this.el, {
       onKey: (k) => this.key(k), labels: { gas: t('c.gas'), brake: t('c.brake') }, hand: t('c.hand'),
-      onTap: (k) => { if (k === 'dance') { if (this.mode === 'stage') this.danceHere?.(); else this.party.toggle(); } else if (!this.party.choosing) this.brawl.tap(k); }, taps: { dance: t('c.tap.dance'), jump: t('c.tap.jump'), hit: t('c.tap.hit'), grab: t('c.tap.grab'), throw: t('c.tap.throw'), shout: t('c.tap.shout') },
+      onTap: (k) => { if (this.hall && k === 'hit') this.hall.hit(); else if (k === 'dance') { if (this.mode === 'stage') this.danceHere?.(); else this.party.toggle(); } else if (!this.party.choosing) this.brawl.tap(k); }, taps: { dance: t('c.tap.dance'), jump: t('c.tap.jump'), hit: t('c.tap.hit'), grab: t('c.tap.grab'), throw: t('c.tap.throw'), shout: t('c.tap.shout') },
     });
 
     this.city.moveHome(save().courier.home.home);
@@ -1103,6 +1104,8 @@ export class Game {
   get me(): PersonLook { return this.dress ?? dress(save().courier.sticker ? VEST[save().courier.logo] : COURIER_LOOK, this.kit); }
   /** in a hall where one may dance: what the button for it does */
   danceHere: (() => void) | null = null;
+  /** while he is at a wedding together with the others */
+  hall: Hall | null = null;
   /** other clothes, for the story */
   dress: PersonLook | null = null;
 
