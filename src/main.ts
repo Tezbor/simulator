@@ -14,6 +14,7 @@ import { origin, playing } from './shared/count';
 import { startCloud } from './shared/cloud';
 import { startFriends } from './shared/friends';
 import { openChat } from './shared/chat';
+import { keepSize } from './shared/nozoom';
 
 type Unmount = () => void;
 type Route = 'hub' | 'kuryer' | 'depo' | 'tezride' | 'story' | 'fura';
@@ -82,6 +83,7 @@ origin();
 startFriends();
 startCloud(() => current === 'hub' || current === null);
 
+keepSize(() => current !== 'hub' && current !== null);
 window.addEventListener('hashchange', () => void render());
 onLang(() => {
   document.title = 'Tezbor ' + t('hub.brand') + ' · Fargo Kuryer · Depo+ · Tezride';

@@ -545,7 +545,7 @@ let rest: Promise<void> | null = null, complete = false;
 /** Everybody's clothes, faces and hats are here. */
 export const allFolk = (): boolean => complete;
 /** The others, while the game is already being played: those with a part in the story and the police first. */
-export function restOfFolk(few: boolean): Promise<void> {
+export function restOfFolk(few: boolean, all = true): Promise<void> {
   return (rest ??= (async () => {
     await loadFolk(few);
     const h = few ? '-h' : '', S = ['m', 'f'] as const;
@@ -553,7 +553,7 @@ export function restOfFolk(few: boolean): Promise<void> {
     await Promise.all([wantFolk('m', { wear: ['ypxs'], hair: ['side'], gear: ['ypxcap', 'glasses'], beard: ['short', 'full'] }, few), wantFolk('f', { hair: few ? ['braids'] : ['wavy', 'braids'], gear: ['glasses'] }, few)]);
     await Promise.all(S.flatMap((s) => [...(few ? [] : faces(s, ['b', 'd'])), ...['middle', 'old'].map((a) => wantPic(`face-${s}-${a}-n`, false, `face-${s}-${a}-n${h}`))]));
     await Promise.all([wantFolk('m', { wear: ['chapan'] }, few), wantFolk('f', { wear: ['atlas'], gear: ['doppi'] }, few)]);
-    await Promise.all([wantFolk('m', { wear: M_WEAR.filter((w) => !few || (w !== 'hoodie' && w !== 'suit')), hair: few ? [] : M_HAIR, gear: ['kepi'] }, few), wantFolk('f', few ? {} : { wear: F_WEAR, hair: F_HAIR })]);
+    await Promise.all([wantFolk('m', { wear: M_WEAR.filter((w) => !few || (w !== 'hoodie' && w !== 'suit')), hair: few ? [] : M_HAIR, gear: ['kepi'] }, few), wantFolk('f', few ? {} : { wear: F_WEAR, hair: all ? F_HAIR : F_HAIR.slice(0, 4) })]);
     complete = true;
   })());
 }

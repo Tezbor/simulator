@@ -556,3 +556,8 @@ a:focus-visible {
 .don-card { display: flex; flex-direction: column; gap: 18px; padding: 16px 18px 20px; border-radius: 18px; color: #fff; background: linear-gradient(135deg, #0f6b4b, #12323f); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22); }
 .don-card small { font-size: 12.5px; opacity: 0.8; }
 .don-card b { font-family: var(--display); font-weight: 800; font-size: clamp(19px, 6vw, 25px); letter-spacing: 0.03em; white-space: nowrap; font-variant-numeric: tabular-nums; user-select: all; }
+
+/* While a game is open the page is never enlarged by two thumbs or two quick taps. The browsers inside other apps (Google,
+   Telegram, Instagram) ignore user-scalable=no but keep to this. It weighs nothing: whoever has a rule of his own keeps it. */
+:where(body[data-route]:not([data-route='hub'])),
+:where(body[data-route]:not([data-route='hub'])) :where(*) { touch-action: pan-x pan-y; }

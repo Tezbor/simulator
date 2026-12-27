@@ -37,13 +37,14 @@ function least(need: Need, step: (part: number, k: number) => void): Promise<unk
 async function follow(need: Need, over: () => boolean): Promise<void> {
   const weak = few(), big = roomy(), street = [...new Set([...(need.cars ?? []), ...(need.later ?? [])])];
   if (need.own) await loadCars([need.own], 'hi');
-  if (need.people) await restOfFolk(weak);
+  if (need.people) await restOfFolk(weak, big);
   if (over()) return;
   if (weak) { await loadCars((need.later ?? []).slice(0, 6), 'lo'); return; }
   await fineSkies();
   if (over()) return;
-  // on a phone the small pictures of streets and leaves look the same, and only the commonest cars are worth a finer body
-  if (!big) { await loadCars(need.later ?? [], 'lo'); if (!over()) await loadCars(street.filter((m) => m !== 'bus' && m !== 'ambulance').slice(0, 5), 'mid'); return; }
+  // on a phone the small pictures of streets and leaves look the same, and only the commonest cars are worth a finer body.
+  // Every megabyte counts here twice: the player pays for his mobile data and we for sending it
+  if (!big) { await loadCars((need.later ?? []).slice(0, 9), 'lo'); if (!over()) await loadCars(street.filter((m) => m !== 'bus' && m !== 'ambulance').slice(0, 3), 'mid'); return; }
   await fineSurfaces();
   if (need.trees) await fineTrees();
   if (!over()) await loadCars(street, 'mid');
@@ -54,7 +55,7 @@ export async function early(need: Need): Promise<void> {
   if (!(await packReady())) return;
   await least(need, () => undefined);
   if (need.own) await loadCars([need.own], 'hi');
-  if (need.people) await restOfFolk(few());
+  if (need.people) await restOfFolk(few(), roomy());
 }
 
 /** Loads what a game needs, then calls `ready` (and waits a little for what it returns); the returned function gives up. */
