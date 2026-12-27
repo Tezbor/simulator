@@ -24,7 +24,7 @@ const page = (route, there, far, save = {}) => ({
 });
 /** Looks at one place of a city from the air. */
 const town = (city, clock, at, cam) => ({
-  save: { courier: { city } }, css: '.hud,.bubbles,.toasts,.mate{display:none!important}', max: 160,
+  courier: { city }, css: '.hud,.bubbles,.toasts,.mate,.ms-card{display:none!important}', max: 160,
   setup: `async () => { const H = await import('/tools/video/help.js'); window.H = H; const g = await H.shift(${clock}); H.put(${at[0]}, ${at[1]}, 0, 0, 0); H.hold(); g.mesh.fill?.(${at[0]}, ${at[1]}); await H.nap(3500); g.carMesh.group.visible = false; const cam = ${String(cam)}; H.camera((t) => cam(t)); }`,
   play: (r) => r.frames(SEC || 7),
 });
@@ -36,7 +36,7 @@ const game = (kind) => ({
     g.derby = new m.Field(g, kind, m.alone(kind)); await H.nap(800); const D = g.derby, inp = g.input;
     const steer = () => {
       if (!D.on) return; const c = g.car; let to = null, best = 1e9;
-      if (kind === 'ball') { const b = D.ball, s = D.me.side ? -1 : 1, gx = b.x - s * 5; to = Math.hypot(gx - c.x, b.z - c.z) > 6 && (b.x - c.x) * s < 2 ? { x: gx, z: b.z + 4 } : b; }
+      if (kind === 'ball') { const b = D.ball.mesh.position, s = D.me.side ? -1 : 1, gx = b.x - s * 5; to = Math.hypot(gx - c.x, b.z - c.z) > 6 && (b.x - c.x) * s < 2 ? { x: gx, z: b.z + 4 } : b; }
       else for (const f of D.foes.values()) { if (f === D.me || (f.side >= 0 && f.side === D.me.side)) continue; const p = D.at(f); if (!p) continue; const q = D.active ? D : c, d = Math.hypot(p.x - q.x, p.z - q.z); if (d < best) { best = d; to = p; } }
       if (!to) return;
       if (D.active) { D.yaw += Math.atan2(Math.sin(Math.atan2(to.x - D.x, to.z - D.z) - D.yaw), Math.cos(Math.atan2(to.x - D.x, to.z - D.z) - D.yaw)) * 0.1; inp.move.x = Math.sin(performance.now() / 900) * 0.7; inp.move.y = best > 12 ? 1 : -0.2; D.holding = best < 30; return; }
@@ -637,7 +637,7 @@ export const SCENES = {
   registon: town('samarqand', 17 * 60 + 30, [-6, 150], (t) => [-34 + t * 6, 9 + t * 2.6, 150 - t * 9, -8, 17, -40]),
   /** From Tashkent over the pass, in his own car. */
   trail: {
-    car: 'm5', max: 300, calm: 0, css: '.fu-horn,.tl-skip,.toasts{display:none!important}', save: { courier: { city: 'toshkent' } },
+    car: 'm5', max: 300, calm: 0, css: '.fu-horn,.tl-skip,.toasts{display:none!important}',
     setup: async () => {
       const H = await import('/tools/video/help.js'); window.H = H; await H.until(() => window.__sim?.g, 90000); await H.G().warm; await H.nap(600);
       H.G().travel('namangan', '', true); await H.until(() => window.__trail, 30000); const T = window.__trail, i = T.input.drive;
@@ -652,7 +652,7 @@ export const SCENES = {
   },
   /** Six cars of one group, one behind the other. */
   convoy: {
-    car: 'm5', max: 200, css: '.hud-actions,.toasts,.g-panel{display:none!important}', friends: [{ name: 'Jasur', car: 'g63' }, { name: 'Malika', car: 'lacetti' }, { name: 'Bekzod', car: 'm5' }, { name: 'Dilnoza', car: 'cobalt' }, { name: 'Sardor', car: 'li' }],
+    car: 'm5', max: 200, css: '.hud-actions,.toasts,.g-panel,.ms-card,.hud-speed{display:none!important}', friends: [{ name: 'Jasur', car: 'g63' }, { name: 'Malika', car: 'lacetti' }, { name: 'Bekzod', car: 'm5' }, { name: 'Dilnoza', car: 'cobalt' }, { name: 'Sardor', car: 'li' }],
     setup: async () => {
       const H = await import('/tools/video/help.js'); window.H = H; const g = await H.shift(18 * 60), F = window.__fr; await H.until(() => g.online?.line.up, 9000);
       const past = []; let way = 0, x = g.car.x, z = g.car.z;
