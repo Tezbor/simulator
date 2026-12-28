@@ -367,7 +367,7 @@ export async function bazm(g: Game, hall: number, back: 'drive' | 'foot'): Promi
 }
 
 /** A light veil from the crown down the back; it goes with the head. */
-function veil(a: Actor): void {
+export function veil(a: Actor): void {
   const line = [[0.001, 0.262], [0.05, 0.257], [0.09, 0.232], [0.118, 0.18], [0.128, 0.1], [0.138, 0.0], [0.165, -0.12], [0.205, -0.27], [0.235, -0.44]].map(([r, y]) => new THREE.Vector2(r, y));
   const m = new THREE.Mesh(new THREE.LatheGeometry(line, 26, PI * 0.42, PI * 1.16), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.58, side: THREE.DoubleSide, roughness: 0.95, depthWrite: false }));
   m.position.set(0, 0, 0.012);

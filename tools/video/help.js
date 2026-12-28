@@ -230,3 +230,39 @@ export const remember = () => { const c = G().car; start = [c.x, c.z, c.heading]
 export function home(v = 8) { const [x, z, h] = start; put(x, z, h, v, 60); free(x, z, 45); }
 /** Those who follow sit right behind him. */
 export function follow(first = 13, gap = 8) { const g = G(), c = g.car; g.works.m.gang.units.forEach((u, i) => { const d = first + i * gap; const w = i % 2 ? 2.4 : -1.2; u.x = c.x - c.fx * d - c.fz * w; u.z = c.z - c.fz * d + c.fx * w; u.heading = c.heading; u.v = c.v; if (u.body) { u.body.vx = c.fx * c.v; u.body.vz = c.fz * c.v; } }); }
+
+/** The police are after him: `stars` of them want it, the robot drives (`quick`), a road block only when `block` says so. */
+export async function hunt({ clock = 18 * 60 + 30, stars = 4, quick = 1.1, run = 6, keep = 30, flee = true, last = 1150 } = {}) {
+  const g = await shift(clock), bot = await import('/src/lab/chasebot.ts'), S = g.services, C = S.chase, o = (window.__h = { stars, quick, keep, fuel: true });
+  (await import('/src/lab/bot.ts')).tame(g);
+  setInterval(() => {
+    g.clock = Math.min(g.clock, last); g.fuel = 0.8; g.energy = 90; g.damage = Math.min(g.damage, o.keep); g.health = 100;
+    if (C.w && C.w.phase === 'hunt') { C.w.stars = o.stars; C.w.unseen = 0; C.w.still = Math.min(C.w.still, o.stop ? 99 : 0.3); C.w.moreT = Math.min(C.w.moreT, 1); if (!o.block) C.blockT = 9; }
+  }, 60);
+  o.go = (quick) => { g.input.update = bot.runner(g, quick, true); };
+  o.flee = () => { S.chase.w.t = 0.01; };
+  g.endShift = () => {}; remember();
+  S.pullOver('c.v.red', 40_000, true); await nap(150);
+  if (flee) { o.flee(); await nap(200); if (C.w.phase !== 'hunt') C.flee(); C.w.stars = stars; }
+  o.go(quick); await nap(run * 1000);
+  return g;
+}
+/** Cameras of a chase; each is calm where the car is not. */
+export function shot(kind, more = {}) {
+  const g = G(); let h = g.car.heading, y = null, at = null;
+  if (!kind) { camera(null); return; }
+  const clear = (a, r) => free(a[0], a[1], r);
+  camera((t) => {
+    const c = g.car, e = Math.atan2(Math.sin(c.heading - h), Math.cos(c.heading - h)); h += e * 0.07;
+    const gy = g.city.heightAt(c.x, c.z, 0); y = y === null ? gy : y + (gy - y) * 0.1;
+    const fx = Math.sin(h), fz = Math.cos(h), rx = -fz, rz = fx, P = (f, r) => [c.x + fx * f + rx * r, c.z + fz * f + rz * r];
+    if (kind === 'front') { const a = P(more.far ?? 11 + t * 0.2, 1 + Math.sin(t * 0.6) * 2), b = P(-8, 0); clear(a, 6); return [a[0], y + (more.up ?? 2.6), a[1], b[0], y + 0.6, b[1], more.fov ?? 52]; }
+    if (kind === 'drone') { const a = P(-(more.far ?? 21), Math.sin(t * 0.35) * 5), b = P(4, 0); return [a[0], y + (more.up ?? 13), a[1], b[0], y, b[1], 56]; }
+    if (kind === 'top') { const a = P(-6, 0), b = P(-2, 0); return [a[0], y + (more.up ?? 30), a[1], b[0], y, b[1], 50]; }
+    if (kind === 'side') { const a = P((more.on ?? 2.5) - t * 0.5, more.r ?? 6.6), b = P(-1.5, 0); clear(a, 6); return [a[0], y + 1.1, a[1], b[0], y + 0.8, b[1], 64]; }
+    if (kind === 'low') { const a = P(-6.4, 1.2 + Math.sin(t) * 0.5), b = P(6, 0); return [a[0], y + 0.75, a[1], b[0], y + 1.1, b[1], 72]; }
+    // it stands by the road and lets them all go by
+    if (!at) { const a = P(more.far ?? 38, more.r ?? 6.5); at = [a[0], g.city.heightAt(a[0], a[1], 0) + (more.up ?? 1), a[1]]; }
+    return [...at, c.x, y + 0.8, c.z, more.fov ?? 46];
+  });
+}

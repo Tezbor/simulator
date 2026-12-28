@@ -1,4 +1,5 @@
 // The scenes of the highlights video. `setup` runs in the page before filming, `play` films.
+import { CHASES, css as BARE } from './chases.mjs';
 const SEC = process.env.SEC ? +process.env.SEC : 0;
 /** Goes on with the story at the step the save says. */
 const goOn = async () => {
@@ -47,6 +48,7 @@ const game = (kind) => ({
   play: async (r) => { r.mark('go'); await r.frames(SEC || 16); },
 });
 export const SCENES = {
+  ...CHASES,
   /** The film before the story: a wet night, a debt, a car that nearly does not stop. */
   film: { route: 'story', setup: goOn, calm: 0, max: 220, play: (r) => r.frames(SEC || 44) },
   /** Five people in one room. */
@@ -749,3 +751,5 @@ export const SCENES = {
     play: async (r) => { r.mark('drive'); await r.frames(3); await r.off(async () => { await window.H.until(() => window.H.G().works.m.gang.units.length, 30000); }); r.mark('hunt'); await r.off(async () => { window.H.home(12); window.H.cruise(16, 4); window.H.follow(20); }); await r.frames(5); await r.ev(() => window.H.lookBack()); r.mark('back'); await r.frames(5); await r.ev(() => window.H.camera(null)); r.mark('caught'); await r.ev(() => { window.H.hold(); }); await r.frames(SEC || 24); },
   },
 };
+// the same without anything on the picture
+for (const k of ['tank', 'door', 'dance']) SCENES[k + '2'] = { ...SCENES[k], css: BARE + ' .ms-card,.td-card,.talk-opts,.talk-opt{visibility:hidden!important}' };
