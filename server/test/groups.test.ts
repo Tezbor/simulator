@@ -126,6 +126,15 @@ test('the bot: a link, his word, news, and stop', async () => {
     assert.equal(b.fans.has(9), false);
     assert.ok(said.some((s) => s.method === 'sendMessage' && s.x.text === 'Yangilik!' && s.x.chat_id === 5));
     const again = new Bot('secret', '', store); await again.load(); assert.equal(again.has(R(1)), true);
+    // how many pressed Start: each once, those who are connected not again, and nothing about who they are
+    const press = (id: number, text: string) => again.got({ update_id: 3, message: { chat: { id, type: 'private' }, from: { id, first_name: 'Vali' + id }, text } });
+    const sums = (x: Bot) => (x.overview() as { starts: { all: number; game: number; yes: number }[] }).starts.reduce((n, d) => [n[0] + d.all, n[1] + d.game, n[2] + d.yes], [0, 0, 0]);
+    const before = sums(again); assert.equal(before[2], 1);
+    await press(5, '/start'); assert.deepEqual(sums(again), before);
+    await press(71, '/start'); await press(71, '/start'); await press(72, '/start ' + again.word(R(2))); await press(73, 'salom');
+    assert.deepEqual(sums(again), [before[0] + 2, before[1] + 1, 1]);
+    assert.ok(![...store.rows.values()].some((x) => /Vali|7[12]\b/.test(JSON.stringify({ ...x, sk: x.pk === 'start' ? '' : x.sk }))));
+    const third = new Bot('secret', '', store); await third.load(); assert.deepEqual(sums(third), sums(again));
     await msg('/stop');
     assert.equal(b.has(R(1)), false);
     assert.equal((await store.get('tg', '5'))?.name, undefined);

@@ -160,6 +160,9 @@ async function news(x) {
   const to = $('nto').value;
   $('nto').replaceChildren(...(r.fans ?? []).slice(0, 200).map((f) => el('option', { value: f.id, text: f.name + (f.user ? ` (@${f.user})` : '') }))); if (to) $('nto').value = to;
   $('nlist').replaceChildren(r.news?.length ? table(['When', 'News', 'Reached', 'Did not reach', ''], r.news.map((n) => [when(n.at), el('span', { class: 'nm', text: n.text.slice(0, 90) }), num(n.sent) + ' of ' + num(n.all), num(n.gone), n.over ? 'Finished' : 'On its way'])) : el('p', { class: 'note', text: 'Nothing sent yet.' }));
+  const st = r.starts ?? [], sum = (k) => st.reduce((n, d) => n + d[k], 0);
+  $('ssum').textContent = st.length ? `Since ${dayName(st[st.length - 1].day)}: ${num(sum('all'))} pressed Start, ${num(sum('game'))} of them came from the game’s link, ${num(sum('yes'))} agreed to connect. Only numbers are kept, not who they are; after a restart of the server somebody can count twice.` : 'Nobody since the counting began.';
+  $('starts').replaceChildren(...(st.length ? [table(['Day', 'Pressed Start', 'From the game', 'Agreed'], st.slice(0, 31).map((d) => [dayName(d.day), num(d.all), num(d.game), num(d.yes)]))] : []));
   $('fans').replaceChildren(r.fans?.length ? table(['Name', 'Telegram', 'In the game', 'Language', 'Joined'], r.fans.map((f) => [f.name, f.user ? '@' + f.user : '–', knob(f.ref, () => { $('q').value = f.ref; $('named').checked = false; $('lv').value = ''; at = 0; location.hash = 'people'; }), f.lang, when(f.at)])) : el('p', { class: 'note', text: 'Nobody yet.' }));
   return r.did;
 }

@@ -6,13 +6,16 @@
 // kept before he has agreed, and /stop takes everything away again.
 //
 // The rows (pk | sk):   tg   | <telegram number>   name, user name, language, the player's mark
+//                       start | <day>            how many pressed Start, from the game's link, and agreed: numbers only
 //                       news | <time>              a message to everybody: text, button, how far it has got
 import { randomBytes } from 'node:crypto';
+import { dayOf } from './count.ts';
 import type { Item, Store } from './store.ts';
 
 export interface Fan { id: number; name: string; user: string; lang: number; ref: string; at: number; off: boolean }
 interface News { at: number; text: string; label: string; url: string; ids: number[]; next: number; sent: number; gone: number; over: boolean }
 interface Update { update_id: number; message?: { chat: { id: number; type: string }; from?: From; text?: string }; callback_query?: { id: string; from: From; data?: string; message?: { chat: { id: number }; message_id: number } }; my_chat_member?: { chat: { id: number; type: string }; new_chat_member: { status: string } } }
+interface Day { all: number; game: number; yes: number }
 interface From { id: number; first_name?: string; last_name?: string; username?: string; language_code?: string }
 /** what the bot tells a player about himself */
 export interface Card { name: string; n: number; level: [string, string, string]; group: string; place: number }
@@ -40,6 +43,9 @@ export class Bot {
   private words = new Map<string, { ref: string; till: number }>();
   private waiting = new Map<number, string>();
   private news: News | null = null;
+  /** Who pressed Start is not kept, only how many: these lists live until the server restarts, so that one person counts once. */
+  private days = new Map<string, Day>();
+  private seen = { all: new Set<number>(), game: new Set<number>(), yes: new Set<number>() };
   private past: News[] = [];
   private offset = 0;
   private live = false;
@@ -56,6 +62,7 @@ export class Bot {
   async load(): Promise<void> {
     if (!this.token) return;
     for (const x of await this.store.all('tg')) { if (x.off) continue; const f: Fan = { id: Number(x.sk), name: String(x.name ?? ''), user: String(x.user ?? ''), lang: Number(x.lang) || 0, ref: String(x.ref ?? ''), at: Number(x.at) || 0, off: false }; this.fans.set(f.id, f); this.byRef.set(f.ref, f); }
+    for (const x of await this.store.all('start')) this.days.set(x.sk, { all: Number(x.all) || 0, game: Number(x.game) || 0, yes: Number(x.yes) || 0 });
     this.past = (await this.store.all('news')).slice(-20).map((x) => ({ at: Number(x.at), text: String(x.text), label: String(x.label ?? ''), url: String(x.url ?? ''), ids: (x.ids as number[]) ?? [], next: Number(x.next) || 0, sent: Number(x.sent) || 0, gone: Number(x.gone) || 0, over: !!x.over }));
     // a restart in the middle of a round: it goes on where it was
     this.news = this.past.find((n) => !n.over) ?? null;
@@ -71,6 +78,15 @@ export class Bot {
     try { const r = await fetch(`${this.api}/bot${this.token}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(x), signal: AbortSignal.timeout(wait) }); return (await r.json()) as { ok: boolean }; } catch { return { ok: false, error_code: 0 }; }
   }
   private write(chat: number, text: string, keys?: object): Promise<{ ok: boolean; error_code?: number; parameters?: { retry_after?: number } }> { return this.call('sendMessage', { chat_id: chat, text, link_preview_options: { is_disabled: true }, ...(keys ? { reply_markup: { inline_keyboard: [[keys].flat()] } } : {}) }); }
+  private async count(id: number, ...what: (keyof Day)[]): Promise<void> {
+    const fresh = what.filter((k) => !this.seen[k].has(id));
+    if (!fresh.length) return;
+    const sk = dayOf(this.now()), d = this.days.get(sk) ?? { all: 0, game: 0, yes: 0 };
+    for (const k of fresh) { if (this.seen[k].size > 200_000) this.seen[k].clear(); this.seen[k].add(id); d[k]++; }
+    this.days.set(sk, d);
+    // a number that is not saved must not keep the bot from answering
+    await this.store.put([{ pk: 'start', sk, ...d }]).catch((e: Error) => console.error('bot:', e.message));
+  }
   private keep(f: Fan): Promise<void> { return this.store.put([{ pk: 'tg', sk: String(f.id), name: f.name, user: f.user, lang: f.lang, ref: f.ref, at: f.at, off: f.off } as Item]); }
 
   /** Listens until the server closes. */
@@ -105,6 +121,7 @@ export class Bot {
       // one player, one account: the newer one counts
       if (was && was.id !== q.from.id) { this.fans.delete(was.id); await this.keep({ ...was, name: '', user: '', ref: '', off: true }); }
       const old = this.fans.get(q.from.id);
+      if (!old) await this.count(q.from.id, 'yes');
       if (old) this.byRef.delete(old.ref);
       const f: Fan = { id: q.from.id, name: [q.from.first_name, q.from.last_name].filter(Boolean).join(' ').slice(0, 60), user: q.from.username ?? '', lang: l, ref: now, at: t, off: false };
       this.fans.set(f.id, f); this.byRef.set(now, f);
@@ -114,6 +131,8 @@ export class Bot {
     }
     if (!m?.from || m.chat.type !== 'private') return;
     const l = langOf(m.from), text = (m.text ?? '').trim(), word = /^\/start (\S{8,40})$/.exec(text)?.[1];
+    // whoever is connected already has been counted, or came before the counting began
+    if (/^\/start\b/.test(text) && !this.fans.has(m.from.id)) await this.count(m.from.id, ...(word ? (['all', 'game'] as const) : (['all'] as const)));
     if (word) {
       const w = this.words.get(word);
       this.words.delete(word);
@@ -174,5 +193,5 @@ export class Bot {
     } finally { this.busy = false; }
   }
   /** For the admin's page. */
-  overview(): object { return { bot: this.name, set: !!this.token, fans: [...this.fans.values()].sort((a, b) => b.at - a.at).slice(0, 2000).map((f) => ({ id: f.id, name: f.name, user: f.user, ref: f.ref, at: f.at, lang: f.lang })), total: this.fans.size, news: this.past.slice(-20).reverse().map((n) => ({ at: n.at, text: n.text, all: n.over ? n.sent + n.gone : n.ids.length, sent: n.sent, gone: n.gone, over: n.over })) }; }
+  overview(): object { return { bot: this.name, set: !!this.token, fans: [...this.fans.values()].sort((a, b) => b.at - a.at).slice(0, 2000).map((f) => ({ id: f.id, name: f.name, user: f.user, ref: f.ref, at: f.at, lang: f.lang })), total: this.fans.size, starts: [...this.days].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([day, d]) => ({ day, ...d })), news: this.past.slice(-20).reverse().map((n) => ({ at: n.at, text: n.text, all: n.over ? n.sent + n.gone : n.ids.length, sent: n.sent, gone: n.gone, over: n.over })) }; }
 }
