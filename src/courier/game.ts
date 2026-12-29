@@ -25,7 +25,7 @@ import { FINES, KNOCK_REST, RELIABILITY, RULES, SHIFT, SIGNALS, STREET, carById,
 import { Hud, type Action } from './hud';
 import { planRoute, walkRoute, type NavTarget, type Route } from './nav';
 import { BigMap } from './bigmap';
-import { Traffic, type AiCar, type Obstacle } from './traffic';
+import { lanePoint, Traffic, type AiCar, type Obstacle } from './traffic';
 import { Peds, type Ped } from './peds';
 import { Services } from './services';
 import { Brawl } from './brawl';
@@ -486,6 +486,17 @@ export class Game {
 
   startShift(): void {
     const s = save().courier;
+    const start = this.city.place.shiftStart;
+    if (start && !this.lead) {
+      const { seg, s: along } = this.city.nearestSeg(start.x, start.z);
+      const lanes = this.city.lanes(seg, 1);
+      if (seg.open && lanes > 0 && seg.road.name === start.street) {
+        const { x, z, heading } = lanePoint(this.city, seg, 1, lanes - 1, along, { x: 0, z: 0, heading: 0 });
+        this.car.place(x, z, heading);
+        this.refreshCar();
+        this.mesh.fill(x, z);
+      }
+    }
     carryFor(s.sticker ? s.logo : 'fargo');
     this.st = freshStats();
     this.reds = [];

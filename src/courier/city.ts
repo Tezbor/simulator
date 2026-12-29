@@ -1,7 +1,7 @@
 // The city as data: streets and houses from OpenStreetMap (see tools/map/build.py and place.ts). No rendering here.
 // Axes: x grows east, z grows south, y is up. Traffic keeps to the right.
 // Map data © OpenStreetMap contributors, ODbL.
-import { HERE, MAPFILE } from './place';
+import { HERE, MAPFILE, type BuildingFacade } from './place';
 import { mulberry32, pick } from '../shared/dom';
 import { inPoly, insideSolid, polyOf, type Poly, type Solid } from '../engine/solid';
 import { CLASS_GREEN, SIDEWALK, SIGNAL } from './config';
@@ -15,7 +15,7 @@ interface MapFile {
   lane: number;
   bounds: [number, number, number, number];
   names: string[];
-  nodes: [number, number, 0 | 1, 0 | 1, number[]][];
+  nodes: [x: number, z: number, signal: 0 | 1, core: 0 | 1, hull: number[], vehicleOnly?: 1][];
   edges: [number, number, number, number, number, number, 0 | 1, 0 | 1, number[]][];
   buildings: [number, string, string, number[]][];
   areas: ['g' | 'w' | 'p' | 's', number[]][];
@@ -46,6 +46,7 @@ export interface Node {
   x: number;
   z: number;
   signal: boolean;
+  vehicleOnly: boolean;
   /** the game may send the player here and expect them back */
   core: boolean;
   /** outline of the crossing */
@@ -114,6 +115,7 @@ export interface Building extends Poly {
   houseNo: number;
   poi?: Poi;
   lit: number;
+  facade?: BuildingFacade;
   /** a landmark model stands here instead */
   hidden: boolean;
 }
@@ -227,6 +229,8 @@ export class City {
     this.makeSights();
     this.makeCameras();
     this.makeProps();
+    const { scenery } = this.place;
+    for (const { def, x, z, rot } of (typeof scenery === 'function' ? scenery(this) : scenery) ?? []) this.placeSolid(def, x, z, rot);
   }
 
   private put<T>(grid: Map<number, T[]>, b: AABB, pad: number, v: T): void {
@@ -244,11 +248,11 @@ export class City {
   // ---- streets -----------------------------------------------------------------------------------
 
   private makeGraph(): void {
-    for (const [x, z, sig, core, h] of this.map.nodes) {
+    for (const [x, z, sig, core, h, vehicleOnly] of this.map.nodes) {
       const hull = metres(h);
       let r = 4;
       for (let i = 0; i < hull.length; i += 2) r = Math.max(r, Math.hypot(hull[i] - x, hull[i + 1] - z));
-      const n: Node = { id: this.nodes.length, x, z, signal: !!sig, core: !!core, hull, r, offset: 0, g0: 0, g1: 0, cycle: 0, arms: [] };
+      const n: Node = { id: this.nodes.length, x, z, signal: !!sig, vehicleOnly: !!vehicleOnly, core: !!core, hull, r, offset: 0, g0: 0, g1: 0, cycle: 0, arms: [] };
       this.nodes.push(n);
       if (hull.length >= 6) this.put(this.nodeGrid, polyOf(hull), 0, n);
     }
@@ -512,6 +516,10 @@ export class City {
         front: null, doorX: 0, doorZ: 0, tint: rnd(), houseNo: 0, lit: rnd(), hidden: false,
       };
       this.buildings.push(b);
+    }
+    for (const facade of this.place.facades ?? []) {
+      const b = this.buildings.find((candidate) => insideSolid(candidate, facade.x, facade.z));
+      if (b) b.facade = facade;
     }
     // the sights go first: mapped buildings on the same ground give way to the model
     for (const q of this.place.sights) {
@@ -833,6 +841,11 @@ export class City {
   private placeSolid(def: ModelDef, x: number, z: number, rot: number): void {
     this.models.push({ def, x, z, rot });
     for (const r of def.solids) this.addSolid(polyOf(this.turned(r, x, z, rot)));
+    for (const outline of def.solidFootprints ?? []) {
+      const points: number[] = [];
+      for (let i = 0; i < outline.length; i += 2) points.push(...placePoint(outline[i], outline[i + 1], x, z, rot));
+      this.addSolid(polyOf(points));
+    }
   }
 
   /** Metro entrances where they are, bus shelters at the back of the pavement nearest to the mapped stop. */
