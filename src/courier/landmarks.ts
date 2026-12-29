@@ -17,8 +17,12 @@ export interface ModelDef {
   d: number;
   /** what a car or a person cannot pass through */
   solids: R4[];
+  /** Ground projections of authored collision meshes, as flat local x/z pairs. */
+  solidFootprints?: readonly (readonly number[])[];
   /** trees that belong to it: x, z, kind (0 plane, 1 poplar, 2 juniper), size */
   trees?: [number, number, number, number][];
+  /** Optional authored model, with the same origin and front as the procedural fallback. */
+  glb?: { url: string; height: number; scaleX?: number; lod?: readonly [medium: string, distant: string] };
   build(k: Kit): void;
 }
 

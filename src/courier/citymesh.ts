@@ -17,6 +17,7 @@ import { SIDEWALK } from './config';
 import { OUT } from './place';
 import { Kit, kitLook, type FacadeStyle } from './kit';
 import { placeModel, placePoint } from './landmarks';
+import { placeAsset } from './placed-asset';
 import { besideLine, stopOffset, type LanePoint } from './traffic';
 
 export const CURB_H = 0.14;
@@ -115,6 +116,18 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
 
   // ---- streets ----
   const p0: LanePoint = { x: 0, z: 0, heading: 0 }, p1: LanePoint = { x: 0, z: 0, heading: 0 };
+  const streetFinish = city.place.streetFinish;
+  const finishSegments = new Set(streetFinish?.segments);
+  const fullFinish = new Set(streetFinish?.through);
+  const medianLighting = new Set(streetFinish?.medianLighting);
+  const closeEnough = (x: number, z: number) => !!streetFinish && Math.hypot(x - streetFinish.x, z - streetFinish.z) <= streetFinish.radius;
+  const localFinish = (seg: Segment, s: number) => {
+    if (fullFinish.has(seg.id)) return true;
+    if (!finishSegments.has(seg.id)) return false;
+    const a = besideLine(city, seg, s, 0, p1);
+    return closeEnough(a.x, a.z);
+  };
+  const PALE_KERB = 0xc6c0af, WORN_WHITE = 0xa9a89a, WORN_YELLOW = 0xc9a84e;
   /** Where a street has to be cut into straight pieces to follow its bends. */
   const cuts = (seg: Segment, s0: number, s1: number): number[] => {
     const out = [s0];
@@ -140,7 +153,9 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
     for (let i = 1; i < c.length; i++) {
       besideLine(city, seg, c[face > 0 ? i - 1 : i], o, p0);
       besideLine(city, seg, c[face > 0 ? i : i - 1], o, p1);
-      kit.flat.quad(p0.x, 0, p0.z, p1.x, 0, p1.z, p1.x, CURB_H, p1.z, p0.x, CURB_H, p0.z, C.curb);
+      const local = fullFinish.has(seg.id) || (finishSegments.has(seg.id) && closeEnough((p0.x + p1.x) / 2, (p0.z + p1.z) / 2));
+      const color = local ? PALE_KERB : C.curb;
+      kit.flat.quad(p0.x, 0, p0.z, p1.x, 0, p1.z, p1.x, CURB_H, p1.z, p0.x, CURB_H, p0.z, color);
     }
   };
   /** Is this point of a street also on another one (a fork, a slip road)? */
@@ -164,23 +179,48 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
           band(flat, seg, from, i * w, Math.min(a, b), Math.max(a, b), CURB_H, C.pavement);
           kerb(seg, a, -side, from, i * w);
           kerb(seg, b, side, from, i * w);
+          if (finishSegments.has(seg.id)) {
+            const cap = a + side * 0.24;
+            for (let s = from; s < i * w - 0.12; s += 6) {
+              const end = Math.min(s + 6, i * w);
+              if (localFinish(seg, (s + end) / 2)) band(flat, seg, s, end, Math.min(a, cap), Math.max(a, cap), CURB_H + 0.004, PALE_KERB);
+            }
+          }
           from = -1;
         }
       }
     }
     // ---- paint ----
     const e0 = seg.a.arms.length > 2 ? stopOffset(seg) : 0, e1 = seg.len - (seg.b.arms.length > 2 ? stopOffset(seg) : 0);
-    const dashes = (o: number) => { for (let s = e0 + 1.5; s < e1 - 3; s += low ? 14 : 9) if (!shared(seg, s + 1.6, o)) band(decal, seg, s, s + 3.2, o - 0.07, o + 0.07, MY, C.mark); };
+    const dashes = (o: number) => {
+      for (let s = e0 + 1.5; s < e1 - 3; s += low ? 14 : 9) {
+        if (shared(seg, s + 1.6, o)) continue;
+        const worn = localFinish(seg, s + 1.6);
+        band(decal, seg, s, Math.min(e1, s + (worn ? 3.6 : 3.2)), o - 0.07, o + 0.07, MY, worn ? WORN_WHITE : C.mark);
+      }
+    };
     if (seg.r > 0) {
       if (seg.f > 1) for (const o of [-0.2, 0.2]) band(decal, seg, e0, e1, o - 0.07, o + 0.07, MY, C.mark);
       else if (seg.road.cls < 3) dashes(0);
       for (let k = 1; k < seg.f; k++) { dashes(k * LANE_W); dashes(-k * LANE_W); }
     } else for (let k = 1; k < seg.f; k++) dashes((k - seg.f / 2) * LANE_W);
+    if (seg.r === 0 && finishSegments.has(seg.id)) {
+      const o = -half + 0.24;
+      for (let s = e0; s < e1 - 0.12; s += 3) {
+        const end = Math.min(s + 3, e1), middle = (s + end) / 2;
+        if (localFinish(seg, middle) && !shared(seg, middle, o)) band(decal, seg, s, end, o - 0.07, o + 0.07, MY, WORN_YELLOW);
+      }
+    }
     for (const end of [0, 1] as const) {
       const n = end ? seg.b : seg.a;
       if (seg.len <= 34 || n.arms.length < 3) continue;
       const z0 = end ? seg.len - 3.9 : 0.9;
-      for (let o = -half + 0.5; o < half - 0.6; o += 1.05) if (!shared(seg, z0 + 1.5, o + 0.26)) band(decal, seg, z0, z0 + 3, o, o + 0.52, MY, C.mark);
+      const zebra = finishSegments.has(seg.id) && streetFinish?.crossings.includes(n.id);
+      for (let o = -half + 0.5, i = 0; o < half - 0.6; o += zebra ? 0.86 : 1.05, i++) {
+        if (shared(seg, z0 + 1.5, o + 0.26)) continue;
+        const color = zebra ? (i % 2 ? WORN_YELLOW : WORN_WHITE) : C.mark;
+        band(decal, seg, z0, z0 + 3, o, o + 0.52, MY, color);
+      }
       const lanes = end ? seg.f : seg.r;
       if (n.signal && lanes) {
         const s = end ? seg.len - 5.2 : 4.8;
@@ -221,6 +261,21 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
   const drawHouse = (b: Building): void => {
     const k = kit;
     const p = b.pts, n = p.length / 2;
+    if (b.facade) {
+      const { wall, height, roof } = b.facade;
+      for (let i = n - 1; i >= 0; i--) {
+        const j = (i + n - 1) % n;
+        const ax = p[i * 2], az = p[i * 2 + 1], bx = p[j * 2], bz = p[j * 2 + 1];
+        const dx = bx - ax, dz = bz - az, width = Math.hypot(dx, dz);
+        if (!width) continue;
+        const face = k.child();
+        wall(face, width, -dz / width, dx / width);
+        k.merge(face, (ax + bx) / 2, 0, (az + bz) / 2, Math.atan2(-dz, dx));
+      }
+      fill(k.flat, p, height, roof);
+      if (!low) k.shade.prism(p, height);
+      return;
+    }
     const style = styleOf(b);
     const tint = TINTS[Math.floor(b.lit * TINTS.length)];
     const shop = !!b.front && b.front.seg.road.cls <= 1 && b.lit > 0.35;
@@ -291,7 +346,9 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
   });
 
   // ---- sights, metro entrances, bus stops ----
-  for (const m of city.models) at(m.x, m.z, () => {
+  const assets = city.models.filter((m) => m.def.glb).map((m) => placeAsset(group, m, m.def.glb!, !low));
+  disposables.push(...assets);
+  for (const m of city.models) if (!m.def.glb) at(m.x, m.z, () => {
     placeModel(kit, m.def, m.x, m.z, m.rot, 0);
     for (const [tx, tz, type, size] of m.def.trees ?? []) { const [x, z] = placePoint(tx, tz, m.x, m.z, m.rot); now.trees.push({ x, z, s: size, type }); }
   });
@@ -400,7 +457,7 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
       besideLine(city, seg, s + rnd() * 2, side * (seg.road.half + SIDEWALK + 1.3), p0);
       if (!hides(seg, s, side) && clear(p0.x, p0.z, 1.6) && !onModel(p0.x, p0.z) && !inView(p0.x, p0.z)) trees.push({ x: p0.x, z: p0.z, s: 0.85 + rnd() * 0.5, type });
     }
-    if (seg.road.cls <= 1) for (let s = side > 0 ? 14 : 30; s < seg.len - 10; s += low ? 50 : 34) {
+    if (seg.road.cls <= 1 && !medianLighting.has(seg.id)) for (let s = side > 0 ? 14 : 30; s < seg.len - 10; s += low ? 50 : 34) {
       besideLine(city, seg, s, side * (seg.road.half + 0.6), p0);
       if (city.plots.some((q) => { const dx = p0.x - q.x, dz = p0.z - q.z; return Math.abs(dx * q.ux + dz * q.uz) < q.w / 2 + 2 && Math.abs(dx * q.vx + dz * q.vz) < 12; })) continue;
       poles.push({ x: p0.x, z: p0.z, ry: p0.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2) });
@@ -549,7 +606,10 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
     group,
     boards,
     lamps: () => live.flatMap((p) => p.poles.map(headOf)),
-    fill(x: number, z: number): void { qx = 1e9; plan(x, z); for (const p of queue) work(p, Infinity); live.push(...queue); queue = []; nearLights(x, z); updateSignals(0); },
+    fill(x: number, z: number): void {
+      qx = 1e9; plan(x, z); for (const p of queue) work(p, Infinity); live.push(...queue); queue = []; nearLights(x, z); updateSignals(0);
+      for (const asset of assets) asset.update(x, z, SEE);
+    },
     posts(x: number, z: number, out: Solid[]): Solid[] { const q = square(x, z); for (const s of legs.get(q) ?? []) out.push(s); for (const p of live) { const l = p.posts.get(q); if (l) for (const s of l) out.push(s); } return out; },
     updateSignals,
     late: 0,
@@ -573,6 +633,7 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
         while (queue.length && (until < Infinity || from(queue[0], x, z) < PATCH * 0.9) && work(queue[0], until)) { live.push(queue.shift()!); if (performance.now() > until) break; }
       }
       for (const p of live) for (const m of p.meshes) m.mesh.visible = Math.hypot(m.x - x, m.z - z) < SEE + m.r && (m.mesh.renderOrder !== 3 || night > 0.03);
+      for (const asset of assets) asset.update(x, z, SEE);
     },
     dispose(): void {
       for (const p of list) drop(p);

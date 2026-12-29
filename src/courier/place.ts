@@ -1,18 +1,41 @@
 // The cities one can play in. Each has a map of its own from OpenStreetMap (tools/map/build.py), loaded only when somebody
 // goes there. 0,0 is the best known spot: the statue of Amir Temur in Tashkent, the Registan in Samarkand.
 import type { Place } from '../../server/src/wire';
+import type { City, Placed } from './city';
 import type { ModelDef } from './landmarks';
+import type { Kit } from './kit';
 import type { SightDef } from './sights';
+
+export interface BuildingFacade {
+  /** Point inside the retained OSM footprint, in the same metre grid. */
+  x: number;
+  z: number;
+  height: number;
+  roof: number;
+  /** A single wall, centred on x=0 with its outside facing local +z. */
+  wall(k: Kit, width: number, normalX: number, normalZ: number): void;
+}
 
 export interface PlaceDef {
   id: Place;
   name: [string, string, string];
   /** the part where work begins: everything else is laid out round it */
   core: [number, number, number, number];
+  /** Optional road position for a free-play shift, in map metres. */
+  shiftStart?: { x: number; z: number; street: string };
   /** roughly which district a point is in: straight lines, not the official boundaries */
   district(x: number, z: number): string;
   sights: SightDef[];
   models: Record<string, ModelDef>;
+  /** Small georeferenced objects that do not replace a mapped building. */
+  scenery?: readonly Placed[] | ((city: City) => readonly Placed[]);
+  facades?: readonly BuildingFacade[];
+  /** Local pavement and paint palette on existing road segments. */
+  streetFinish?: {
+    segments: readonly number[]; x: number; z: number; radius: number; crossings: readonly number[];
+    through?: readonly number[];
+    medianLighting?: readonly number[];
+  };
   /** the street without a name */
   street: string;
 }

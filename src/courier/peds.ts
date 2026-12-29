@@ -227,12 +227,14 @@ export class Peds {
 
   /** Ways on from the end of a pavement. Worked out once per corner. */
   private linksAt(seg: Segment, side: 1 | -1, end: 0 | 1): Link[] {
+    const junction = end ? seg.b : seg.a;
+    if (junction.vehicleOnly) return [];
     const key = seg.id * 4 + (side > 0 ? 2 : 0) + end;
     const known = this.links.get(key);
     if (known) return known;
     const out: Link[] = [];
     const { x, z } = besideLine(this.city, seg, endS(seg, end), walkOff(seg, side, 0), this.tmp);
-    for (const m of (end ? seg.b : seg.a).arms) for (const sd of [1, -1] as const) {
+    for (const m of junction.arms) for (const sd of [1, -1] as const) {
       if (!(sd > 0 ? m.seg.walkR : m.seg.walkL) || (m.seg === seg && sd === side)) continue;
       const q = besideLine(this.city, m.seg, endS(m.seg, m.end), walkOff(m.seg, sd, 0), this.tmp);
       const qx = q.x, qz = q.z, l = Math.hypot(qx - x, qz - z);
