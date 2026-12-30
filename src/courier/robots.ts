@@ -11,6 +11,7 @@ import { HALF, LAPS, RINGLEN, grid, placeAt } from './circuit';
 import { buildCar, type CarMesh } from '../engine/cars';
 import { carById } from './config';
 import { Derby } from './derby';
+import { save } from '../shared/store';
 import type { Game } from './game';
 
 const NAMES = ['Matiz aka', 'Damasbek', 'Nexiya opa', 'Gonshik', 'Jentra xola'], CARS = ['spark', 'damas', 'nexia', 'cobalt', 'gentra'], COLOURS = [0x2f7bff, 0xf59e0b, 0x17a34a, 0xa855f7, 0xec4899];
@@ -25,10 +26,12 @@ export class Robots {
   private told = 0;
   private overT = 3;
   private began = false;
+  /** he has come in the racing car: then everybody has one */
+  private formula = save().courier.car === 'f1';
 
   constructor(private g: Game, private go: number) {
     NAMES.forEach((_, i) => {
-      const s = carById(CARS[i]) ?? carById('cobalt')!, p = grid(i + 1), mesh = buildCar({ body: s.body, model: s.model, len: s.len, wid: s.wid, hgt: s.hgt, wheelR: s.wheelR }, { color: COLOURS[i] });
+      const s = carById(this.formula ? 'f1' : CARS[i]) ?? carById('cobalt')!, p = grid(i + 1), mesh = buildCar({ body: s.body, model: s.model, len: s.len, wid: s.wid, hgt: s.hgt, wheelR: s.wheelR }, { color: COLOURS[i] });
       g.world.scene.add(mesh.group);
       const body = { x: 0, z: 0, heading: 0, len: s.len, wid: s.wid, mass: 1500, vx: 0, vz: 0, w: 0, v: 0, loose: false } as unknown as Loose;
       this.list.push({ id: -1 - i, mesh, body, d: p.s, off: p.off, want: p.off, v: 0, skill: 0.93 + 0.035 * i, spin: 0, ms: 0, tag: h('div', { class: 'mate' }) });
@@ -45,9 +48,9 @@ export class Robots {
     for (const r of this.list) {
       if (on) {
         // the bend he comes to is what he slows down for
-        let bend = 0; for (let k = 0; k <= 32; k += 8) bend = Math.max(bend, Math.abs(placeAt(r.d + k).bend));
-        const gap = d - r.d, near = 1 + clamp(gap / 420, -0.2, 0.24), top = Math.min(39, Math.sqrt(9.5 / Math.max(bend, 0.004))) * r.skill * (ms ? 1 : near);
-        r.v += clamp(top - r.v, -11 * dt, 5.6 * dt);
+        let bend = 0; for (let k = 0; k <= (this.formula ? 72 : 32); k += 8) bend = Math.max(bend, Math.abs(placeAt(r.d + k).bend));
+        const gap = d - r.d, near = 1 + clamp(gap / 420, -0.2, 0.24), top = Math.min(this.formula ? 62 : 39, Math.sqrt((this.formula ? 21 : 9.5) / Math.max(bend, 0.004))) * r.skill * (ms ? 1 : near);
+        r.v += clamp(top - r.v, (this.formula ? -21 : -11) * dt, (this.formula ? 11 : 5.6) * dt);
         // whoever is slower and right in front is passed on the freer side
         r.want = Math.sin(r.d * 0.011 + r.id * 2.1) * 2.6;
         const others = [...this.list.filter((q) => q !== r).map((q) => ({ d: q.d, off: q.off })), { d, off: this.mine }];

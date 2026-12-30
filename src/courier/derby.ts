@@ -10,7 +10,7 @@ import { sfx, setSirenVolume } from '../shared/audio';
 import { ICON, type Sheet } from '../shared/ui';
 import type { DriveInput } from '../engine/vehicle';
 import type { Solid } from '../engine/solid';
-import { HALF, LAPS, RINGLEN, buildCircuit, grid, placeAt, spots, wallsNear, whereOn, type CircuitMesh } from './circuit';
+import { HALF, LAPS, RINGLEN, buildCircuit, layTrack, grid, placeAt, spots, wallsNear, whereOn, type CircuitMesh } from './circuit';
 import type { Game, Mode } from './game';
 import type { Mate } from './mates';
 import type { Robots } from './robots';
@@ -49,6 +49,9 @@ export function prizeFor(at: number, of: number): number {
 
 /** How far somebody has come: metres since the line, less than 0 before it. */
 interface Run { i: number; s: number; d: number }
+
+/** the track of the last race against robots */
+let turn = 1;
 
 export class Derby implements Outing {
   private back: { mode: Mode; foot: boolean; x: number; z: number; heading: number; yaw: number; time: number; ring: boolean; beacon: boolean };
@@ -100,6 +103,8 @@ export class Derby implements Outing {
     g.curtain(1.1, t('c.dr.title'), t('c.dr.laps', LAPS));
     setSirenVolume(0);
     f.active = false;
+    // everybody works out the same track from the same list; alone the two take turns, and the racing car gets the big one
+    layTrack(this.bots ? (save().courier.car === 'f1' ? 1 : (turn = 1 - turn)) : heat.in.reduce((a, b) => a + b, 0) % 2);
     this.mesh = buildCircuit(g.quality);
     g.world.scene.add(this.mesh.group);
     for (const id of this.ids) this.runs.set(id, this.start(id));
@@ -139,6 +144,7 @@ export class Derby implements Outing {
     const g = this.g, c = g.car, now = performance.now();
     g.time += dt;
     this.lights(now);
+    this.mesh.cheer(g.time, !this.on || this.mine ? 1 : this.me.s < 160 || this.me.s > RINGLEN - 160 ? 0.8 : 0.35);
     this.drive(dt, now);
     if (this.bots) this.robots(this.bots, dt); else for (const m of g.online!.mates.list.values()) this.follow(m);
     this.listT -= dt;
