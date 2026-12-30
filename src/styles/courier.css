@@ -133,7 +133,7 @@ body:is([data-route='kuryer'], [data-route='story']):has(.hud-alert:not(.hidden)
 .courier[data-mode='fly'] .hud-bottom { bottom: calc(20px + var(--safe-b)); align-items: flex-end; }
 .courier[data-mode='fly'] :is(.hud-speed, .hud-hint, .hud-tip) { align-self: center; }
 .courier[data-mode='fly'] .hud-actions { width: 158px; }
-.courier[data-mode='fly'] :is(.quick, .toot-horn, .hazard) { display: none; }
+.courier[data-mode='fly'] :is(.quick, .toot-horn, .toot-haz) { display: none; }
 @media (hover: none), (pointer: coarse) {
   .courier[data-mode='fly'] .hud-bottom { bottom: calc(226px + var(--safe-b)); }
   .courier[data-mode='fly'] .hud-speed { position: absolute; bottom: -206px; }
@@ -867,3 +867,6 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
 .pu-in { width: 100%; box-sizing: border-box; margin: 12px 0 0; }
 .g-two { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .g-two .g-credit { font-size: 14px; padding: 6px 8px; }
+
+/* the height stands under the task of a mission */
+html:not(.tidy) .hud:has(.hud-alert:not(.hidden)) .hud-alt { top: calc(150px + var(--safe-t)); }

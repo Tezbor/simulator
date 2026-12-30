@@ -20,12 +20,13 @@ import { lanePoint, type LanePoint } from './traffic';
 import { mmss } from './jobs';
 import { hurtCar } from './patrol';
 import { FRIEND, Gang, Runaway, byRoad, roadSpot, type Make, type Rider } from './pack';
-import { CHAPTERS, CONTRACTS, MISSIONS, PARTS, type Mission } from './missions.data';
+import { BIG, CHAPTERS, CONTRACTS, MISSIONS, PARTS, type Mission } from './missions.data';
 import { MISSION_LOOKS } from './missions.cast';
 import type { Action } from './hud';
 import type { Game } from './game';
 import type { Works } from './works';
 import './strings.missions';
+import { Rings } from './rings';
 import { openGames } from './games';
 
 type Tr = [string, string, string];
@@ -135,10 +136,12 @@ export class Missions {
   private next(): { m: Mission; k: number; n: number } {
     const ms = this.ms, x = MISSIONS[ms.n];
     if (x) return { m: x, k: 1, n: ms.n + 1 };
-    const k = 1 + ms.x * 0.08, c = CONTRACTS[(ms.x * 3 + Math.floor(ms.x / CONTRACTS.length)) % CONTRACTS.length];
-    return { m: { key: c.key, who: c.who, title: c.title, pay: Math.round(3 * k) * 1_000_000, run: (m) => c.run(m, k) }, k, n: 0 };
+    // it gets harder for a long time, and dearer for ever; every tenth is two in one, for five times the money
+    const k = 1 + Math.min(4, ms.x * 0.05), big = ms.x % 10 === 9, at = (i: number) => CONTRACTS[(i * 5 + Math.floor(i / CONTRACTS.length) * 2) % CONTRACTS.length], c = at(ms.x), d = at(ms.x + 4);
+    const pay = Math.round((3 + ms.x * 0.45) * (big ? 5 : 1)) * 1_000_000;
+    return { m: { key: c.key, who: c.who, title: big ? BIG : c.title, pay, run: async (m) => { await c.run(m, k); if (big && d !== c) await d.run(m, k); } }, k, n: 0 };
   }
-  private kicker(n: number): string { return n ? t('ms.n', n) : t('ms.x', this.ms.x + 1); }
+  private kicker(n: number): string { return n ? t('ms.n', n, MISSIONS.length) : t('ms.x', this.ms.x + 1) + ' · ' + rank(this.ms.x); }
 
   private async ring(): Promise<void> {
     const g = this.g, { m, n } = this.next(), mine = this.epoch, first = m.key + '.0', id = LINES[first] ? first : m.key;
@@ -217,6 +220,7 @@ export class Missions {
     const g = this.g, w = this.w, on = w.on;
     this.cur?.end?.(); this.cur = null;
     this.gang.clear(); this.cannon.clear();
+    this.g.sky?.ground();
     this.wait4(null);
     this.talk.stop(); this.talk.hide();
     w.on = false; w.hour = null; w.timer = '';
@@ -237,15 +241,18 @@ export class Missions {
     g.pay(m.pay, 'bonus', true);
     const tank = n === 30 && !s.cars.includes('tank');
     if (tank) s.cars = [...s.cars, 'tank'];
+    const air = n === MISSIONS.length && !!g.sky?.present('heli');
     g.jobs.grow(5);
     persist();
     const next = this.next(), crate = n && n % 5 === 0 && n < 30 ? n / 5 : 0;
     this.gap = 150;
     const c = g.modal([
-      h('div', { class: 'ms-won' }, h('small', null, n ? t('ms.n', n) : t('ms.x', ms.x)), h('h2', null, tr(m.title)), h('b', { class: 'ms-sum' }, '+' + som(m.pay)), h('span', null, t('ms.plus', 5))),
+      h('div', { class: 'ms-won' }, h('small', null, n ? t('ms.n', n, MISSIONS.length) : t('ms.x', ms.x) + ' · ' + rank(ms.x)), h('h2', null, tr(m.title)), h('b', { class: 'ms-sum' }, '+' + som(m.pay)), h('span', null, t('ms.plus', 5))),
       crate ? h('div', { class: 'ms-got' }, crates(crate), h('b', null, tr(PARTS[crate - 1])), h('small', null, t('tk.parts', crate))) : null,
       tank ? h('div', { class: 'ms-got' }, h('b', null, t('tk.got'))) : null,
-      n && n < 30 ? h('div', { class: 'bar' }, h('i', { style: { width: (n / 30) * 100 + '%' } })) : null,
+      air ? h('div', { class: 'ms-got' }, h('b', null, '🚁 ' + t('ms.air'))) : null,
+      !n && ms.x % 10 === 0 ? h('div', { class: 'ms-got' }, h('b', null, '⭐ ' + t('ms.rank', rank(ms.x)))) : null,
+      n && n < MISSIONS.length ? h('div', { class: 'bar' }, h('i', { style: { width: (n / MISSIONS.length) * 100 + '%' } })) : null,
       btn([svg(ICON.play), h('span', null, h('small', null, t('ms.next')), tr(next.m.title))], () => { c.close(); this.start(); }, 'btn btn-go btn-lg btn-block ms-next'),
       btn(t('ms.rest'), () => { sfx.tap(); c.close(); }, 'btn btn-ghost btn-block'),
     ].filter((x) => x !== null) as Node[], { title: t('ms.done'), dismissable: true, cls: 'ms-sheet' });
@@ -414,6 +421,49 @@ export class Missions {
   }
 
   private make(m: M2, does: Make['does'], extra: Partial<Make> = {}): Make { return { model: m.model, color: m.color, top: m.top, tough: m.tough, does, look: m.look ? lookOf(m.look) : undefined, col: m.col, ...extra }; }
+
+  /** Through rings of light over the roofs, in a machine that somebody lends. */
+  async fly(id: 'heli' | 'jet' | 'mig', n: number, secs: number, text: Tr): Promise<void> {
+    const g = this.g, mine = this.epoch, sky = g.sky;
+    if (!sky) return;
+    g.curtain(1.2);
+    await g.wait(0.5);
+    this.ok(mine, 0);
+    await this.step((over, ease) => {
+      const c = g.car, big = id === 'heli' ? 9 : id === 'jet' ? 17 : 20, gap = id === 'heli' ? 150 : id === 'jet' ? 420 : 520, b = g.city.bounds, at: { x: number; y: number; z: number; h: number }[] = [];
+      let x = c.x, z = c.z, h0 = Math.atan2((b.x0 + b.x1) / 2 - x, (b.z0 + b.z1) / 2 - z) + (Math.random() - 0.5), y = id === 'heli' ? 55 : 130;
+      for (let i = 0; i < n; i++) {
+        h0 += (Math.random() - 0.5) * (id === 'heli' ? 1.5 : 0.7);
+        const out = x + Math.sin(h0) * gap < b.x0 + 80 || x + Math.sin(h0) * gap > b.x1 - 80 || z + Math.cos(h0) * gap < b.z0 + 80 || z + Math.cos(h0) * gap > b.z1 - 80;
+        if (out) h0 = Math.atan2((b.x0 + b.x1) / 2 - x, (b.z0 + b.z1) / 2 - z);
+        x += Math.sin(h0) * gap; z += Math.cos(h0) * gap; y = Math.max(id === 'heli' ? 38 : 80, Math.min(id === 'heli' ? 95 : 190, y + (Math.random() - 0.5) * (id === 'heli' ? 34 : 50)));
+        at.push({ x, y, z, h: h0 });
+      }
+      const rings = new Rings(g.world.scene, at, big);
+      sky.lift(id, at[0]);
+      g.setTarget(null);
+      let left = secs * (1 + ease * 0.35), i = 0, down = 0;
+      return {
+        tick: (dt) => {
+          left -= dt; this.w.timer = mmss(Math.max(0, left));
+          this.goal(`${tr(text)} · ${i}/${n}`, left < 12);
+          rings.update(dt, i);
+          const e = sky.eye, q = at[i], near = Math.hypot(e.x - q.x, sky.y - q.y, e.z - q.z);
+          if (sky.in && near < big + 2 + ease * 3) { i++; sfx.coin(); vibrate(40); g.fume.flash(q.x, q.y, q.z, 3); if (i >= n) return over(null); }
+          // out of the machine: whoever hangs on a parachute has failed
+          if (!sky.in && (down += dt) > 2.6) return over('fly');
+          if (left <= 0) over('time');
+        },
+        end: () => rings.dispose(),
+        blips: (o) => { const q = at[i]; if (q) o.push({ x: q.x, z: q.z, col: '#ffd24a' }); },
+      };
+    });
+    g.curtain(1.2);
+    await g.wait(0.5);
+    sky.ground();
+    this.ok(mine, 0);
+    await g.wait(0.4);
+  }
 
   /** Drive into somebody until his car gives up. */
   async ram(m: M2, text: Tr): Promise<void> {
@@ -677,10 +727,13 @@ export class Missions {
     body.append(this.arena(close));
     const parts = Math.min(5, Math.floor(ms.n / 5));
     body.append(h('div', { class: 'ms-crates' }, crates(parts), h('b', null, t('tk.parts', parts)), h('small', null, t('tk.how'))));
-    if (ms.n >= 30) { body.append(h('p', { class: 'ph-foot' }, t('ms.tab.end', String(ms.x)))); return; }
+    if (ms.n >= MISSIONS.length) { body.append(h('p', { class: 'ph-foot' }, t('ms.tab.end', String(ms.x)) + ' ' + rank(ms.x))); return; }
     body.append(h('ol', { class: 'ms-chapters' }, CHAPTERS.map((c, i) => { const k = Math.max(0, Math.min(5, ms.n - i * 5)); return h('li', { class: k === 5 ? 'done' : ms.n >= i * 5 ? 'now' : '' }, h('b', null, t('ms.chapter', i + 1, ms.n >= i * 5 ? tr(c) : '…')), h('small', null, full(k, 5))); })));
   }
 }
+/** What they call him after so many contracts: a new name every ten, and then stars without end. */
+const RANKS: Tr[] = [['Yangi kelgan', 'Новичок', 'Newcomer'], ['Tezkor', 'Шустрый', 'Swift one'], ['Ishonchli', 'Надёжный', 'Trusted'], ['Usta', 'Мастер', 'Master'], ['Tulpor', 'Тулпар', 'Winged horse'], ['Burgut', 'Беркут', 'Eagle'], ['Bo‘ron', 'Буран', 'Blizzard'], ['Sardor', 'Сардор', 'Commander'], ['Afsona', 'Легенда', 'Legend'], ['Shahar xo‘jayini', 'Хозяин города', 'Lord of the city']];
+export const rank = (x: number): string => { const i = Math.floor(x / 10), n = i - RANKS.length + 1; return tr(RANKS[Math.min(i, RANKS.length - 1)]) + (n > 0 ? ' ' + (n > 5 ? '★×' + n : '★'.repeat(n)) : ''); };
 const tr0 = (s?: string): string => s ?? '';
 /** Five crates; so many are open. */
 export function crates(n: number): HTMLElement { return h('div', { class: 'crates' }, Array.from({ length: 5 }, (_, i) => h('i', { class: i < n ? 'on' : '' }, i < n ? '✓' : '?'))); }

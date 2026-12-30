@@ -48,7 +48,7 @@ export class Kings {
     if (!k) {
       disc ??= new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2);
       const hue = place ? HUE[place - 1] : 0xff5a1c;
-      k = { crown: place === 1 ? roofThing('crown', 0) : null, riders: [], seen: 0, w: w.w, glow: new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ color: hue, map: halo(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })) };
+      k = { crown: place === 1 ? roofThing('crown', 0) : null, riders: [], seen: 0, w: w.w, glow: new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ color: hue, map: halo(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })) };
       s.add(k.glow); if (k.crown) s.add(k.crown);
       if (place === 1) for (const side of [-1, 1]) { const m = buildMoto(blobMesh, 0xf4f4f0); s.add(m.group); const f = Math.sin(w.heading), c = Math.cos(w.heading); k.riders.push({ m, x: w.x - f * 7 + c * side * 2.4, z: w.z - c * 7 - f * side * 2.4, v: w.v, heading: w.heading, roll: 0, lean: 0 }); }
       this.all.set(w.key, k);
@@ -56,16 +56,16 @@ export class Kings {
     k.seen = this.t;
     const pulse = 0.8 + 0.2 * Math.sin(this.t * 3.2), size = w.car ? w.len * 0.72 : 1.3;
     k.glow.position.set(w.x, w.y + 0.06, w.z); k.glow.rotation.y = w.heading; k.glow.scale.set(size * 0.72 * pulse, 1, size * pulse);
-    (k.glow.material as THREE.MeshBasicMaterial).opacity = (0.55 + 0.35 * g.world.night) * pulse;
+    (k.glow.material as THREE.MeshBasicMaterial).opacity = (0.8 + 0.15 * g.world.night) * pulse;
     // seen from inside the car it would hang in the way
     if (k.crown) { const up = w.high + 0.55 + Math.sin(this.t * 2) * 0.08; k.crown.position.set(w.x, w.y + up, w.z); k.crown.scale.setScalar(w.car ? 0.95 : 0.62); k.crown.visible = Math.hypot(cam.x - w.x, cam.z - w.z) > 2.6; }
     if (w.w >= 10 && w.fire && Math.random() < dt * 26) { const f = Math.sin(w.heading), c = Math.cos(w.heading); g.fume.fire(w.x - f * w.len * 0.52, w.y + 0.35, w.z - c * w.len * 0.52, 0.5); }
     k.riders.forEach((r, i) => this.ride(dt, r, w, i ? 1 : -1));
   }
 
-  /** Behind him to the left and to the right; when he stands, they stop beside him. */
+  /** Before him to the left and to the right, as they ride before a president; when he walks, beside him. */
   private ride(dt: number, r: Rider, w: Who, side: number): void {
-    const g = this.g, f = Math.sin(w.heading), c = Math.cos(w.heading), back = Math.abs(w.v) > 3 ? w.len * 0.5 + 3 : w.len * 0.5 + 1.2, wide = w.car ? 1.95 : 2.3;
+    const g = this.g, f = Math.sin(w.heading), c = Math.cos(w.heading), back = w.car ? -(w.len * 0.5 + 2.6 + Math.min(3, Math.abs(w.v) * 0.12)) : -1.2, wide = w.car ? 1.75 : 2.1;
     const tx = w.x - f * back + c * side * wide, tz = w.z - c * back - f * side * wide, dx = tx - r.x, dz = tz - r.z, d = Math.hypot(dx, dz);
     if (d > 60) { r.x = tx; r.z = tz; r.heading = w.heading; r.v = w.v; }
     const go = Math.max(0, w.v) + Math.min(14, d * 1.6) * Math.sign(dx * Math.sin(r.heading) + dz * Math.cos(r.heading) || 1), k = 1 - Math.exp(-dt * 7);

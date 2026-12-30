@@ -1,6 +1,6 @@
 import { addTable } from '../shared/i18n';
 addTable({
-  'ms.n': ['Missiya {0}/30', 'Миссия {0}/30', 'Mission {0}/30'],
+  'ms.n': ['Missiya {0}/{1}', 'Миссия {0}/{1}', 'Mission {0}/{1}'],
   'ms.x': ['Shartnoma №{0}', 'Контракт №{0}', 'Contract no. {0}'],
   'ms.chapter': ['{0}-bob: {1}', 'Глава {0}: {1}', 'Chapter {0}: {1}'],
   'ms.yes': ['Ketdik!', 'Поехали!', 'Let’s go!'],
@@ -21,6 +21,9 @@ addTable({
   'ms.f.time': ['Vaqt tugadi.', 'Время вышло.', 'Time ran out.'], 'ms.f.broke': ['Yuk sindi!', 'Груз разбился!', 'The cargo broke!'], 'ms.f.boom': ['Juda sekin yurdingiz... BUM! (Hazillashdik.)', 'Слишком медленно... БУМ! (Шутка.)', 'Too slow... BOOM! (Just kidding.)'],
   'ms.f.gone': ['U qochib ketdi.', 'Он ушёл.', 'He got away.'], 'ms.f.seen': ['Sizni sezib qolishdi!', 'Вас заметили!', 'You were seen!'], 'ms.f.caught': ['Sizni o‘rab olishdi!', 'Вас окружили!', 'They surrounded you!'], 'ms.f.lost': ['Yuk mashinasi to‘xtab qoldi.', 'Грузовик встал.', 'The lorry was stopped.'],
   'ms.f.late': ['Raqib birinchi bo‘lib yetdi.', 'Соперник приехал первым.', 'Your rival was first.'], 'ms.f.far': ['Yuk mashinasidan uzoqlashib ketdingiz.', 'Вы отстали от грузовика.', 'You lost the lorry.'],
+  'ms.f.fly': ['Vertolyotdan ajralib qoldingiz.', 'Вы остались без машины в небе.', 'You lost your machine in the sky.'],
+  'ms.air': ['Fargo vertolyoti endi sizniki! U aeroportda kutyapti', 'Вертолёт Fargo теперь ваш! Он ждёт в аэропорту', 'The Fargo helicopter is yours! It waits at the airport'],
+  'ms.rank': ['Yangi unvon: {0}', 'Новое звание: {0}', 'New rank: {0}'],
   'ms.easy': ['Endi biroz osonroq bo‘ladi.', 'Теперь будет чуть легче.', 'It will be a little easier now.'],
   'ms.d.m': ['{0} m', '{0} м', '{0} m'], 'ms.close': ['Juda yaqin!', 'Слишком близко!', 'Too close!'], 'ms.wide': ['Uzoqlashib ketyapti!', 'Он уходит!', 'Losing him!'], 'ms.fast': ['Tezroq!', 'Быстрее!', 'Faster!'], 'ms.walk': ['Mashinadan tushib ushlang!', 'Выйдите и ловите!', 'Get out and grab him!'], 'ms.car': ['Mashinaga qayting', 'Вернитесь в машину', 'Back to the car'],
   'ms.find.no.1': ['Bu yerda faqat bo‘sh shishalar...', 'Здесь только пустые бутылки...', 'Only empty bottles here...'], 'ms.find.no.2': ['Yo‘q. Lekin kimdir 500 so‘m tashlab ketibdi.', 'Нет. Зато кто-то обронил 500 сумов.', 'No. But somebody dropped 500 so‘m.'], 'ms.find.no.3': ['Yo‘q. Bir juft shippak bor xolos.', 'Нет. Только пара тапочек.', 'No. Just a pair of slippers.'],

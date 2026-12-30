@@ -169,7 +169,8 @@ export class Mate {
     q.group.rotation.y = c.heading;
     this.spin += (v * dt) / this.spec.wheelR;
     this.steer += ((wheel ? m.steer : 0) - this.steer) * Math.min(1, dt * 9);
-    if (isCraft(this.spec.model)) { const k = q as CraftMesh; k.run(dt, wheel ? 1 : 0); k.gear(c.y > 12 ? 0 : 1); k.blob.visible = c.y < 40; k.blob.position.y = 0.05 - c.y; q.chassis.rotation.z += (Math.max(-0.9, Math.min(0.9, -this.turn * (this.spec.model === 'heli' ? 0.3 : 1.1))) - q.chassis.rotation.z) * Math.min(1, dt * 3); return; }
+    // for a moment he may still have the picture of the car he came in
+    if (isCraft(this.spec.model) && 'run' in q) { const k = q as CraftMesh; k.run(dt, wheel ? 1 : 0); k.gear(c.y > 12 ? 0 : 1); k.blob.visible = c.y < 40; k.blob.position.y = 0.05 - c.y; q.chassis.rotation.z += (Math.max(-0.9, Math.min(0.9, -this.turn * (this.spec.model === 'heli' ? 0.3 : 1.1))) - q.chassis.rotation.z) * Math.min(1, dt * 3); return; }
     q.pose?.(this.steer, this.spin, this.spin);
     const lean = q.chassis.rotation, roll = wheel ? Math.max(-0.06, Math.min(0.06, this.turn * v * 0.006)) : 0;
     lean.z += (roll - lean.z) * Math.min(1, dt * 6);

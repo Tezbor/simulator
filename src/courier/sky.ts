@@ -85,6 +85,8 @@ export class Sky {
   /** the machine he sits in; the ones that stand about */
   in: Machine | null = null;
   parked: Machine[] = [];
+  /** a machine lent for a mission: nobody sends him a bill */
+  private guest = false;
   /** he has paid for one flight in this one */
   pass: FlyId | null = null;
   /** through the arch already */
@@ -128,8 +130,10 @@ export class Sky {
 
   // ---- a day begins and ends ----------------------------------------------------------------------------
 
+  /** The story's last present. */
+  present(id: FlyId): boolean { if (this.book.own.includes(id)) return false; this.book.own.push(id); persist(); return true; }
   begin(): void {
-    this.pass = null; this.checked = false; this.rented = false; this.droneOff = 0; this.won = 0;
+    this.pass = null; this.guest = false; this.checked = false; this.rented = false; this.droneOff = 0; this.won = 0;
     this.clear();
   }
   private clear(): void {
@@ -263,6 +267,35 @@ export class Sky {
     this.book.n++;
     persist();
   }
+  /** For a mission: up in the air at once, over the place where his car stands. */
+  lift(id: FlyId, to: { x: number; z: number }): void {
+    const g = this.g, c = g.car;
+    this.ground();
+    if (!g.foot.active) { c.v = 0; g.foot.enter(); }
+    const h0 = Math.atan2(to.x - c.x, to.z - c.z), high = id === 'heli' ? 55 : 130, m: Machine = { id, mesh: buildCraft(id, blobMesh, 'fargo'), x: c.x, y: high, z: c.z, heading: h0, own: false, solid: null };
+    g.world.scene.add(m.mesh.group);
+    this.in = m; this.guest = true;
+    g.foot.person!.group.visible = false;
+    this.v = id === 'heli' ? 0 : id === 'jet' ? 85 : 110;
+    this.vx = Math.sin(h0) * this.v; this.vz = Math.cos(h0) * this.v; this.vy = this.pitch = this.roll = this.burn = this.eager = this.rollT = 0; this.spin = 1;
+    this.up = true; this.smoke = this.boomed = false; this.close = 0; this.flown = this.high = this.won = 0;
+    this.yaw = h0; this.lookH = 0;
+    this.begun(id === 'heli' ? 'rotor' : 'jet');
+    g.hud.setHint(t(id === 'heli' ? (keys() ? 'sky.h.keys' : 'sky.h.touch') : keys() ? 'sky.m.keys' : 'sky.m.touch'));
+    g.later(8, () => { if (this.in === m) g.hud.setHint(null); });
+  }
+  /** The mission's machine has gone, and so has he: back in his car. */
+  ground(): void {
+    const g = this.g, s = g.world.scene;
+    if (!this.guest) return;
+    this.guest = false;
+    if (this.in) { s.remove(this.in.mesh.group); this.in.mesh.free?.(); this.in = null; }
+    if (this.chute) { s.remove(this.chute.mesh); this.chute = null; }
+    this.won = 0;
+    this.done();
+    if (g.foot.active) { g.foot.person!.group.visible = true; g.foot.leave(true); }
+    g.setMode('drive');
+  }
   private begun(kind: 'rotor' | 'jet' | 'drone'): void {
     const a = audioOut();
     this.hum?.stop(); this.hum = a ? new Hum(a, kind) : null;
@@ -311,8 +344,8 @@ export class Sky {
     g.jar(1);
     this.wrecks.push({ mesh: m.mesh, x: m.x, y, z: m.z, vx: nx * 5 + this.vx * 0.06, vy: 2, vz: nz * 5 + this.vz * 0.06, w: 1.6, t: 0, hit: high < 2.5 });
     this.in = null;
-    const own = this.book.own.includes(m.id), cost = Math.min(own ? Math.round(sp.price * 0.02) : sp.fix, Math.round(Math.max(0, save().courier.money) * 0.2 / 1000) * 1000);
-    g.later(1.6, () => { if (cost > 0) g.pay(-cost, 'repair', true); toast(t(own ? 'sky.fixOwn' : 'sky.fixHire', som(cost)), 'bad', 5200); });
+    const own = this.book.own.includes(m.id), cost = this.guest ? 0 : Math.min(own ? Math.round(sp.price * 0.02) : sp.fix, Math.round(Math.max(0, save().courier.money) * 0.2 / 1000) * 1000);
+    g.later(1.6, () => { if (cost > 0) g.pay(-cost, 'repair', true); if (cost > 0) toast(t(own ? 'sky.fixOwn' : 'sky.fixHire', som(cost)), 'bad', 5200); });
     this.won = 0;
     if (high > 16) this.jump(m.x + nx * 5, y + 3, m.z + nz * 5, nx * 7, nz * 7, 7);
     else {
@@ -354,8 +387,8 @@ export class Sky {
     const g = this.g, m = this.in!;
     this.in = null;
     this.wrecks.push({ mesh: m.mesh, x: m.x, y: m.y, z: m.z, vx: this.vx, vy: this.vy, vz: this.vz, w: 0.5, t: 0, hit: false });
-    const sp = FLEET[m.id], own = this.book.own.includes(m.id), cost = Math.min(own ? Math.round(sp.price * 0.02) : sp.fix, Math.round(Math.max(0, save().courier.money) * 0.2 / 1000) * 1000);
-    g.later(3, () => { if (cost > 0) g.pay(-cost, 'repair', true); toast(t(own ? 'sky.fixOwn' : 'sky.fixHire', som(cost)), 'bad', 5200); });
+    const sp = FLEET[m.id], own = this.book.own.includes(m.id), cost = this.guest ? 0 : Math.min(own ? Math.round(sp.price * 0.02) : sp.fix, Math.round(Math.max(0, save().courier.money) * 0.2 / 1000) * 1000);
+    g.later(3, () => { if (cost > 0) g.pay(-cost, 'repair', true); if (cost > 0) toast(t(own ? 'sky.fixOwn' : 'sky.fixHire', som(cost)), 'bad', 5200); });
     sfx.whoosh();
     this.jump(m.x, m.y + 2.5, m.z, this.vx * 0.4, this.vz * 0.4, 6);
   }

@@ -4,6 +4,8 @@ addTable({
   'sky.down': ['Pastga', 'Вниз', 'Down'],
   'sky.h.touch': ['▲ ni bosib ko‘tariling. Chap barmoq: oldinga, orqaga, burilish. ▼ qo‘nish', '▲ взлёт. Левый палец: вперёд, назад, поворот. ▼ посадка', '▲ to take off. Left thumb: forward, back, turn. ▼ to land'],
   'sky.h.keys': ['Probel: yuqoriga, Shift: pastga, W A S D: uchish va burilish', 'Пробел: вверх, Shift: вниз, W A S D: полёт и поворот', 'Space: up, Shift: down, W A S D: fly and turn'],
+  'sky.m.touch': ['Chap barmoq: yuqoriga, pastga va burilish. GAZ: tezroq', 'Левый палец: вверх, вниз и поворот. ГАЗ: быстрее', 'Left finger: climb, dive and turn. GAS: faster'],
+  'sky.m.keys': ['Probel: tezroq, W: yuqoriga, S: pastga, A D: burilish', 'Пробел: быстрее, W: вверх, S: вниз, A D: поворот', 'Space: faster, W: climb, S: dive, A D: turn'],
   'sky.j.touch': ['GAZ bosib tezlaning, keyin chap barmoqni yuqoriga torting: ko‘tarilasiz', 'Жмите ГАЗ и разгоняйтесь, потом левый палец вверх: взлёт', 'Hold GAS to speed up, then push the left thumb up to take off'],
   'sky.j.keys': ['Probel: gaz, Shift: tormoz, W: yuqoriga, S: pastga, A D: burilish. Uchish yo‘lagiga chiqing', 'Пробел: газ, Shift: тормоз, W: вверх, S: вниз, A D: поворот. Выезжайте на полосу', 'Space: gas, Shift: brake, W: climb, S: dive, A D: turn. Taxi to the runway'],
   'sky.c.touch': ['Parashyut! Chap barmoq bilan boshqaring', 'Парашют! Управляйте левым пальцем', 'Parachute! Steer with the left thumb'],

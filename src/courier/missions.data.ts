@@ -1,4 +1,4 @@
-// The thirty missions, and the contracts that keep coming after them. A mission is a short script: every step waits until it
+// The forty-five missions, and the contracts that keep coming after them. A mission is a short script: every step waits until it
 // is done, and a step that goes wrong is tried again from its own beginning (missions.ts).
 import type { M } from './missions';
 
@@ -25,6 +25,7 @@ const T = {
 export const CHAPTERS: Tr[] = [
   ['O‘g‘irlangan posilkalar', 'Украденные посылки', 'The stolen parcels'], ['Ko‘zoynaklar to‘dasi', 'Банда в очках', 'The gang in dark glasses'], ['Katta karvon', 'Большой караван', 'The great convoy'],
   ['Xoin kim?', 'Кто предатель?', 'Who is the traitor?'], ['So‘nggi quti', 'Последний ящик', 'The last crate'], ['Tank!', 'Танк!', 'The tank!'],
+  ['Osmon chaqiradi', 'Небо зовёт', 'The sky calls'], ['Qor ostidagi iz', 'След под снегом', 'Tracks in the snow'], ['Oltin choynak', 'Золотой чайник', 'The golden teapot'],
 ];
 /** What was in the crate at the end of each chapter. */
 export const PARTS: Tr[] = [['Zanjirlar', 'Гусеницы', 'Tracks'], ['G‘ildiraklar', 'Катки', 'Wheels'], ['Yarim dvigatel', 'Половина двигателя', 'Half an engine'], ['To‘p', 'Пушка', 'The gun'], ['Dvigatel', 'Двигатель', 'The engine']];
@@ -238,9 +239,109 @@ export const MISSIONS: Mission[] = [
     await m.meet(['zokir', 'azamat'], 'm30.4', 'm30.5', 'm30.6');
     await m.say('m30.7');
   } },
+  // ---- the sky calls ----
+  { key: 'm31', who: 'laylo', title: ['Osmondagi pochta', 'Почта с неба', 'Mail from the sky'], pay: 12 * mln, run: async (m) => {
+    await m.go('addr:200-400', { text: ['Uchuvchini oling', 'Заберите пилота', 'Pick up the pilot'], who: 'farhod' });
+    await m.meet('farhod', 'm31.1', 'm31.2');
+    await m.fly('heli', 6, 150, ['Halqalardan uchib o‘ting', 'Пролетите сквозь кольца', 'Fly through the rings']);
+    await m.say('m31.3');
+  } },
+  { key: 'm32', who: 'ramil', title: ['Muzqaymoq qishda', 'Мороженое зимой', 'Ice cream in winter'], pay: 10 * mln, run: async (m) => {
+    await m.go('market', { text: ['Supermarketdan muzqaymoq oling', 'Заберите мороженое в супермаркете', 'Get the ice cream at the supermarket'] });
+    m.say('m32.1');
+    await m.go('cafe', { text: ['Kafega: erib ketmasin!', 'В кафе, пока не растаяло!', 'To the café before it melts!'], time: 1.15, least: 300, who: 'kelin' });
+    await m.meet('kelin', 'm32.2', 'm32.3');
+  } },
+  { key: 'm33', who: 'kapitan', title: ['Havodan kuzatuv', 'Наблюдение с воздуха', 'Eyes in the sky'], pay: 14 * mln, run: async (m) => {
+    m.say('m33.1');
+    await m.fly('heli', 8, 175, ['Shaharni aylanib chiqing', 'Облетите город', 'Circle over the city']);
+    await m.ram({ model: 'malibu', color: BLACK, look: 'ogri', top: 22, tough: 2, near: 50 }, T.stop);
+    await m.meet(['ogri', 'kapitan'], 'm33.2', 'm33.3');
+  } },
+  { key: 'm34', who: 'jasur', title: ['Jasur va samolyot', 'Жасур и самолёт', 'Jasur and the jet'], pay: 15 * mln, run: async (m) => {
+    await m.race('lm:independence', { model: 'm5', color: 0xe2641c, look: 'jasur', top: 28 }, ['Jasurdan oldin yeting', 'Опередите Жасура', 'Get there before Jasur']);
+    await m.meet('jasur', 'm34.1', 'm34.2');
+    await m.fly('jet', 6, 110, ['Samolyotda halqalardan o‘ting', 'Пролетите кольца на самолёте', 'Fly the rings in the jet']);
+    await m.say('m34.3');
+  } },
+  { key: 'm35', who: 'azamat', title: ['Osmon karvoni', 'Небесный караван', 'The sky convoy'], pay: 18 * mln, run: async (m) => {
+    m.say('m35.1');
+    await m.haul(['malibu', 'song', 'malibu', 'g63', 'malibu'], T.guard);
+    await m.fly('heli', 9, 190, ['Yukni havodan yetkazing', 'Доставьте груз по воздуху', 'Take the cargo by air']);
+    await m.say('m35.2');
+  } },
+  // ---- tracks in the snow ----
+  { key: 'm36', who: 'zulfiya', title: ['Qordagi iz', 'Следы на снегу', 'Footprints'], pay: 14 * mln, run: async (m) => {
+    m.night();
+    m.say('m36.1');
+    await m.tail({ model: 'tahoe', color: BLACK, top: 14 }, T.follow, 55);
+    await m.nab('ogri', T.catch, 5.2);
+    await m.meet('ogri', 'm36.2', 'm36.3');
+  } },
+  { key: 'm37', who: 'doktor', title: ['Sovuq tun', 'Холодная ночь', 'A cold night'], pay: 15 * mln, run: async (m) => {
+    m.night();
+    await m.go('addr:200-400', { text: ['Dorini oling', 'Заберите лекарство', 'Collect the medicine'], who: 'doktor' });
+    m.say('m37.1');
+    await m.go('addr:600-1000', { text: ['Sirpanmang: shishalar!', 'Не занесите: стекло!', 'Mind the ice: glass on board!'], time: 1.2, gentle: true, who: 'zulfiya' });
+    await m.meet('zulfiya', 'm37.2');
+  } },
+  { key: 'm38', who: 'laylo', title: ['Qora Tahoe', 'Чёрный «Тахо»', 'The black Tahoe'], pay: 17 * mln, run: async (m) => {
+    m.say('m38.1');
+    await m.lose(4, 80, T.away, { model: 'tahoe', color: BLACK });
+    await m.wave([{ model: 'tahoe', color: BLACK, tough: 3 }, { model: 'tahoe', color: BLACK, tough: 3 }], ['Ikkala Tahoeni to‘xtating', 'Остановите оба «Тахо»', 'Stop both Tahoes']);
+    await m.say('m38.2');
+  } },
+  { key: 'm39', who: 'zokir', title: ['Dushman bilan choy', 'Чай с врагом', 'Tea with the enemy'], pay: 16 * mln, run: async (m) => {
+    await m.go('cafe', { text: ['Kafeda Zokir kutyapti', 'В кафе ждёт Закир', 'Zokir is waiting at the café'], who: 'zokir' });
+    await m.meet('zokir', 'm39.1', 'm39.2', 'm39.3');
+    await m.lend('g63');
+    await m.haul(['tahoe', 'song', 'tahoe', 'malibu', 'tahoe'], T.guard);
+    await m.say('m39.4');
+  } },
+  { key: 'm40', who: 'kapitan', title: ['Qiruvchi', 'Истребитель', 'The fighter'], pay: 25 * mln, run: async (m) => {
+    m.say('m40.1');
+    await m.fly('mig', 8, 110, ['Qiruvchida halqalardan o‘ting!', 'Кольца на истребителе!', 'Fly the rings in the fighter!']);
+    await m.say('m40.2');
+  } },
+  // ---- the golden teapot ----
+  { key: 'm41', who: 'botir', title: ['Oltin choynak', 'Золотой чайник', 'The golden teapot'], pay: 20 * mln, run: async (m) => {
+    await m.go('usta', { text: T.usta, who: 'botir' });
+    await m.meet('botir', 'm41.1', 'm41.2', 'm41.3');
+    await m.find('here', 1, 4, ['Qordan qopqoqni toping', 'Найдите крышку в снегу', 'Find the lid in the snow']);
+    await m.say('m41.4');
+  } },
+  { key: 'm42', who: 'bloger', title: ['Formula Toshkent', 'Формула Ташкент', 'Formula Tashkent'], pay: 22 * mln, run: async (m) => {
+    await m.lend('f1');
+    m.say('m42.1');
+    await m.race('lm:friendship', { model: 'm5', color: BLACK, look: 'jasur', top: 34 }, ['Formula 1 da birinchi keling', 'Придите первым на Формуле-1', 'Win in the Formula 1 car']);
+    await m.say('m42.2');
+  } },
+  { key: 'm43', who: 'sodiq', title: ['Tankda choy', 'Чай на танке', 'Tea by tank'], pay: 24 * mln, run: async (m) => {
+    await m.lend('tank');
+    m.say('m43.1');
+    await m.block(6, 0, ['Birinchi to‘siqni buzing', 'Снесите первый затор', 'Break the first road block']);
+    await m.block(8, 1, ['Ikkinchi to‘siqni buzing', 'Снесите второй затор', 'Break the second road block']);
+    await m.say('m43.2');
+  } },
+  { key: 'm44', who: 'laylo', title: ['Samolyot ketmasin', 'Самолёт не должен улететь', 'Stop that plane'], pay: 30 * mln, run: async (m) => {
+    m.say('m44.1');
+    await m.go('airport', { text: ['Aeroportga uching!', 'Летите в аэропорт!', 'Race to the airport!'], time: 1.05 });
+    await m.meet('rich', 'm44.2', 'm44.3');
+    await m.fly('mig', 10, 130, ['Samolyotini quvib yeting!', 'Догоните его самолёт!', 'Catch his plane!']);
+    await m.say('m44.4');
+  } },
+  { key: 'm45', who: 'azamat', title: ['Yangi yil karvoni', 'Новогодний караван', 'The New Year convoy'], pay: 100 * mln, run: async (m) => {
+    m.night();
+    m.say('m45.1');
+    await m.haul(['tahoe', 'g63', 'tahoe', 'malibu', 'g63', 'tahoe'], T.guard);
+    await m.wave([{ model: 'tahoe', color: BLACK, tough: 3 }, { model: 'g63', color: BLACK, tough: 4 }, { model: 'tahoe', color: BLACK, tough: 3 }], ['So‘nggi to‘lqin', 'Последняя волна', 'The last wave']);
+    await m.fly('heli', 10, 200, ['Sovg‘alarni osmondan tarqating', 'Разбросайте подарки с неба', 'Drop the presents from the sky']);
+    await m.meet(['azamat', 'laylo', 'zokir'], 'm45.2', 'm45.3', 'm45.4', 'm45.5');
+  } },
 ];
 
-/** After the thirty: one of these at a time, and `k` (1, 1.1, 1.2 …) makes each harder and dearer than the last. */
+/** After the story: one of these at a time, and `k` (1, 1.1, 1.2 …) makes each harder and dearer than the last. */
+export const BIG: Tr = ['Katta ish: ikkitasi birda', 'Большое дело: два в одном', 'The big one: two in one'];
 export const CONTRACTS: { key: string; who: string; title: Tr; tank?: boolean; run: (m: M, k: number) => Promise<void> }[] = [
   { key: 'mx.ram', who: 'ogri', title: ['Qochoq', 'Беглец', 'The runaway'], run: (m, k) => m.ram({ model: k > 1.5 ? 'malibu' : 'lacetti', color: BLACK, top: 20 * Math.sqrt(k), tough: k, near: 55 }, T.stop) },
   { key: 'mx.go', who: 'laylo', title: ['Shoshilinch', 'Срочно', 'Urgent'], run: async (m, k) => { await m.go('addr:200-400', { text: ['Posilkani oling', 'Заберите посылку', 'Pick up the parcel'] }); await m.go('addr:500-900', { text: ['Vaqtida yetkazing', 'Доставьте вовремя', 'Deliver it in time'], time: Math.max(0.95, 1.4 - (k - 1) * 0.3), who: 'aka' }); } },
@@ -250,4 +351,10 @@ export const CONTRACTS: { key: string; who: string; title: Tr; tank?: boolean; r
   { key: 'mx.lose', who: 'zokir', title: ['Yangi to‘da', 'Новая банда', 'A new gang'], run: async (m, k) => { await m.go('addr:200-400', { text: ['Yukni oling', 'Заберите груз', 'Get the cargo'] }); await m.lose(Math.min(4, 1 + Math.round(k * 1.2)), 45 + k * 15, T.away, { model: k > 1.4 ? 'malibu' : 'cobalt', color: BLUE }); } },
   { key: 'mx.catch', who: 'kapitan', title: ['Cho‘ntakkesar', 'Карманник', 'The pickpocket'], run: (m, k) => m.nab('ogri', T.catch, Math.min(5.5, 4.6 + (k - 1))) },
   { key: 'mx.tank', who: 'botir', title: ['Tank sayri', 'Прогулка на танке', 'A ride in the tank'], tank: true, run: async (m, k) => { await m.lend('tank'); await m.smash(8 + Math.round(k * 4), 120, ['Mashinalarni ezing!', 'Давите машины!', 'Crush the cars!']); } },
+  { key: 'mx.fly', who: 'farhod', title: ['Havo kuryeri', 'Воздушный курьер', 'Air courier'], run: (m, k) => m.fly('heli', Math.min(16, 5 + Math.round(k * 2)), Math.round((5 + Math.round(k * 2)) * 21 / Math.sqrt(k) + 25), ['Halqalardan uchib o‘ting', 'Пролетите сквозь кольца', 'Fly through the rings']) },
+  { key: 'mx.jet', who: 'kapitan', title: ['Tovushdan tez', 'Быстрее звука', 'Faster than sound'], run: (m, k) => m.fly(k > 1.4 ? 'mig' : 'jet', Math.min(16, 5 + Math.round(k * 2)), 60 + Math.round(k * 30), ['Halqalardan uchib o‘ting', 'Пролетите сквозь кольца', 'Fly through the rings']) },
+  { key: 'mx.tail', who: 'laylo', title: ['Sirli Tahoe', 'Загадочный «Тахо»', 'The mysterious Tahoe'], run: async (m, k) => { m.night(); await m.tail({ model: 'tahoe', color: BLACK, top: 12 + k * 2 }, T.follow, 40 + k * 12); await m.ram({ model: 'tahoe', color: BLACK, top: 19 * Math.sqrt(k), tough: 1 + k, near: 45 }, T.stop); } },
+  { key: 'mx.cake', who: 'kelin', title: ['Uch qavatli tort', 'Трёхэтажный торт', 'A three storey cake'], run: async (m, k) => { await m.go('cafe', { text: ['Tortni oling', 'Заберите торт', 'Pick up the cake'] }); await m.go('hall', { text: ['Tort yiqilmasin!', 'Не уроните торт!', 'Don’t drop the cake!'], gentle: true, time: Math.max(1, 1.6 - (k - 1) * 0.2), who: 'kuyov' }); } },
+  { key: 'mx.f1', who: 'bloger', title: ['Formula ko‘chada', 'Формула на улице', 'Formula in the street'], run: async (m, k) => { await m.lend('f1'); await m.race(k > 1.5 ? 'lm:friendship' : 'lm:independence', { model: 'm5', color: BLACK, look: 'jasur', top: 30 * Math.pow(k, 0.3) }, ['Birinchi keling', 'Придите первым', 'Come first']); } },
+  { key: 'mx.wave', who: 'azamat', title: ['Qora Tahoelar', 'Чёрные «Тахо»', 'The black Tahoes'], run: (m, k) => m.wave(Array.from({ length: Math.min(5, 1 + Math.round(k)) }, () => ({ model: 'tahoe', color: BLACK, tough: 1 + k })), ['Hammasini to‘xtating', 'Остановите всех', 'Stop them all']) },
 ];

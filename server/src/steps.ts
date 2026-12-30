@@ -12,7 +12,7 @@ export const STEPS: Record<GameId, readonly string[]> = {
   depo: ['Opened the game', 'Opened the shop', 'Served a customer', 'Finished a day', 'Finished 5 days'],
   tezride: ['Opened the game', 'Published a trip', 'Set off', 'Finished a trip', 'Finished 5 trips'],
   story: ['Opened the story', 'Saw the film', 'Finished a working day', 'Finished a month', 'Finished 3 months'],
-  missions: ['Was phoned', ...Array.from({ length: 30 }, (_, i) => `Mission ${i + 1} done`)],
+  missions: ['Was phoned', ...Array.from({ length: 45 }, (_, i) => `Mission ${i + 1} done`)],
   work: ['Chose another job', '1 job done', '5 jobs done', '20 jobs done', '50 jobs done'],
 };
 
