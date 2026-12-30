@@ -266,3 +266,35 @@ export function shot(kind, more = {}) {
     return [...at, c.x, y + 0.8, c.z, more.fov ?? 46];
   });
 }
+/** A pilot: from point to point, each [x, y, z]; `gas`: 1 always, or by the wish for speed. */
+export function flyBy(points, gas = 0) {
+  const g = G(), i = g.input; let n = 0;
+  i.update = () => {
+    const m = g.sky.in; if (!m) { i.move.x = i.move.y = i.lifts = 0; return; }
+    const p = points[Math.min(n, points.length - 1)], far = Math.hypot(p[0] - m.x, p[2] - m.z); if (far < (p[3] ?? 40)) n++;
+    const w = Math.atan2(p[0] - m.x, p[2] - m.z), e = Math.atan2(Math.sin(w - m.heading), Math.cos(w - m.heading)), up = p[1] - m.y;
+    i.move.x = Math.max(-1, Math.min(1, -e * 1.8));
+    if (m.id === 'heli') { i.move.y = Math.abs(e) > 1.2 ? 0.15 : gas || Math.min(1, far / 60); i.lifts = up > 3 ? 1 : up < -3 ? -1 : 0; }
+    else { i.move.y = Math.max(-0.7, Math.min(0.9, up / 40)); i.lifts = gas; }
+  };
+}
+/** Around a machine in the air. */
+export function air(kind, more = {}) {
+  const g = G(); let h = null, at = null;
+  if (!kind) { camera(null); return; }
+  camera((t) => {
+    const m = g.sky.in ?? g.sky.chute ?? g.foot; h ??= m.heading ?? 0; const e = Math.atan2(Math.sin((m.heading ?? h) - h), Math.cos((m.heading ?? h) - h)); h += e * 0.05;
+    const fx = Math.sin(h), fz = Math.cos(h), P = (f, r) => [m.x + fx * f - fz * r, m.z + fz * f + fx * r], d = more.far ?? 15;
+    if (kind === 'front') { const a = P(d, more.r ?? 5); return [a[0], m.y + (more.up ?? 1), a[1], m.x, m.y + 1.2, m.z, more.fov ?? 58]; }
+    if (kind === 'side') { const a = P(more.f ?? 2 - t * 0.6, d); return [a[0], m.y + (more.up ?? 2.5), a[1], m.x, m.y + 1.2, m.z, more.fov ?? 58]; }
+    if (kind === 'high') { const a = P(-d, 0); return [a[0], m.y + (more.up ?? 11), a[1], m.x + fx * 6, m.y, m.z + fz * 6, more.fov ?? 62]; }
+    if (!at) { const a = P(more.far ?? 90, more.r ?? 16); at = [a[0], m.y + (more.up ?? -4), a[1]]; }
+    return [...at, m.x, m.y + 1, m.z, more.fov ?? 40];
+  });
+}
+/** On board of `id`, at x, y, z. */
+export async function aboard(id, x, y, z, h, v = 0) {
+  const g = G(), s = g.sky; if (!g.foot.active) g.foot.enter();
+  g.mesh.fill(x, z); const m = s.make(id, x, 0, z, h, true); s.parked.push(m); g.foot.put(m.x + 2.6, m.z, 0); s.board(m);
+  m.x = x; m.z = z; m.heading = h; if (y > 3) { m.y = y; s.up = true; } s.spin = 1; s.v = v; s.vx = Math.sin(h) * v; s.vz = Math.cos(h) * v; return m;
+}

@@ -1,5 +1,6 @@
 // The scenes of the highlights video. `setup` runs in the page before filming, `play` films.
 import { CHASES, css as BARE } from './chases.mjs';
+import { NEWS } from './news.mjs';
 const SEC = process.env.SEC ? +process.env.SEC : 0;
 /** Goes on with the story at the step the save says. */
 const goOn = async () => {
@@ -48,7 +49,7 @@ const game = (kind) => ({
   play: async (r) => { r.mark('go'); await r.frames(SEC || 16); },
 });
 export const SCENES = {
-  ...CHASES,
+  ...CHASES, ...NEWS,
   /** The film before the story: a wet night, a debt, a car that nearly does not stop. */
   film: { route: 'story', setup: goOn, calm: 0, max: 220, play: (r) => r.frames(SEC || 44) },
   /** Five people in one room. */

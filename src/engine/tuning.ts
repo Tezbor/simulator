@@ -60,15 +60,19 @@ function strobe(to: THREE.Object3D, kind: 1 | 2 | 3, side: number, x: number, y:
   }
   const l = new THREE.Mesh(unit, f.lamp), q = new THREE.Mesh(mat2(), f.halo);
   l.scale.set(0.15, 0.045, 0.03); l.position.set(x, y, z);
-  q.scale.setScalar(1.5); q.position.set(x, y, z + (back ? -0.06 : 0.06)); q.renderOrder = 3;
+  q.scale.setScalar(2.5); q.position.set(x, y, z + (back ? -0.06 : 0.06)); q.renderOrder = 3;
+  // and its light on the road
+  const p = new THREE.Mesh(mat2(), f.halo);
+  p.scale.set(4.4, 5.2, 1); p.rotation.x = -Math.PI / 2; p.position.set(x * 1.4, 0.07, z + (back ? -1.9 : 1.9)); p.renderOrder = 2;
+  if (y < 0.55) to.add(p);
   to.add(l, q);
 }
 let flat: THREE.PlaneGeometry | null = null;
 const mat2 = (): THREE.PlaneGeometry => (flat ??= new THREE.PlaneGeometry(1, 1));
 /** Three quick flashes on one side, three on the other; the rainbow under the floor goes round. */
 export function strobes(time: number): void {
-  const t = (time * 1.9) % 1, burst = (u: number): boolean => u > 0 && u < 0.36 && (u * 8.3) % 1 < 0.55;
-  for (const [k, f] of flash) { const on = burst(k.endsWith('-1') ? t : t - 0.5); f.lamp.color.setHex(f.hue).multiplyScalar(on ? 2.4 : 0.22); f.halo.opacity = on ? 0.95 : 0; }
+  const t = (time * 1.9) % 1, burst = (u: number): boolean => u > 0 && u < 0.46 && (u * 6.5) % 1 < 0.66;
+  for (const [k, f] of flash) { const on = burst(k.endsWith('-1') ? t : t - 0.5); f.lamp.color.setHex(f.hue).multiplyScalar(on ? 3 : 0.22); f.halo.opacity = on ? 0.95 : 0; }
   const r = mats.get('rainbow') as THREE.MeshBasicMaterial | undefined;
   if (r) r.color.setHSL((time * 0.22) % 1, 1, 0.55).multiplyScalar(2.2);
   const d = spinning; for (const o of d) if (o.parent) o.rotation.y = time * 1.7; else d.delete(o);
