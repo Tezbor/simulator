@@ -26,7 +26,7 @@ export const CHEATS: readonly { id: CheatId; code: string; live?: boolean }[] = 
 ];
 
 addTable({
-  'cheat.title': ['Chit kodlar', 'Чит-коды', 'Cheat codes'],
+  'cheat.title': ['Promokod va chit kodlar', 'Промокоды и чит-коды', 'Promo and cheat codes'],
   'cheat.text': ['Sirli so‘zni yozing. Pul va mashinalar endi hamma uchun bir xil: faqat posilka bilan ochiladi.', 'Введите секретное слово. Деньги и машины теперь у всех одинаково: только за посылки.', 'Type a secret word. Money and cars are the same for everybody now: they come with the parcels.'],
   'cheat.gone': ['Bu kod endi ishlamaydi: pul va mashina faqat posilka bilan keladi', 'Этот код больше не работает: деньги и машины только за посылки', 'This code no longer works: money and cars come with parcels only'],
   'cheat.hint': ['Birinchisi bizdan: BAZM', 'Первое дарим: BAZM', 'The first one is on us: BAZM'],
@@ -48,6 +48,7 @@ addTable({
 
 const plain = (s: string): string => s.toUpperCase().replace(/[^A-Z]/g, '');
 
+export const isCheat = (text: string): boolean => !/\d/.test(text) && CHEATS.some((x) => x.code === plain(text));
 /** Types a code in. Returns what to tell the player, and whether it worked. */
 export function typeCheat(text: string, part: Part | null, live?: Live): { ok: boolean; say: string } {
   const c = CHEATS.find((x) => x.code === plain(text)), d = save();

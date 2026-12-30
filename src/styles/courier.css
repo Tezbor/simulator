@@ -860,3 +860,10 @@ html.tidy:has(.hud[data-mode='play']) .toast:not(:last-child), html.tidy:has(.to
 @media (min-aspect-ratio: 1/1) { .g-links { flex-wrap: wrap; } .g-links .btn { flex: 1 0 28%; } .g-links .g-wide { flex-basis: 42%; } }
 @media (min-aspect-ratio: 1/1) and (max-height: 800px) { .g-blurb, .g-stats { display: none; } }
 @media (max-width: 340px) { .offer-actions { gap: 5px; } .offer-actions .btn { padding: 0 7px; font-size: 12.5px; } .offer-actions .btn-go { font-size: 15.5px; } .offer-actions .offer-calm { flex-basis: 44px; width: 44px; min-width: 44px; } }
+
+/* money for another player */
+.pu-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.pu-row .btn.on { background: var(--go, #1fae4b); color: #fff; }
+.pu-in { width: 100%; box-sizing: border-box; margin: 12px 0 0; }
+.g-two { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.g-two .g-credit { font-size: 14px; padding: 6px 8px; }

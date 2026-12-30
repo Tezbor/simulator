@@ -7,6 +7,7 @@ import { addTable, num, t } from './i18n';
 import { sfx } from './audio';
 import { LIVE, deviceId, keepMine, mine, news, tell } from './count';
 import { gift, shared } from './friends';
+import { give } from './purse';
 import { links } from './links';
 import { askName, playerName } from './name';
 import { badge, levelName, levelOf } from '../courier/levels';
@@ -148,7 +149,7 @@ export function openClub(open: (c: (Node | string)[], o: SheetOpts) => Sheet = s
       telegram(false),
       c.asks.length ? h('h3', null, t('cb.f.asks')) : '',
       ...c.asks.map((p) => pal(p, btn(t('cb.yes'), act({ do: 'yes', r: p.r }, (d) => { if (d === 'ok') { sfx.fanfare(); toast(t('cb.now'), 'good', 3000); } }), 'btn btn-sm btn-go'), btn(svg(ICON.close), act({ do: 'no', r: p.r }), 'icon-btn', { 'aria-label': t('cb.no') }))),
-      ...(c.friends.length ? c.friends.map((p) => pal(p, visit(p), h('button', { type: 'button', class: 'cb-dots', 'aria-label': p.name, onclick: () => void pick(p.name, [['cb.drop', () => void act({ do: 'drop', r: p.r })()]]) }, svg(DOTS)))) : [h('p', { class: 'cb-none' }, t('cb.f.none'))]),
+      ...(c.friends.length ? c.friends.map((p) => pal(p, visit(p) ?? btn(t('pu.give'), () => { sfx.tap(); give(open, p.r, p.name); }, 'btn btn-sm'), h('button', { type: 'button', class: 'cb-dots', 'aria-label': p.name, onclick: () => void pick(p.name, [['pu.give', () => give(open, p.r, p.name), 'btn btn-go'], ['cb.drop', () => void act({ do: 'drop', r: p.r })()]]) }, svg(DOTS)))) : [h('p', { class: 'cb-none' }, t('cb.f.none'))]),
     ];
   };
   /** The card that leads to the bot, as long as there is one and he is not known there. */

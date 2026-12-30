@@ -64,6 +64,11 @@ export class Board {
   }
   /** 1 to 3: among the best of last week. */
   crown(id: string): number { const p = this.lastPlace.get(id)?.[0] ?? 0; return p <= 3 ? p : 0; }
+  private dayBest = '';
+  /** Who has delivered the most today. */
+  kings(): void { let best = '', n = 4; for (const d of this.c.devs.values()) if (d.got > n && d.name) { n = d.got; best = d.id; } this.dayBest = best; this.week(); }
+  /** 1 to 3: his place this week as it stands now; while the week is young, that of the last one. 10 more for the best of the day. */
+  star(id: string): number { const w = this.week(), p = w.place.size >= 10 ? (w.place.get(id)?.[0] ?? 0) : this.crown(id); return (p <= 3 ? p : 0) + (id === this.dayBest ? 10 : 0); }
   private refs: { at: number; m: Map<string, number> } | null = null;
   /** The place this week of the player behind a mark, 0: none. */
   placeOf(ref: string): number { const w = this.week(); if (this.refs?.at !== w.at) this.refs = { at: w.at, m: new Map([...w.place].map(([id, [p]]) => [refOf(id), p])) }; return this.refs.m.get(ref) ?? 0; }

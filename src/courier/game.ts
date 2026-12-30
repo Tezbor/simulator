@@ -62,6 +62,9 @@ import { Foot } from './onfoot';
 import { Garage } from './garage';
 import type { Outing } from './derby';
 import { Online } from './online';
+import { Kings } from './kings';
+import { Snow, winter } from '../engine/snow';
+import { strobes } from '../engine/tuning';
 import { LIVE, reached } from '../shared/count';
 import { Progress, dayKey, type Sight } from './progress';
 import { Repair } from './repair';
@@ -310,6 +313,7 @@ export class Game {
     this.world = new World(this.view, this.quality, this.quality === 'low' ? 120 : 170, this.quality === 'low' ? 420 : 620);
     this.mesh = buildCityMesh(this.city, this.quality);
     this.world.scene.add(this.mesh.group);
+    if (winter()) this.snow = new Snow(this.world.scene, this.quality === 'low');
     this.fume = new Fx(this.world.scene, this.quality === 'low');
     this.lights = new NightLights(this.world.scene, this.quality === 'low');
     this.world.followFocus = true;
@@ -1166,6 +1170,7 @@ export class Game {
   /** Advance the game. Split from `frame` so tests can run it without a visible tab. */
   step(dt: number): void {
     this.online?.update(dt);
+    strobes(performance.now() / 1000);
     const menu = this.mode === 'menu', still = (menu && !this.fitting) || (!this.derby && !this.stage && this.mode === 'drive' && this.camView < 2 && this.car.kmh < 4);
     this.sign.update(dt, levelOf(save().courier.delivered), this.car.x, this.carMesh.group.position.y + this.spec.hgt, this.car.z, still, menu ? 0.72 : 0.5);
     const run = this.blocking === 0;
@@ -1256,6 +1261,8 @@ export class Game {
     else if (tall && !this.camScene && (this.mode === 'drive' || this.mode === 'foot')) this.shiftView(0, 0.13);
     else this.shiftView(0, 0);
 
+    this.kings.update(dt);
+    this.snow?.update(dt, this.world.night, cam, this.world.renderer.domElement.height);
     this.dayT -= dt;
     if (this.dayT <= 0) {
       this.dayT = 0.5;
@@ -1289,6 +1296,10 @@ export class Game {
 
   /** he races on the closed track, and the town waits */
   derby: Outing | null = null;
+  /** snow in the air, in winter */
+  private snow: Snow | null = null;
+  /** the best three of the week and what shows them */
+  private kings = new Kings(this);
   /** what flies: fetched when a shift begins */
   sky: Sky | null = null;
   private skyward(): void {
@@ -1679,6 +1690,8 @@ export class Game {
 
   dispose(): void {
     this.offGift();
+    this.snow?.dispose();
+    this.kings.dispose();
     this.derby?.dispose();
     this.gone = true;
     this.map.close();

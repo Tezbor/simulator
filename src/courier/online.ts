@@ -16,6 +16,7 @@ import { Music } from '../shared/song';
 import { tidy } from '../shared/tidy';
 import { invite } from '../shared/friends';
 import { badge, levelName, levelOf } from './levels';
+import { fetchGifts, give } from '../shared/purse';
 import { befriend, clubButton, isPal, openClub, tagEl } from '../shared/club';
 import { Gather, tune } from './gather';
 import { chatButton, openChat } from '../shared/chat';
@@ -250,6 +251,8 @@ export class Online {
     else if (m.t === 'gun') g.derby?.shots?.(m);
     else if (m.t === 'act') g.derby?.act?.(m);
     else if (m.t === 'club' || m.t === 'meet' || m.t === 'own') this.gather.heard(m);
+    else if (m.t === 'gift') void fetchGifts();
+    else if (m.t === 'star') { if (m.id === this.id) this.starred(m.w); else { const q = all.get(m.id); if (q) q.w = m.w; } }
     else if (m.t === 'tag') { const q = all.get(m.id); if (q) q.g = m.g; this.gather.heard(m); }
     else if (m.t === 'old') { toast(t('c.tg.old'), 'info', 7000); void look(); }
     this.chipT = 0;
@@ -620,6 +623,14 @@ export class Online {
     this.page();
   }
 
+  /** His own place among the best (1 to 3, 10 more: the best of the day). */
+  star = 0;
+  private starred(w: number): void {
+    const was = this.star % 10, now = w % 10, day = w >= 10 && this.star < 10;
+    this.star = w;
+    if (now && (!was || now < was)) { sfx.fanfare(); toast(t('kg.up' + now), 'good', 6000); } else if (was && (!now || now > was)) { sfx.lost(); toast(t(was === 1 ? 'kg.lost' : 'kg.down'), 'bad', 6000); } else if (day) { sfx.fanfare(); toast(t('kg.day'), 'good', 5200); }
+  }
+
   /** Somebody's name was tapped: who he is, and what can be done with him. */
   private card(m: Mate): void {
     const g = this.g;
@@ -628,6 +639,7 @@ export class Online {
     const pal = !!m.ref && isPal(m.ref), s: Sheet = g.modal([h('div', { class: 'cb-row on' }, h('span', { class: 'cb-lv', html: badge(m.lv) }), m.g ? tagEl(m.g[0], m.g[1]) : null, h('div', null, h('b', null, m.name), h('small', null, levelName(m.lv) + ' · ' + m.spec.name))),
       m.ref && !pal ? btn(t('cb.add'), () => { s.close(); void befriend(m.ref); }, 'btn btn-go btn-lg btn-block') : '',
       m.ref ? btn(t('cb.go'), () => { s.close(); this.gather.visit(this.city, m.ref, m.name); }, 'btn btn-block') : '',
+      m.ref ? btn(t('pu.give'), () => { s.close(); give((c, o) => g.modal(c, o), m.ref, m.name); }, 'btn btn-block') : '',
       btn(t('cb.title'), () => { s.close(); openClub((c, o) => g.modal(c, o), 'friends'); }, 'btn btn-ghost btn-block')], { title: m.name, dismissable: true, cls: 'crew-sheet mate-card' });
   }
 

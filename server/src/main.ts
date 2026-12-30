@@ -12,6 +12,7 @@ import { readPing, Counter } from './count.ts';
 import { Friends, refOf } from './friends.ts';
 import { Groups } from './groups.ts';
 import { LARGEST, Saves } from './saves.ts';
+import { Purse } from './purse.ts';
 import { Rooms, type Line, type Player } from './rooms.ts';
 import { LEVELS, LEVEL_RU, LEVEL_UZ } from './steps.ts';
 import { MemoryStore, TableStore } from './store.ts';
@@ -31,7 +32,8 @@ const stats = new Stats(counter, env.STATS_PASSWORD ?? '', () => rooms.sizes), p
 stats.people = people; stats.chat = chat; stats.onSaid = () => { counter.chat++; };
 // friends, groups, the board of the best and the bot
 const groups = new Groups(store), board = new Board(counter, people, store), bot = new Bot(env.TG_TOKEN ?? '', env.GAME_URL ?? 'https://simulator.tezbor.uz/', store);
-stats.groups = groups; stats.bot = bot;
+const purse = new Purse(store);
+stats.groups = groups; stats.bot = bot; stats.purse = purse;
 /** marks are worked out from the number of a device; asked for so often that they are kept */
 const marks = new Map<string, string>(), mark = (id: string): string => { let r = marks.get(id); if (!r) { if (marks.size > 50_000) marks.clear(); marks.set(id, (r = refOf(id))); } return r; };
 let here = new Set<string>();
@@ -42,7 +44,8 @@ groups.known = (ref) => !bot.name || bot.has(ref);
 rooms.mates = (device) => groups.near(mark(device));
 rooms.onHello = (p, device) => {
   if (!device) return;
-  p.w = board.crown(device);
+  p.w = board.star(device); stars.set(p, device);
+  if (p.w) setTimeout(() => { if (p.room) rooms.star(p, p.w); }, 900);
   const ref = mark(device), was = groups.at(ref);
   p.ref = was?.ref ?? ref; p.group = was?.group ?? ''; p.g = groups.tagOf(was);
   // after the greeting
@@ -50,6 +53,12 @@ rooms.onHello = (p, device) => {
   // not known yet: his letters come a moment later
   if (!was) void groups.person(ref).then((q) => { if (!p.room) return; p.ref = q.ref; if (q.group) rooms.tag(q.ref, q.group, groups.tagOf(q)); const d = groups.own(q.ref); if (d) rooms.toRef(q.ref, d); }).catch(() => undefined);
 };
+const stars = new WeakMap<object, string>();
+/** Who is first right now: his gold is seen at once, and so is that somebody has taken it from him. */
+setInterval(() => {
+  board.kings();
+  rooms.each((p) => { const d = stars.get(p), w = d ? board.star(d) : 0; if (w !== p.w) rooms.star(p, w); });
+}, 15_000).unref();
 rooms.onCall = (p, k, room) => groups.call(p.ref, { t: 'club', k: 'call', name: p.name, what: k, room });
 rooms.onMeet = (p, x, z) => groups.meet(p.ref, x, z, p.room?.code ?? '');
 counter.onParcels = (id, n) => void groups.person(mark(id)).then((p) => groups.earned(p.ref, n)).catch(() => undefined);
@@ -112,6 +121,20 @@ async function club(x: Record<string, unknown>, best: boolean): Promise<object> 
   return { ...a, bot: bot.name, tg: bot.has(a.me), ...(x.do === 'tg' && bot.name ? { code: bot.word(a.me), did: 'ok' } : {}) };
 }
 
+/** A promo code, a gift to somebody, or what others have sent. */
+async function money(x: Record<string, unknown>, net: string): Promise<object> {
+  const d = typeof x.i === 'string' ? counter.devs.get(x.i) : undefined;
+  if (!d) return { did: 'soon' };
+  const name = d.name, me = await groups.person(mark(d.id));
+  if (x.do === 'code') return purse.claim(d.id, name, x.code, net);
+  if (x.do === 'give') {
+    const to = typeof x.to === 'string' && /^[2-9A-Z]{7}$/.test(x.to) ? (await groups.person(x.to)).ref : '', r = await purse.give(me.ref, name, d.parcels, to, x.sum);
+    if (r.did === 'ok') void rooms.toRef(to, { t: 'gift' });
+    return r;
+  }
+  return purse.take(me.ref, x.had);
+}
+
 async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://x'), path = url.pathname, origin = req.headers.origin;
   if (path === '/health') return void res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
@@ -120,10 +143,10 @@ async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const p = readPing(await body(req, 800));
     if (!p) return void res.writeHead(400).end();
     await counter.ping(p);
-    return void res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': origin ?? '*', vary: 'origin', 'cache-control': 'no-store' }).end(JSON.stringify({ asks: asked(p.i), on: Math.max(1, counter.crowd), city: rooms.players, at: rooms.places, chat: chat.last, ...mine(p.i) }));
+    return void res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': origin ?? '*', vary: 'origin', 'cache-control': 'no-store' }).end(JSON.stringify({ asks: asked(p.i), gift: purse.waiting(groups.at(mark(p.i))?.ref ?? mark(p.i)), on: Math.max(1, counter.crowd), city: rooms.players, at: rooms.places, chat: chat.last, ...mine(p.i) }));
   }
   // what the games ask for with a sent text: the saved game, and the chat
-  if (req.method === 'POST' && ['/save', '/load', '/chat', '/club', '/board'].includes(path)) {
+  if (req.method === 'POST' && ['/save', '/load', '/chat', '/club', '/board', '/purse'].includes(path)) {
     if (!allowed(origin) || flood(from(req))) return void res.writeHead(403).end();
     const say = (code: number, x: object): void => void res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': origin ?? '*', vary: 'origin', 'cache-control': 'no-store' }).end(JSON.stringify(x));
     let x: Record<string, unknown>;
@@ -131,6 +154,7 @@ async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!x || typeof x !== 'object') return say(400, { no: 'form' });
     if (path === '/chat') return say(200, talk(x));
     if (path === '/club' || path === '/board') return say(200, await club(x, path === '/board'));
+    if (path === '/purse') return say(200, await money(x, from(req)));
     const r = path === '/save' ? await saves.put(x) : await saves.get(x, from(req));
     return say(r.code, r.body);
   }
@@ -169,7 +193,9 @@ function welcome(ws: WebSocket): void {
 
 let ready = false;
 const every = (ms: number, f: () => unknown): void => void setInterval(async () => { try { await f(); } catch (e) { console.error('later:', (e as Error).message); } }, ms);
-await Promise.all([counter.load(), friends.load(), chat.load(), groups.load(), bot.load()]);
+await Promise.all([counter.load(), friends.load(), chat.load(), groups.load(), bot.load(), purse.load()]);
+// what the server before this one still wrote while this one was starting
+setTimeout(() => void purse.load().catch((e: Error) => console.error('purse:', e.message)), 240_000).unref();
 ready = true;
 void bot.run();
 counter.onTurn();
@@ -180,7 +206,7 @@ let round = 0;
 const keep = async (): Promise<void> => { const r = [...friends.rows(), ...chat.rows(), ...groups.rows(++round % 20 === 0 || !ready)]; if (r.length) await store.put(r); };
 every(15_000, keep);
 every(60_000, () => { chat.minute(); bot.minute(); });
-every(3600_000, () => { saves.hour(); people.forget(); });
+every(3600_000, () => { saves.hour(); purse.hour(); people.forget(); });
 every(50, () => rooms.tick());
 every(1000, () => rooms.second());
 every(1000, () => bot.second());

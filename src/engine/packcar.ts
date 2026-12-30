@@ -16,8 +16,12 @@ const BODY: Record<string, string> = {
   spark: 'spark', matiz: 'matiz', tico: 'tico', nexia: 'nexia', cobalt: 'cobalt', lacetti: 'gentra', gentra: 'gentra', malibu: 'malibu', onix: 'onix', damas: 'damas',
   tracker: 'tracker', song: 'song', han: 'zeekr001', chazor: 'chazor', monjaro: 'monjaro', jolion: 'jolion', tiggo7: 'tiggo7', univ: 'univ', yuanup: 'yuanup', seagull: 'seagull',
   zeekr001: 'zeekr001', g63: 'g63', gv80: 'gv80', m5: 'm5', camry: 'camry', p911: 'p911', li: 'song',
+  // no body of their own in the pack: the nearest one, brought to their size
+  equinox: 'monjaro', tahoe: 'gv80',
 };
 const COACH: Record<string, CoachId> = { bus: 'bus-y12', bus9: 'bus-e9', van: 'van-sunray', ambulance: 'ambulance' };
+
+const STRETCH: Record<string, [number, number, number]> = { li: [1.06, 1.085, 1.09], equinox: [0.973, 0.995, 0.981], tahoe: [1.042, 1.12, 1.08] };
 
 let trafficLod: Lod = 'mid';
 export function setTrafficLod(l: Lod): void { trafficLod = l; }
@@ -315,7 +319,7 @@ export function buildPackCar(d: CarDims, look: CarLook, shadow: () => THREE.Mesh
   mesh.receiveShadow = fine;
   chassis.add(mesh);
   // our sizes and the body's own differ by a few centimetres; the Li is a bigger car on a smaller one's body
-  const box = first.geometry.boundingBox!, stretch = d.model === 'li' && id === 'song' ? new THREE.Vector3(1.06, 1.085, 1.09) : new THREE.Vector3(1, 1, 1);
+  const box = first.geometry.boundingBox!, stretch = new THREE.Vector3(...((d.model && BODY[d.model] === id && STRETCH[d.model]) || [1, 1, 1]));
   mesh.scale.copy(stretch);
   const wheels = new WheelSet({ ...ax, f: ax.f * stretch.z, r: ax.r * stretch.z, x: ax.x * stretch.x, wr: ax.wr * stretch.y }, fine, look.tune?.rims);
   group.add(wheels.mesh);

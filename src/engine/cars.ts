@@ -15,6 +15,7 @@ import { buildPackCar, disposePackCars, usePlates } from './packcar';
 import { buildTank } from './tank';
 import { buildTow } from './lorry';
 import { buildCraft, isCraft } from './craft';
+import { buildF1 } from './f1';
 
 export type BodyType = 'hatch' | 'sedan' | 'van' | 'suv';
 
@@ -33,7 +34,8 @@ export interface CarDims {
 }
 
 /** What the tuning shop has done to a car (courier/parts.ts); only the real bodies of the picture pack can wear it. */
-export interface Tune { wing: 0 | 1 | 2 | 3; neon?: number; rims?: number; art?: 'stripes' | 'flames' | 'atlas' | 'chequers' | 'stars' | 'bolt' }
+export type Roof = 'choynak' | 'archa' | 'disco' | 'fin' | 'karnay' | 'crown';
+export interface Tune { /** lamps that flash behind the grille: blue, red and blue, white */ strobe?: 1 | 2 | 3; /** something mad on the roof */ roof?: Roof; wing: 0 | 1 | 2 | 3; neon?: number; rainbow?: boolean; rims?: number; art?: 'stripes' | 'flames' | 'atlas' | 'chequers' | 'stars' | 'bolt' }
 export interface CarLook {
   tune?: Tune;
   color: number;
@@ -295,6 +297,7 @@ export function blobMesh(): THREE.Mesh {
 export function buildCar(d: CarDims, look: CarLook): CarMesh {
   if (d.model === 'tank') return buildTank(blobMesh);
   if (d.model === 'evak') return buildTow(blobMesh);
+  if (d.model === 'f1') return buildF1(blobMesh, look.color, look.brand, look.tune);
   if (isCraft(d.model)) return buildCraft(d.model, blobMesh, look.brand);
   const s = shared();
   usePlates({ tex: atlas(), count: PLATES, uv: (n) => {
@@ -377,6 +380,8 @@ export const MODEL_DIMS = {
   lacetti: { body: 'sedan', len: 4.515, wid: 1.725, hgt: 1.445, wheelR: 0.31, model: 'lacetti' },
   malibu: { body: 'sedan', len: 4.92, wid: 1.855, hgt: 1.465, wheelR: 0.34, model: 'malibu' },
   onix: { body: 'sedan', len: 4.474, wid: 1.73, hgt: 1.471, wheelR: 0.31, model: 'onix' },
+  equinox: { body: 'suv', len: 4.652, wid: 1.843, hgt: 1.661, wheelR: 0.36, model: 'equinox' },
+  tahoe: { body: 'suv', len: 5.351, wid: 2.058, hgt: 1.927, wheelR: 0.42, model: 'tahoe' },
   damas: { body: 'van', len: 3.485, wid: 1.4, hgt: 1.92, wheelR: 0.265, model: 'damas' },
   labo: { body: 'van', len: 3.235, wid: 1.4, hgt: 1.8, wheelR: 0.265, model: 'labo' },
   tracker: { body: 'suv', len: 4.27, wid: 1.79, hgt: 1.627, wheelR: 0.335, model: 'tracker' },

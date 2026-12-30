@@ -2,6 +2,12 @@
 import { addTable } from '../shared/i18n';
 
 addTable({
+  'kg.up1': ['👑 Siz birinchi o‘rindasiz! Endi sizni motosikllar qo‘riqlaydi', '👑 Вы на первом месте! Теперь вас сопровождают мотоциклы', '👑 You are in first place! Motorcycles guard you now'],
+  'kg.up2': ['🥈 Ikkinchi o‘rin! Kumush yorug‘lik sizniki', '🥈 Второе место! Серебряное сияние ваше', '🥈 Second place! The silver glow is yours'],
+  'kg.up3': ['🥉 Uchinchi o‘rin! Bronza yorug‘lik sizniki', '🥉 Третье место! Бронзовое сияние ваше', '🥉 Third place! The bronze glow is yours'],
+  'kg.lost': ['Birinchi o‘rinni boshqa kuryer oldi. Qaytarib oling!', 'Первое место занял другой курьер. Верните его!', 'Another courier has taken first place. Win it back!'],
+  'kg.down': ['O‘rningiz tushdi. Posilka yetkazing!', 'Вы опустились. Доставляйте посылки!', 'You have dropped a place. Deliver more parcels!'],
+  'kg.day': ['🔥 Bugun eng ko‘p posilkani siz yetkazdingiz!', '🔥 Сегодня вы доставили больше всех!', '🔥 You have delivered the most today!'],
   'c.tg.noname': ['Kuryer {0}', 'Курьер {0}', 'Courier {0}'],
   'c.tg.inside': ['band', 'занят', 'busy'],
   'c.tg.together': ['Birga', 'Вместе', 'Together'],

@@ -18,6 +18,7 @@ addTable({
   'sh.car': ['Mashina va tyuning', 'Машина и тюнинг', 'Car and tuning'], 'sh.me': ['Siz uchun', 'Для вас', 'For you'],
   'sh.turbo': ['Turbo', 'Турбо', 'Turbo'], 'sh.wing': ['Spoyler', 'Спойлер', 'Spoiler'], 'sh.paint': ['Rang', 'Цвет', 'Paint'], 'sh.neon': ['Neon', 'Неон', 'Neon'],
   'sh.rims': ['Disk', 'Диски', 'Rims'], 'sh.art': ['Stiker', 'Наклейки', 'Stickers'], 'sh.wear': ['Kiyim', 'Одежда', 'Clothes'], 'sh.hat': ['Bosh kiyim', 'Головной убор', 'Headwear'],
+  'sh.strobe': ['Megalka', 'Мигалка', 'Flashers'], 'sh.roof': ['Tom ustiga', 'На крышу', 'On the roof'],
   'sh.none': ['Zavodniki', 'Заводское', 'As it was'],
   'sh.buy': ['Sotib olish · {0}', 'Купить · {0}', 'Buy · {0}'],
   'sh.poor': ['Yana {0} kerak. Posilka yetkazing yoki do‘st chaqiring!', 'Не хватает {0}. Доставляйте посылки или позовите друга!', '{0} short. Deliver parcels or bring a friend!'],
@@ -37,6 +38,8 @@ const SHELF_ICON: Record<Shelf, string> = {
   neon: I('<path d="M4 9h16M7 15h10M9 19h6"/><path d="M6 5h12v4H6z"/>'),
   rims: I('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 3v7M12 14v7M3 12h7M14 12h7"/>'),
   art: I('<path d="M13 2 5 13h6l-1 9 9-12h-6z"/>'),
+  strobe: I('<path d="M6 18v-6a6 6 0 0 1 12 0v6M4 21h16M12 2v2M3 7l2 1M21 7l-2 1"/>'),
+  roof: I('<path d="M7 11h10l-1 8H8zM17 12c4 0 4 5 0 5M7 13l-3-2M10 11V8h4v3M12 8V6"/>'),
   wear: I('<path d="m8 3-5 4 2 4 2-1v11h10V10l2 1 2-4-5-4a4 4 0 0 1-8 0z"/>'),
   hat: I('<path d="M4 15a8 8 0 0 1 16 0z"/><path d="M4 15h18"/>'),
 };
@@ -49,7 +52,7 @@ export function shopFront(to: { life: (tab: 'car' | 'home' | 'plate') => void; t
   const s = save().courier, lv = levelOf(s.delivered), door = (icon: string, name: string, note: string, run: () => void, cls = ''): HTMLElement => h('button', { type: 'button', class: 'sf-door ' + cls, onclick: () => { sfx.tap(); run(); } }, svg(icon), h('b', null, name), h('small', null, note));
   const shelf = (x: Shelf): HTMLElement => { const all = PIECES.filter((p) => p.shelf === x), own = all.filter((p) => s.kit.includes(p.id)).length, open = all.filter((p) => p.lv <= lv).length; return door(SHELF_ICON[x], t('sh.' + x), own ? `✓ ${own} / ${all.length}` : `${open} / ${all.length}`, () => to.tune(x)); };
   return [h('p', { class: 'sf-purse' }, som(s.money)), h('div', { class: 'sf-grid two' }, door(CAR_ICON, t('sh.cars'), `${s.cars.length} / ${CAR_LADDER.length}`, () => to.life('car'), 'big'), door(HOME_ICON, t('sh.homes'), t('life.home.' + s.home.home), () => to.life('home'), 'big')),
-    h('h3', null, t('sh.car')), h('div', { class: 'sf-grid' }, ...(['nitro', 'turbo', 'paint', 'rims', 'wing', 'neon', 'art'] as const).map(shelf), door(PLATE_ICON, t('sh.plates'), s.plate, () => to.life('plate')), door(CAR_ICON, 'Logo', s.sticker ? s.logo : '', () => to.tune('logo'))),
+    h('h3', null, t('sh.car')), h('div', { class: 'sf-grid' }, ...(['nitro', 'turbo', 'paint', 'rims', 'wing', 'neon', 'art', 'strobe', 'roof'] as const).map(shelf), door(PLATE_ICON, t('sh.plates'), s.plate, () => to.life('plate')), door(CAR_ICON, 'Logo', s.sticker ? s.logo : '', () => to.tune('logo'))),
     h('h3', null, t('sh.me')), h('div', { class: 'sf-grid' }, shelf('wear'), shelf('hat'))];
 }
 
@@ -66,7 +69,7 @@ export class TuneShop {
     const g = this.g, s = save().courier, body = this.shelf === 'wear' || this.shelf === 'hat';
     g.trying = this.pick && !s.on.includes(this.pick) ? swap(s.on, this.pick) : null;
     g.fitting = body;
-    if (this.shelf === 'wing' || this.shelf === 'neon') g.fromBehind = this.shelf === 'wing' ? 1e9 : 0; else if (!body) g.fromBehind = 0;
+    if (this.shelf === 'wing' || this.shelf === 'neon' || this.shelf === 'roof') g.fromBehind = this.shelf === 'wing' ? 1e9 : 0; else if (!body) g.fromBehind = 0;
     g.showCar(g.spec.id);
   }
 

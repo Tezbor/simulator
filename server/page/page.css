@@ -109,3 +109,8 @@ details .wide { max-height: 320px; overflow: auto; }
 .gsay { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 0 7px 14px; border-left: 3px solid var(--line); } .gsay p { margin: 0; min-width: 0; overflow-wrap: anywhere; } .groups .do { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 #post { display: grid; gap: 10px; } #ntext { font: inherit; font-size: 16px; width: 100%; resize: vertical; color: var(--ink); background: var(--soft); border: 0; border-radius: 10px; padding: 9px 12px; }
 .go { border: 0; border-radius: 999px; background: var(--ink); color: var(--surface); padding: 11px 24px; min-height: 44px; font-weight: 600; } .go:disabled, .small:disabled { opacity: .4; cursor: default; }
+.codef { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; align-items: end; }
+.codef label { display: grid; gap: 4px; font-size: 13px; }
+.codef input { width: 100%; box-sizing: border-box; }
+.fresh { font-size: 20px; font-weight: 700; user-select: all; min-height: 1.4em; }
+.code { letter-spacing: 0.04em; user-select: all; }

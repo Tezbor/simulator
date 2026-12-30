@@ -28,7 +28,7 @@ import type { Game } from './game';
 import { PEOPLE } from './online';
 import { FLAME, GOAL_ICON, MEDALS, TARGET, medalIcon, type Goal } from './progress';
 import { starAlbum } from './stars';
-import { borrow, dueOf, payOff, terms } from './loan';
+import { borrow, dayOver, dueOf, lacks, payOff, rentCar, rentOf, terms } from './loan';
 import './strings.missions';
 import '../styles/missions.css';
 
@@ -71,9 +71,13 @@ export class Garage {
     this.off = null;
   }
 
+  /** The hired car goes back when its day is over. */
+  private due(): void { const id = dayOver(); if (!id) return; persist(); toast(t('rt.over', CARS.find((c) => c.id === id)?.name ?? ''), 'info', 5200); }
+
   open(): void {
     const g = this.g;
     this.close();
+    this.due();
     g.services.clear();
     g.setMode('menu');
     g.hud.show('menu');
@@ -169,13 +173,16 @@ export class Garage {
     } else if (car.id === 'tank') {
       const n = Math.min(5, Math.floor(s.ms.n / 5));
       main = h('div', { class: 'g-tank' }, h('b', null, t('tk.parts', n)), h('div', { class: 'crates' }, Array.from({ length: 5 }, (_, i) => h('i', { class: i < n ? 'on' : '' }, i < n ? '✓' : '?'))), h('small', null, t('tk.how')));
+    } else if (car.id === 'f1') {
+      const r = this.onRent(car.id, car.name);
+      main = h('div', { class: 'g-spend' }, btn(t('life.car.own', short(car.price)), () => { if (s.money < car.price) { sfx.bad(); toast(t('sh.poor', short(car.price - s.money)), 'bad', 3800); return; } s.money -= car.price; s.rent = s.rent?.id === car.id ? null : s.rent; this.take(car.id); }, 'btn btn-lg btn-block ' + (s.money < car.price ? 'btn-off' : 'btn-go')), r ?? '');
     } else if (!shut) {
       // one tap, nothing to pay, and the old one stays in the yard
       main = btn(t('life.car.take'), () => this.take(car.id), 'btn btn-go btn-lg btn-block');
     } else {
       main = h('button', { type: 'button', class: 'g-shut', onclick: () => { sfx.tap(); void this.life('car'); } }, h('span', null, shut.text), h('div', { class: 'bar' }, h('i', { style: { width: Math.round(shut.k * 100) + '%' } })), h('small', null, t('c.g.dealer', short(car.price))));
-      const c = this.onCredit(car.id, car.name);
-      if (c) main = h('div', { class: 'g-spend' }, main, c);
+      const c = this.onCredit(car.id, car.name), r = this.onRent(car.id, car.name);
+      if (c || r) main = h('div', { class: 'g-spend' }, main, h('div', { class: 'g-two' }, r ?? '', c ?? ''));
     }
 
     const now = s.sticker ? s.logo : null;
@@ -213,6 +220,7 @@ export class Garage {
         up && carRank(car.id) < carRank(up) ? h('button', { type: 'button', class: 'g-up', onclick: () => show(up) }, h('span', null, t('c.g.up', CAR_LADDER[carRank(up)].name)), h('b', null, t('c.g.upGo'))) : null,
         main,
         s.ms.loan?.id === car.id ? this.owes() : null,
+        s.rent?.id === car.id ? h('div', { class: 'g-owes' }, h('span', null, this.left(s.rent.till))) : null,
         h('div', { class: 'g-stats' },
           h('div', null, h('b', null, num(s.delivered)), h('small', null, t('c.m.delivered'))),
           h('div', null, h('b', null, levelName(rank)), h('small', null, nextRank ? t('c.g.nextRank', nextRank.at - s.delivered) : t('c.g.topRank'))),
@@ -234,11 +242,29 @@ export class Garage {
       sfx.tap();
       const has = s.ms.loan ?? s.ms.lost;
       if (has) { toast(t('cr.one', CARS.find((c) => c.id === has.id)?.name ?? ''), 'info', 3400); return; }
+      const miss = lacks(id);
+      if (miss) { sfx.bad(); toast(t('cr.need', miss), 'info', 4600); return; }
       if (s.money < x.down) { sfx.bad(); toast(t('cr.poor', som(x.down - s.money)), 'info', 4200); return; }
       void this.g.choose(t('cr.title'), h('div', null, h('p', null, t('cr.text', name, som(x.down), '8', som(x.part), Math.ceil(x.left / x.part))), h('p', null, t('cr.warn'))), [{ label: t('cr.yes'), cls: 'btn btn-go btn-lg' }, { label: t('ui.back'), cls: 'btn btn-ghost' }]).then((r) => {
         if (r !== 0 || !borrow(id)) return;
         persist(); sfx.fanfare();
         toast(t('cr.mine'), 'good', 4200);
+        this.refresh();
+      });
+    }, 'btn g-credit btn-block');
+  }
+  private left(till: number): string { const m = Math.max(1, Math.ceil((till - Date.now()) / 60_000)); return t('rt.left', Math.floor(m / 60), m % 60); }
+  /** Only for a day, and only one car at a time. */
+  private onRent(id: string, name: string): HTMLElement | null {
+    const n = rentOf(id), s = save().courier;
+    if (!n) return null;
+    return btn(t('rt.go', short(n)), () => {
+      sfx.tap();
+      if (s.rent) { toast(t('rt.one', CARS.find((c) => c.id === s.rent!.id)?.name ?? '', this.left(s.rent.till)), 'info', 4200); return; }
+      if (s.money < n) { sfx.bad(); toast(t('sh.poor', short(n - s.money)), 'bad', 3800); return; }
+      void this.g.choose(t('rt.title'), h('p', null, t('rt.text', name, som(n))), [{ label: t('rt.yes'), cls: 'btn btn-go btn-lg' }, { label: t('ui.back'), cls: 'btn btn-ghost' }]).then((r) => {
+        if (r !== 0 || !rentCar(id)) return;
+        persist(); sfx.fanfare(); toast(t('rt.mine', name), 'good', 4200);
         this.refresh();
       });
     }, 'btn g-credit btn-block');

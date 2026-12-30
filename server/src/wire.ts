@@ -135,6 +135,10 @@ export type Down =
   /** something from his friends or his group, wherever they are (groups.ts) */
   | { t: 'club'; k: 'ask' | 'yes' | 'say' | 'in' | 'out' | 'role' | 'call' | 'come'; name: string; text?: string; /** the city to come to, and what is played there */ room?: string; what?: Kind }
   | { t: 'tag'; id: number; g: Tag | null }
+  /** his place among the best has changed */
+  | { t: 'star'; id: number; w: number }
+  /** somebody has sent him money */
+  | { t: 'gift' }
   /** his group's own place and happy hour (ms left), told when he comes and whenever it changes */
   | { t: 'own'; base: [number, number] | null; hour: number; rank: number; name: string; g: Tag }
   | { t: 'mic'; id: number; on: boolean; still?: boolean }

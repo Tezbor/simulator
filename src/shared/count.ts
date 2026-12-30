@@ -22,6 +22,8 @@ interface Me {
   k?: string;
   /** he has had the present for connecting Telegram (club.ts) */
   tg?: number;
+  /** promo codes and gifts that were paid out (purse.ts) */
+  codes?: string[]; had?: string[];
 }
 let me: Me | null = null;
 let game: GameId = 'hub';
@@ -37,7 +39,7 @@ export const inTown = (): number => town;
 const told = new Set<(n: number) => void>();
 
 /** What the server says about this device: friends who came by his link, and those who delivered a parcel; the latest message. */
-export const news = { came: 0, done: 0, chat: 0, asks: 0 };
+export const news = { came: 0, done: 0, chat: 0, asks: 0, gift: 0 };
 /** What this device remembers about itself, apart from the game. */
 export const mine = (): Me => known();
 export function keepMine(x: Partial<Me>): void { Object.assign(known(), x); keep(); }
@@ -86,11 +88,11 @@ function send(leaving = false): void {
   const m = known(), body = JSON.stringify({ i: m.i, g: game, n: playerName(), l: getLang(), p: matchMedia('(pointer: coarse)').matches ? 1 : 0, f: m.f, o: leaving ? 1 : 0, v: parcels(), ...(m.src ? { s: m.src } : {}), ...(m.by ? { r: m.by } : {}), ...(m.h ? { h: m.h } : {}) }), h = m.h ?? 0;
   sent = !leaving;
   if (leaving) { navigator.sendBeacon?.(LIVE + '/ping', body); return; }
-  fetch(LIVE + '/ping', { method: 'POST', body, keepalive: true }).then((r) => r.json()).then((r: { on?: number; city?: number; chat?: number; ref?: string; came?: number; done?: number; asks?: number; at?: Record<string, number> }) => {
+  fetch(LIVE + '/ping', { method: 'POST', body, keepalive: true }).then((r) => r.json()).then((r: { on?: number; city?: number; chat?: number; ref?: string; came?: number; done?: number; asks?: number; gift?: number; at?: Record<string, number> }) => {
     if (h) m.h = Math.max(0, (m.h ?? 0) - h);
     if (r.ref) m.ref = r.ref;
     if (h || r.ref) keep();
-    news.came = Number(r.came) || 0; news.done = Number(r.done) || 0; news.chat = Number(r.chat) || 0; news.asks = Number(r.asks) || 0;
+    news.came = Number(r.came) || 0; news.done = Number(r.done) || 0; news.chat = Number(r.chat) || 0; news.asks = Number(r.asks) || 0; news.gift = Number(r.gift) || 0;
     crowd = Number(r.on) || 0;
     town = Number(r.city) || 0; towns = r.at ?? {};
     told.forEach((f) => f(crowd));

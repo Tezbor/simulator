@@ -3,7 +3,7 @@
 import type { PersonLook } from '../engine/people';
 import type { Tune } from '../engine/cars';
 
-export type Shelf = 'nitro' | 'turbo' | 'wing' | 'neon' | 'paint' | 'rims' | 'art' | 'wear' | 'hat';
+export type Shelf = 'nitro' | 'turbo' | 'wing' | 'neon' | 'paint' | 'rims' | 'art' | 'strobe' | 'roof' | 'wear' | 'hat';
 type Names = [string, string, string];
 export interface Piece { id: string; shelf: Shelf; name: Names; price: number; /** the level it takes (levels.ts) */ lv: number; /** a dot of this colour stands for it in the shop */ hue?: number }
 
@@ -43,6 +43,16 @@ export const PIECES: readonly Piece[] = [
   { id: 'k4', shelf: 'art', name: ['Shaxmat', 'Шашечки', 'Chequers'], price: 1 * M, lv: 1 },
   { id: 'k5', shelf: 'art', name: ['Yulduzlar', 'Звёзды', 'Stars'], price: 1.5 * M, lv: 3 },
   { id: 'k6', shelf: 'art', name: ['Chaqmoq', 'Молния', 'Lightning'], price: 3 * M, lv: 4 },
+  { id: 'g1', shelf: 'strobe', name: ['Ko‘k megalka', 'Синяя мигалка', 'Blue flashers'], price: 6 * M, lv: 2, hue: 0x2a6bff },
+  { id: 'g2', shelf: 'strobe', name: ['Qizil-ko‘k', 'Красно-синяя', 'Red and blue'], price: 12 * M, lv: 3, hue: 0xd42a5c },
+  { id: 'g3', shelf: 'strobe', name: ['Oq strob', 'Белый строб', 'White strobe'], price: 9 * M, lv: 3, hue: 0xf2f6ff },
+  { id: 'r1', shelf: 'roof', name: ['Choynak', 'Чайник', 'Teapot'], price: 4 * M, lv: 1 },
+  { id: 'r2', shelf: 'roof', name: ['Archa', 'Ёлка', 'Christmas tree'], price: 5 * M, lv: 1 },
+  { id: 'r3', shelf: 'roof', name: ['Akula suzgichi', 'Плавник акулы', 'Shark fin'], price: 3 * M, lv: 0 },
+  { id: 'r4', shelf: 'roof', name: ['Disko shar', 'Диско-шар', 'Disco ball'], price: 10 * M, lv: 3 },
+  { id: 'r5', shelf: 'roof', name: ['Karnaylar', 'Карнаи', 'Karnay horns'], price: 7 * M, lv: 2 },
+  { id: 'r6', shelf: 'roof', name: ['Oltin toj', 'Золотая корона', 'Gold crown'], price: 60 * M, lv: 6 },
+  { id: 'n6', shelf: 'neon', name: ['Kamalak', 'Радуга', 'Rainbow'], price: 25 * M, lv: 5, hue: 0xff49c8 },
   { id: 'c1', shelf: 'wear', name: ['Qora hudi', 'Чёрное худи', 'Black hoodie'], price: 0.6 * M, lv: 0, hue: 0x1b1d21 },
   { id: 'c2', shelf: 'wear', name: ['Qizil hudi', 'Красное худи', 'Red hoodie'], price: 0.6 * M, lv: 1, hue: 0xb3202b },
   { id: 'c3', shelf: 'wear', name: ['Poygachi kurtkasi', 'Куртка гонщика', 'Racer’s jacket'], price: 2 * M, lv: 2, hue: 0xe8e6df },
@@ -57,7 +67,7 @@ export const PIECES: readonly Piece[] = [
 ];
 const BY = new Map(PIECES.map((p) => [p.id, p]));
 export const piece = (id: string): Piece | undefined => BY.get(id);
-export const SHELVES: readonly Shelf[] = ['nitro', 'turbo', 'wing', 'paint', 'neon', 'rims', 'art', 'wear', 'hat'];
+export const SHELVES: readonly Shelf[] = ['nitro', 'turbo', 'wing', 'paint', 'neon', 'rims', 'art', 'strobe', 'roof', 'wear', 'hat'];
 /** "t2.s1" as pieces; whatever is not known here is left out. */
 export const parse = (kit: string): string[] => kit.split('.').filter((x) => BY.has(x));
 const of = (on: readonly string[], s: Shelf): Piece | undefined => { for (const id of on) { const p = BY.get(id); if (p?.shelf === s) return p; } return undefined; };
@@ -72,10 +82,11 @@ export function gain(on: readonly string[]): { power: number; grip: number } {
 /** Seconds of nitro in a full bottle; 0 without one. */
 export const nitroOf = (on: readonly string[]): number => [0, 2.2, 3.4, 5][Number(of(on, 'nitro')?.id[1] ?? 0)];
 const ART = { k1: 'stripes', k2: 'flames', k3: 'atlas', k4: 'chequers', k5: 'stars', k6: 'bolt' } as const;
+const ROOF = { r1: 'choynak', r2: 'archa', r3: 'fin', r4: 'disco', r5: 'karnay', r6: 'crown' } as const;
 /** How the car is changed; `color` is what the factory gave it. */
 export function tuneOf(on: readonly string[], color: number): { color: number; tune: Tune } {
   const wing = Number(of(on, 'wing')?.id[1] ?? 0) as 0 | 1 | 2 | 3;
-  return { color: of(on, 'paint')?.hue ?? color, tune: { wing, neon: of(on, 'neon')?.hue, rims: of(on, 'rims')?.hue, art: ART[of(on, 'art')?.id as keyof typeof ART] } };
+  return { color: of(on, 'paint')?.hue ?? color, tune: { wing, neon: of(on, 'neon')?.hue, rims: of(on, 'rims')?.hue, art: ART[of(on, 'art')?.id as keyof typeof ART], strobe: (Number(of(on, 'strobe')?.id[1] ?? 0) || undefined) as Tune['strobe'], roof: ROOF[of(on, 'roof')?.id as keyof typeof ROOF], rainbow: of(on, 'neon')?.id === 'n6' } };
 }
 /** The driver in what he has bought, over the clothes of his company. */
 export function dress(look: PersonLook, on: readonly string[]): PersonLook {

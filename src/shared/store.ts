@@ -98,6 +98,8 @@ export interface CourierSave {
   home: LifeSave;
   /** missions finished, contracts after them, whether he has ever been phoned; the car on credit, or the one that was taken */
   ms: { n: number; x: number; met: boolean; loan: Loan | null; lost: { id: string; left: number; part: number } | null };
+  /** a car for one day (courier/loan.ts), and until when */
+  rent: { id: string; till: number } | null;
   /** what he lives on (courier/work.ts), and how often he has done each of the other jobs */
   work: 'fargo' | 'taxi' | 'tow';
   jobs: { taxi: number; tow: number; truck: number };
@@ -235,7 +237,7 @@ function freshCourier(money = START): CourierSave {
     station: 0,
     sights: [],
     home: freshLife(),
-    ms: { n: 0, x: 0, met: false, loan: null, lost: null },
+    ms: { n: 0, x: 0, met: false, loan: null, lost: null }, rent: null,
     decks: {},
     work: 'fargo', jobs: { taxi: 0, tow: 0, truck: 0 },
     air: { own: [], n: 0, drops: 0, km: 0, max: 0 },

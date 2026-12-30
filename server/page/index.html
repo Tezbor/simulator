@@ -22,7 +22,7 @@
     <h1>Simulator admin</h1>
     <p><span id="time"></span> <button id="out" type="button" class="quiet">Sign out</button></p>
   </header>
-  <nav id="nav" aria-label="Pages"><button type="button" data-t="now">Overview</button><button type="button" data-t="people">Players</button><button type="button" data-t="how">Progress</button><button type="button" data-t="chat">Chat</button><button type="button" data-t="groups">Groups</button><button type="button" data-t="news">Telegram</button></nav>
+  <nav id="nav" aria-label="Pages"><button type="button" data-t="now">Overview</button><button type="button" data-t="people">Players</button><button type="button" data-t="how">Progress</button><button type="button" data-t="chat">Chat</button><button type="button" data-t="groups">Groups</button><button type="button" data-t="news">Telegram</button><button type="button" data-t="codes">Promo codes</button></nav>
   <div class="tab" id="t-now">
 
   <section class="now card">
@@ -153,6 +153,20 @@
     <section class="card"><h2>Sent</h2><div class="wide" id="nlist"></div></section>
     <section class="card"><h2>Who pressed Start</h2><p class="note" id="ssum"></p><div class="wide" id="starts"></div></section>
     <section class="card"><h2>Who has joined</h2><p class="note">Only people who agreed in the bot. Their name in Telegram, and who they are in the game.</p><div class="wide" id="fans"></div></section>
+  </div>
+  <div class="tab" id="t-codes" hidden>
+    <section class="card">
+      <h2>Make a promo code</h2>
+      <p class="note">Players type it in the game under Settings, Codes. The first ones to type it get the money; after that it no longer works for anybody else.</p>
+      <form id="cmake" class="codef">
+        <label>Money, so'm <input type="search" id="cn" inputmode="numeric" value="10 000 000" required></label>
+        <label>For how many people <input type="number" id="cmost" min="1" max="2000" value="1" required></label>
+        <label>Works for days (empty: always) <input type="number" id="cdays" min="1" max="730"></label>
+        <label>Own word (empty: a random one) <input type="search" id="cword" maxlength="20" autocapitalize="characters"></label>
+        <button class="go">Make the code</button></form>
+      <p class="fresh" id="cnew" role="status"></p>
+    </section>
+    <section class="card"><h2>All codes</h2><div class="wide" id="clist"></div></section>
   </div>
   <p class="note" id="foot"></p>
 </main>

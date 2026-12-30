@@ -54,14 +54,29 @@ export const CARS: CarSpec[] = [
     blurb: ['Ishonchli, yukxonasi katta.', 'Надёжный, с большим багажником.', 'Steady, with a big boot.'],
   },
   {
+    id: 'onix', make: 'Chevrolet', name: 'Onix', body: 'sedan', model: 'onix', len: 4.474, wid: 1.73, hgt: 1.471, wheelR: 0.31,
+    color: 0x9c1b22, size: 'M', fuel: 'petrol', range: 17, top: 205, accel: 4.1, grip: 9.0, price: carPrice('onix'),
+    blurb: ['Yangi, tejamkor va turboli. Hamma shuni so‘raydi.', 'Новый, экономичный, с турбиной. Все спрашивают именно его.', 'New, thrifty and turbocharged. The one everybody asks for.'],
+  },
+  {
     id: 'lacetti', make: 'Chevrolet', name: 'Lacetti', body: 'sedan', model: 'lacetti', len: 4.515, wid: 1.725, hgt: 1.445, wheelR: 0.31,
     color: 0x2b2f36, size: 'M', fuel: 'petrol', range: 17, top: 215, accel: 4.3, grip: 9.2, price: carPrice('lacetti'),
     blurb: ['Tezroq va chiroyliroq, lekin benzin qimmat.', 'Быстрее и красивее, но бензин дорогой.', 'Quicker and smarter, but petrol costs.'],
   },
   {
+    id: 'malibu', make: 'Chevrolet', name: 'Malibu', body: 'sedan', model: 'malibu', len: 4.92, wid: 1.855, hgt: 1.465, wheelR: 0.34,
+    color: 0x14161a, size: 'M', fuel: 'petrol', range: 16, top: 240, accel: 5.0, grip: 9.4, price: carPrice('malibu'),
+    blurb: ['Katta, yumshoq va obro‘li. Orqada boshliq o‘tirgandek.', 'Большой, мягкий и солидный. Будто сзади сидит начальник.', 'Big, soft and dignified. As if the boss sat in the back.'],
+  },
+  {
     id: 'song', make: 'BYD', name: 'Song Plus', body: 'suv', model: 'song', len: 4.705, wid: 1.89, hgt: 1.68, wheelR: 0.36,
     color: 0x9aa6ad, size: 'L', fuel: 'electric', range: 24, top: 220, accel: 5.2, grip: 9.0, price: carPrice('song'),
     blurb: ['Elektr krossover: jim, tez va keng.', 'Электрокроссовер: тихий, быстрый и вместительный.', 'Electric crossover: quiet, quick and roomy.'],
+  },
+  {
+    id: 'equinox', make: 'Chevrolet', name: 'Equinox', body: 'suv', model: 'equinox', len: 4.652, wid: 1.843, hgt: 1.661, wheelR: 0.36,
+    color: 0x2a4a72, size: 'L', fuel: 'petrol', range: 16, top: 225, accel: 5.4, grip: 9.2, price: carPrice('equinox'),
+    blurb: ['To‘rt g‘ildirak tortadi, posilka ham ko‘p sig‘adi.', 'Полный привод, и посылок влезает много.', 'Four driven wheels and plenty of room for parcels.'],
   },
   {
     id: 'han', make: 'BYD', name: 'Han', body: 'sedan', model: 'han', len: 4.995, wid: 1.91, hgt: 1.495, wheelR: 0.355,
@@ -74,6 +89,11 @@ export const CARS: CarSpec[] = [
     blurb: ['Hamma qaraydi: «Bu kuryermi yoki direktor?»', 'Все оборачиваются: «Это курьер или директор?»', 'Heads turn: “Is that a courier or the boss?”'],
   },
   {
+    id: 'tahoe', make: 'Chevrolet', name: 'Tahoe', body: 'suv', model: 'tahoe', len: 5.351, wid: 2.058, hgt: 1.927, wheelR: 0.42,
+    color: 0x0e0f11, size: 'L', fuel: 'petrol', range: 13, top: 230, accel: 6.8, grip: 9.0, price: carPrice('tahoe'),
+    blurb: ['Kelayotganini uzoqdan ko‘rishadi va yo‘l berishadi.', 'Его видно издалека, и ему уступают.', 'People see it from afar and make way.'],
+  },
+  {
     id: 'm5', make: 'BMW', name: 'M5', body: 'sedan', model: 'm5', len: 4.983, wid: 1.903, hgt: 1.469, wheelR: 0.35,
     color: 0x1d2f57, size: 'M', fuel: 'petrol', range: 14, top: 350, accel: 8.4, grip: 10.6, price: carPrice('m5'),
     blurb: ['Posilkadan oldin o‘zi yetib boradi.', 'Приезжает раньше самой посылки.', 'It gets there before the parcel does.'],
@@ -82,6 +102,12 @@ export const CARS: CarSpec[] = [
     id: 'g63', make: 'Mercedes', name: 'G63', body: 'suv', model: 'g63', len: 4.873, wid: 1.984, hgt: 1.969, wheelR: 0.4,
     color: 0x111214, size: 'L', fuel: 'petrol', range: 11, top: 325, accel: 7.2, grip: 8.8, price: carPrice('g63'),
     blurb: ['Toshkent City’ga yarashadi. Benzinni esa ichadi.', 'К лицу Tashkent City. И пьёт бензин как воду.', 'Made for Tashkent City. Drinks petrol like water.'],
+  },
+  {
+    // for money only, and a lot of it
+    id: 'f1', make: 'Formula', name: '1', body: 'sedan', model: 'f1', len: 5.35, wid: 1.96, hgt: 0.98, wheelR: 0.345,
+    color: 0xc4141f, size: 'S', fuel: 'petrol', range: 9, top: 360, accel: 14, grip: 18, price: 1_200_000_000,
+    blurb: ['Posilkani raketada yetkazgandek. Yo‘l qoidalari buni bilmaydi.', 'Как доставка ракетой. Правила такого не предусмотрели.', 'Delivery by rocket. The traffic rules never thought of it.'],
   },
   {
     // not for sale: whoever finishes the missions has put it together himself (missions.ts)

@@ -13,6 +13,7 @@ import { mountHub } from './hub/hub';
 import { origin, playing } from './shared/count';
 import { startCloud } from './shared/cloud';
 import { startFriends } from './shared/friends';
+import { startPurse } from './shared/purse';
 import { openChat } from './shared/chat';
 import { invited, openClub } from './shared/club';
 import { keepSize } from './shared/nozoom';
@@ -86,6 +87,7 @@ persist();
 
 origin();
 startFriends();
+startPurse();
 startCloud(() => current === 'hub' || current === null);
 
 keepSize();

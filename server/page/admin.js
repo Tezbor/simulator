@@ -8,7 +8,7 @@ let names = [], tab = '';
 const badge = (lv) => el('i', { class: 'lv', style: `--r:${RING[lv]}`, title: names[lv]?.name, text: String(lv + 1) });
 
 // ---- which page ----
-const PAGES = ['now', 'people', 'how', 'chat', 'groups', 'news'];
+const PAGES = ['now', 'people', 'how', 'chat', 'groups', 'news', 'codes'];
 function open(t) {
   tab = PAGES.includes(t) ? t : 'now';
   for (const p of PAGES) $('t-' + p).hidden = p !== tab;
@@ -28,7 +28,7 @@ function refresh(now) {
   if (tab === 'how') issues();
   if (!now && Date.now() - last < (tab === 'chat' || tab === 'groups' || tab === 'news' ? 8000 : 55_000)) return;
   last = Date.now();
-  if (tab === 'people') { void people(); void progress(); } else if (tab === 'how') void progress(); else if (tab === 'chat') void chat(); else if (tab === 'groups') void groups(); else if (tab === 'news') void news();
+  if (tab === 'people') { void people(); void progress(); } else if (tab === 'how') void progress(); else if (tab === 'chat') void chat(); else if (tab === 'groups') void groups(); else if (tab === 'news') void news(); else if (tab === 'codes') void codes();
 }
 let first = true;
 after.push(() => { if (first) { first = false; queueMicrotask(() => open(location.hash.slice(1))); } else refresh(false); });
@@ -176,4 +176,14 @@ $('post').onsubmit = async (e) => {
   calm();
   if (await news(post('send')) === 'ok') { $('ntext').value = ''; $('nsaid').textContent = 'On its way to everybody.'; }
 };
+// ---- promo codes ----
+const CSAID = { sum: 'How much money? A number above nothing.', most: 'For between 1 and 2,000 people.', short: 'The word needs at least 5 letters or digits.', known: 'There is such a code already.' }, STATE = { open: 'Works', used: 'Used up', late: 'Over', off: 'Stopped' };
+async function codes(x) {
+  const r = await get('codes', x);
+  if (!r) { $('cnew').textContent = 'No answer from the server.'; return ''; }
+  if (x?.do === 'make') $('cnew').textContent = r.did === 'ok' ? 'New code: ' + r.code : CSAID[r.did] ?? '';
+  $('clist').replaceChildren(r.list.length ? table(['Code', 'Money', 'Used', 'By', 'State', ''], r.list.map((c) => [el('b', { class: 'code', text: c.code }), num(c.n), num(c.used.length) + ' of ' + num(c.most), el('span', { class: 'nm', text: c.used.slice(-3).map((u) => (u.name || 'No name') + ', ' + when(u.at)).join(' · ') || '–' }), STATE[c.state], c.state === 'open' || c.state === 'off' ? knob(c.state === 'off' ? 'Start again' : 'Stop', () => void codes({ do: c.state === 'off' ? 'start' : 'stop', code: c.code })) : ''])) : el('p', { class: 'note', text: 'There are no codes yet.' }));
+  return r.did;
+}
+$('cmake').onsubmit = (e) => { e.preventDefault(); void codes({ do: 'make', n: $('cn').value.replace(/\D/g, ''), most: $('cmost').value, days: $('cdays').value, code: $('cword').value }).then((d) => { if (d === 'ok') $('cword').value = ''; }); };
 if (data) for (const f of after) f();

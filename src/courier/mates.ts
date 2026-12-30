@@ -278,7 +278,7 @@ export class Mates {
         lv.innerHTML = m.lv ? badge(m.lv) : '';
         while (lv.nextElementSibling !== m.tag.lastElementChild) lv.nextElementSibling!.remove();
         if (m.g) lv.after(h('i', { class: 'mate-g', style: { background: COLOURS[m.g[1]] ?? COLOURS[0] } }, m.g[0]));
-        if (m.w) lv.after(h('i', { class: 'mate-w' }, ['🥇', '🥈', '🥉'][m.w - 1] ?? ''));
+        if (m.w) lv.after(h('i', { class: 'mate-w' }, (m.w % 10 ? ['👑', '🥈', '🥉'][(m.w % 10) - 1] : '') + (m.w >= 10 ? '🔥' : '')));
         m.tag.classList.toggle('pal', face.endsWith('p'));
       }
       const at = race?.placeOf(m.id) ?? 0, text = (at ? at + ' · ' : '') + m.name + (m.where === WHEEL || m.where === FOOT ? '' : ' · ' + t('c.tg.inside'));

@@ -496,6 +496,8 @@ export class Rooms {
   find(ref: string): Player | null { for (const r of this.rooms.values()) for (const p of r.list.values()) if (p.ref === ref) return p; return null; }
   toRef(ref: string, d: Down): boolean { const p = this.find(ref); if (!p || p.knows < 2) return false; this.tell(p, d); return true; }
   /** He has come into a group, or has left it. */
+  each(f: (p: Player) => void): void { for (const r of this.rooms.values()) for (const p of [...r.list.values()]) f(p); }
+  star(p: Player, w: number): void { p.w = w; if (p.room) this.say(p.room, { t: 'star', id: p.id, w }); }
   tag(ref: string, group: string, g: Tag | null): void {
     for (const r of this.rooms.values()) for (const p of r.list.values()) if (p.ref === ref) { p.group = group; p.g = g; this.say(r, { t: 'tag', id: p.id, g }); }
   }

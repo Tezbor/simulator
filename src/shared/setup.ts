@@ -9,13 +9,14 @@ import { persist, resetGame, resetProgress, save } from './store';
 import { setSound, sfx } from './audio';
 import { askName, playerName } from './name';
 import { donateLink } from './donate';
-import { CHEATS, typeCheat, type Live, type Part } from './cheats';
+import { promo } from './purse';
+import { CHEATS, isCheat, typeCheat, type Live, type Part } from './cheats';
 import { ICON, sheet, toast, type Sheet, type SheetOpts } from './ui';
 
 addTable({
   'set.name': ['Ismingiz', 'Ваше имя', 'Your name'],
   'set.noName': ['Tanlanmagan', 'Не выбрано', 'Not chosen'],
-  'set.cheats': ['Chit kodlar', 'Чит-коды', 'Cheat codes'],
+  'set.cheats': ['Promokod', 'Промокод', 'Promo code'],
   'set.voices': ['Odamlar ovozi', 'Голоса людей', 'Voices'],
   'set.words': ['Gaplar matni', 'Текст реплик', 'Words on screen'],
   'set.keys': ['Tugmalar', 'Клавиши', 'Keys'],
@@ -78,6 +79,11 @@ export function openCheats(o: SetupOpts): void {
   };
   const go = (text: string): void => {
     if (!text.trim()) return;
+    if (!isCheat(text)) {
+      said.textContent = '…'; said.className = 'cheat-say';
+      void promo(text).then((r) => { said.textContent = r.say; said.className = 'cheat-say ' + (r.ok ? 'good' : 'bad'); if (r.ok) { sfx.fanfare(); inp.value = ''; o.changed?.(); } else sfx.bad(); });
+      return;
+    }
     const r = typeCheat(text, o.part, o.live);
     said.textContent = r.say;
     said.className = 'cheat-say ' + (r.ok ? 'good' : 'bad');

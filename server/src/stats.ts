@@ -8,6 +8,7 @@ import type { Chat } from './chat.ts';
 import { SOURCES } from './friends.ts';
 import type { Bot } from './bot.ts';
 import type { Groups } from './groups.ts';
+import type { Purse } from './purse.ts';
 import type { People } from './people.ts';
 import { GAMES, GAME_NAMES, LANGS, STEPS } from './steps.ts';
 
@@ -31,6 +32,7 @@ export class Stats {
   chat: Chat | null = null;
   groups: Groups | null = null;
   bot: Bot | null = null;
+  purse: Purse | null = null;
   onSaid: () => void = () => {};
   constructor(c: Counter, password: string, cities: () => number[] = () => []) { this.c = c; this.password = password; this.cities = cities; setInterval(() => { this.tries = 0; }, 60_000).unref(); }
 
@@ -53,13 +55,17 @@ export class Stats {
     }
     if (path === '/stats/out' && req.method === 'POST') return send(200, 'application/json', '{}', { 'set-cookie': 'stats=; Path=/stats; Max-Age=0' });
     if (path === '/stats/data') return this.inside(req) ? send(200, 'application/json', JSON.stringify(this.data())) : send(401, 'application/json', '{}');
-    if (path === '/stats/people' || path === '/stats/progress' || path === '/stats/chat' || path === '/stats/groups' || path === '/stats/bot') {
+    if (path === '/stats/people' || path === '/stats/progress' || path === '/stats/chat' || path === '/stats/groups' || path === '/stats/bot' || path === '/stats/codes') {
       if (!this.inside(req)) return send(401, 'application/json', '{}');
       const json = (x: unknown): void => send(200, 'application/json', JSON.stringify(x ?? {})), q = query;
       if (path === '/stats/progress') return json(await this.people?.progress());
       if (path === '/stats/people') return json(await this.people?.page({ q: (q.get('q') ?? '').slice(0, 40), sort: q.get('sort') ?? '', page: Number(q.get('page')) || 0, lv: q.has('lv') ? Number(q.get('lv')) : undefined, named: q.get('named') === '1' }));
       const x = req.method === 'POST' ? (JSON.parse(await body()) as Record<string, unknown>) : {};
       if (path === '/stats/groups') { const did = x.do === 'remove' ? this.groups?.remove(String(x.id)) : x.do === 'hush' ? this.groups?.hush(String(x.id), Number(x.m)) : undefined; return json({ did, list: this.groups?.overview() ?? [] }); }
+      if (path === '/stats/codes') {
+        const p = this.purse, r = !p || !x.do ? {} : x.do === 'make' ? await p.make(x.code, Number(x.n), Number(x.most), Number(x.days) || 0) : { did: await p.stop(String(x.code), x.do === 'stop') };
+        return json({ ...r, list: (p?.list() ?? []).map((c) => ({ ...c, used: c.used.map(({ name, at }) => ({ name, at })) })) });
+      }
       if (path === '/stats/bot') {
         const text = String(x.text ?? '').trim().slice(0, 3500), label = String(x.label ?? '').trim().slice(0, 40), url = /^https:\/\/[^\s]+$/.test(String(x.url ?? '')) ? String(x.url).slice(0, 300) : '';
         const did = !x.do ? undefined : !text ? 'empty' : x.url && !url ? 'link' : x.do === 'test' ? ((await this.bot?.test(Number(x.to), text, label, url)) ? 'ok' : 'gone') : x.do === 'send' ? this.bot?.send(text, label, url) : undefined;
