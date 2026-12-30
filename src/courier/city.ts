@@ -82,7 +82,7 @@ export interface Segment {
 }
 
 export type BuildingKind = 'apart' | 'modern' | 'mahalla' | 'shops' | 'industrial';
-export type PoiType = 'hub' | 'depo' | 'shop' | 'methane' | 'petrol' | 'charger' | 'usta' | 'choyxona' | 'home' | 'wc' | 'wash' | 'hall' | 'airport';
+export type PoiType = 'hub' | 'depo' | 'shop' | 'methane' | 'petrol' | 'charger' | 'usta' | 'choyxona' | 'home' | 'wc' | 'wash' | 'hall' | 'airport' | 'market' | 'cafe';
 
 export interface Frontage {
   seg: Segment;
@@ -236,6 +236,7 @@ export class City {
     this.makeCameras();
     this.makeProps();
     this.makeAirport();
+    this.makeShops();
   }
 
   private put<T>(grid: Map<number, T[]>, b: AABB, pad: number, v: T): void {
@@ -857,6 +858,24 @@ export class City {
     const G = (x0: number, z0: number, x1: number, z1: number): AABB => ({ x0: x + x0, z0: z + z0, x1: x + x1, z1: z + z1 });
     this.airport = { x, z, ex: n.x, ez: n.z, seg, ground: [G(Math.min(n.x - x - 6, -65), 0, Math.max(n.x - x + 6, 65), 12), G(n.x - x - 6, -23, n.x - x + 6, 3), G(-65, 10, 65, HALL.z0 + 1), G(-HALL.x, HALL.z0 - 1, HALL.x, HALL.z1 + 1), G(-169, HALL.z1, 169, 240), G(RUN.x0 - 28, 208, RUN.x1 + 28, 304)] };
     this.field = pieces(this.place.id, n.x - x, n.z - z);
+  }
+  /** Supermarkets and bakery cafés all over the town, on streets one passes. Last of all, so that nothing else moves. */
+  private makeShops(): void {
+    const names: Record<'market' | 'cafe', [string, string, string]> = { market: ['“Savatcha” supermarketi', 'Супермаркет «Саватча»', 'Savatcha supermarket'], cafe: ['“Shirin” qandolat va choyxona', 'Кафе-пекарня «Ширин»', 'Shirin bakery café'] };
+    const fits = this.homes.filter((b) => !b.poi && !b.name && b.kind !== 'mahalla' && b.kind !== 'industrial' && b.front.seg.road.cls <= 2 && b.area > 160), done: Poi[] = [];
+    const [x0, x1, z0, z1] = this.place.core, B = this.bounds, step = 640;
+    let n = 0;
+    for (let z = B.z0 + 300; z < B.z1 - 150; z += step) for (let x = B.x0 + 300; x < B.x1 - 150; x += step) {
+      const core = x > x0 - 200 && x < x1 + 200 && z > z0 - 200 && z < z1 + 200, type = n++ % 2 ? 'cafe' : 'market';
+      if (!core && n % 4 > 1) continue;
+      let best: Address | null = null, bd = 330;
+      for (const b of fits) {
+        if (b.poi || (type === 'market' && b.area < 320)) continue;
+        const d = Math.hypot(b.x - x, b.z - z) + (b.floors > 5 ? 60 : 0) + b.front.seg.road.cls * 25;
+        if (d < bd && !this.pois.some((p) => Math.hypot(p.doorX - b.doorX, p.doorZ - b.doorZ) < 26)) { bd = d; best = b; }
+      }
+      if (best) done.push(this.poiFrom(best, type, names[type]));
+    }
   }
   private makeAirport(): void {
     const { x, z, seg, ex, ez } = this.airport, pose: Pose = { x: 0, z: 0, tx: 0, tz: 0 };

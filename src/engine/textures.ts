@@ -288,6 +288,8 @@ export const SIGNS: Record<string, SignStyle> = {
   choyxona: { text: 'CHOYXONA', bg: '#0f6f73', fg: '#fff3d6', accent: '#e0b354' },
   wc: { text: 'HOJATXONA · WC', bg: '#1f6fb0', fg: '#ffffff', accent: '#bfe3ff' },
   wash: { text: 'AVTOMOYKA', bg: '#0b86a8', fg: '#ffffff', accent: '#9cecff' },
+  market: { text: 'SAVATCHA', bg: '#1b8a4b', fg: '#ffffff', accent: '#ff9d2e' },
+  cafe: { text: 'SHIRIN · NON · TORT', bg: '#8f2436', fg: '#fbe9cf', accent: '#e8b860' },
   home: { text: 'UYIM', bg: '#3a4656', fg: '#ffffff' },
 };
 

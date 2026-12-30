@@ -66,6 +66,7 @@ addTable({
   'c.hint.red': ['Qizil chiroq edi! Keyingi safar to‘xtang', 'Был красный! В следующий раз остановитесь', 'That was red! Stop next time'],
   'c.hint.pave': ['Bu piyodalar yo‘lagi. Yo‘lga qayting', 'Это тротуар. Вернитесь на дорогу', 'This is the pavement. Get back on the road'],
   'c.act.repair': ['Ustaga ko‘rsatish', 'Показать мастеру', 'See the mechanic'],
+  'c.act.shop': ['{0}: kirish', '{0}: войти', '{0}: go in'],
   'c.act.eat': ['Ovqatlanish', 'Поесть', 'Eat'],
   'c.act.home': ['Uyga kirish', 'Зайти домой', 'Go inside'],
 

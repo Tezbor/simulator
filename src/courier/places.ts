@@ -25,6 +25,10 @@ export class Places {
 
   actions(out: Action[]): void {
     const g = this.g;
+    if (g.mode === 'foot' && g.foot.free && !this.busy && !g.jobs.busy()) for (const p of g.city.pois) {
+      if ((p.type !== 'market' && p.type !== 'cafe') || Math.abs(p.doorX - g.foot.x) > 5 || Math.abs(p.doorZ - g.foot.z) > 5) continue;
+      out.push({ id: 'in' + p.id, label: t('c.act.shop', tr(p.name)), run: () => void this.inside(p) });
+    }
     if (g.mode !== 'drive' || this.busy) return;
     if (g.car.kmh > 6) return;
     for (const p of g.city.pois) {
@@ -33,6 +37,7 @@ export class Places {
       switch (p.type) {
         case 'usta': out.push({ id: 'u' + p.id, label: t('c.act.repair'), run: () => void this.usta() }); break;
         case 'choyxona': out.push({ id: 'c' + p.id, label: t('c.act.eat'), run: () => void this.choyxona(p) }); break;
+        case 'market': case 'cafe': if (!g.jobs.busy()) out.push({ id: 'in' + p.id, label: t('c.act.shop', tr(p.name)), run: () => void this.inside(p) }); break;
         // not at the very start of the shift, when the car is still parked at home
         case 'home': if (!g.lead && (g.st.km > 0.12 || g.clock > SHIFT.startMin + 30)) out.push({ id: 'h' + p.id, label: t('c.act.home'), run: () => void this.home() }); break;
         default: break;
@@ -42,6 +47,12 @@ export class Places {
 
   // ---- mechanic, teahouse, home ------------------------------------------------------------------
 
+  /** Into the shop: its rooms are fetched when somebody opens the door for the first time. */
+  private async inside(p: Poi): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try { const m = await import('./indoor'); await (p.type === 'market' ? m.supermarket : m.cafe)(this.g, p); } finally { this.busy = false; }
+  }
   private async usta(): Promise<void> {
     const g = this.g;
     this.busy = true;

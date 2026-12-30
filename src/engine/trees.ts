@@ -93,7 +93,7 @@ transformed.xz+=vec2(.006,.004)*w*hgt;if(part.x<.5)transformed+=vec3(.022,.03,.0
 /** `tint` comes from the instance colour. */
 export function treeMaterial(sharp: boolean): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.72, metalness: 0, alphaToCoverage: sharp });
-  m.customProgramCacheKey = () => 'tree-7';
+  m.customProgramCacheKey = () => 'tree-8';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uClock: SURF.uClock, uSnow: SURF.uSnow, uSunAt: SURF.uSunAt, uRelief: { value: relief } });
     s.vertexShader = 'attribute vec3 part;uniform float uClock;varying vec3 vPart;varying float vHigh;varying vec3 vAt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart=part;vHigh=position.y;' + SWAY + '\n#ifdef USE_INSTANCING\nvAt=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\nvAt=transformed;\n#endif');
@@ -112,7 +112,7 @@ if(gLeaf>.5){
   float wash=smoothstep(vPart.y+.06,vPart.y-.02,vHigh+px.g*.15);px.rgb=mix(px.rgb*vec3(1.05,1.,.92),vec3(.86,.85,.80)*(.75+.5*px.g),wash*.92);
 }
 diffuseColor*=px;`)
-      .replace('#include <color_fragment>', '#if defined(USE_COLOR)||defined(USE_INSTANCING_COLOR)\nif(gLeaf>.5)diffuseColor.rgb*=vColor.rgb;\n#endif\nif(uSnow>.002){float u=smoothstep(.02,.5,gBump.y)*.55+.42*smoothstep(.35,.8,fract(sin(dot(floor(vAt*2.3),vec3(12.9,78.2,37.7)))*4375.5));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.83,.90),clamp(u,0.,.9)*uSnow*(gLeaf>.5?1.:.25));}')
+      .replace('#include <color_fragment>', '#if defined(USE_COLOR)||defined(USE_INSTANCING_COLOR)\nif(gLeaf>.5)diffuseColor.rgb*=vColor.rgb;\n#endif\nif(uSnow>.002){float h=fract(sin(dot(floor(vAt*4.),vec3(12.9,78.2,37.7)))*4375.5);if(gLeaf>.5){if(h<.34*uSnow)discard;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.19,.14)*(.7+.6*h),.8*uSnow);}float u=smoothstep(.05,.6,gBump.y)*.6+.3*smoothstep(.45,.9,h);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.81,.88),clamp(u,0.,.9)*uSnow*(gLeaf>.5?1.:.22));}')
       // both sides of a leaf card take the light of the crown it belongs to
       .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal+(gLeaf>.5?vec3(gBump.xy*.75,0.):vec3(gBump.xy*.0,0.)));vec3 nonPerturbedNormal=normal;float faceDirection=1.;')
       .replace('#include <aomap_fragment>', `{float open=vPart.z;reflectedLight.indirectDiffuse*=(gLeaf>.5?1.25:1.)*(.25+.75*open);reflectedLight.indirectSpecular*=.35*open;

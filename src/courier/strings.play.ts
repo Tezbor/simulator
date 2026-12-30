@@ -38,6 +38,8 @@ addTable({
   'c.map.hub': ['Fargo ombori', 'Склад Fargo', 'Fargo depot'],
   'c.map.depo': ['Depo+', 'Depo+', 'Depo+'],
   'c.map.airport': ['Aeroport', 'Аэропорт', 'Airport'],
+  'c.map.market': ['Supermarket', 'Супермаркет', 'Supermarket'],
+  'c.map.cafe': ['Qandolat kafesi', 'Кафе-пекарня', 'Bakery café'],
   'c.map.hall': ['To‘yxona', 'Тўйхона', 'Wedding hall'],
 
   'c.k.drive': ['Haydash, yurish', 'Езда, ходьба', 'Drive, walk'],

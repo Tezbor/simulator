@@ -43,6 +43,8 @@ addTable({
   'c.st.acc.title': ['Kechirasiz, baxtsiz hodisa yuz berdi', 'Увы, случилась маленькая авария', 'Sorry, you had an accident'],
   'c.st.acc.text': ['Yetib borolmadingiz. Haydovchi o‘rindig‘i… nima ekanini o‘zingiz bilasiz. Mashinani yuvdiring ({0}), bo‘lmasa mijozlar burnini ushlaydi.', 'Не успели. На водительском сиденье… вы сами знаете что. Вымойте машину ({0}), иначе клиенты будут зажимать нос.', 'You did not make it. The driver’s seat has… you know what on it. Have the car cleaned ({0}), or customers will hold their noses.'],
   'c.st.acc.go': ['Moykaga', 'На мойку', 'To the car wash'],
+  'c.pl.market': ['Supermarket: savat oling, xarid qiling', 'Супермаркет: берите корзину', 'Supermarket: take a basket and shop'],
+  'c.pl.cafe': ['Issiq non, tort va choy', 'Горячий хлеб, торт и чай', 'Warm bread, cake and tea'],
   'c.pl.hall': ['To‘y: osh, raqs, qo‘shiq', 'Свадьба: плов, танцы, песни', 'A wedding: plov, dances, songs'],
   'c.md.stars': ['Yulduzlar do‘sti', 'Друг звёзд', 'Friend of the stars'],
   'c.md.stars.d': ['To‘ylarda {0} ta yulduz bilan tanishing', 'Познакомьтесь на свадьбах с {0} звёздами', 'Meet {0} stars at weddings'],

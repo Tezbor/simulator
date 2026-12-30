@@ -252,6 +252,8 @@ export class Hud {
       else if (p.type === 'charger') dot(p.x, p.z, '#12a594', 'E');
       else if (p.type === 'usta') dot(p.x, p.z, '#6b7280', 'U');
       else if (p.type === 'choyxona') dot(p.x, p.z, '#c2410c', 'C');
+      else if (p.type === 'market') dot(p.x, p.z, '#1b8a4b', 'S');
+      else if (p.type === 'cafe') dot(p.x, p.z, '#b5374a', 'N');
       else if (p.type === 'home') dot(p.x, p.z, '#1fae4b', '⌂');
       else if (p.type === 'hub') dot(p.x, p.z, '#ed1f2b', 'F');
       else if (p.type === 'depo') dot(p.x, p.z, '#ff6501', '+');

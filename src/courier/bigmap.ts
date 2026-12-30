@@ -25,11 +25,14 @@ const KIND: Partial<Record<PoiType, Kind>> = {
   hub: { d: 'M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9', col: '#ed1f2b', from: 0, key: 'c.map.hub' },
   depo: { d: 'M12 5v14M5 12h14', col: '#ff6501', from: 0, key: 'c.map.depo' },
   airport: { d: 'M2.5 13.5 10 12V5.500a2 2 0 0 1 4 0V12l7.500 1.500v2.500L14 14.800V19l2.500 1.500V22L12 21l-4.500 1v-1.500L10 19v-4.200L2.500 16z', col: '#1f6fb0', from: 0, key: 'c.map.airport' },
+  market: { d: 'M3 5h2.500l2 10h10l2-7H6.500M9 19.500v0M16 19.500v0', col: '#1b8a4b', from: 0.14, key: 'c.map.market' },
+  cafe: { d: 'M5 20h14v-6a7 5 0 0 0-14 0zM5 16.500h14M12 9V5M12 5c1.500-1.500 0-3 0-3s-1.500 1.500 0 3z', col: '#b5374a', from: 0.14, key: 'c.map.cafe' },
   hall: { d: 'M12 20s-7.500-4.600-7.500-10A4.200 4.200 0 0 1 12 7.400 4.200 4.200 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z', col: '#c2275a', from: 0, key: 'c.map.hall' },
 };
 /** the row of quick finds */
 const FINDS: { types: PoiType[]; key: string; of: PoiType }[] = [
   { types: ['depo'], key: 'c.map.depo', of: 'depo' }, { types: ['hall'], key: 'c.map.hall', of: 'hall' }, { types: ['choyxona'], key: 'c.map.choyxona', of: 'choyxona' }, { types: ['usta'], key: 'c.map.usta', of: 'usta' },
+  { types: ['market'], key: 'c.map.market', of: 'market' }, { types: ['cafe'], key: 'c.map.cafe', of: 'cafe' },
   { types: ['airport'], key: 'c.map.airport', of: 'airport' }, { types: ['wash'], key: 'c.map.wash', of: 'wash' }, { types: ['wc'], key: 'c.map.wc', of: 'wc' }, { types: ['home'], key: 'c.map.home', of: 'home' }, { types: ['hub'], key: 'c.map.hub', of: 'hub' },
 ];
 const DAY = { land: '#eeebe3', green: '#cbe5bd', water: '#a5d0ee', paved: '#e2ddd2', house: '#d8d1c3', edge: '#c9c1b1', case: '#c8c0b0', road: '#ffffff', main: '#ffe39a', text: '#4a443a', halo: 'rgba(255,255,255,.88)' };
@@ -255,7 +258,7 @@ export class BigMap {
   private go(s: Spot): void {
     const g = this.g, p = s.poi;
     sfx.ok();
-    g.jobs.setDetour(p ? { x: p.x, z: p.z, front: p.front, label: s.name, r: p.r + 2, pin: true, aside: ['choyxona', 'usta', 'wash', 'wc'].includes(p.type) }
+    g.jobs.setDetour(p ? { x: p.x, z: p.z, front: p.front, label: s.name, r: p.r + 2, pin: true, aside: ['choyxona', 'usta', 'wash', 'wc', 'market', 'cafe'].includes(p.type) }
       : { x: s.x, z: s.z, front: null, label: s.name, r: Math.max(14, g.city.nearestSeg(s.x, s.z).d + 9), pin: true });
     this.close();
   }

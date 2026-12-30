@@ -258,6 +258,21 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
   };
   for (const b of city.buildings) if (!b.hidden) at(b.x, b.z, () => drawHouse(b));
 
+  /** Lit windows on both sides of the door, an awning over them, and a step without snow. */
+  const shopfront = (p: City['pois'][number]): void => {
+    const { ix, iz } = p.front, tx = -iz, tz = ix, half = p.type === 'market' ? 3.7 : 2.8, warm = p.type === 'cafe', near = 0.36, x = p.doorX + ix * near, z = p.doorZ + iz * near;
+    for (const s of [-1, 1]) {
+      const mid = s * (half / 2 + 0.55), w = half - 1.0;
+      facing(x + tx * mid, z + tz * mid, -ix, -iz, w + 0.16, 0.34, 2.72, warm ? 0x5d2a2a : 0x20382c); facing(x + tx * mid - ix * 0.02, z + tz * mid - iz * 0.02, -ix, -iz, w, 0.44, 2.62, warm ? 0xffdca0 : 0xeaf6e6);
+      // three boards with goods on them, seen through the glass
+      for (let row = 0; row < 3; row++) {
+        const y = 0.56 + row * 0.62, n = warm ? 5 : 8;
+        facing(x + tx * mid - ix * 0.03, z + tz * mid - iz * 0.03, -ix, -iz, w * 0.96, y - 0.05, y, warm ? 0x7a4d2b : 0xb9c4bd);
+        for (let i = 0; i < n; i++) { const c = (i * 5 + row * 3 + (s > 0 ? 2 : 0)) % 7, u = mid + ((i + 0.5) / n - 0.5) * w * 0.94; facing(x + tx * u - ix * 0.035, z + tz * u - iz * 0.035, -ix, -iz, (w / n) * (warm ? 0.7 : 0.62), y, y + (warm ? 0.15 + (c % 3) * 0.05 : 0.24 + (c % 4) * 0.06), (warm ? [0xc98a45, 0xfdf3e4, 0xb8742f, 0xf3b7c4, 0x5a3018, 0xe0a860, 0xc4303f] : [0xd8342c, 0xf2b21c, 0x2f7fd0, 0x3aa655, 0xf7f5ee, 0xe8712a, 0x7b3fa0])[c]); }
+      }
+    }
+  };
+
   // ---- signs over the doors that matter ----
   const board = (x: number, y: number, z: number, nx: number, nz: number, w: number, h: number, st: SignStyle, both = false) => kit.sign(x, y, z, nx, nz, w, h, paint.sign(st), both);
   // painted now, all of them: the sheet goes to the graphics card once and not again while he drives
@@ -266,7 +281,8 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
     if (p.station || p.plot || p.type === 'home') continue; // people move: no board says whose house it is
     if (!shopNo.has(p.name[0])) shopNo.set(p.name[0], shopNo.size);
     const st = SIGNS[p.type] ?? shopSign(p.name[0], shopNo.get(p.name[0])!), uv = p.type === 'depo' ? paint.sign(st, 256, 64) : paint.sign(st);
-    at(p.doorX, p.doorZ, () => kit.sign(p.doorX + p.front.ix * 0.25, 3.3, p.doorZ + p.front.iz * 0.25, -p.front.ix, -p.front.iz, p.type === 'hub' ? 9 : 5.4, p.type === 'hub' ? 1.6 : 0.95, uv));
+    at(p.doorX, p.doorZ, () => kit.sign(p.doorX + p.front.ix * 0.25, 3.3, p.doorZ + p.front.iz * 0.25, -p.front.ix, -p.front.iz, p.type === 'hub' ? 9 : p.type === 'market' ? 7.2 : 5.4, p.type === 'hub' ? 1.6 : p.type === 'market' ? 1.26 : 0.95, uv));
+    if (p.type === 'market' || p.type === 'cafe') at(p.doorX, p.doorZ, () => shopfront(p));
   }
 
   // ---- filling stations, drawn with u along the traffic and v away from the road ----

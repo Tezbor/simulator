@@ -1074,6 +1074,8 @@ export class Jobs {
     const pz = g.foot.active ? g.foot.z : g.car.z;
     const items: [Poi | null, string][] = [
       [g.city.nearestPoi('choyxona', px, pz), t('c.pl.food')],
+      [g.city.nearestPoi('market', px, pz), t('c.pl.market')],
+      [g.city.nearestPoi('cafe', px, pz), t('c.pl.cafe')],
       [g.city.nearestPoi('hall', px, pz), t('c.pl.hall')],
       [g.city.nearestPoi('usta', px, pz), t('c.pl.usta')],
       [g.city.nearestPoi('wash', px, pz), t('c.pl.wash')],
@@ -1087,7 +1089,7 @@ export class Jobs {
     for (const [p, why] of items) {
       if (!p) continue;
       const d = driveDistance(g.city, px, pz, { x: p.x, z: p.z, front: p.front });
-      body.appendChild(h('button', { type: 'button', class: 'ph-place', onclick: () => { sfx.ok(); this.setDetour({ x: p.x, z: p.z, front: p.front, label: tr(p.name), r: p.r + 2, aside: ['choyxona', 'usta', 'wash', 'wc'].includes(p.type) }); close(); } },
+      body.appendChild(h('button', { type: 'button', class: 'ph-place', onclick: () => { sfx.ok(); this.setDetour({ x: p.x, z: p.z, front: p.front, label: tr(p.name), r: p.r + 2, aside: ['choyxona', 'usta', 'wash', 'wc', 'market', 'cafe'].includes(p.type) }); close(); } },
         h('div', null, h('b', null, tr(p.name)), h('small', null, why)), h('span', null, km(d))));
     }
     g.sky?.tab(body, close);
