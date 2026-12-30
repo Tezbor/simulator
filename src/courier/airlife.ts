@@ -59,7 +59,7 @@ export class AirLife {
     };
     const staff = (l: PersonLook): PersonLook => ({ ...l, shirt: 0xc4161f, outfit: 'suit' });
     one(1.9, HALL.line - 1.4, PI, 'fold', { ...POLICE_LOOK, hat: 'none' });
-    for (const x of [-19, -7]) one(x, 70.6, 0, 'idle', staff(randomLook(rnd, { female: true, age: 'adult' })));
+    for (const x of [-19, -13, -7]) one(x, 70.6, 0, 'idle', staff(randomLook(rnd, { female: true, age: 'adult' })));
     for (let i = 0; i < (few ? 2 : 4); i++) one(-19 + (i % 2) * 0.3, 73.4 + i * 1.05, PI, i === 1 ? 'phone' : 'idle');
     one(12.4, 75.6, PI, 'ask'); one(14.2, 75.9, PI, 'idle');
     if (!few) { one(25, 87.6, 0, 'idle'); one(27.4, 90.2, PI, 'phone'); one(-24, 92, 1.2, 'wave'); }

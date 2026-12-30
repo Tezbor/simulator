@@ -12,7 +12,7 @@ const TALL = "(g) => g.city.buildings.filter((b) => !b.hidden && b.h > 55).sort(
 export const NEWS = {
   airport: make({ do: async (g, H) => { const a = g.city.airport; g.mesh.fill(a.x, a.z + 60); H.put(a.x - 24, a.z + 34, 0.4, 0, 60); g.foot.enter(); g.foot.put(a.x, a.z + 48, 0); await H.nap(1200); } }, [
     ['gate', 4.5, async () => { const g = window.H.G(), a = g.city.airport; window.H.walk(a.x, a.z + 70, false, 0.5); window.H.camera((t) => [a.x - 1 + t * 0.15, 2.4, a.z + 30 + t * 2.2, a.x + 0.4, 6.6 - t * 0.7, a.z + 66, 70]); }],
-    ['desk', 4, async () => { const g = window.H.G(), a = g.city.airport; g.foot.put(a.x - 13, a.z + 74.4, Math.PI); window.H.camera((t) => [a.x - 6.5 - t * 0.3, 2.3, a.z + 79.5, a.x - 14, 1.9, a.z + 71, 62]); await window.H.nap(400); }],
+    ['desk', 4, async () => { const g = window.H.G(), a = g.city.airport; window.H.walk(a.x - 13, a.z + 74.2, false, 3); g.foot.put(a.x - 13, a.z + 74.6, Math.PI); window.H.camera((t) => [a.x - 11.7 - t * 0.1, 2.15, a.z + 78.6 - t * 0.25, a.x - 12.9, 1.5, a.z + 71, 58]); await window.H.nap(400); }],
     ['scan', 5.5, async () => { const g = window.H.G(), a = g.city.airport; g.sky.checked = false; g.sky.pass = 'heli'; g.foot.put(a.x, a.z + 77.5, 0); window.H.walk(a.x, a.z + 88, false, 0.5); window.H.camera((t) => [a.x - 2.6 + t * 0.2, 2.1, a.z + 74.6 + t * 0.9, a.x + 0.4, 1.7, a.z + 84, 64]); }],
     ['belt', 4, async () => { await window.H.until(() => document.querySelector('.sheet .btn-primary'), 9000); }],
     ['pad', 4.5, async () => { const g = window.H.G(), a = g.city.airport; document.querySelector('.sheet .btn-primary')?.click(); await window.H.nap(900); g.foot.put(a.x - 78, a.z + 141, -0.8); window.H.walk(a.x - 84, a.z + 147.5, false, 0.5); window.H.camera((t) => [a.x - 71 + t * 0.2, 2.2, a.z + 134, a.x - 86, 2.2, a.z + 151, 62]); }],
@@ -25,8 +25,8 @@ export const NEWS = {
     ['own', 6, async () => { window.H.air(null); }], ['side', 5, async () => { window.H.air('side', { far: 14, up: 3 }); }], ['front', 5, async () => { window.H.air('front', { far: 16, r: 4, up: 2.5 }); }],
   ]),
   heliCrash: make({ clock: 13 * 60, do: async (g, H) => { const b = g.city.buildings.filter((b) => !b.hidden && b.h > 55).sort((a, d) => d.h - a.h)[0]; window.B = b; g.foot.enter(); await H.aboard('heli', b.x, b.h - 14, b.z - 190, 0); H.flyBy([[b.x, b.h - 14, b.z + 200]], 1); await H.nap(1400); } }, [
-    ['own', 3.4, async () => { window.H.air(null); }],
-    ['hit', 7, async () => { const b = window.B, m = window.H.G().sky.in, z = m?.z ?? b.z - 60; window.H.camera((t) => [b.x + 46, b.h + 2, b.z - 74, b.x, b.h - 14 - Math.max(0, t - 3) * 3, b.z - 26, 58]); }],
+    ['own', 2, async () => { window.H.air(null); }],
+    ['hit', 7, async () => { const b = window.B, m = window.H.G().sky.in, z = m?.z ?? b.z - 60; window.H.camera((t) => [b.x + 34, b.h - 6, b.z - 78, b.x, b.h - 13 - Math.max(0, t - 2.6) * 4, b.z - 34, 62]); }],
     ['chute', 6, async () => { window.H.air(null); window.H.G().input.update = () => { window.H.G().input.move.x = 0.35; window.H.G().input.move.y = 0.5; }; }],
   ]),
   jet: make({ clock: 17 * 60 + 40, do: async (g, H) => { const a = g.city.airport; g.foot.enter(); await H.aboard('jet', a.x - 440, 0, a.z + 262.5, Math.PI / 2); H.flyBy([[a.x + 900, 130, a.z + 262, 60], [a.x + 700, 150, a.z - 500]], 1); await H.nap(1500); } }, [
@@ -43,9 +43,8 @@ export const NEWS = {
     play: async (r) => { for (const [k, s, m] of [[null, 6], ['front', 6, { far: 10, up: 2.2, fov: 66 }], ['drone', 5]]) { await r.ev(([c, m]) => window.H.shot(c, m), [k, m ?? {}]); r.mark(k ?? 'own'); await r.frames(SEC || s); }
       await r.ev(() => { const g = window.H.G(); window.H.camera(() => { const c = g.sky.cop ?? g.car, d = g.car, a = Math.atan2(d.x - c.x, d.z - c.z); return [c.x - Math.sin(a) * 11, (c.y ?? 20) + 4, c.z - Math.cos(a) * 11, d.x, 0.5, d.z, 60]; }); }); r.mark('hawk'); await r.frames(SEC || 5); } },
   drone: make({ clock: 14 * 60, do: async (g, H) => {
-    const j = g.jobs; j.rest = false; let o = null; for (let i = 0; i < 30 && !o; i++) { const q = j.makeExpress(); if (q && !q.parcels[0].depo) o = q; }
-    j.accept(o); j.job.phase = 'toDrop'; const f = o.parcels[0].to.front; H.put(f.cx + 150, f.cz + 40, 0, 0, 60); j.sync(); g.mesh.fill(g.car.x, g.car.z); await H.nap(900); g.sky.launch({ x: f.cx, z: f.cz }); await H.nap(300);
-    g.input.update = () => { const d = g.sky.drone, i = g.input; if (!d) return; const w = Math.atan2(d.to.x - d.x, d.to.z - d.z), e = Math.atan2(Math.sin(w - d.heading), Math.cos(w - d.heading)), far = Math.hypot(d.x - d.to.x, d.z - d.to.z); i.move.x = Math.max(-1, Math.min(1, -e * 2)); i.move.y = Math.min(1, far / 25); i.lifts = far > 22 ? (d.y < 22 ? 1 : 0) : d.y > 9 ? -1 : 0; };
+    const j = g.jobs, c = g.car; j.rest = false; j.accept(j.makeExpress()); j.job.phase = 'toDrop'; j.sync(); H.hold(); await H.nap(500); g.sky.launch({ x: c.x + c.fx * 175 - c.fz * 3, z: c.z + c.fz * 175 + c.fx * 3 }); await H.until(() => g.sky.drone, 4000);
+    g.input.update = () => { const d = g.sky.drone, i = g.input; if (!d) return; const w = Math.atan2(d.to.x - d.x, d.to.z - d.z), e = Math.atan2(Math.sin(w - d.heading), Math.cos(w - d.heading)), far = Math.hypot(d.x - d.to.x, d.z - d.to.z); i.move.x = Math.max(-1, Math.min(1, -e * 2)); i.move.y = Math.min(1, far / 25); i.lifts = far > 22 ? (d.y < 13 ? 1 : 0) : d.y > 9 ? -1 : 0; };
   } }, [
     ['own', 6], ['near', 5, async () => { const g = window.H.G(); window.H.camera((t) => { const d = g.sky.drone ?? g.sky.in ?? g.car, h = d.heading ?? 0; return [d.x + Math.sin(h) * 3.4 + Math.cos(h) * 1.6, d.y + 0.5, d.z + Math.cos(h) * 3.4 - Math.sin(h) * 1.6, d.x, d.y + 0.1, d.z, 54]; }); }],
   ]),
