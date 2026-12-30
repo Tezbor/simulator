@@ -1090,6 +1090,7 @@ export class Jobs {
       body.appendChild(h('button', { type: 'button', class: 'ph-place', onclick: () => { sfx.ok(); this.setDetour({ x: p.x, z: p.z, front: p.front, label: tr(p.name), r: p.r + 2, aside: ['choyxona', 'usta', 'wash', 'wc'].includes(p.type) }); close(); } },
         h('div', null, h('b', null, tr(p.name)), h('small', null, why)), h('span', null, km(d))));
     }
+    g.sky?.tab(body, close);
   }
 
   dispose(): void {

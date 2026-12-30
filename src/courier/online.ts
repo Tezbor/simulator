@@ -204,7 +204,7 @@ export class Online {
 
   look(): Look {
     const s = save().courier;
-    return { name: playerName(), car: this.g.spec.id, logo: s.sticker ? s.logo : '', plate: s.plate, lv: levelOf(s.delivered), kit: s.on.join('.') };
+    return { name: playerName(), car: this.g.sky?.model ?? this.g.spec.id, logo: s.sticker ? s.logo : '', plate: s.plate, lv: levelOf(s.delivered), kit: s.on.join('.') };
   }
 
   // ---- what the server says -----------------------------------------------------------------------
@@ -288,9 +288,9 @@ export class Online {
   private tell(now: number): void {
     const g = this.g, c = g.car, f = g.hall ?? g.foot, m = this.mine, stop = g.blocking > 0;
     this.held = stop ? this.held || now : 0;
-    const where = g.mode === 'menu' ? GARAGE : g.hall && !document.hidden ? FOOT : g.mode === 'stage' || g.mode === 'call' || document.hidden ? INSIDE : f.active ? FOOT : g.derby ? WHEEL : stop && now - this.held > 2500 ? INSIDE : WHEEL;
+    const air = g.mode === 'fly' && g.sky?.in ? g.sky.in : null, where = g.mode === 'menu' ? GARAGE : air && !document.hidden ? WHEEL : g.hall && !document.hidden ? FOOT : g.mode === 'stage' || g.mode === 'call' || document.hidden ? INSIDE : f.active ? FOOT : g.derby ? WHEEL : stop && now - this.held > 2500 ? INSIDE : WHEEL;
     // the car stays where he left it
-    if (where === FOOT || where === INSIDE) {
+    if (where === FOOT || where === INSIDE || air) {
       const p = this.park;
       if (!p || Math.hypot(p[0] - c.x, p[1] - c.z) > 0.3 || Math.abs(p[2] - c.heading) > 0.05) { this.park = [Math.round(c.x * 100) / 100, Math.round(c.z * 100) / 100, Math.round(c.heading * 1000) / 1000]; this.line.send({ t: 'park', at: this.park }); }
     } else this.park = null;
@@ -300,6 +300,7 @@ export class Online {
     m.vx = go ? (on ? Math.sin(f.heading) * f.pace : c.wx) : 0; m.vz = go ? (on ? Math.cos(f.heading) * f.pace : c.wz) : 0;
     m.brake = !on && !!g.carMesh.brake.visible; m.left = hz || g.ind < 0; m.right = hz || g.ind > 0;
     m.full = on && f.loaded; m.pose = on && f.person ? stanceOf(f.person) : 0; m.steer = on ? 0 : c.steerAngle;
+    if (air) { m.x = air.x; m.z = air.z; m.heading = air.heading; const v = g.sky!.going; m.vx = v.x; m.vz = v.z; m.brake = m.left = m.right = m.full = false; m.pose = Math.min(255, Math.round(g.sky!.high0 / 2)); m.steer = 0; }
     m.t = Math.floor(now) & 0xffff;
     write(this.view, 0, m);
     let same = true;

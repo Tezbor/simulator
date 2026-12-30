@@ -3,6 +3,7 @@
 
 export type SizeClass = 'S' | 'M' | 'L';
 export type Fuel = 'petrol' | 'methane' | 'electric';
+import { CRAFT_DIMS, isCraft } from '../engine/craft';
 import type { BodyType } from '../engine/cars';
 export type { BodyType };
 import { carPrice } from '../life/data';
@@ -96,7 +97,8 @@ export const CARS: CarSpec[] = [
   },
 ];
 
-export const carById = (id: string): CarSpec => CARS.find((c) => c.id === id) ?? CARS[0];
+/** Somebody else's helicopter is looked up like a car. */
+export const carById = (id: string): CarSpec => CARS.find((c) => c.id === id) ?? (isCraft(id) ? { ...CARS[0], ...CRAFT_DIMS[id], id } as CarSpec : CARS[0]);
 export const SIZE_RANK: Record<SizeClass, number> = { S: 0, M: 1, L: 2 };
 
 // ---- Shift --------------------------------------------------------------------------------------

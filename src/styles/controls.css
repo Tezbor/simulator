@@ -19,7 +19,7 @@
   align-items: flex-end;
   padding: 0 calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));
 }
-.controls[data-mode='foot'] .ctl-pads { display: none; }
+.controls:is([data-mode='foot'], [data-mode='fly']) .ctl-pads { display: none; }
 .ctl-group { display: flex; gap: 10px; align-items: flex-end; pointer-events: auto; }
 .ctl {
   display: grid;
@@ -71,7 +71,7 @@
   pointer-events: none;
   touch-action: none;
 }
-.controls[data-mode='foot'] .stick-zone { pointer-events: auto; }
+.controls:is([data-mode='foot'], [data-mode='fly']) .stick-zone { pointer-events: auto; }
 .stick {
   position: absolute;
   left: calc(74px + env(safe-area-inset-left));
@@ -80,7 +80,7 @@
   height: 0;
   display: none;
 }
-.controls[data-mode='foot'] .stick { display: block; }
+.controls:is([data-mode='foot'], [data-mode='fly']) .stick { display: block; }
 .stick-base {
   position: absolute;
   left: -56px;
@@ -144,12 +144,24 @@
 .tap-grab.armed { background: rgba(40, 120, 230, 0.62); animation: tap-hot 1s ease-in-out infinite; }
 @keyframes tap-hot { 50% { transform: scale(1.08); } }
 
+/* ---- in the air: up and down, or gas and brake ---- */
+.lift-pads { position: absolute; right: calc(14px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); display: none; flex-direction: column-reverse; gap: 12px; }
+.controls[data-mode='fly'] .lift-pads:not(.hidden) { display: flex; }
+.lift-pads .ctl { width: 88px; height: 84px; pointer-events: auto; font-size: 26px; }
+.lift-pads .ctl-up { border-color: rgba(110, 230, 140, 0.9); }
+.lift-pads .ctl-down { border-color: rgba(255, 190, 110, 0.9); }
+.lift-pads .ctl-up.on { background: rgba(60, 200, 100, 0.5); }
+.lift-pads .ctl-down.on { background: rgba(240, 160, 30, 0.5); }
+.lift-pads.jet { flex-direction: row; align-items: flex-end; }
+.lift-pads.jet .ctl { font-size: 12px; }
+.lift-pads.jet .ctl-up { height: 122px; }
+
 /* A mouse and keyboard need no pedals on screen. */
 @media (hover: hover) and (pointer: fine) {
   .ctl-pads, .stick { opacity: 0.0; pointer-events: none; }
-  .controls[data-mode='foot'] .tap-pads { display: none; }
+  .controls[data-mode='foot'] .tap-pads, .controls[data-mode='fly'] .lift-pads:not(.hidden) { display: none; }
   .controls .ctl-group { pointer-events: none; }
-  .controls[data-mode='foot'] .stick-zone { pointer-events: none; }
+  .controls:is([data-mode='foot'], [data-mode='fly']) .stick-zone { pointer-events: none; }
 }
 @media (max-height: 430px) {
   .ctl-left, .ctl-right { width: 70px; height: 70px; }

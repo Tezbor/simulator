@@ -126,6 +126,17 @@ void main(){float a=texture2D(map,vUv).a*vC.a;if(a<.004)discard;gl_FragColor=vec
     this.puff({ x: x + (Math.random() - 0.5) * 0.3 * s, y, z: z + (Math.random() - 0.5) * 0.3 * s, vy: 0.55, life: 1.8, s0: 0.2 * s, s1: 1.1 * s, a: 0.16, r: 0.95, g: 0.95, b: 0.96 });
   }
 
+  /** A cloud of any colour that stays for a while. */
+  smoke(x: number, y: number, z: number, r: number, g: number, b: number, size: number, vx = 0, vz = 0): void {
+    this.puff({ x, y, z, vx, vz, vy: 0.5, life: 2 + Math.random() * 1.2, s0: size * 0.35, s1: size * 1.5, a: 0.62, r, g, b });
+  }
+
+  /** A ball of fire that turns into smoke. */
+  fire(x: number, y: number, z: number, size: number): void {
+    const j = (): number => (Math.random() - 0.5) * size * 0.5;
+    this.puff({ x: x + j(), y: y + j() * 0.5, z: z + j(), vx: j(), vz: j(), vy: 1.6, life: 0.55 + Math.random() * 0.5, s0: size * 0.5, s1: size * 1.5, a: 0.95, r: 2.6, g: 0.95, b: 0.22, glow: 1 });
+  }
+
   flash(x: number, y: number, z: number, size: number): void {
     this.puff({ x, y, z, vy: 0, life: 0.13, s0: size, s1: size * 1.5, a: 0.9, r: 3.2, g: 1.9, b: 0.8, glow: 1 });
   }

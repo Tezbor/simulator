@@ -179,6 +179,8 @@ export class Chase {
 
   /** Is there nothing but air between a point and him? */
   private sees(x: number, z: number): boolean {
+    // from above there is no corner to hide behind
+    if (this.g.sky?.hawkEye) return true;
     const me = this.s.me, dx = me.x - x, dz = me.z - z, d = Math.hypot(dx, dz);
     if (d > (me.foot ? CHASE.seesFoot : CHASE.seesCar)) return false;
     if (d < 13) return true;

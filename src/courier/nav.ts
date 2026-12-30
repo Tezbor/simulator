@@ -37,7 +37,25 @@ function trace(city: City, seg: Segment, from: number, to: number, out: { x: num
   add(to);
 }
 
-export function planRoute(city: City, px: number, pz: number, heading: number, target: NavTarget): Route {
+/** To the airport and back: the last stretch is no street of the map. */
+function beyond(city: City, px: number, pz: number, target: NavTarget, plan: () => Route): Route {
+  const a = city.airport, out = pz > a.z - 8, there = target.z > a.z - 8;
+  if (!there) return plan();
+  const last = [{ x: target.x, z: a.z + 6 }, { x: target.x, z: target.z }], from = out ? [{ x: px, z: pz }] : [{ x: a.ex, z: a.ez }, { x: a.ex, z: a.z + 6 }];
+  // on the forecourt already, or on the other side of the hall
+  const more = out && pz > a.z + 13 ? [{ x: px, z: pz }, last[1]] : [...from, ...last];
+  let len = 0;
+  for (let i = 1; i < more.length; i++) len += Math.hypot(more[i].x - more[i - 1].x, more[i].z - more[i - 1].z);
+  if (out) return { pts: more, total: len, turn: len < 60 ? 'arrive' : 'straight', turnDist: len, street: '', side: 'right' };
+  const r = plan();
+  r.pts.pop();
+  r.pts.push(...more);
+  r.total += len;
+  if (r.turn === 'arrive') { r.turn = 'straight'; r.turnDist = r.total; }
+  return r;
+}
+export function planRoute(city: City, px: number, pz: number, heading: number, target: NavTarget): Route { return beyond(city, px, pz, target, () => streets(city, px, pz, heading, target)); }
+function streets(city: City, px: number, pz: number, heading: number, target: NavTarget): Route {
   const S = city.segs.length * 2;
   const dist = new Float64Array(S).fill(Infinity);
   const prev = new Int32Array(S).fill(-1);
@@ -162,7 +180,8 @@ export function planRoute(city: City, px: number, pz: number, heading: number, t
 }
 
 /** On foot: the shortest way along any street, one-way or not, with the same turn prompts. */
-export function walkRoute(city: City, px: number, pz: number, heading: number, target: NavTarget): Route {
+export function walkRoute(city: City, px: number, pz: number, heading: number, target: NavTarget): Route { return beyond(city, px, pz, target, () => paths(city, px, pz, heading, target)); }
+function paths(city: City, px: number, pz: number, heading: number, target: NavTarget): Route {
   const from = city.nearestSeg(px, pz, false), to = target.front ? { seg: target.front.seg, s: target.front.s } : city.nearestSeg(target.x, target.z, false);
   const n = city.nodes.length, far = new Float64Array(n).fill(Infinity), via: ({ seg: Segment; end: 0 | 1 } | null)[] = new Array(n).fill(null), over = new Uint8Array(n);
   far[from.seg.a.id] = from.s; far[from.seg.b.id] = from.seg.len - from.s;

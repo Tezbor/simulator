@@ -101,6 +101,8 @@ export interface CourierSave {
   /** what he lives on (courier/work.ts), and how often he has done each of the other jobs */
   work: 'fargo' | 'taxi' | 'tow';
   jobs: { taxi: number; tow: number; truck: number };
+  /** what flies (courier/sky.ts): the machines that are his, flights, parcels brought by drone, kilometres, the highest he has been */
+  air: { own: string[]; n: number; drops: number; km: number; max: number };
 }
 
 /** What a courier did today. One field per kind of daily goal. */
@@ -236,6 +238,7 @@ function freshCourier(money = START): CourierSave {
     ms: { n: 0, x: 0, met: false, loan: null, lost: null },
     decks: {},
     work: 'fargo', jobs: { taxi: 0, tow: 0, truck: 0 },
+    air: { own: [], n: 0, drops: 0, km: 0, max: 0 },
   };
 }
 

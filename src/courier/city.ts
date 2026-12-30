@@ -5,10 +5,11 @@ import { HERE, MAPFILE } from './place';
 import { mulberry32, pick } from '../shared/dom';
 import { inPoly, insideSolid, polyOf, type Poly, type Solid } from '../engine/solid';
 import { CLASS_GREEN, SIDEWALK, SIGNAL } from './config';
-import { busStop, metroEntrance, placePoint, type ModelDef } from './landmarks';
+import { busStop, metroEntrance, placePoint, type Heights, type ModelDef } from './landmarks';
 import { HALLS, PLOT, saroy } from './saroy';
 import { VILLAS, villaModel } from './villa';
 import type { HomeId } from '../life/data';
+import { HALL, RUN, WAY, pieces, type Piece } from './airfield';
 
 interface MapFile {
   credit: string;
@@ -81,7 +82,7 @@ export interface Segment {
 }
 
 export type BuildingKind = 'apart' | 'modern' | 'mahalla' | 'shops' | 'industrial';
-export type PoiType = 'hub' | 'depo' | 'shop' | 'methane' | 'petrol' | 'charger' | 'usta' | 'choyxona' | 'home' | 'wc' | 'wash' | 'hall';
+export type PoiType = 'hub' | 'depo' | 'shop' | 'methane' | 'petrol' | 'charger' | 'usta' | 'choyxona' | 'home' | 'wc' | 'wash' | 'hall' | 'airport';
 
 export interface Frontage {
   seg: Segment;
@@ -159,7 +160,11 @@ export interface Land { kind: 'land' | 'walk' | 'station' }
 export interface Area { kind: 'g' | 'w' | 'p' | 's'; poly: Poly }
 export interface Landmark { id: string; name: [string, string, string]; x: number; z: number }
 /** A ready-made model standing somewhere: a sight, a metro entrance, a bus stop. */
-export interface Placed { def: ModelDef; x: number; z: number; rot: number }
+export interface Placed { def: ModelDef; x: number; z: number; rot: number; /** how high it is (citymesh.ts), for those who fly */ prof?: Heights }
+/** The ground a sight stands on, and the sight itself. */
+export type Walled = Solid & { of?: Placed };
+/** The airport: the middle of the road before it, the end of the street that leads there, and the ground one may walk or drive on. */
+export interface Airport { x: number; z: number; ex: number; ez: number; seg: Segment; ground: AABB[] }
 
 export interface Located {
   node?: Node;
@@ -205,6 +210,8 @@ export class City {
   cameras: { x: number; z: number; tx: number; tz: number; px: number; pz: number }[] = [];
   landmarks: Landmark[] = [];
   models: Placed[] = [];
+  airport!: Airport;
+  private field: Piece[] = [];
   bounds: AABB = { x0: this.map.bounds[0], x1: this.map.bounds[1], z0: this.map.bounds[2], z1: this.map.bounds[3] };
   hub!: Poi;
   home!: Poi;
@@ -218,6 +225,7 @@ export class City {
   constructor() {
     this.makeGraph();
     this.findOpen();
+    this.findAirport();
     this.makeBuildings();
     for (const [kind, p] of this.map.areas) this.areas.push({ kind, poly: polyOf(metres(p)) });
     this.makeStations();
@@ -227,6 +235,7 @@ export class City {
     this.makeSights();
     this.makeCameras();
     this.makeProps();
+    this.makeAirport();
   }
 
   private put<T>(grid: Map<number, T[]>, b: AABB, pad: number, v: T): void {
@@ -524,6 +533,8 @@ export class City {
         for (let i = 0; i < b.pts.length && !b.hidden; i += 2) if (insideSolid(foot, b.pts[i], b.pts[i + 1])) b.hidden = true;
       }
     }
+    // and nothing of the map stands on the road to the airport
+    for (const b of this.buildings) if (!b.hidden && b.z1 > this.bounds.z1 - 25) for (let i = 0; i < b.pts.length && !b.hidden; i += 2) if (this.airport.ground.some((g) => b.pts[i] > g.x0 - 2 && b.pts[i] < g.x1 + 2 && b.pts[i + 1] > g.z0 - 2 && b.pts[i + 1] < g.z1 + 2)) b.hidden = true;
     for (const b of this.buildings) if (!b.hidden) this.addSolid(b);
     for (const b of this.buildings) if (!b.hidden) this.findFront(b);
     this.homes = this.buildings.filter((b): b is Address => !!b.front);
@@ -831,8 +842,45 @@ export class City {
   }
 
   private placeSolid(def: ModelDef, x: number, z: number, rot: number): void {
-    this.models.push({ def, x, z, rot });
-    for (const r of def.solids) this.addSolid(polyOf(this.turned(r, x, z, rot)));
+    const of: Placed = { def, x, z, rot };
+    this.models.push(of);
+    for (const r of def.solids) this.addSolid(Object.assign(polyOf(this.turned(r, x, z, rot)), { of }));
+  }
+
+  // ---- the airport, south of the last street ------------------------------------------------------------
+
+  private findAirport(): void {
+    const [near, east] = WAY[this.place.id], b = this.bounds, z = b.z1 + 22;
+    let seg = this.segs[0], end: 0 | 1 = 0, best = 1e9;
+    for (const n of this.nodes) if (n.z > b.z1 - 20 && n.arms.length < 3 && n.arms.length) { const d = Math.abs(n.x - near); if (d < best) { best = d; seg = n.arms[0].seg; end = n.arms[0].end; } }
+    const n = end ? seg.b : seg.a, x = Math.round(n.x) + east;
+    const G = (x0: number, z0: number, x1: number, z1: number): AABB => ({ x0: x + x0, z0: z + z0, x1: x + x1, z1: z + z1 });
+    this.airport = { x, z, ex: n.x, ez: n.z, seg, ground: [G(Math.min(n.x - x - 6, -65), 0, Math.max(n.x - x + 6, 65), 12), G(n.x - x - 6, -23, n.x - x + 6, 3), G(-65, 10, 65, HALL.z0 + 1), G(-HALL.x, HALL.z0 - 1, HALL.x, HALL.z1 + 1), G(-169, HALL.z1, 169, 240), G(RUN.x0 - 28, 208, RUN.x1 + 28, 304)] };
+    this.field = pieces(this.place.id, n.x - x, n.z - z);
+  }
+  private makeAirport(): void {
+    const { x, z, seg, ex, ez } = this.airport, pose: Pose = { x: 0, z: 0, tx: 0, tz: 0 };
+    for (const p of this.field) this.placeSolid(p.def, x + p.x, z + p.z, 0);
+    const end = Math.hypot(seg.b.x - ex, seg.b.z - ez) < 1, s = end ? Math.max(1, seg.len - 3) : Math.min(seg.len - 1, 3), k = end ? 1 : -1;
+    this.pose(seg, s, pose);
+    const front: Frontage = { seg, s, dir: this.lanes(seg, k) ? k : (-k as 1 | -1), cx: pose.x, cz: pose.z, dx: pose.tx * k, dz: pose.tz * k, ix: 0, iz: 1 };
+    this.pois.push({ id: this.pois.length, type: 'airport', name: ['Aeroport', 'Аэропорт', 'Airport'], x, z: z + 40, r: 30, front, doorX: x, doorZ: z + HALL.z0 - 2, district: this.districtAt(x, this.bounds.z1) });
+  }
+  /** Is this ground one can stand and drive on: the city, or the airport? */
+  inside(x: number, z: number, pad = 0): boolean {
+    const b = this.bounds;
+    return (x > b.x0 + pad && x < b.x1 - pad && z > b.z0 + pad && z < b.z1 - pad) || this.airport.ground.some((g) => x > g.x0 + pad && x < g.x1 - pad && z > g.z0 + pad && z < g.z1 - pad);
+  }
+  /** Keeps whoever moves on that ground. True where he has reached its edge. */
+  keep(p: { x: number; z: number }): boolean {
+    if (this.inside(p.x, p.z)) return false;
+    let bx = p.x, bz = p.z, bd = Infinity;
+    for (const g of [this.bounds, ...this.airport.ground]) {
+      const x = Math.max(g.x0, Math.min(g.x1, p.x)), z = Math.max(g.z0, Math.min(g.z1, p.z)), d = (x - p.x) ** 2 + (z - p.z) ** 2;
+      if (d < bd) { bd = d; bx = x; bz = z; }
+    }
+    p.x = bx; p.z = bz;
+    return true;
   }
 
   /** Metro entrances where they are, bus shelters at the back of the pavement nearest to the mapped stop. */

@@ -298,9 +298,7 @@ export class Foot {
       const bs = g.mesh.posts(this.x, this.z, g.city.collidersNear(this.x, this.z, this.boxes));
       for (const b of bs) if (pushOut(b, this.x, this.z, 0.38, this.wall)) { this.x += this.wall.nx * this.wall.pen; this.z += this.wall.nz * this.wall.pen; }
       this.bump();
-      const bd = g.city.bounds;
-      this.x = Math.max(bd.x0, Math.min(bd.x1, this.x));
-      this.z = Math.max(bd.z0, Math.min(bd.z1, this.z));
+      g.city.keep(this);
     }
 
     const { h, b } = this.floor(this.x, this.z, this.y);

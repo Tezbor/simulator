@@ -24,12 +24,13 @@ const KIND: Partial<Record<PoiType, Kind>> = {
   home: { d: 'M4 11l8-7 8 7M6 9.500V20h12V9.500M10 20v-5h4v5', col: '#1fae4b', from: 0, key: 'c.map.home' },
   hub: { d: 'M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9', col: '#ed1f2b', from: 0, key: 'c.map.hub' },
   depo: { d: 'M12 5v14M5 12h14', col: '#ff6501', from: 0, key: 'c.map.depo' },
+  airport: { d: 'M2.5 13.5 10 12V5.500a2 2 0 0 1 4 0V12l7.500 1.500v2.500L14 14.800V19l2.500 1.500V22L12 21l-4.500 1v-1.500L10 19v-4.200L2.500 16z', col: '#1f6fb0', from: 0, key: 'c.map.airport' },
   hall: { d: 'M12 20s-7.500-4.600-7.500-10A4.200 4.200 0 0 1 12 7.400 4.200 4.200 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z', col: '#c2275a', from: 0, key: 'c.map.hall' },
 };
 /** the row of quick finds */
 const FINDS: { types: PoiType[]; key: string; of: PoiType }[] = [
   { types: ['depo'], key: 'c.map.depo', of: 'depo' }, { types: ['hall'], key: 'c.map.hall', of: 'hall' }, { types: ['choyxona'], key: 'c.map.choyxona', of: 'choyxona' }, { types: ['usta'], key: 'c.map.usta', of: 'usta' },
-  { types: ['wash'], key: 'c.map.wash', of: 'wash' }, { types: ['wc'], key: 'c.map.wc', of: 'wc' }, { types: ['home'], key: 'c.map.home', of: 'home' }, { types: ['hub'], key: 'c.map.hub', of: 'hub' },
+  { types: ['airport'], key: 'c.map.airport', of: 'airport' }, { types: ['wash'], key: 'c.map.wash', of: 'wash' }, { types: ['wc'], key: 'c.map.wc', of: 'wc' }, { types: ['home'], key: 'c.map.home', of: 'home' }, { types: ['hub'], key: 'c.map.hub', of: 'hub' },
 ];
 const DAY = { land: '#eeebe3', green: '#cbe5bd', water: '#a5d0ee', paved: '#e2ddd2', house: '#d8d1c3', edge: '#c9c1b1', case: '#c8c0b0', road: '#ffffff', main: '#ffe39a', text: '#4a443a', halo: 'rgba(255,255,255,.88)' };
 const NIGHT = { land: '#1c1f22', green: '#243b2a', water: '#1d3c55', paved: '#26292c', house: '#30343a', edge: '#3b4047', case: '#14161a', road: '#565c66', main: '#7c7250', text: '#e8e4da', halo: 'rgba(15,17,20,.85)' };
@@ -162,7 +163,7 @@ export class BigMap {
     this.keep();
   }
   private zoomBy(f: number): void { const g = this.fly ?? this.at; this.fly = { x: g.x, z: g.z, k: Math.max(this.least, Math.min(6, g.k * f)) }; }
-  private keep(): void { const b = this.g.city.bounds, a = this.at; a.x = Math.max(b.x0, Math.min(b.x1, a.x)); a.z = Math.max(b.z0, Math.min(b.z1, a.z)); }
+  private keep(): void { const b = this.g.city.bounds, a = this.at; a.x = Math.max(b.x0, Math.min(b.x1, a.x)); a.z = Math.max(b.z0, Math.min(b.z1 + 330, a.z)); }
 
   // ---- fingers, mouse, keys ------------------------------------------------------------------------------
 

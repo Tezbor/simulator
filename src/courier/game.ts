@@ -68,12 +68,13 @@ import { Repair } from './repair';
 import { Station } from './station';
 import { Wreck } from './wreck';
 import { Works } from './works';
+import type { Sky } from './sky';
 import './strings';
 import './strings.free';
 import './strings.door';
 import './strings.flats';
 
-export type Mode = 'menu' | 'drive' | 'foot' | 'scene' | 'stage' | 'call' | 'race';
+export type Mode = 'menu' | 'drive' | 'foot' | 'fly' | 'scene' | 'stage' | 'call' | 'race';
 
 export interface Stats {
   jobs: number;
@@ -495,6 +496,7 @@ export class Game {
     this.health = 100;
     this.strikes = 0;
     this.wreck.clear(); this.repair.clear(); this.station.clear(); this.temper.clear(); this.horn.clear(); this.works.begin();
+    this.skyward();
     this.haz = false;
     this.lucky = { lion: false, friend: false, turbo: false };
     // whoever left a wreck in the yard last night has a good neighbour
@@ -533,6 +535,7 @@ export class Game {
   }
 
   endShift(): void {
+    this.sky?.end();
     if (this.mode === 'menu') return;
     const s = save().courier;
     reached('courier', s.shifts >= 3 ? 7 : 6);
@@ -573,13 +576,13 @@ export class Game {
     const was = this.mode;
     this.mode = m;
     this.el.dataset.mode = m;
-    this.input.setMode(m === 'drive' || m === 'race' ? 'drive' : m === 'foot' || (m === 'stage' && this.stage?.free) ? 'foot' : 'none');
+    this.input.setMode(m === 'drive' || m === 'race' ? 'drive' : m === 'fly' ? 'fly' : m === 'foot' || (m === 'stage' && this.stage?.free) ? 'foot' : 'none');
     if (m === 'race' || ((m === 'drive' || m === 'scene') && !this.wreck?.dead)) { if (!this.sound) { this.sound = startCar(this.spec.model); if (m === 'drive' && was !== 'call') this.sound?.starter(); } }
     else { stopEngine(); this.sound = null; }
-    if (m === 'drive' || m === 'foot' || m === 'scene' || m === 'race') { const a = audioOut(); if (a && !this.town) this.town = new StreetSound(a); }
+    if (m === 'drive' || m === 'foot' || m === 'fly' || m === 'scene' || m === 'race') { const a = audioOut(); if (a && !this.town) this.town = new StreetSound(a); }
     else { this.town?.stop(); this.town = null; }
     this.actT = 0;
-    if (m !== 'drive' && m !== 'foot') this.hud.setActions([]);
+    if (m !== 'drive' && m !== 'foot' && m !== 'fly') this.hud.setActions([]);
   }
 
   // ---- money, mood, time -------------------------------------------------------------------------
@@ -713,6 +716,7 @@ export class Game {
   private resume(): void {
     this.last = performance.now();
     if (this.mode === 'drive' || this.mode === 'race') this.input.setMode('drive');
+    else if (this.mode === 'fly') this.input.setMode('fly');
     else if (this.mode === 'foot' || (this.mode === 'stage' && this.stage?.steers)) this.input.setMode('foot');
   }
 
@@ -913,7 +917,7 @@ export class Game {
       const ax = this.alongStreet(loc);
       const lat = loc.lateral ?? 0;
       // on a one-way street every lane is wrong when driven backwards
-      wrong = loc.seg.r === 0 ? ax < -0.5 : (ax > 0.5 && lat < -0.8) || (ax < -0.5 && lat > 0.8);
+      wrong = loc.seg.r === 0 ? ax < -0.5 && loc.seg !== this.city.airport.seg : (ax > 0.5 && lat < -0.8) || (ax < -0.5 && lat > 0.8);
     }
     if (wrong) {
       this.wrongT += dt;
@@ -1178,8 +1182,7 @@ export class Game {
       return;
     }
     if (this.derby) { this.race(dt); return; }
-    const px = this.foot.active ? this.foot.x : this.car.x;
-    const pz = this.foot.active ? this.foot.z : this.car.z;
+    const eye = this.mode === 'fly' && this.sky ? this.sky.eye : this.foot.active ? this.foot : this.car, px = eye.x, pz = eye.z;
 
     if (this.mode === 'menu') {
       this.time += dt;
@@ -1217,6 +1220,7 @@ export class Game {
       }
       if (this.mode === 'drive') this.drive(dt);
       else if (this.mode === 'foot') this.foot.update(dt);
+      this.sky?.update(dt);
       this.ambient(dt, px, pz, true);
       this.services.update(dt);
       this.street.update(dt);
@@ -1239,9 +1243,10 @@ export class Game {
       if (this.camScene) this.camScene(dt);
       else if (this.mode === 'drive' || this.mode === 'scene') this.camDrive(dt);
       else if (this.mode === 'foot') this.foot.camera(dt);
+      else if (this.mode === 'fly') this.sky?.camera(dt);
       const eye = this.world.camera.position, behind = !this.camScene && this.camView < 2 && (this.mode === 'drive' || this.mode === 'scene');
       this.traffic.under(eye.x, behind ? eye.y : 99, eye.z);
-      if (this.mode === 'drive' || this.mode === 'foot') this.live(dt);
+      if (this.mode === 'drive' || this.mode === 'foot' || this.mode === 'fly') this.live(dt);
     }
 
     // keep the car clear of what lies over the picture: the garage panel, the pedals and buttons
@@ -1262,13 +1267,13 @@ export class Game {
     let cars: Parameters<NightLights['update']>[2] = this.traffic.cars;
     if (this.online?.mates.near.length) { this.lit.length = 0; this.online.mates.lit(this.lit); this.lit.push(...this.traffic.cars); cars = this.lit; }
     this.lights.update(this.world.night, me, cars, this.world.camera, this.world.renderer.domElement.height);
-    const foc = this.foot.active ? { x: this.foot.x, z: this.foot.z } : this.car, ahead = this.mode === 'menu' ? 0 : 22;
+    const foc = this.mode === 'fly' && this.sky ? this.sky.eye : this.foot.active ? { x: this.foot.x, z: this.foot.z } : this.car, ahead = this.mode === 'menu' ? 0 : 22;
     this.world.focus.set(foc.x + Math.sin(this.camYaw) * ahead, 0, foc.z + Math.cos(this.camYaw) * ahead);
     const day = 0.5 * (1 - 0.86 * this.world.night);
     this.fume.update(dt, this.fumeSky.setScalar(day), this.fumeSun.copy(this.world.sun.color).multiplyScalar(day));
     if (this.mode !== 'menu') this.hear(dt);
     this.mesh.updateSignals(this.time);
-    this.mesh.update(this.world.camera.position.x, this.world.camera.position.z, this.time);
+    this.mesh.update(this.world.camera.position.x, this.world.camera.position.z, this.time, this.mode === 'fly' ? this.world.camera.position.y : 0);
     this.lamps(dt);
     if (this.target) {
       const k = 0.85 + Math.sin(this.time * 4) * 0.15;
@@ -1277,13 +1282,21 @@ export class Game {
     if (this.hud.update(dt, this.world.camera) && this.mode !== 'menu') {
       this.marks();
       if (this.foot.active) this.blips.push({ x: this.car.x, z: this.car.z, col: '#ffffff' });
-      this.hud.drawMini(px, pz, this.foot.active ? this.foot.heading : this.car.heading, this.route, this.blips);
+      this.hud.drawMini(px, pz, this.mode === 'fly' && this.sky ? this.sky.eye.heading : this.foot.active ? this.foot.heading : this.car.heading, this.route, this.blips);
     }
     if (this.persistT > 0) { this.persistT -= dt; if (this.persistT <= 0) persist(); }
   }
 
   /** he races on the closed track, and the town waits */
   derby: Outing | null = null;
+  /** what flies: fetched when a shift begins */
+  sky: Sky | null = null;
+  private skyward(): void {
+    if (this.sky) { this.sky.begin(); return; }
+    void import('./sky').then((x) => { if (this.gone || this.sky) return; this.sky = new x.Sky(this); this.sky.begin(); }).catch(() => undefined);
+  }
+  /** How far the picture reaches: 1 on the ground, more from up there. */
+  reach(k: number): void { const f = this.world.scene.fog as THREE.Fog, low = this.quality === 'low'; f.near = (low ? 120 : 170) * k; f.far = (low ? 420 : 620) * k; this.mesh.reach(k); }
   private race(dt: number): void {
     const w = this.world, c = this.car, cam = w.camera;
     this.derby!.update(dt, !!this.online?.line.up);
@@ -1381,12 +1394,7 @@ export class Game {
     this.standing(this.yardCars);
     this.brawl.things.run(c.x, c.z, c.wx, c.wz, this.spec.wid * 0.62);
     const hc = this.traffic.collide(c, this.yardCars), hp = this.services.units.length ? this.services.meet(c) : null, hm = this.online?.mates.meet(dt), hw = this.works.meet(c);
-    const b = this.city.bounds;
-    if (c.x < b.x0 || c.x > b.x1 || c.z < b.z0 || c.z > b.z1) {
-      c.x = Math.max(b.x0, Math.min(b.x1, c.x));
-      c.z = Math.max(b.z0, Math.min(b.z1, c.z));
-      c.v *= 0.6;
-    }
+    if (this.city.keep(c)) c.v *= 0.6;
     const moved = Math.hypot(c.x - x0, c.z - z0);
     this.st.km += moved / 1000;
     this.prog.drove(moved);
@@ -1558,20 +1566,17 @@ export class Game {
 
   /** The parts of the screen that follow the player around. */
   private live(dt: number): void {
-    const foot = this.foot.active;
-    const px = foot ? this.foot.x : this.car.x;
-    const pz = foot ? this.foot.z : this.car.z;
-    const heading = foot ? this.foot.heading : this.car.heading;
-    this.hud.setSpeed(foot ? 0 : this.car.kmh);
+    const fly = this.mode === 'fly' ? this.sky : null, foot = this.foot.active || !!fly, at = fly ? fly.eye : foot ? this.foot : this.car, px = at.x, pz = at.z, heading = at.heading;
+    this.hud.setSpeed(fly ? fly.kmh : foot ? 0 : this.car.kmh);
 
     this.navT -= dt;
     if (this.navT <= 0) {
       this.navT = 0.35;
       if (this.target) {
-        this.route = foot ? walkRoute(this.city, px, pz, heading, this.target) : planRoute(this.city, px, pz, heading, this.target);
+        this.route = fly ? null : foot ? walkRoute(this.city, px, pz, heading, this.target) : planRoute(this.city, px, pz, heading, this.target);
         this.hud.timer = this.works.on ? this.works.timer : this.jobs.detour ? '' : this.jobs.timeLeft();
         const changed = this.hud.setNav(this.route, this.target.label);
-        const r = this.route;
+        const r = this.route ?? { turn: 'straight', turnDist: 1e9, total: 1e9 } as Route;
         // the arrow on the dashboard that the next turn asks for
         this.hintSide = !foot && r.turnDist < 75 ? (r.turn === 'left' ? -1 : r.turn === 'right' ? 1 : 0) : 0;
         const say = r.turn + (r.turn === 'arrive' ? '' : r.turnDist < 70 ? ':now' : '');
@@ -1607,7 +1612,7 @@ export class Game {
       this.hud.setPlace(this.city.streetAt(px, pz).name + ' · ' + this.city.districtAt(px, pz));
       this.hud.setClock(this.clock, this.clock > SHIFT.endMin - 45);
       this.refreshHud();
-      if (this.clock >= SHIFT.endMin && this.blocking === 0 && !this.jobs.busy() && !this.works.on) {
+      if (this.clock >= SHIFT.endMin && !fly && this.blocking === 0 && !this.jobs.busy() && !this.works.on) {
         // the parcel that is already in the car may still be handed over
         if (this.jobs.inHand() && this.clock < SHIFT.endMin + 240) { if (this.cool('last', 90)) toast(t('c.shift.last'), 'info', 4200); } else { toast(t('c.shift.over'), 'info', 3200); this.endShift(); return; }
       }
@@ -1620,6 +1625,7 @@ export class Game {
       this.actT = 0.15;
       const a = this.acts;
       a.length = 0;
+      if (fly) { fly.actions(a); this.hud.setActions(a); return; }
       this.wreck.actions(a);
       if (this.works.on) this.works.actions(a);
       else if (!this.wreck.on) {
@@ -1637,6 +1643,7 @@ export class Game {
         this.throwing.actions(a);
         this.biz.actions(a);
         this.places.actions(a);
+        this.sky?.actions(a);
         this.foot.actions(a);
         this.repair.actions(a);
         this.horn.actions(a);
@@ -1686,6 +1693,7 @@ export class Game {
     this.dizzy.dispose();
     this.wreck.clear();
     this.works.dispose();
+    this.sky?.dispose();
     this.throwing.dispose();
     this.party.dispose();
     this.brawl.dispose();

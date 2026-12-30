@@ -15,6 +15,7 @@ import { MODEL_DIMS, SERVICE, buildCar, type CarDims, type CarLook, type CarMesh
 import { loadCars, setCarLamps, setTrafficLod } from '../engine/packcar';
 import { RealSky } from '../engine/sky';
 import { packTexture } from '../engine/pack';
+import { CRAFT_DIMS } from '../engine/craft';
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number): number => (q.has(k) ? Number(q.get(k)) : d);
@@ -40,6 +41,7 @@ const defs: Record<string, { dims: CarDims; look: CarLook }> = {
   truck: { dims: { body: 'truck', len: 7.4, wid: 2.4, hgt: 2.9, wheelR: 0.5 }, look: { color: 0x2d4a7a } },
   tractor: { dims: { body: 'truck', len: 3.9, wid: 1.9, hgt: 2.5, wheelR: 0.62, model: 'tractor' }, look: { color: 0x2f6fb0 } },
   taxi: { dims: MODEL_DIMS.cobalt, look: { color: 0xf2c318, taxi: true } },
+  ...Object.fromEntries(Object.entries(CRAFT_DIMS).map(([k, dims]) => [k, { dims, look: { color: 0xffffff } }])),
 };
 const real = q.has('real');
 let sky: RealSky | null = null;

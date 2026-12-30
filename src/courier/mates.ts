@@ -1,5 +1,6 @@
 // The other players of the shared city, as this one sees them. News of them is always a little old, so everybody is drawn
 // where he must be by now: his last place, carried on at his speed and round his bend. What the next news corrects fades in.
+import { isCraft, type CraftMesh } from '../engine/craft';
 import * as THREE from 'three';
 import { COLOURS, FOOT, GARAGE, WHEEL, type Moment, type Parked, type Tag, type Who } from '../../server/src/wire';
 import { h } from '../shared/dom';
@@ -123,6 +124,8 @@ export class Mate {
     const s = m.where === FOOT ? this.man : this.car, was = this.last, moved = !was || was.where !== m.where;
     // where the old news would have him at this very moment: from there the correction fades, not from the last picture
     const old = !moved && s.on ? this.guess(now) : null, dt = was ? (((m.t - was.t) % 65536 + 65536) % 65536) / 1000 : 0;
+    // faster than the message can say: by the way he has made since the last one
+    if (was && isCraft(this.spec.model) && was.where === m.where && dt > 0.02 && dt < 0.5) { m.vx = (m.x - was.x) / dt; m.vz = (m.z - was.z) / dt; }
     const w = was && was.where === m.where && dt > 0.02 && dt < 0.5 ? angle(m.heading - was.heading) / dt : 0;
     this.turn = Math.abs(w) > 3.5 ? 0 : this.turn * 0.4 + w * 0.6;
     this.last = m;
@@ -152,7 +155,8 @@ export class Mate {
     }
     if (this.where !== WHEEL && this.park) { const c = this.car; [c.x, c.z, c.heading] = this.park; c.on = true; c.ex = c.ez = c.eh = 0; }
     // the race track lies far outside the town, on level ground
-    s.y += ((s.z > g.city.bounds.z1 + 60 ? g.derby?.level ?? 0 : g.city.heightAt(s.x, s.z, CURB_H)) - s.y) * Math.min(1, dt * 16);
+    if (this.where === WHEEL && isCraft(this.spec.model)) s.y += (g.city.heightAt(s.x, s.z, CURB_H) + m.pose * 2 - s.y) * Math.min(1, dt * 3);
+    else s.y += ((s.z > g.city.bounds.z1 + 60 ? g.derby?.level ?? 0 : g.city.heightAt(s.x, s.z, CURB_H)) - s.y) * Math.min(1, dt * 16);
     const b = this.body, v = this.speed;
     b.x = this.car.x; b.z = this.car.z; b.heading = this.car.heading; b.v = v; b.w = 0;
     b.vx = this.where === WHEEL ? m.vx : 0; b.vz = this.where === WHEEL ? m.vz : 0;
@@ -165,6 +169,7 @@ export class Mate {
     q.group.rotation.y = c.heading;
     this.spin += (v * dt) / this.spec.wheelR;
     this.steer += ((wheel ? m.steer : 0) - this.steer) * Math.min(1, dt * 9);
+    if (isCraft(this.spec.model)) { const k = q as CraftMesh; k.run(dt, wheel ? 1 : 0); k.gear(c.y > 12 ? 0 : 1); k.blob.visible = c.y < 40; k.blob.position.y = 0.05 - c.y; q.chassis.rotation.z += (Math.max(-0.9, Math.min(0.9, -this.turn * (this.spec.model === 'heli' ? 0.3 : 1.1))) - q.chassis.rotation.z) * Math.min(1, dt * 3); return; }
     q.pose?.(this.steer, this.spin, this.spin);
     const lean = q.chassis.rotation, roll = wheel ? Math.max(-0.06, Math.min(0.06, this.turn * v * 0.006)) : 0;
     lean.z += (roll - lean.z) * Math.min(1, dt * 6);
@@ -315,7 +320,7 @@ export class Mates {
     let best: { hit: Bang; mate: Mate } | null = null;
     for (const m of this.sorted) {
       if (m.far > 60) break;
-      if (!m.mesh || !m.car.on || this.g.derby?.air(m.id)) continue;
+      if (!m.mesh || !m.car.on || this.g.derby?.air(m.id) || m.car.y > 2.5) continue;
       const b = m.body, d = Math.hypot(b.x - c.x, b.z - c.z), reach = (b.len + c.spec.len) / 2 + 0.6;
       if (d > reach) { m.ghost = false; m.lean = 0; continue; }
       if (m.ghost) continue;

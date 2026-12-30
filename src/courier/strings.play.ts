@@ -37,6 +37,7 @@ addTable({
   'c.map.home': ['Uyim', 'Мой дом', 'My home'],
   'c.map.hub': ['Fargo ombori', 'Склад Fargo', 'Fargo depot'],
   'c.map.depo': ['Depo+', 'Depo+', 'Depo+'],
+  'c.map.airport': ['Aeroport', 'Аэропорт', 'Airport'],
   'c.map.hall': ['To‘yxona', 'Тўйхона', 'Wedding hall'],
 
   'c.k.drive': ['Haydash, yurish', 'Езда, ходьба', 'Drive, walk'],

@@ -3,7 +3,7 @@
 import { h } from '../shared/dom';
 import type { DriveInput } from './vehicle';
 
-export type InputMode = 'drive' | 'foot' | 'none';
+export type InputMode = 'drive' | 'foot' | 'fly' | 'none';
 /** what a walker does at the press of a button */
 export type Tap = 'jump' | 'hit' | 'grab' | 'shout' | 'dance';
 
@@ -85,6 +85,9 @@ export class Input {
   private grabNow = '';
   private off: (() => void)[] = [];
   private pads: HTMLElement;
+  /** in the air: up or gas is 1, down or brake is −1 */
+  lifts = 0;
+  private liftEl: HTMLElement[] = [];
   private gasEl: HTMLElement;
   private brakeEl: HTMLElement;
 
@@ -159,7 +162,8 @@ export class Input {
     zone.addEventListener('pointerup', sup);
     zone.addEventListener('pointercancel', sup);
 
-    this.el = h('div', { class: 'controls' }, this.pads, zone);
+    this.liftEl = [pedal('ctl-down', 'brake', h('span', null, '')), pedal('ctl-up', 'gas', h('span', null, ''))];
+    this.el = h('div', { class: 'controls' }, this.pads, zone, h('div', { class: 'lift-pads' }, ...this.liftEl));
     const names = opts.taps;
     if (names) {
       const tap = (t: Tap): HTMLElement => {
@@ -237,12 +241,22 @@ export class Input {
       this.drive.handbrake = false;
       this.steerSmooth = 0;
     }
-    if (mode !== 'foot') {
+    if (mode !== 'fly') this.lifts = 0;
+    if (mode !== 'foot' && mode !== 'fly') {
       this.stickV.x = this.stickV.y = 0;
       this.move.x = this.move.y = 0;
       this.run = this.past = false;
       this.stick.classList.remove('run');
     }
+  }
+
+  /** What the two buttons for the right thumb are called; none under a parachute. `wide`: gas and brake of a jet. */
+  lift(up: string, down: string, wide: boolean): void {
+    const [d, u] = this.liftEl;
+    u.parentElement!.classList.toggle('hidden', !up);
+    u.parentElement!.classList.toggle('jet', wide);
+    d.firstElementChild!.innerHTML = wide ? this.opts.labels?.brake ?? '−' : '▼'; u.firstElementChild!.innerHTML = wide ? this.opts.labels?.gas ?? '+' : '▲';
+    u.setAttribute('aria-label', up); d.setAttribute('aria-label', down);
   }
 
   /** The hand button: something to pick up is near, something is in the hand, or neither. */
@@ -279,7 +293,8 @@ export class Input {
       this.drive.throttle = this.held.gas || this.key('arrowup', 'w') ? 1 : 0;
       this.drive.brake = this.held.brake || this.key('arrowdown', 's') ? 1 : 0;
       this.drive.handbrake = this.held.hand || this.key(' ');
-    } else if (this.mode === 'foot') {
+    } else if (this.mode === 'foot' || this.mode === 'fly') {
+      this.lifts = this.mode === 'fly' ? (this.held.gas || this.key(' ') ? 1 : 0) - (this.held.brake || this.key('shift') ? 1 : 0) : 0;
       let x = this.stickV.x;
       let y = this.stickV.y;
       if (this.key('arrowleft', 'a')) x -= 1;

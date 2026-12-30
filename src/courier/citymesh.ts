@@ -16,20 +16,24 @@ import { LANE_W, turnAngle, type Building, type City, type Node, type Segment, t
 import { SIDEWALK } from './config';
 import { OUT } from './place';
 import { Kit, kitLook, type FacadeStyle } from './kit';
-import { placeModel, placePoint } from './landmarks';
+import { type Heights, type ModelDef, placePoint } from './landmarks';
 import { besideLine, stopOffset, type LanePoint } from './traffic';
 
 export const CURB_H = 0.14;
 export type Quality = 'low' | 'medium' | 'high';
 
 export interface CityMesh {
+  /** walls that come and go: a helicopter that stands there */
+  extra: Solid[];
+  /** how far one sees, 1 on the ground */
+  reach(k: number): void;
   group: THREE.Group;
   setNight(k: number): void;
   /** 1: so late that most windows are dark, and the lamps light the wet road themselves (see rain.ts) */
   late: number;
   updateSignals(time: number): void;
   /** hide patches that are lost in the haze, keep the mountains on the horizon */
-  update(x: number, z: number, time: number): void;
+  update(x: number, z: number, time: number, y?: number): void;
   /** where the billboards stand */
   boards: BoardSpot[];
   /** the heads of the street lamps that stand around */
@@ -51,12 +55,27 @@ const TINTS = [0xffffff, 0xf3e9d2, 0xe9ecee, 0xf2ddd0, 0xeae6d2, 0xf7efc9, 0xe6d
 const LAND = new Map<number, number>([[C.land, KIND.soil], [C.plaza, KIND.plaza], [C.grass, KIND.grass], [C.pitch, KIND.pitch], [C.water, KIND.water]]);
 const PATCH = 380;
 const SEE = 640;
-/** patches are built when they come this near and thrown away beyond the second distance (to their middle, metres) */
-const BUILD = SEE + PATCH * 0.95, DROP = SEE + PATCH * 2.1;
+
 interface Tree { x: number; z: number; s: number; type: number }
 interface Pole { x: number; z: number; ry: number }
 /** A square of the town: what has to be drawn in it, and the meshes while it is near. */
 interface Part { x: number; z: number; jobs: (() => void)[]; done: number; kit: Kit | null; trees: Tree[]; poles: Pole[]; meshes: { mesh: THREE.Mesh | THREE.InstancedMesh | THREE.Points; x: number; z: number; r: number; own: boolean }[]; posts: Map<number, Solid[]>; live: boolean }
+
+/** How high a model is in every square of four metres. For those who fly into it. */
+function profile(def: ModelDef, k: Kit): Heights {
+  const c = 4, w = Math.max(1, Math.ceil(def.w / c)), d = Math.max(1, Math.ceil(def.d / c)), out: Heights = { x0: (-w * c) / 2, z0: (-d * c) / 2, w, d, c, h: new Float32Array(w * d), top: 0 };
+  const put = (x0: number, z0: number, x1: number, z1: number, y: number): void => {
+    if (y < 1.6) return;
+    out.top = Math.max(out.top, y);
+    for (let j = Math.max(0, Math.floor((z0 - out.z0) / c)); j <= Math.min(d - 1, Math.floor((z1 - out.z0) / c)); j++) for (let i = Math.max(0, Math.floor((x0 - out.x0) / c)); i <= Math.min(w - 1, Math.floor((x1 - out.x0) / c)); i++) out.h[j * w + i] = Math.max(out.h[j * w + i], y);
+  };
+  if (def.tops) { for (const q of def.tops) put(q[0], q[1], q[2], q[3], q[4]); return out; }
+  for (const { pos: p, idx } of [k.flat, k.tex]) for (let i = 0; i < idx.length; i += 3) {
+    const A = idx[i] * 3, B = idx[i + 1] * 3, D = idx[i + 2] * 3;
+    put(Math.min(p[A], p[B], p[D]), Math.min(p[A + 2], p[B + 2], p[D + 2]), Math.max(p[A], p[B], p[D]), Math.max(p[A + 2], p[B + 2], p[D + 2]), Math.max(p[A + 1], p[B + 1], p[D + 1]));
+  }
+  return out;
+}
 
 export function buildCityMesh(city: City, quality: Quality): CityMesh {
   const group = new THREE.Group();
@@ -81,7 +100,7 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
 
   // ---- open ground, parks and water ----
   const land = new Builder();
-  const FAR = 900;
+  const FAR = 3200;
   land.floor(B.x0 - FAR, B.z0 - FAR, B.x1 + FAR, Math.max(B.z1, OUT) + FAR, -0.06, C.land);
   const ground = new Builder();
   const fill = (b: Builder, pts: number[], y: number, color: number) => {
@@ -292,7 +311,10 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
 
   // ---- sights, metro entrances, bus stops ----
   for (const m of city.models) at(m.x, m.z, () => {
-    placeModel(kit, m.def, m.x, m.z, m.rot, 0);
+    const own = kit.child();
+    m.def.build(own);
+    m.prof ??= profile(m.def, own);
+    kit.merge(own, m.x, 0, m.z, m.rot);
     for (const [tx, tz, type, size] of m.def.trees ?? []) { const [x, z] = placePoint(tx, tz, m.x, m.z, m.rot); now.trees.push({ x, z, s: size, type }); }
   });
 
@@ -545,12 +567,19 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
 
   const dayHead = new THREE.Color(0x9aa0a6), nightHead = new THREE.Color(0xffe2a8);
   let night = 0;
+  /** how far one sees and builds: further for whoever flies */
+  let SEEN = SEE, BUILD = 0, DROP = 0;
+  const reach = (k: number): void => { SEEN = SEE * k; BUILD = SEEN + PATCH * 0.95; DROP = SEEN + PATCH * 2.1; qx = 1e9; mt.scale.setScalar(Math.max(1, k * 0.98)); };
+  reach(1);
+  const extra: Solid[] = [];
   return {
     group,
     boards,
+    extra,
+    reach,
     lamps: () => live.flatMap((p) => p.poles.map(headOf)),
     fill(x: number, z: number): void { qx = 1e9; plan(x, z); for (const p of queue) work(p, Infinity); live.push(...queue); queue = []; nearLights(x, z); updateSignals(0); },
-    posts(x: number, z: number, out: Solid[]): Solid[] { const q = square(x, z); for (const s of legs.get(q) ?? []) out.push(s); for (const p of live) { const l = p.posts.get(q); if (l) for (const s of l) out.push(s); } return out; },
+    posts(x: number, z: number, out: Solid[]): Solid[] { const q = square(x, z); for (const s of legs.get(q) ?? []) out.push(s); for (const p of live) { const l = p.posts.get(q); if (l) for (const s of l) out.push(s); } for (const s of extra) if (x > s.x0 - 8 && x < s.x1 + 8 && z > s.z0 - 8 && z < s.z1 + 8) out.push(s); return out; },
     updateSignals,
     late: 0,
     setNight(k: number): void {
@@ -562,17 +591,17 @@ export function buildCityMesh(city: City, quality: Quality): CityMesh {
       poolMat.opacity = k * 0.9 * (1 - this.late);
       mtMat.color.setScalar(1 - k * 0.72);
     },
-    update(x: number, z: number, time: number): void {
+    update(x: number, z: number, time: number, y = 0): void {
       ads.update(time, x, z);
-      mt.position.x = x; mt.position.z = z;
+      mt.position.x = x; mt.position.z = z; mt.position.y = 100 + Math.max(0, y - 14);
       nearLights(x, z);
       plan(x, z);
       if (queue.length) {
         // what stands right here cannot wait; the rest is built a little in every frame, faster where it is about to be seen
-        const d = from(queue[0], x, z), until = d < PATCH * 0.9 ? Infinity : performance.now() + (d < SEE ? 7 : 3);
+        const d = from(queue[0], x, z), until = d < PATCH * 0.9 ? Infinity : performance.now() + (d < SEEN ? 7 : 3);
         while (queue.length && (until < Infinity || from(queue[0], x, z) < PATCH * 0.9) && work(queue[0], until)) { live.push(queue.shift()!); if (performance.now() > until) break; }
       }
-      for (const p of live) for (const m of p.meshes) m.mesh.visible = Math.hypot(m.x - x, m.z - z) < SEE + m.r && (m.mesh.renderOrder !== 3 || night > 0.03);
+      for (const p of live) for (const m of p.meshes) m.mesh.visible = Math.hypot(m.x - x, m.z - z) < SEEN + m.r && (m.mesh.renderOrder !== 3 || night > 0.03);
     },
     dispose(): void {
       for (const p of list) drop(p);

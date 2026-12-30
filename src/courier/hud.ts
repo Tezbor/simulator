@@ -228,6 +228,9 @@ export class Hud {
       g.lineWidth = Math.max(5, sg.road.half * 2) * s;
       path(sg.pts, false); g.stroke();
     }
+    // the airport: its road, the hall, the apron and the runway
+    const A = c.airport, bar = (x0: number, z0: number, x1: number, z1: number, col: string): void => { if (inside(A.x + (x0 + x1) / 2, A.z + (z0 + z1) / 2, 900)) { g.fillStyle = col; g.fillRect(X(A.x + x0), Z(A.z + z0), (x1 - x0) * s, (z1 - z0) * s); } };
+    bar(Math.min(0, A.ex - A.x) - 6, 0, Math.max(0, A.ex - A.x) + 6, 12, '#666b75'); bar(A.ex - A.x - 6, A.ez - A.z, A.ex - A.x + 6, 4, '#666b75'); bar(-62, 13, 62, 60, '#4b5058'); bar(-150, 98, 160, 206, '#4b5058'); bar(-34, 62, 34, 98, '#8d929c'); bar(-500, 240, 760, 285, '#767b86');
     g.fillStyle = '#6c717b';
     for (const n of c.nodes) if (n.hull.length >= 6 && inside(n.x, n.z, 40)) { path(n.hull, true); g.fill(); }
     const dot = (x: number, z: number, col: string, txt: string) => {
@@ -255,6 +258,7 @@ export class Hud {
       else if (p.type === 'wc') dot(p.x, p.z, '#1f6fb0', 'WC');
       else if (p.type === 'wash') dot(p.x, p.z, '#0b86a8', 'A');
       else if (p.type === 'hall') dot(p.x, p.z, '#c2275a', '♥');
+      else if (p.type === 'airport') dot(p.x, p.z, '#1f6fb0', '✈');
     }
     return cv;
   }
@@ -406,6 +410,12 @@ export class Hud {
     this.navTime.textContent = this.small ? this.timer : '';
     this.navLabel.textContent = this.small ? (route.turn === 'arrive' ? label : route.street || label) : (route.turn === 'arrive' ? '' : route.street + ' · ') + label + ' · ' + dist(route.total) + (this.timer ? ' · ' + this.timer : '');
     return changed;
+  }
+
+  /** A big word that flies off: past a house by a hair. */
+  shout(text: string, best = false): void {
+    const el = this.slideEl;
+    el.textContent = text; el.className = 'hud-slide'; void el.offsetWidth; el.className = 'hud-slide done' + (best ? ' best' : '');
   }
 
   setPlace(text: string): void { if (this.place.textContent !== text) this.place.textContent = text; }

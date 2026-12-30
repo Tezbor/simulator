@@ -14,6 +14,7 @@ import { blobTexture } from './textures';
 import { buildPackCar, disposePackCars, usePlates } from './packcar';
 import { buildTank } from './tank';
 import { buildTow } from './lorry';
+import { buildCraft, isCraft } from './craft';
 
 export type BodyType = 'hatch' | 'sedan' | 'van' | 'suv';
 
@@ -294,6 +295,7 @@ export function blobMesh(): THREE.Mesh {
 export function buildCar(d: CarDims, look: CarLook): CarMesh {
   if (d.model === 'tank') return buildTank(blobMesh);
   if (d.model === 'evak') return buildTow(blobMesh);
+  if (isCraft(d.model)) return buildCraft(d.model, blobMesh, look.brand);
   const s = shared();
   usePlates({ tex: atlas(), count: PLATES, uv: (n) => {
     const x = (n % PLATE_COLS) * PLATE_W + 2, y = Math.floor(n / PLATE_COLS) * PLATE_H + 3;

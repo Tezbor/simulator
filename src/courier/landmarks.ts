@@ -11,6 +11,9 @@ export type LandmarkKind =
 /** x0, z0, x1, z1 in the model's own coordinates */
 export type R4 = [number, number, number, number];
 
+/** the height of a model square by square */
+export interface Heights { x0: number; z0: number; w: number; d: number; c: number; h: Float32Array; top: number }
+
 export interface ModelDef {
   /** ground taken, metres: w across the front, d from front to back, centred on the origin */
   w: number;
@@ -19,6 +22,8 @@ export interface ModelDef {
   solids: R4[];
   /** trees that belong to it: x, z, kind (0 plane, 1 poplar, 2 juniper), size */
   trees?: [number, number, number, number][];
+  /** how high it is where, for those who fly: [x0, z0, x1, z1, top]; without it that is found out when it is drawn */
+  tops?: number[][];
   build(k: Kit): void;
 }
 
