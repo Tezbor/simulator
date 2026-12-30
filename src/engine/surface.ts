@@ -25,7 +25,7 @@ function flatLayers(): THREE.DataArrayTexture {
 /** Shared by every material here, so a picture that arrives late shows up everywhere. */
 export const SURF = {
   uRoad: { value: null as THREE.Texture | null }, uStone: { value: null as THREE.Texture | null }, uSoil: { value: null as THREE.Texture | null },
-  uDetail: { value: null as THREE.DataArrayTexture | null }, uClock: { value: 0 }, uNight: { value: 0 }, uWetness: { value: 0 }, /** 0 to 1: how much snow lies */ uSnow: { value: 0 }, uSunAt: { value: new THREE.Vector3(0.4, 0.8, 0.3) },
+  uDetail: { value: null as THREE.DataArrayTexture | null }, uClock: { value: 0 }, uNight: { value: 0 }, uWetness: { value: 0 }, /** 0 to 1: how much snow lies */ uSnow: { value: 0 }, /** under this roof it is dry: x0, z0, x1, z1 */ uRoof: { value: new THREE.Vector4(0, 0, 0, 0) }, uSunAt: { value: new THREE.Vector3(0.4, 0.8, 0.3) },
   /** after rain: the world as the wet road mirrors it (see rain.ts), and the clock of the falling drops (−1: it has stopped) */
   uGlass: { value: null as THREE.Texture | null }, uGlassM: { value: new THREE.Matrix4() }, uDrops: { value: -1 },
   /** the nearest street lamps, and how strongly they light the road by themselves */
@@ -63,7 +63,7 @@ vAt=(modelMatrix*vec4(position,1.)).xyz;vWn=mat3(modelMatrix)*normal;
 #endif
 `;
 const NOISE = `varying vec3 vAt,vWn;
-uniform sampler2D uRoad,uStone,uSoil;uniform mediump sampler2DArray uDetail;uniform float uClock,uNight,uWetness,uDrops,uSnow;uniform vec3 uSunAt;uniform sampler2D uGlass;uniform mat4 uGlassM;uniform vec3 uLampAt[8];uniform float uLampK;
+uniform sampler2D uRoad,uStone,uSoil;uniform mediump sampler2DArray uDetail;uniform float uClock,uNight,uWetness,uDrops,uSnow;uniform vec4 uRoof;uniform vec3 uSunAt;uniform sampler2D uGlass;uniform mat4 uGlassM;uniform vec3 uLampAt[8];uniform float uLampK;
 float gh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return gn(p)*.5+gn(p*2.1+7.)*.28+gn(p*4.3+3.)*.15+gn(p*9.1)*.07;}
@@ -87,7 +87,7 @@ const WET = `
   }`;
 // Snow on everything that looks up: thick on lawns and roofs, trodden on the pavement, on the road only where no wheel runs.
 const SNOW = `
-  if(uSnow>.002&&vWn.y>.3&&k!=7){
+  if(uSnow>.002&&vWn.y>.3&&k!=7&&!(vAt.y<7.&&p.x>uRoof.x&&p.x<uRoof.z&&p.y>uRoof.y&&p.y<uRoof.w)){
     float n=fbm(p*.55)*.7+gn(p*3.1)*.3,m=gn(p*.09+4.);
     float lies=k==1?smoothstep(.56,.80,n+.12*m)*.62:k==2||k==5||k==10?smoothstep(.34,.66,n+.16*m)*.80:.97-.35*smoothstep(.62,.36,n);
     lies*=uSnow*smoothstep(.3,.62,vWn.y);
@@ -208,7 +208,7 @@ function patch(m: THREE.MeshStandardMaterial, key: string, vs: string, colour: s
 export function groundMaterial(o: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, ...o });
   // the haze lies low: a far mountain fades at its foot and stays blue and clear at the top
-  patch(m, 'ground-11', 'attribute float kind;varying float vKind;\n', GROUND, (s) => {
+  patch(m, 'ground-12', 'attribute float kind;varying float vKind;\n', GROUND, (s) => {
     // what a wet road reflects is in the mirror already
     s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', GLASS).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColorBlended*=1.-.75*gWet;material.specularF90*=1.-.9*gWet;').replace('#include <fog_fragment>', `#ifdef USE_FOG
   float fogFactor=smoothstep(fogNear,fogFar,vFogDepth),peak=vKind>11.5?smoothstep(8.,120.,vAt.y-cameraPosition.y):0.;

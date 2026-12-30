@@ -63,6 +63,8 @@ import { Garage } from './garage';
 import type { Outing } from './derby';
 import { Online } from './online';
 import { Kings } from './kings';
+import { HALL } from './airfield';
+import { SURF } from '../engine/surface';
 import { Snow, winter } from '../engine/snow';
 import { strobes } from '../engine/tuning';
 import { LIVE, reached } from '../shared/count';
@@ -313,6 +315,7 @@ export class Game {
     this.world = new World(this.view, this.quality, this.quality === 'low' ? 120 : 170, this.quality === 'low' ? 420 : 620);
     this.mesh = buildCityMesh(this.city, this.quality);
     this.world.scene.add(this.mesh.group);
+    { const a = this.city.airport; SURF.uRoof.value.set(a.x - HALL.x - 2, a.z + HALL.z0 - 4, a.x + HALL.x + 2, a.z + HALL.z1 + 2); }
     if (winter()) this.snow = new Snow(this.world.scene, this.quality === 'low');
     this.fume = new Fx(this.world.scene, this.quality === 'low');
     this.lights = new NightLights(this.world.scene, this.quality === 'low');
@@ -1342,6 +1345,7 @@ export class Game {
     this.wreck.blips(this.blips);
     this.works.blips(this.blips);
     this.online?.blips(this.blips);
+    this.sky?.blips(this.blips);
     return this.blips;
   }
 

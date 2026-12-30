@@ -16,6 +16,7 @@ import { SPOT, STAND } from './airfield';
 import { CURB_H } from './citymesh';
 import type { Building, Walled } from './city';
 import type { Game } from './game';
+import { AirLife } from './airlife';
 import type { Action } from './hud';
 import './strings.sky';
 
@@ -112,7 +113,9 @@ export class Sky {
   private rented = false; private droneOff = 0;
   private reachK = 1;
 
-  constructor(private g: Game) { g.hud.el.append(this.alt); }
+  private life: AirLife;
+
+  constructor(private g: Game) { this.life = new AirLife(g); g.hud.el.append(this.alt); }
 
   private get book(): { own: string[]; n: number; drops: number; km: number; max: number } { return save().courier.air; }
   /** Flies he, or his drone? */
@@ -147,6 +150,7 @@ export class Sky {
     if (this.who) { s.remove(this.who.group); this.who = null; }
     if (this.chute) { s.remove(this.chute.mesh); this.chute = null; }
     this.noCop();
+    this.life.clear();
     this.alt.classList.add('hidden');
     this.view(1);
   }
@@ -400,6 +404,7 @@ export class Sky {
     if (g.mode === 'menu') return;
     this.standT -= dt;
     if (this.standT <= 0) { this.standT = 0.5; this.stands(); }
+    { const e = this.g.mode === 'fly' ? this.eye : this.g.foot.active ? this.g.foot : this.g.car; this.life.update(dt, e.x, e.z); }
     for (const m of this.parked) m.mesh.run(dt, 0);
     this.fallen(dt);
     this.gate();
