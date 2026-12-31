@@ -74,6 +74,7 @@ import { Station } from './station';
 import { Wreck } from './wreck';
 import { Works } from './works';
 import type { Sky } from './sky';
+import { Taken } from './taken';
 import './strings';
 import './strings.free';
 import './strings.door';
@@ -183,6 +184,8 @@ export class Game {
   works: Works;
   /** when the car or the driver has had enough */
   wreck: Wreck;
+  /** somebody else's car, and the lock on his own */
+  taken!: Taken;
   repair: Repair;
   station: Station;
   /** a room that is shown in place of the city */
@@ -368,6 +371,7 @@ export class Game {
     this.party = new Party(this);
     this.biz = new Biz(this);
     this.wreck = new Wreck(this);
+    this.taken = new Taken(this);
     this.repair = new Repair(this);
     this.station = new Station(this);
     this.works = new Works(this);
@@ -429,8 +433,10 @@ export class Game {
     this.wear();
     this.worn = this.outfit(id);
   }
+  /** He gets into another one: this one is left standing, and whoever takes it looks after it. */
+  leaveCar(): CarMesh { const m = this.carMesh; m.brake.visible = false; this.carMesh = undefined!; return m; }
   /** Paint, tuning, the mark and the number plate he drives with. */
-  livery(spec: CarSpec, sticker = save().courier.sticker): NonNullable<Parameters<typeof buildCar>[1]> { const s = save().courier, own = s.cars.includes(spec.id); return { ...this.look(spec), brand: sticker ? s.logo : undefined, number: own ? s.plate : undefined, taxi: s.work === 'taxi' && own && spec.id !== 'tank', liveWheels: true }; }
+  livery(spec: CarSpec, sticker = save().courier.sticker): NonNullable<Parameters<typeof buildCar>[1]> { if (this.taken?.ride) return { ...this.taken.ride.look, liveWheels: true }; const s = save().courier, own = s.cars.includes(spec.id); return { ...this.look(spec), brand: sticker ? s.logo : undefined, number: own ? s.plate : undefined, taxi: s.work === 'taxi' && own && spec.id !== 'tank', liveWheels: true }; }
   private worn = '';
   /** in the tuning shop: what is being tried on, and whether the driver is on show instead of the car */
   trying: string[] | null = null;
@@ -466,7 +472,7 @@ export class Game {
 
   /** The marks of earlier days: a damaged car looks it until the workshop has seen it. */
   wear(): void {
-    const m = this.carMesh, k = save().courier.damage / 100, len = this.spec.len / 2, wid = this.spec.wid / 2;
+    const m = this.carMesh, k = (this.taken?.on ? this.damage : save().courier.damage) / 100, len = this.spec.len / 2, wid = this.spec.wid / 2;
     m.mend?.();
     if (!m.dent || k < 0.06) return;
     const at: [number, number, number, number][] = [[0.5 * wid, len, 0, -1], [-wid, 0.3 * len, 1, 0], [-0.4 * wid, -len, 0, 1], [wid, -0.35 * len, -1, 0], [-0.7 * wid, len, 0.4, -0.9], [wid, 0.55 * len, -1, 0]];
@@ -544,6 +550,7 @@ export class Game {
   endShift(): void {
     this.sky?.end();
     if (this.mode === 'menu') return;
+    this.taken.clear();
     const s = save().courier;
     reached('courier', s.shifts >= 3 ? 7 : 6);
     s.damage = this.damage;
@@ -759,7 +766,7 @@ export class Game {
     ]);
     if (r === 1) this.endShift();
     else if (r === 2) this.setup();
-    else if (r === 3) { const s = save().courier; s.damage = this.damage; persist(); this.exit(); }
+    else if (r === 3) { this.taken.clear(); const s = save().courier; s.damage = this.damage; persist(); this.exit(); }
   }
 
   private key(k: string): void {
@@ -1114,7 +1121,7 @@ export class Game {
   draw(): void { if (this.calls.live) this.calls.line.render(); else if (this.stage) this.stage.render(); else this.world.render(); }
 
   /** Cars that stand about: at the filling stations and in front of a wedding. */
-  standing(out: AiCar[]): void { this.yards.bodies(out); this.street.toy?.bodies(out); }
+  standing(out: AiCar[]): void { this.yards.bodies(out); this.taken.bodies(out); this.street.toy?.bodies(out); }
 
   /** Shows a room; the city stands still meanwhile. */
   openStage(id: SetId | SetOf): Stage {
@@ -1343,6 +1350,7 @@ export class Game {
     this.services.blips(this.blips);
     this.street.blips(this.blips);
     this.wreck.blips(this.blips);
+    this.taken.blips(this.blips);
     this.works.blips(this.blips);
     this.online?.blips(this.blips);
     this.sky?.blips(this.blips);
@@ -1363,6 +1371,8 @@ export class Game {
     this.services.obstacles(ob);
     this.street.obstacles(ob);
     this.wreck.obstacles(ob);
+    this.taken.update(dt);
+    this.taken.obstacles(ob);
     this.works.obstacles(ob);
     this.yards.update(dt, this.car.x, this.car.z, this.traffic.cars);
     this.yards.obstacles(ob);
@@ -1391,7 +1401,7 @@ export class Game {
     if (this.wreck.dead) { d.throttle = 0; if (c.v < 0.4) d.brake = 0; c.v -= c.v * Math.min(1, dt * 0.4); }
     // a tired driver reacts late
     if (this.energy < 12) { this.tired += dt; d.steer += Math.sin(this.tired * 1.3) * 0.12; }
-    const extra = gain(save().courier.on);
+    const extra = gain(this.taken.on ? [] : save().courier.on);
     c.powerK = extra.power * (1 - (this.damage / 100) * 0.4) * (this.energy < 12 ? 0.8 : 1) * this.octane * (this.lucky.turbo ? 2.2 : 1) * this.nitro.update(dt);
     c.gripK = extra.grip * (this.lucky.turbo ? 1.5 : 1);
     // on the rims: slow, loose and noisy
@@ -1660,6 +1670,7 @@ export class Game {
         this.places.actions(a);
         this.sky?.actions(a);
         this.foot.actions(a);
+        this.taken.actions(a);
         this.repair.actions(a);
         this.horn.actions(a);
         this.temper.actions(a);

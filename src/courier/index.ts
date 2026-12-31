@@ -30,6 +30,7 @@ export function mount(root: HTMLElement, exit: () => void): () => void {
       game = new Game(root, exit);
       // another city is another map: the old one goes before the new one comes, or a phone would have to hold both
       game.travel = (to, room = '', drive = false) => {
+        game!.taken.clear();
         const g = game!, from = g.city.place.id, spec = g.armoured ? carById('cobalt') : g.spec, dress = { spec, opts: g.livery(spec) };
         const into = (): void => { trail?.dispose(); trail = null; save().courier.city = to; persist(); arrive.room = room; open(t('tw.to', tr(PLACE_NAME[to]))); };
         g.dispose(); game = null;

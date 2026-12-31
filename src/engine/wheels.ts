@@ -1,6 +1,7 @@
 // Wheels for the detailed cars: a tyre with a bulging side wall, an alloy or steel rim and a brake
 // disc, drawn four at a time. Axis along x, the outside looks towards +x, radius 1 (scaled per car).
 import * as THREE from 'three';
+import { coarse } from './coarse';
 import type { Axles, Rim } from './bodies';
 
 const TAU = Math.PI * 2;
@@ -143,10 +144,14 @@ export class WheelSet {
   mesh: THREE.InstancedMesh;
   /** how far each wheel hangs above or below its place, metres */
   drop = [0, 0, 0, 0];
+  private fine: THREE.BufferGeometry;
+  far(on: boolean): void { this.mesh.geometry = on ? coarse(this.fine, 0.22) : this.fine; }
   constructor(private ax: Axles, fine: boolean, rims?: number) {
     this.mesh = new THREE.InstancedMesh(rims === undefined ? wheelGeometry(ax.rim, ax.ww, ax.wr, fine) : painted(ax, fine, rims), finishMaterial(), 4);
     this.mesh.castShadow = true;
-    this.mesh.frustumCulled = false;
+    // the whole car: its wheels are never seen where it is not
+    this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.4, (ax.f + ax.r) / 2), (ax.f - ax.r) / 2 + 1.6);
+    this.fine = this.mesh.geometry;
     this.pose(0, 0, 0);
   }
 

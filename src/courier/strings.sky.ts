@@ -20,6 +20,7 @@ addTable({
   'sky.fixHire': ['Sug‘urta to‘lovi: {0}', 'Доплата по страховке: {0}', 'Insurance excess: {0}'],
   'sky.callCar': ['Mashina uzoqda. Tugmani bosing: haydovchi olib keladi', 'Машина далеко. Нажмите кнопку: водитель пригонит', 'Your car is far away. Press the button and a driver brings it'],
   'sky.fetch': ['Mashinamni keltiring · {0}', 'Пригнать мою машину · {0}', 'Bring my car · {0}'],
+  'sky.fetchFree': ['Mashinamni keltiring · bepul', 'Пригнать мою машину · бесплатно', 'Bring my car · free'],
   'sky.carComes': ['Haydovchi mashinangizni olib kelyapti', 'Водитель пригоняет вашу машину', 'A driver brings your car'],
   'sky.out': ['Tushish', 'Выйти', 'Get out'],
   'sky.in': ['O‘tirish: {0}', 'Сесть: {0}', 'Get in: {0}'],

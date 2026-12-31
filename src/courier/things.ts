@@ -83,7 +83,7 @@ function shape(kind: ThingKind): THREE.BufferGeometry {
     for (let i = 0; i < ico.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(ico as THREE.BufferAttribute, i).normalize(); if (!dots.some((d) => d.dot(v) > 0.99)) dots.push(v); }
     g = patched(0.115, 9, (x, y, z) => (dots.some((d) => d.x * x + d.y * y + d.z * z > 0.935) ? 0x17181b : 0xf1f0ea));
   } else if (kind === 'melon') {
-    g = patched(0.15, 11, (x, y, z) => { const a = Math.atan2(z, y) * 5 + Math.sin(x * 9) * 0.5 + Math.sin(x * 23 + y * 6) * 0.35; return Math.sin(a) > 0.25 ? 0x1c3d1e : Math.sin(a) > -0.05 ? 0x3c6a30 : 0x7fa04c; }, 1.2);
+    g = patched(0.15, 7, (x, y, z) => { const a = Math.atan2(z, y) * 5 + Math.sin(x * 9) * 0.5 + Math.sin(x * 23 + y * 6) * 0.35; return Math.sin(a) > 0.25 ? 0x1c3d1e : Math.sin(a) > -0.05 ? 0x3c6a30 : 0x7fa04c; }, 1.2);
   } else {
     const b = new Builder();
     const add = (q: THREE.BufferGeometry, m: THREE.Matrix4, c: number): void => { b.add(q, m, c); q.dispose(); };

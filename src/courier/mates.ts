@@ -257,7 +257,7 @@ export class Mates {
 
   /** Names over cars and heads: few on a phone, and none for somebody behind the camera. */
   private names(px: number, pz: number): void {
-    const small = tidy(), hall = this.view, cam = hall?.cam ?? this.g.world.camera, w = this.host.clientWidth, hgt = this.host.clientHeight, most = this.g.derby ? 9 : small ? 4 : 9, reach = this.g.derby ? 220 : small ? 75 : 120;
+    const small = tidy(), hall = this.view, cam = hall?.cam ?? this.g.world.camera, [w, hgt] = this.g.hud.room(), most = this.g.derby ? 9 : small ? 4 : 9, reach = this.g.derby ? 220 : small ? 75 : 120;
     const now = performance.now(), play = this.g.mode === 'drive' || this.g.mode === 'foot' || this.g.mode === 'scene' || this.g.mode === 'race' || !!hall, race = this.g.derby;
     let n = 0;
     this.placed.length = 0;

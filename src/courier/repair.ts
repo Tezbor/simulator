@@ -27,7 +27,7 @@ export class Repair {
   get spot(): number { return round1k(this.base * REPAIR.spot) + REPAIR.call; }
   get tow(): number { return this.base + REPAIR.tow; }
   can(n: number): boolean { return save().courier.money >= n; }
-  private get needed(): boolean { return this.g.damage >= 35 || save().courier.flat; }
+  private get needed(): boolean { return !this.g.taken.on && (this.g.damage >= 35 || save().courier.flat); }
 
   /** Everything is whole again, or at least so much of it. */
   mend(left = 0): void {
@@ -41,7 +41,7 @@ export class Repair {
   }
 
   /** That was a hard one. */
-  knock(impact: number): void { if (impact > 8 && this.g.damage >= REPAIR.knock && this.cool <= 0) this.wish = 40; }
+  knock(impact: number): void { if (impact > 8 && this.g.damage >= REPAIR.knock && this.cool <= 0 && !this.g.taken.on) this.wish = 40; }
 
   update(dt: number): void {
     const g = this.g;

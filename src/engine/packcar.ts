@@ -2,6 +2,7 @@
 // on its sides, behind the same CarMesh the drawn cars have. Bodies come in three levels of detail;
 // a car takes what is loaded and changes to the better one when it arrives.
 import * as THREE from 'three';
+import { coarse } from './coarse';
 import { RATIO, markTexture, paintMark, plateTexture, type Brand } from './brand';
 import type { CarDims, CarLook, CarMesh, Tune } from './cars';
 import { paintArt, tuneParts } from './tuning';
@@ -60,6 +61,8 @@ async function finest(id: string): Promise<void> {
   refresh();
 }
 
+/** Metres that are less than a pixel or two on a car down the road. */
+const FAR_CELL = 0.13;
 interface Live { want: Lod; have: Body; swap(b: Body): void }
 const live = new Set<Live>();
 /** Cars on the road change to better bodies that have arrived since. */
@@ -331,7 +334,7 @@ export function buildPackCar(d: CarDims, look: CarLook, shadow: () => THREE.Mesh
     group, chassis, wheels: [], dims: d, wheelbase: (ax.f - ax.r) * stretch.z,
     indL: flag((on) => { mat.u.uInd.value.x = on ? 1 : 0; }), indR: flag((on) => { mat.u.uInd.value.y = on ? 1 : 0; }), brake: flag((on) => { mat.u.uBrake.value = on ? 1 : 0; }),
   };
-  let own = false;
+  let own = false, away = false;
   const me: Live = {
     want, have: first,
     swap(b) {
@@ -340,16 +343,24 @@ export function buildPackCar(d: CarDims, look: CarLook, shadow: () => THREE.Mesh
       me.have = b;
       mat = coatMaterial(b, look.color, fine, side);
       mat.u = Object.assign(mat.u, { uInd: old.u.uInd, uBrake: old.u.uBrake, uLamps: old.u.uLamps, uTail: old.u.uTail, uTailOn: old.u.uTailOn, uTailBox: old.u.uTailBox });
-      mesh.geometry = b.geometry; mesh.material = mat;
+      mesh.geometry = away ? coarse(b.geometry, FAR_CELL) : b.geometry; mesh.material = mat;
       old.dispose();
     },
   };
   live.add(me);
   if (id !== wish) out.better = () => !!bodyNow(wish, want);
   out.pose = (steer, f, r) => wheels.pose(steer, f, r);
+  out.far = (on) => {
+    if (on === away) return;
+    away = on;
+    // a dented car keeps its dents
+    if (!own) mesh.geometry = on ? coarse(me.have.geometry, FAR_CELL) : me.have.geometry;
+    wheels.far(on);
+    if (pl) pl.visible = !on;
+  };
   out.drops = wheels.drop;
   out.dent = (x, y, z, dx, dz, k, most) => {
-    if (!own) { mesh.geometry = mesh.geometry.clone(); own = true; }
+    if (!own) { mesh.geometry = me.have.geometry.clone(); own = true; }
     dentBody(mesh.geometry, x, y, z, dx, dz, k, most);
     // the number plate goes in with the metal it is screwed to
     if (!pl) return;
@@ -360,7 +371,7 @@ export function buildPackCar(d: CarDims, look: CarLook, shadow: () => THREE.Mesh
   };
   let plate: THREE.BufferGeometry | null = null;
   const unbend = (): void => { if (pl && plate) { pl.geometry.dispose(); pl.geometry = plate; plate = null; } };
-  out.mend = () => { unbend(); if (own) { mesh.geometry.dispose(); own = false; mesh.geometry = me.have.geometry; } };
+  out.mend = () => { unbend(); if (own) { mesh.geometry.dispose(); own = false; mesh.geometry = away ? coarse(me.have.geometry, FAR_CELL) : me.have.geometry; } };
   out.free = () => { unbend(); live.delete(me); lit.delete(mat.u); if (own) mesh.geometry.dispose(); mat.dispose(); wheels.mesh.dispose(); if (look.number) (pl?.material as THREE.Material | undefined)?.dispose(); };
   if (look.lightbar) barParts(out, box.max.y - 0.03, id === 'damas' ? 0.35 : -0.12, Math.min(1.15, box.max.x * 1.15), look.lightbar);
   if (look.taxi) {
@@ -392,7 +403,7 @@ function buildCoach(id: CoachId, d: CarDims, look: CarLook, shadow: () => THREE.
   chassis.add(solid);
   if (c.glass) { const g = new THREE.Mesh(c.glass, coachGlass()); g.renderOrder = 4; chassis.add(g); }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-  const wm = c.wheels.slice(0, 2).map((g) => { const m = new THREE.InstancedMesh(g, mat, 2); m.frustumCulled = false; m.castShadow = true; group.add(m); return m; });
+  const wm = c.wheels.slice(0, 2).map((g) => { const m = new THREE.InstancedMesh(g, mat, 2); m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), c.size[0] / 2 + 1); m.castShadow = true; group.add(m); return m; });
   const pose = (steer: number, f: number, r: number): void => {
     wm.forEach((m, k) => {
       for (const s of [0, 1]) {

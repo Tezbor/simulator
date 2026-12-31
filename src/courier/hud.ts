@@ -491,11 +491,15 @@ export class Hud {
     if (this.bubbles.length > 5) this.bubbles.shift()!.el.remove();
   }
 
+  /** Width and height of the picture. Asking the page makes it lay itself out anew, so it is asked only when they change. */
+  room(): [number, number] { if (!this.size) { this.size = [this.el.clientWidth, this.el.clientHeight]; this.sizer.observe(this.el); } return this.size; }
+  private size: [number, number] | null = null;
+  private sizer = new ResizeObserver(() => { this.size = [this.el.clientWidth, this.el.clientHeight]; });
   update(dt: number, cam: THREE.Camera): boolean {
     const now = performance.now();
     if (this.small && this.hintText && now > this.hintTill) this.hint.classList.add('hidden');
     if (this.deltaT && now > this.deltaT) { this.deltaT = 0; this.delta.className = 'hud-delta'; }
-    const w = this.el.clientWidth, hgt = this.el.clientHeight;
+    const [w, hgt] = this.room();
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
       const b = this.bubbles[i];
       if (now > b.until) { b.el.remove(); this.bubbles.splice(i, 1); continue; }
@@ -529,6 +533,7 @@ export class Hud {
 
   dispose(): void {
     this.off();
+    this.sizer.disconnect();
     this.el.remove();
   }
 }

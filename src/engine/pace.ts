@@ -14,6 +14,7 @@ export function dropShadows(sun: THREE.DirectionalLight): void {
 }
 
 /**
+ * Below 45 frames a second the picture loses a few of its pixels, if that helps at all.
  * When about 27 frames a second cannot be kept, the picture is drawn with fewer pixels (down to 60%
  * of the screen's), which is the cheapest thing to give up. It never goes back up: a hot phone only
  * gets slower. A device that is still slow at the end of that gives up its shadows and starts one
@@ -25,6 +26,10 @@ export class Pace {
   private hitches = 0;
   private stillSlow = 0;
   private gaveUp = false;
+  /** before 27 is reached: windows below 45 in a row, what the last small step came from, and whether such steps are of any use here */
+  private tepid = 0;
+  private from: { pr: number; avg: number } | null = null;
+  private helps = true;
 
   constructor(private renderer: THREE.WebGLRenderer, private resize: () => void, private sun: THREE.DirectionalLight) {}
 
@@ -47,6 +52,15 @@ export class Pace {
       this.renderer.setPixelRatio(Math.max(floor, pr * (this.avg > 1 / 15 ? 0.6 : 0.8)));
       this.resize();
       this.avg = 1 / 40;
+      this.from = null;
+    } else if (this.from) {
+      // no quicker with fewer pixels: the phone saves its battery, or something else holds it up. The fine picture comes back.
+      if (this.avg > this.from.avg * 0.93) { this.helps = false; this.renderer.setPixelRatio(this.from.pr); this.resize(); }
+      this.from = null; this.tepid = 0;
+    } else if (this.helps && this.avg > 1 / 45 && pr > Math.max(1, floor) && ++this.tepid > 1) {
+      this.from = { pr, avg: this.avg };
+      this.renderer.setPixelRatio(Math.max(1, floor, pr * 0.84));
+      this.resize();
     } else if (this.avg > 1 / 22 && !this.gaveUp && ++this.stillSlow > 2) {
       this.gaveUp = true;
       dropShadows(this.sun);

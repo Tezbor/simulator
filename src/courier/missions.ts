@@ -189,6 +189,7 @@ export class Missions {
   async play(m: Mission, n: number): Promise<boolean> {
     const g = this.g, w = this.w, mine = ++this.epoch;
     w.on = true; w.ringing = false;
+    if (g.taken.on) { g.curtain(0.9); g.taken.giveUp(); }
     this.was = { damage: g.damage, flat: save().courier.flat };
     this.ease = 0; this.knocks = 0;
     this.now = { title: (n > 0 ? this.kicker(n) + ': ' : '') + tr(m.title), quit: () => void this.leave() };

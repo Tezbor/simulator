@@ -4,7 +4,7 @@
 export type SizeClass = 'S' | 'M' | 'L';
 export type Fuel = 'petrol' | 'methane' | 'electric';
 import { CRAFT_DIMS, isCraft } from '../engine/craft';
-import type { BodyType } from '../engine/cars';
+import { MODEL_DIMS, type BodyType } from '../engine/cars';
 export type { BodyType };
 import { carPrice } from '../life/data';
 
@@ -123,8 +123,21 @@ export const CARS: CarSpec[] = [
   },
 ];
 
+/** Cars that only the others drive: nobody sells them here, but one can end up behind the wheel of one (taken.ts). */
+const onlyStreet = (id: keyof typeof MODEL_DIMS, make: string, name: string, size: SizeClass, fuel: Fuel, top: number, accel: number, grip: number, price: number): CarSpec =>
+  ({ ...MODEL_DIMS[id], id, make, name, size, fuel, range: 14, top, accel, grip, price, color: 0xe8e8e6, blurb: [name, name, name] }) as CarSpec;
+export const STREET_CARS: CarSpec[] = [
+  onlyStreet('gentra', 'Chevrolet', 'Gentra', 'M', 'methane', 205, 4.1, 9, 140_000_000), onlyStreet('matiz', 'Daewoo', 'Matiz', 'S', 'petrol', 145, 2.9, 8, 45_000_000),
+  onlyStreet('tico', 'Daewoo', 'Tico', 'S', 'petrol', 140, 2.6, 7.6, 30_000_000), onlyStreet('tracker', 'Chevrolet', 'Tracker', 'M', 'petrol', 195, 4, 8.8, 250_000_000),
+  onlyStreet('chazor', 'BYD', 'Chazor', 'M', 'electric', 185, 5, 9, 290_000_000), onlyStreet('monjaro', 'Geely', 'Monjaro', 'L', 'petrol', 215, 5.4, 9, 480_000_000),
+  onlyStreet('jolion', 'Haval', 'Jolion', 'L', 'petrol', 190, 4.4, 8.8, 300_000_000), onlyStreet('tiggo7', 'Chery', 'Tiggo 7', 'L', 'petrol', 190, 4.4, 8.8, 320_000_000),
+  onlyStreet('yuanup', 'BYD', 'Yuan Up', 'M', 'electric', 175, 5, 8.8, 280_000_000), onlyStreet('camry', 'Toyota', 'Camry', 'M', 'petrol', 220, 4.8, 9.2, 500_000_000),
+  onlyStreet('zeekr001', 'Zeekr', '001', 'L', 'electric', 240, 7.4, 9.8, 750_000_000), onlyStreet('gv80', 'Genesis', 'GV80', 'L', 'petrol', 237, 6, 9.2, 1_100_000_000),
+  onlyStreet('p911', 'Porsche', '911', 'S', 'petrol', 308, 8.6, 11, 2_200_000_000), onlyStreet('univ', 'Changan', 'Uni-V', 'M', 'petrol', 205, 5, 9.2, 300_000_000), onlyStreet('seagull', 'BYD', 'Seagull', 'S', 'electric', 130, 3.7, 8.4, 160_000_000),
+].filter((c) => !CARS.some((q) => q.id === c.id));
+
 /** Somebody else's helicopter is looked up like a car. */
-export const carById = (id: string): CarSpec => CARS.find((c) => c.id === id) ?? (isCraft(id) ? { ...CARS[0], ...CRAFT_DIMS[id], id } as CarSpec : CARS[0]);
+export const carById = (id: string): CarSpec => CARS.find((c) => c.id === id) ?? STREET_CARS.find((c) => c.id === id) ?? (isCraft(id) ? { ...CARS[0], ...CRAFT_DIMS[id], id } as CarSpec : CARS[0]);
 export const SIZE_RANK: Record<SizeClass, number> = { S: 0, M: 1, L: 2 };
 
 // ---- Shift --------------------------------------------------------------------------------------
@@ -206,6 +219,8 @@ export const FINES = {
   cop: 60_000,
   /** somebody was knocked down */
   ped: 120_000,
+  /** driving off in somebody else's car */
+  steal: 250_000,
 };
 
 /** What a knock takes from the hundred percent of the car, by metres a second into the thing it hits: in town one or
@@ -266,6 +281,9 @@ export const CHASE = {
   /** from this many stars on the talk goes on at the station */
   station: 4,
 };
+
+/** Somebody else's car (taken.ts). `calm`: seconds after a chase until a patrol knows the car again; `ask`: seconds an owner has to do something about it. */
+export const TAKE = { reach: 1.7, slow: 4.2, calm: [30, 50], ask: 7, far: 150, most: 5 };
 
 /** The car has had it, and he runs on with what he can carry. */
 export const WRECK = {

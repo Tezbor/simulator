@@ -21,7 +21,7 @@ import { hush, police, type PoliceLine } from './voice';
 
 interface Item { key: string; fine: number; n: number }
 /** What no joke makes good. */
-const GRAVE = ['c.v.ped', 'c.v.cop', 'c.v.assault', 'c.v.ram', 'c.v.car', 'c.v.flee'];
+const GRAVE = ['c.v.ped', 'c.v.cop', 'c.v.assault', 'c.v.ram', 'c.v.car', 'c.v.flee', 'c.v.steal'];
 
 interface Wanted {
   items: Item[];
@@ -88,6 +88,8 @@ export class Chase {
   constructor(private g: Game, private s: Services) {}
 
   get on(): boolean { return !!this.w; }
+  /** Somebody is after him, or on the way. */
+  get busy(): boolean { return !!this.w || !!this.call; }
   /** Sirens, stars, no time for anything else. */
   get hunted(): boolean { return this.w?.phase === 'hunt'; }
   get stars(): number { return this.w?.stars ?? 0; }
@@ -122,6 +124,25 @@ export class Chase {
     if (this.call) { this.add(key, FINES[kind]); this.call.t = Math.min(this.call.t, now ? 1 : 4); return; }
     this.call = { t: now ? 1 : CHASE.callSec[0] + Math.random() * (CHASE.callSec[1] - CHASE.callSec[0]), items: [{ key, fine: FINES[kind], n: 1 }], x: me.x, z: me.z, wait: 0 };
     if (!now) toast(t('c.po.called'), 'bad', 4200);
+  }
+
+  /** He sits in somebody else's car: no talking first, they come with sirens. `again`: they have found it once more. */
+  stolen(news = '', again = false): void {
+    const g = this.g;
+    if (g.mode === 'menu' || g.wreck.away || g.works.on || g.armoured) return;
+    if (this.w) { this.add('c.v.steal', FINES.steal); if (this.w.phase === 'hunt') this.star(); else this.flee(); return; }
+    const old = this.call?.items ?? [];
+    this.call = null;
+    const c = g.car, from = [Math.PI, 2.4, -2.4][Math.floor(Math.random() * 3)];
+    this.begin([...old, { key: 'c.v.steal', fine: FINES.steal, n: 1 }], true, this.s.dispatch('police', from, 8.5), 26);
+    const w = this.w!;
+    w.phase = 'hunt'; w.starT = 6; w.moreT = 4; w.stars = again ? 2 + (Math.random() < 0.35 ? 1 : 0) : 2;
+    w.sx = c.x; w.sz = c.z;
+    // they need a moment to get here
+    w.unseen = -14;
+    sfx.raise();
+    police('stop3');
+    if (news) toast(t(news), 'bad', 4200);
   }
 
   /** One star more, but not at every bump. */
@@ -487,9 +508,12 @@ export class Chase {
 
   /** Nobody has seen him for long enough. */
   private away(w: Wanted): void {
+    const g = this.g;
     const fine = w.items.filter((i) => i.key !== 'c.v.flee').reduce((a, i) => a + i.fine, 0);
     this.leave();
     sfx.fanfare();
+    // the number on somebody else's car says nothing about him, but the car itself is still looked for
+    if (g.taken.on) { g.taken.escaped(); return; }
     toast(t('c.po.away'), 'good', 4600);
     // a number like 777 UZZ is not forgotten so easily
     this.post(fine);
@@ -498,6 +522,8 @@ export class Chase {
   private async talk(caught: boolean): Promise<void> {
     const w = this.w!, g = this.g, foot = g.foot.active, o = this.s.units.filter((u) => u.kind === 'police').flatMap((u) => u.crew).sort((a, b) => Math.hypot(a.x - this.s.me.x, a.z - this.s.me.z) - Math.hypot(b.x - this.s.me.x, b.z - this.s.me.z))[0];
     w.phase = 'talk';
+    // the papers are in somebody else's name
+    if (g.taken.on && !w.items.some((i) => i.key === 'c.v.steal')) this.add('c.v.steal', FINES.steal);
     const kind = this.mercy, all = w.items.reduce((a, b) => a + b.fine, 0), total = kind ? Math.round(all / 2000) * 1000 : all;
     // the first few times of a day a joke is enough, unless somebody was hurt
     const joke = !caught && !kind && g.st.mercies < RULES.mercies && !w.items.some((it) => GRAVE.includes(it.key)), strike = (w.strike || caught) && !kind && !joke;
@@ -570,6 +596,7 @@ export class Chase {
     g.reliability(RELIABILITY.violation);
     if (r === 1) { g.addTime(25); toast(t('c.police.argued'), 'info', 4200); } else if (o) { g.hud.bubble(o.x, 2.3, o.z, t('c.vp.bye'), 2600); police('bye'); }
     this.leave();
+    g.taken.seized();
     if (strike) g.strike();
   }
 

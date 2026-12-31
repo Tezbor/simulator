@@ -204,8 +204,8 @@ export class Online {
   }
 
   look(): Look {
-    const s = save().courier;
-    return { name: playerName(), car: this.g.sky?.model ?? this.g.spec.id, logo: s.sticker ? s.logo : '', plate: s.plate, lv: levelOf(s.delivered), kit: s.on.join('.') };
+    const s = save().courier, not = this.g.taken.on;
+    return { name: playerName(), car: this.g.sky?.model ?? this.g.spec.id, logo: s.sticker && !not ? s.logo : '', plate: s.plate, lv: levelOf(s.delivered), kit: not ? '' : s.on.join('.') };
   }
 
   // ---- what the server says -----------------------------------------------------------------------
@@ -273,6 +273,7 @@ export class Online {
   /** Something to be heard or seen of somebody near by. */
   private act(id: number, k: string): void {
     const m = this.mates.list.get(id), g = this.g;
+    if (m && k.startsWith('car.')) { g.taken.heard(m, k); return; }
     if (!m || (g.mode !== 'drive' && g.mode !== 'foot' && g.mode !== 'race' && !g.hall)) return;
     if (k === 'horn') { hornSound(0.86 + (id % 7) * 0.05, 0.34, 0.3 * Math.min(1, 12 / (6 + m.far)), g.pan(m.x, m.z)); m.said = performance.now() + 700; return; }
     if (k === 'nitro') { m.boost = performance.now() + 1500; return; }

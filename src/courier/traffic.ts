@@ -169,10 +169,13 @@ export class Traffic {
   /** a car that has just been driven into wall or car: for sound and dust */
   onSmash: ((x: number, z: number, hard: number) => void) | null = null;
   private rnd = Math.random;
+  /** metres from which a car is drawn plainer */
+  private far = 60;
 
   constructor(private scene: THREE.Scene, private city: City, quality: 'low' | 'medium' | 'high', px: number, pz: number) {
     this.near = new Nearby(city, TRAFFIC.radius, (s) => s.len > 16);
     const n = TRAFFIC.cars[quality];
+    this.far = { low: 24, medium: 34, high: 70 }[quality];
     let buses = 0;
     for (let i = 0; i < n; i++) {
       let pickD = TRAFFIC_MIX[0];
@@ -418,6 +421,7 @@ export class Traffic {
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i];
       const dp = Math.hypot(c.x - px, c.z - pz);
+      if (dp > this.far + 4) c.mesh.far?.(true); else if (dp < this.far) c.mesh.far?.(false);
       if (c.loose) { this.slideOn(c, dt, time, dp); if (c.rest > 1e5) this.respawn(c, px, pz, 110, TRAFFIC.radius); continue; }
       if (dp > TRAFFIC.radius + 70) { this.respawn(c, px, pz, 110, TRAFFIC.radius); continue; }
       const v0 = c.v;
@@ -744,6 +748,15 @@ export class Traffic {
   }
   /** Somebody else needs the place: off with it to another street. */
   away(c: AiCar): void { this.respawn(c, c.x, c.z, 90, TRAFFIC.radius); }
+  /** Somebody has got in and driven off: it comes back as another car of the town, now or as soon as there is room for one. */
+  gone(c: AiCar): void {
+    const x = c.x, z = c.z;
+    this.away(c);
+    if (Math.hypot(c.x - x, c.z - z) > 30) return;
+    this.release(c);
+    c.loose = true; c.rest = 2e5; c.vx = c.vz = c.w = 0; c.x = c.z = -9e4; c.turn = null;
+    c.mesh.group.position.set(c.x, 0, c.z);
+  }
 
   /** A tank went over it, or a shell went into it. It lies there until nobody looks. */
   squash(c: AiCar, vx = 0, vz = 0): void {

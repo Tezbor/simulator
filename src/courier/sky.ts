@@ -901,14 +901,15 @@ export class Sky {
   }
   /** His car is brought to where he is. */
   private fetch(): void {
-    const g = this.g, f = g.foot, n = g.city.nearestSeg(f.x, f.z);
-    if (save().courier.money < 50_000) { sfx.bad(); toast(t('sky.poor'), 'bad'); return; }
+    const g = this.g, f = g.foot, n = g.city.nearestSeg(f.x, f.z), fee = g.taken.free ? 0 : 50_000;
+    if (save().courier.money < fee) { sfx.bad(); toast(t('sky.poor'), 'bad'); return; }
     const pose = { x: 0, z: 0, tx: 0, tz: 0 };
     g.city.pose(n.seg, clamp(n.s, 8, Math.max(8, n.seg.len - 8)), pose);
     const k = n.seg.open || true ? Math.max(0, n.seg.road.half - 1.4) : 0, side = g.city.lanes(n.seg, 1) ? 1 : -1;
     g.curtain(1.4, t('sky.carComes'));
-    g.pay(-50_000, 'other', true);
-    g.later(0.6, () => { g.traffic.hideNear(pose.x, pose.z, 14); g.car.place(pose.x - pose.tz * k * side, pose.z + pose.tx * k * side, Math.atan2(pose.tx * side, pose.tz * side)); g.car.v = 0; g.refreshCar(); g.traffic.hideNear(0, 0, 0); sfx.horn(); });
+    if (fee) g.pay(-fee, 'other', true);
+    g.taken.free = false;
+    g.later(0.6, () => { g.taken.giveUp(); g.traffic.hideNear(pose.x, pose.z, 14); g.car.place(pose.x - pose.tz * k * side, pose.z + pose.tx * k * side, Math.atan2(pose.tx * side, pose.tz * side)); g.car.v = 0; g.refreshCar(); g.traffic.hideNear(0, 0, 0); sfx.horn(); });
   }
 
   actions(out: Action[]): void {
@@ -936,7 +937,8 @@ export class Sky {
         else if (g.cool('skyno', 9)) toast(t('sky.needPass'), 'info', 3600);
         break;
       }
-      if (!out.length && Math.hypot(g.car.x - f.x, g.car.z - f.z) > 160 && !g.services.busy() && s.z < 60) out.push({ id: 'skyCar', label: t('sky.fetch', som(50_000)), cls: 'btn-dark', run: () => this.fetch() });
+      const own = g.taken.own ?? g.car, fee = g.taken.free ? 0 : 50_000;
+      if (!out.length && Math.hypot(own.x - f.x, own.z - f.z) > 160 && !g.services.busy() && s.z < 60) out.push({ id: 'skyCar', label: fee ? t('sky.fetch', som(fee)) : t('sky.fetchFree'), cls: 'btn-dark', run: () => this.fetch() });
     }
     const to = this.hasDrone && g.time > this.droneOff && (g.mode === 'foot' || g.car.kmh < 3) && !g.atTarget() ? this.can : null;
     if (to && Math.hypot(to.x - this.g.foot.x, to.z - this.g.foot.z) > 25 && (g.mode === 'drive' || g.foot.free)) out.push({ id: 'drone', label: t('sky.d.send'), cls: 'btn-dark', run: () => this.launch(to) });

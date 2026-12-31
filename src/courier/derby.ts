@@ -96,6 +96,7 @@ export class Derby implements Outing {
 
   /** `go`: when the lights go out (performance.now). `done` is called when he is back in town. */
   constructor(private g: Game, heat: Heat, private id: number, go: number, private hooks: { send: (d: number) => void; home: (ms: number) => void; quit: () => void; name: (id: number) => string; done: () => void }, private bots: Robots | null = null) {
+    g.taken.giveUp();
     const c = g.car, f = g.foot;
     this.go = go;
     this.ids = [...heat.in];

@@ -66,6 +66,8 @@ export class Wreck {
     if (this.run) { if (!hunted) { if (!g.services.busy()) this.over(); } else if (free) this.running(this.run); return; }
     if (this.van && Math.hypot(this.van.x - this.me.x, this.van.z - this.me.z) > 110) this.sendAway();
     if (!this.dead || !free) return;
+    // not his to be mended: out and into the next one
+    if (g.taken.on) { if (g.mode === 'drive' && c.kmh < 4 && g.cool('tkndead', 20)) toast(t('tkn.dead'), 'bad', 4600); return; }
     if (hunted) { this.begin(); return; }
     // nobody is after him: what now?
     this.still = g.mode === 'drive' && c.kmh < 1 && g.blocking === 0 && !g.services.busy() && !g.street.busy ? this.still + dt : 0;
@@ -194,6 +196,9 @@ export class Wreck {
     if (g.foot.loaded) { if (g.jobs.working) g.foot.carry(true); else g.foot.carry(false); }
   }
 
+  /** He has found himself another car. */
+  drop(): void { if (this.run) this.over(); this.sendAway(); }
+
   private sendAway(): void {
     if (this.van) { this.g.world.scene.remove(this.van.mesh.group); this.van.mesh.free?.(); this.van = null; }
     this.man?.remove();
@@ -208,6 +213,7 @@ export class Wreck {
   /** Everything is over, the car stands in front of the nearest workshop and drives again, and he sits in it. To be done behind a curtain. */
   settle(min: number, damage: number, at?: Poi): void {
     const g = this.g, s = save().courier;
+    g.taken.giveUp();
     g.foot.hold(false);
     g.foot.leave(true);
     g.brawl.clear(); g.mouth.clear(); g.services.clear();

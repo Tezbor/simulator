@@ -864,7 +864,7 @@ export class Jobs {
         }
       }
       if (o.t <= 0) { if (o.type === 'express' && !o.locked) this.lost(); else this.decline(); }
-    } else if (!this.job && !g.services.busy() && !this.rest && !g.works.hold && (!this.calm || this.wanted) && !g.street.busy && !g.calls.on && g.mode === 'drive') {
+    } else if (!this.job && !g.services.busy() && !this.rest && !g.works.hold && (!this.calm || this.wanted) && !g.street.busy && !g.calls.on && !g.taken.on && g.mode === 'drive') {
       this.nextT -= dt;
       if (this.nextT <= 0) {
         const first = !save().courier.tutorialDone;

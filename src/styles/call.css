@@ -42,3 +42,11 @@
 .buzz-row.out-now { animation: fade-out 0.18s ease both; }
 .buzz-row .call-card.buzz { position: relative; left: auto; top: auto; width: 100%; padding-right: 54px; box-sizing: border-box; transform: none; animation: none; }
 .buzz-x { position: absolute; right: 6px; top: 50%; width: 44px; height: 44px; margin-top: -22px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 24px; line-height: 1; }
+/* somebody is at the door of his car */
+.tkn-ask { position: absolute; z-index: 33; left: 50%; top: calc(10px + var(--safe-t)); width: min(calc(100% - 20px), 380px); transform: translateX(-50%); padding: 12px; border-radius: 20px; background: rgba(24, 24, 28, 0.95); color: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); animation: tkn-in 0.25s ease both; }
+.tkn-ask b { display: block; font-size: 16px; line-height: 1.3; }
+.tkn-ask i { display: block; height: 4px; margin: 10px 0; border-radius: 2px; background: #ff4b3e; transform-origin: left; animation: tkn-run linear both; }
+.tkn-ask > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tkn-ask .btn { min-height: 48px; }
+@keyframes tkn-in { from { opacity: 0; transform: translate(-50%, -16px); } }
+@keyframes tkn-run { to { transform: scaleX(0); } }

@@ -79,6 +79,8 @@ export interface CarMesh {
   free?(): void;
   /** only on a car that had to take somebody else's body: its own has arrived, so build it anew */
   better?(): boolean;
+  /** seen from far away: drawn with a fraction of the triangles */
+  far?(on: boolean): void;
   /** the tank only: what turns, and what jumps back when it fires */
   gun?: { turret: THREE.Group; barrel: THREE.Group };
 }
@@ -423,34 +425,37 @@ export const TRAFFIC_COLORS = [
 
 /** What drives in the city, by share: mostly Cobalt, Nexia, Gentra, Spark and Damas. The weights add up to about 1. */
 export const TRAFFIC_MIX: { w: number; d: CarDims; taxi?: boolean }[] = [
-  { w: 0.19, d: MODEL_DIMS.cobalt },
-  { w: 0.11, d: MODEL_DIMS.nexia },
-  { w: 0.1, d: MODEL_DIMS.gentra },
-  { w: 0.1, d: MODEL_DIMS.spark },
-  { w: 0.08, d: MODEL_DIMS.damas },
-  { w: 0.05, d: MODEL_DIMS.matiz },
+  { w: 0.14, d: MODEL_DIMS.cobalt },
+  { w: 0.075, d: MODEL_DIMS.nexia },
+  { w: 0.075, d: MODEL_DIMS.gentra },
+  { w: 0.07, d: MODEL_DIMS.spark },
+  { w: 0.06, d: MODEL_DIMS.damas },
+  { w: 0.03, d: MODEL_DIMS.matiz },
   { w: 0.05, d: MODEL_DIMS.onix },
-  { w: 0.045, d: MODEL_DIMS.tracker },
-  { w: 0.04, d: MODEL_DIMS.malibu },
-  { w: 0.03, d: MODEL_DIMS.song },
-  { w: 0.02, d: MODEL_DIMS.chazor },
-  { w: 0.02, d: MODEL_DIMS.tico },
-  { w: 0.015, d: MODEL_DIMS.monjaro },
-  { w: 0.012, d: MODEL_DIMS.tiggo7 },
-  { w: 0.012, d: MODEL_DIMS.yuanup },
-  { w: 0.01, d: MODEL_DIMS.jolion },
-  { w: 0.01, d: MODEL_DIMS.li },
-  { w: 0.008, d: MODEL_DIMS.camry },
-  { w: 0.008, d: MODEL_DIMS.zeekr001 },
-  { w: 0.007, d: MODEL_DIMS.g63 },
-  { w: 0.007, d: MODEL_DIMS.m5 },
-  { w: 0.04, d: MODEL_DIMS.cobalt, taxi: true },
-  { w: 0.02, d: MODEL_DIMS.nexia, taxi: true },
+  { w: 0.05, d: MODEL_DIMS.tracker },
+  { w: 0.06, d: MODEL_DIMS.malibu },
+  { w: 0.045, d: MODEL_DIMS.song },
+  { w: 0.025, d: MODEL_DIMS.chazor },
+  { w: 0.015, d: MODEL_DIMS.tico },
+  { w: 0.03, d: MODEL_DIMS.monjaro },
+  { w: 0.015, d: MODEL_DIMS.tiggo7 },
+  { w: 0.015, d: MODEL_DIMS.yuanup },
+  { w: 0.015, d: MODEL_DIMS.jolion },
+  { w: 0.03, d: MODEL_DIMS.li },
+  { w: 0.03, d: MODEL_DIMS.camry },
+  { w: 0.03, d: MODEL_DIMS.zeekr001 },
+  { w: 0.025, d: MODEL_DIMS.g63 },
+  { w: 0.025, d: MODEL_DIMS.m5 },
+  { w: 0.02, d: MODEL_DIMS.equinox },
+  { w: 0.02, d: MODEL_DIMS.tahoe },
+  { w: 0.015, d: MODEL_DIMS.han },
+  { w: 0.025, d: MODEL_DIMS.cobalt, taxi: true },
+  { w: 0.014, d: MODEL_DIMS.nexia, taxi: true },
   { w: 0.016, d: SERVICE.bus.dims },
 ];
 /** Bodies fetched before the city opens (the others borrow one of these until their own arrives), and those that follow, the commonest first. */
 export const FIRST_CARS = ['cobalt', 'nexia', 'spark', 'damas', 'bus', 'ambulance'];
-export const MORE_CARS = ['gentra', 'onix', 'tracker', 'malibu', 'matiz', 'song', 'chazor', 'tico', 'monjaro', 'tiggo7', 'yuanup', 'jolion', 'camry', 'zeekr001', 'g63', 'm5'];
+export const MORE_CARS = ['gentra', 'onix', 'tracker', 'malibu', 'matiz', 'song', 'chazor', 'tico', 'monjaro', 'tiggo7', 'yuanup', 'jolion', 'camry', 'zeekr001', 'g63', 'm5', 'li', 'equinox', 'tahoe', 'han'];
 
 export function disposeCarCaches(): void {
   disposePackCars();

@@ -82,6 +82,7 @@ export class Arena implements Outing {
   private sure = 0;
 
   constructor(private g: Game, private e: Entry) {
+    g.taken.giveUp();
     const c = g.car, f = g.foot;
     this.back = { mode: g.mode, foot: f.active, x: c.x, z: c.z, heading: c.heading, yaw: g.camYaw, time: g.time, car: g.spec.id, ...g.signs() };
     g.curtain(1.1, t('ta.title'), t('ta.sub'));

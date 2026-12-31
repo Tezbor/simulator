@@ -109,6 +109,7 @@ export class Field implements Outing, Fighter {
   private yaw = 0; private aimT = 0;
 
   constructor(private g: Game, private kind: Kind, private e: Entry) {
+    g.taken.giveUp();
     const c = g.car, f = g.foot;
     this.p = PLACES[kind];
     this.active = kind === 'paint';

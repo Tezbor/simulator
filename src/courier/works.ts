@@ -65,6 +65,7 @@ export class Works {
     if (w !== 'fargo') reached('work', LADDER_AT(c.jobs));
     if (g.mode === 'menu') { g.showCar(c.car); return; }
     this.t?.end();
+    g.taken.giveUp();
     g.curtain(0.9); g.setCar(this.rig); g.refreshCar();
     if (this.side) this.other(); else g.jobs.wake(5);
   }

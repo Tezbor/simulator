@@ -67,7 +67,7 @@ export class World {
     if (this.R) {
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFShadowMap;
-      const s = this.sun.shadow, size = quality === 'high' ? 3072 : 2048;
+      const s = this.sun.shadow, size = quality === 'high' ? 3072 : 1536;
       this.sun.castShadow = true;
       s.mapSize.set(size, size);
       Object.assign(s.camera, { left: -this.R, right: this.R, top: this.R, bottom: -this.R, near: 1, far: 420 });
