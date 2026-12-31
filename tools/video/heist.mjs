@@ -69,7 +69,7 @@ export const HEIST = {
   /** Now it is his own car, and he goes after it. */
   mine: {
     car: 'malibu', max: 300, css: BARE + ' .hud-alert{visibility:visible!important;top:96px!important;left:0!important;right:0!important;margin:0 auto!important;width:max-content!important;font-size:20px!important}', friends: [{ name: 'Jasur', car: 'spark', logo: '' }], courier: { cars: ['spark', 'malibu'], delivered: 420, money: 86_400_000 },
-    setup: `async () => { const g = await (${begin})(), H = window.H, F = window.__fr, f = F.all[0]; await H.until(() => g.online?.line.up, 9000); H.hold(); F.ws.down({ t: 'me', id: 2, name: 'Jasur', car: 'malibu', logo: 'fargo', plate: '01 777 UZZ', lv: 3, kit: '' });
+    setup: `async () => { const g = await (${begin})(), H = window.H, F = window.__fr, f = F.all[0]; await H.until(() => g.online?.line.up, 9000); H.hold(); F.ws.down({ t: 'me', id: 2, name: 'Jasur', car: 'malibu', logo: '', plate: '01 777 UZZ', lv: 3, kit: '' });
       const c = g.car, sx = Math.cos(c.heading), sz = -Math.sin(c.heading), fx = c.fx, fz = c.fz; window.D = { sx, sz, fx, fz };
       const P = (window.P = { where: 1, x: c.x + sx * 6 + fx * 4, z: c.z + sz * 6 + fz * 4, heading: Math.atan2(-sx, -sz), pose: 0, vx: 0, vz: 0, v: 0 }); let last = performance.now();
       window.goal = null; f.at = () => { const now = performance.now(), dt = Math.min(0.2, (now - last) / 1000); last = now; const G = window.goal;
@@ -77,7 +77,7 @@ export const HEIST = {
         if (P.where === 0 && window.road) { P.v += Math.max(-9 * dt, Math.min(5 * dt, (window.speed ?? 15) - P.v)); Object.assign(P, window.road(P.v * dt)); P.vx = Math.sin(P.heading) * P.v; P.vz = Math.cos(P.heading) * P.v; P.brake = (window.speed ?? 15) < P.v - 1; const l = (window.trail ??= []).at(-1); if (!l || Math.hypot(l[0] - P.x, l[1] - P.z) > 1) window.trail.push([P.x, P.z]); }
         return P; };
       F.ondo = (k) => {
-        if (k === 'car.ok.2') { const w = window.was; F.ws.down({ t: 'me', id: 2, name: 'Jasur', car: 'malibu', logo: 'fargo', plate: '01 777 UZZ', lv: 3, kit: '' }); Object.assign(P, { where: 0, x: w.x, z: w.z, heading: w.heading, v: 0, vx: 0, vz: 0, pose: 0 }); window.road = window.along(w.x, w.z, w.heading, 5); }
+        if (k === 'car.ok.2') { const w = window.was; F.ws.down({ t: 'me', id: 2, name: 'Jasur', car: 'malibu', logo: '', plate: '01 777 UZZ', lv: 3, kit: '' }); Object.assign(P, { where: 0, x: w.x, z: w.z, heading: w.heading, v: 0, vx: 0, vz: 0, pose: 0 }); window.road = window.along(w.x, w.z, w.heading, 5); }
         if (k === 'car.got.2') setTimeout(() => F.ws.down({ t: 'do', id: 2, k: 'car.back.1' }), 900);
       };
       window.was = { x: c.x, z: c.z, heading: c.heading }; setInterval(() => { if (g.mode === 'drive' && !g.taken.ride && !window.road) H.free(c.x, c.z, 12); }, 100);
@@ -91,7 +91,7 @@ export const HEIST = {
         // on the very track of the one in front
         g.input.update = () => { const c = g.car; while (i < T.length - 1 && Math.hypot(T[i][0] - c.x, T[i][1] - c.z) < 5 + c.v * 0.32) i++; const e = Math.atan2(T[i][0] - c.x, T[i][1] - c.z) - c.heading, k = Math.atan2(Math.sin(e), Math.cos(e)); d.steer = Math.max(-1, Math.min(1, -k * 2.4)); d.handbrake = false;
           const far = Math.hypot(P.x - c.x, P.z - c.z), want = P.v + Math.max(-14, Math.min(9, (far - (window.gap ?? 22)) * 0.6)); d.throttle = c.v < want ? 1 : 0; d.brake = c.v > want + 1.5 ? 0.7 : 0; };
-        setInterval(() => { H.free(g.car.x + g.car.fx * 12, g.car.z + g.car.fz * 12, 11); for (const f of [10, 26]) H.free(P.x + Math.sin(P.heading) * f, P.z + Math.cos(P.heading) * f, 12); }, 80); await H.nap(1500); }],
+        setInterval(() => { H.free(g.car.x + g.car.fx * 12, g.car.z + g.car.fz * 12, 11); for (const f of [0, 14, 32, 52]) H.free(P.x + Math.sin(P.heading) * f, P.z + Math.cos(P.heading) * f, f > 20 ? 18 : 12); H.free(g.car.x - g.car.fx * 14, g.car.z - g.car.fz * 14, 13); H.free(g.car.x, g.car.z, 10); }, 80); await H.nap(1500); }],
       ['front', 4, async () => { window.H.shot('front', { far: 11, up: 2.1 }); }],
       ['drone', 4.5, async () => { window.gap = 14; window.H.shot('drone', { far: 17, up: 10 }); }],
       ['catch', 7, async () => { window.H.camera(null); window.gap = 6.6; window.speed = 9; await window.H.nap(700); }],
