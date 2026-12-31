@@ -137,9 +137,18 @@ function face(w: number, white: boolean): THREE.Mesh {
   return new THREE.Mesh(new THREE.PlaneGeometry(w, w / RATIO.fargo), m);
 }
 
-/** What it pulls. The middle of the group is the hitch; the load lies behind it. */
-export function buildTrailer(color: number, white: boolean, shadow: () => THREE.Mesh, open = false): { group: THREE.Group; spin(a: number): void } {
-  const b = new Builder(), group = new THREE.Group(), z0 = 0.9, z1 = z0 - TRAILER, mid = (z0 + z1) / 2, blob = shadow();
+/** The boxes there are, by what is in them. */
+export interface Box { color: number; white: boolean; open?: boolean }
+export const BOXES: Record<string, Box> = {
+  melon: { color: 0x2d5fa8, white: true, open: true }, fargo: { color: 0xc4161f, white: true }, glass: { color: 0xf1ede2, white: false },
+  phones: { color: 0x20242b, white: true }, osh: { color: 0x1f7a4a, white: true }, secret: { color: 0x3c4038, white: true },
+};
+const boxes = new Map<string, THREE.BufferGeometry>();
+function boxGeo(color: number, open: boolean, still: boolean): THREE.BufferGeometry {
+  const key = [color, open, still].join();
+  const had = boxes.get(key);
+  if (had) return had;
+  const b = new Builder(), z0 = 0.9, z1 = z0 - TRAILER, mid = (z0 + z1) / 2;
   b.add(box, mat(0, 1.05, mid, 0, 0, 0, 2.5, 0.16, TRAILER), 0x2a2d31);
   if (open) {
     // boards at the sides and a heap of melons
@@ -159,7 +168,17 @@ export function buildTrailer(color: number, white: boolean, shadow: () => THREE.
     b.add(box, mat(s * 1.2, 0.72, mid + 1.2, 0, 0, 0, 0.05, 0.34, 4.2), 0x5a6068);
     b.add(box, mat(s * 0.8, 0.62, z0 - 2.6, 0, 0, 0, 0.12, 0.84, 0.12), STEEL);
   }
-  const hull = new THREE.Mesh(b.build(), paint());
+  // seen from a car in the town nobody can tell whether they turn
+  if (still) for (let i = 0; i < 3; i++) for (const s of [-1, 1]) b.add(wheel(0.48, 0.5), mat(s * 0.95, 0.48, z1 + 1.3 + i * 1.12), 0xffffff);
+  const g = b.build();
+  boxes.set(key, g);
+  return g;
+}
+
+/** What it pulls. The middle of the group is the hitch; the load lies behind it. `still`: its wheels do not turn. */
+export function buildTrailer(color: number, white: boolean, shadow: () => THREE.Mesh, open = false, still = false): { group: THREE.Group; spin(a: number): void } {
+  const group = new THREE.Group(), z0 = 0.9, z1 = z0 - TRAILER, mid = (z0 + z1) / 2, blob = shadow();
+  const hull = new THREE.Mesh(boxGeo(color, open, still), paint());
   hull.castShadow = true;
   blob.scale.set(3.7, 1, TRAILER * 1.2); blob.position.z = mid;
   group.add(hull, blob);
@@ -167,6 +186,70 @@ export function buildTrailer(color: number, white: boolean, shadow: () => THREE.
     for (const s of [-1, 1]) { const m = face(6.6, white); m.rotation.y = (s * Math.PI) / 2; m.position.set(s * 1.272, 2.62, mid); group.add(m); }
     const m = face(2.0, white); m.rotation.y = Math.PI; m.position.set(0, 3.2, z1 - 0.09); group.add(m);
   }
-  const ws = [0, 1, 2].flatMap((i) => [-1, 1].map((s) => { const w = new THREE.Mesh(wheel(0.48, 0.5), paint()); w.position.set(s * 0.95, 0.48, z1 + 1.3 + i * 1.12); group.add(w); return w; }));
+  const ws = still ? [] : [0, 1, 2].flatMap((i) => [-1, 1].map((s) => { const w = new THREE.Mesh(wheel(0.48, 0.5), paint()); w.position.set(s * 0.95, 0.48, z1 + 1.3 + i * 1.12); group.add(w); return w; }));
   return { group, spin: (a) => { for (const w of ws) w.rotation.x = a; } };
 }
+
+// ---- in the streets of a town (../courier): the trailer hangs on the lorry and follows it ----
+
+/** from the hitch to the wheels of the trailer */
+export const ARM = TRAILER - 2.8;
+/** The place of a trailer in the town, for whoever could run into it. */
+export interface Tail { x: number; z: number; heading: number; len: number; wid: number; mass: number; v: number; vx: number; vz: number; w: number; loose: boolean; flat?: boolean; mesh: { dims: { hgt: number }; group: THREE.Object3D } }
+export interface Tow {
+  /** which box: a key of BOXES */
+  box: string;
+  tail: Tail;
+  /** the lorry has moved: the wheels go where the hitch pulls them. `push` keeps the box out of the houses */
+  follow(dt: number, push?: (p: { x: number; z: number }, r: number) => void): void;
+  /** straight behind the lorry */
+  straight(): void;
+}
+/** What a model called `rig:<box>` or just `rig` is pulled by, and what it pulls. */
+export const boxOf = (model: string | undefined): string => (model?.startsWith('rig:') ? model.slice(4) : '');
+const turnOf = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
+export function buildLorry(model: string, color: number, shadow: () => THREE.Mesh): CarMesh & { tow?: Tow } {
+  const m: CarMesh & { tow?: Tow } = buildRig(color, shadow), id = boxOf(model), kind = BOXES[id];
+  m.dims = { ...RIG_DIMS, model };
+  if (!kind) return m;
+  const cart = buildTrailer(kind.color, kind.white, shadow, kind.open, true).group, lorry = m.group, a = { x: 0, z: 0 }, last = { x: 1e9, z: 1e9 };
+  cart.position.z = -HITCH;
+  lorry.add(cart);
+  const tail: Tail = { x: 0, z: 0, heading: 0, len: TRAILER, wid: 2.5, mass: 16_000, v: 0, vx: 0, vz: 0, w: 0, loose: false, mesh: { dims: { hgt: 3.9 }, group: cart } };
+  const set = (th: number, hx: number, hz: number): void => {
+    a.x = hx - Math.sin(th) * ARM; a.z = hz - Math.cos(th) * ARM;
+    cart.rotation.y = turnOf(th - lorry.rotation.y);
+    const k = 0.9 - TRAILER / 2;
+    tail.x = hx + Math.sin(th) * k; tail.z = hz + Math.cos(th) * k; tail.heading = th;
+  };
+  m.tow = {
+    box: id, tail,
+    straight() { last.x = 1e9; this.follow(0); },
+    follow(dt, push) {
+      const h = lorry.rotation.y, fx = Math.sin(h), fz = Math.cos(h), hx = lorry.position.x - fx * HITCH, hz = lorry.position.z - fz * HITCH, dx = hx - last.x, dz = hz - last.z, x0 = tail.x, z0 = tail.z;
+      last.x = hx; last.z = hz;
+      if (Math.abs(dx) + Math.abs(dz) > 9) { set(h, hx, hz); tail.vx = tail.vz = tail.v = 0; return; }
+      let th = Math.atan2(hx - a.x, hz - a.z), fold = turnOf(th - h);
+      // pushed backwards a trailer wants to fold up: here it helps him and comes straight
+      const go = dx * fx + dz * fz;
+      if (go < -1e-4) fold *= Math.exp(go * 0.55);
+      th = h + Math.max(-1.2, Math.min(1.2, fold));
+      set(th, hx, hz);
+      if (push) {
+        let moved = false;
+        for (const k of [0.45, 0.75, 1.05]) {
+          const p = { x: hx - Math.sin(th) * ARM * k, z: hz - Math.cos(th) * ARM * k }, px = p.x, pz = p.z;
+          push(p, 1.2);
+          if (p.x !== px || p.z !== pz) { a.x += (p.x - px) / k; a.z += (p.z - pz) / k; moved = true; }
+        }
+        if (moved) { th = h + Math.max(-1.35, Math.min(1.35, turnOf(Math.atan2(hx - a.x, hz - a.z) - h))); set(th, hx, hz); }
+      }
+      if (dt > 0) { const e = 1 / dt; tail.vx = (tail.x - x0) * e; tail.vz = (tail.z - z0) * e; if (Math.hypot(tail.vx, tail.vz) > 60) tail.vx = tail.vz = 0; tail.v = tail.vx * Math.sin(th) + tail.vz * Math.cos(th); }
+    },
+  };
+  m.tow.straight();
+  return m;
+}
+/** Three round places along it, for the others to keep away from. */
+export function roundsOf(t: Tail, put: (x: number, z: number, r: number) => void): void { for (const k of [-0.36, 0, 0.36]) put(t.x + Math.sin(t.heading) * t.len * k, t.z + Math.cos(t.heading) * t.len * k, 1.75); }

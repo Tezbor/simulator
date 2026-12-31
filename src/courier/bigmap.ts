@@ -25,6 +25,7 @@ const KIND: Partial<Record<PoiType, Kind>> = {
   hub: { d: 'M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9', col: '#ed1f2b', from: 0, key: 'c.map.hub' },
   depo: { d: 'M12 5v14M5 12h14', col: '#ff6501', from: 0, key: 'c.map.depo' },
   airport: { d: 'M2.5 13.5 10 12V5.500a2 2 0 0 1 4 0V12l7.500 1.500v2.500L14 14.800V19l2.500 1.500V22L12 21l-4.500 1v-1.500L10 19v-4.200L2.500 16z', col: '#1f6fb0', from: 0, key: 'c.map.airport' },
+  freight: { d: 'M2 6h12v11H2zM14 10h4.500l3.500 3.500V17h-8M6.500 19.500a1.800 1.800 0 1 0 0-.01M17.500 19.500a1.800 1.800 0 1 0 0-.01', col: '#1a7a45', from: 0, key: 'fr.name' },
   market: { d: 'M3 5h2.500l2 10h10l2-7H6.500M9 19.500v0M16 19.500v0', col: '#1b8a4b', from: 0.14, key: 'c.map.market' },
   cafe: { d: 'M5 20h14v-6a7 5 0 0 0-14 0zM5 16.500h14M12 9V5M12 5c1.500-1.500 0-3 0-3s-1.500 1.500 0 3z', col: '#b5374a', from: 0.14, key: 'c.map.cafe' },
   hall: { d: 'M12 20s-7.500-4.600-7.500-10A4.200 4.200 0 0 1 12 7.400 4.200 4.200 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z', col: '#c2275a', from: 0, key: 'c.map.hall' },
@@ -33,7 +34,7 @@ const KIND: Partial<Record<PoiType, Kind>> = {
 const FINDS: { types: PoiType[]; key: string; of: PoiType }[] = [
   { types: ['depo'], key: 'c.map.depo', of: 'depo' }, { types: ['hall'], key: 'c.map.hall', of: 'hall' }, { types: ['choyxona'], key: 'c.map.choyxona', of: 'choyxona' }, { types: ['usta'], key: 'c.map.usta', of: 'usta' },
   { types: ['market'], key: 'c.map.market', of: 'market' }, { types: ['cafe'], key: 'c.map.cafe', of: 'cafe' },
-  { types: ['airport'], key: 'c.map.airport', of: 'airport' }, { types: ['wash'], key: 'c.map.wash', of: 'wash' }, { types: ['wc'], key: 'c.map.wc', of: 'wc' }, { types: ['home'], key: 'c.map.home', of: 'home' }, { types: ['hub'], key: 'c.map.hub', of: 'hub' },
+  { types: ['airport'], key: 'c.map.airport', of: 'airport' }, { types: ['freight'], key: 'fr.name', of: 'freight' }, { types: ['wash'], key: 'c.map.wash', of: 'wash' }, { types: ['wc'], key: 'c.map.wc', of: 'wc' }, { types: ['home'], key: 'c.map.home', of: 'home' }, { types: ['hub'], key: 'c.map.hub', of: 'hub' },
 ];
 const DAY = { land: '#eeebe3', green: '#cbe5bd', water: '#a5d0ee', paved: '#e2ddd2', house: '#d8d1c3', edge: '#c9c1b1', case: '#c8c0b0', road: '#ffffff', main: '#ffe39a', text: '#4a443a', halo: 'rgba(255,255,255,.88)' };
 const NIGHT = { land: '#1c1f22', green: '#243b2a', water: '#1d3c55', paved: '#26292c', house: '#30343a', edge: '#3b4047', case: '#14161a', road: '#565c66', main: '#7c7250', text: '#e8e4da', halo: 'rgba(15,17,20,.85)' };

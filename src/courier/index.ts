@@ -10,13 +10,16 @@ import { arrive } from './online';
 import { PLACE_NAME, loadPlace } from './place';
 import { carById } from './config';
 import type { Trail } from './trail';
+import type { Haul } from '../truck/road';
+import { carry } from '../truck/loads';
 import { PARCELS, wayTo } from './ways';
+import type { Place } from '../../server/src/wire';
 import { bootScreen } from '../shared/boot';
 import { reached } from '../shared/count';
 import { t, tr } from '../shared/i18n';
 
 export function mount(root: HTMLElement, exit: () => void): () => void {
-  let game: Game | null = null, trail: Trail | null = null, over = false;
+  let game: Game | null = null, trail: Trail | null = null, haul: Haul | null = null, over = false;
   useSlot('story');
   const s = save().courier;
   // whoever has worked or bought a car in the story is not asked for his first one
@@ -50,9 +53,25 @@ export function mount(root: HTMLElement, exit: () => void): () => void {
           void loadPlace(to);
         }, () => { wait.done(); into(); });
       };
+      // with a loaded lorry down the same roads: it comes out in the streets of the other town, trailer and all
+      game.haul = (load, cargo) => {
+        const g = game!, from = g.city.place.id, way = wayTo(from, load.to);
+        const into = (to: Place): void => { haul?.dispose(); haul = null; save().courier.city = to; persist(); open(t('tw.to', tr(PLACE_NAME[to]))); };
+        g.freight?.end(); g.taken.clear(); g.dispose(); game = null;
+        const wait = bootScreen(root);
+        void import('../truck/road').then(({ Haul }) => {
+          wait.done();
+          if (over) return;
+          haul = new Haul(root, load, way.route, cargo, (r) => { carry.trip = { ...r, load, from, to: load.to }; into(load.to); }, () => into(from));
+          if (import.meta.env.DEV || location.hostname.includes('staging')) (window as unknown as { __haul?: Haul }).__haul = haul;
+          void loadPlace(load.to);
+        }, () => { wait.done(); into(from); });
+      };
+      const g = game;
+      if ((carry.trip || carry.start) && save().courier.chosen) void g.warm.then(() => { if (game === g && !over && g.mode === 'menu') g.garage.go(); });
       return game.warm;
     });
   };
   open();
-  return () => { over = true; stop(); trail?.dispose(); game?.dispose(); persist(); useSlot('main'); };
+  return () => { over = true; stop(); trail?.dispose(); haul?.dispose(); game?.dispose(); persist(); useSlot('main'); };
 }

@@ -231,7 +231,7 @@ export class Hud {
     }
     // the airport: its road, the hall, the apron and the runway
     const A = c.airport, bar = (x0: number, z0: number, x1: number, z1: number, col: string): void => { if (inside(A.x + (x0 + x1) / 2, A.z + (z0 + z1) / 2, 900)) { g.fillStyle = col; g.fillRect(X(A.x + x0), Z(A.z + z0), (x1 - x0) * s, (z1 - z0) * s); } };
-    bar(Math.min(0, A.ex - A.x) - 6, 0, Math.max(0, A.ex - A.x) + 6, 12, '#666b75'); bar(A.ex - A.x - 6, A.ez - A.z, A.ex - A.x + 6, 4, '#666b75'); bar(-62, 13, 62, 60, '#4b5058'); bar(-150, 98, 160, 206, '#4b5058'); bar(-34, 62, 34, 98, '#8d929c'); bar(-500, 240, 760, 285, '#767b86');
+    bar(Math.min(0, A.ex - A.x) - 6, 0, Math.max(190, A.ex - A.x + 6), 12, '#666b75'); bar(68, 13, 190, 94, '#4b5058'); bar(A.ex - A.x - 6, A.ez - A.z, A.ex - A.x + 6, 4, '#666b75'); bar(-62, 13, 62, 60, '#4b5058'); bar(-150, 98, 160, 206, '#4b5058'); bar(-34, 62, 34, 98, '#8d929c'); bar(-500, 240, 760, 285, '#767b86');
     g.fillStyle = '#6c717b';
     for (const n of c.nodes) if (n.hull.length >= 6 && inside(n.x, n.z, 40)) { path(n.hull, true); g.fill(); }
     const dot = (x: number, z: number, col: string, txt: string) => {
@@ -262,6 +262,7 @@ export class Hud {
       else if (p.type === 'wash') dot(p.x, p.z, '#0b86a8', 'A');
       else if (p.type === 'hall') dot(p.x, p.z, '#c2275a', '♥');
       else if (p.type === 'airport') dot(p.x, p.z, '#1f6fb0', '✈');
+      else if (p.type === 'freight') dot(p.x, p.z, '#1a7a45', 'T');
     }
     return cv;
   }

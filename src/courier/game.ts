@@ -73,6 +73,8 @@ import { Repair } from './repair';
 import { Station } from './station';
 import { Wreck } from './wreck';
 import { Works } from './works';
+import { Freight } from './freight';
+import type { Load } from '../truck/loads';
 import type { Sky } from './sky';
 import { Taken } from './taken';
 import './strings';
@@ -182,6 +184,10 @@ export class Game {
   calls: Calls;
   /** missions, and what is paid off for a car: loaded when the city stands */
   works: Works;
+  /** the long lorry; not in the story */
+  freight: Freight | null = null;
+  /** down the highway with that load (index.ts) */
+  haul?: (load: Load, cargo: number) => void;
   /** when the car or the driver has had enough */
   wreck: Wreck;
   /** somebody else's car, and the lock on his own */
@@ -375,6 +381,7 @@ export class Game {
     this.repair = new Repair(this);
     this.station = new Station(this);
     this.works = new Works(this);
+    if (!this.lead) this.freight = new Freight(this);
     for (const l of this.city.landmarks) {
       this.sights.push({ id: l.id, x: l.x, z: l.z, get name() { return tr(l.name); } });
     }
@@ -494,6 +501,7 @@ export class Game {
     this.car.y = this.car.yf = this.car.yr = 0;
     this.camYaw = this.car.heading;
     this.car.apply(this.carMesh, 0.016);
+    this.carMesh.tow?.straight();
   }
 
   // ---- a shift -----------------------------------------------------------------------------------
@@ -529,6 +537,7 @@ export class Game {
     this.street.onShiftStart();
     this.calls.onShiftStart();
     this.biz.onShiftStart();
+    this.freight?.begin();
     s.shifts++;
     reached('courier', 2);
     // days in a row, by the player's own calendar
@@ -550,6 +559,7 @@ export class Game {
   endShift(): void {
     this.sky?.end();
     if (this.mode === 'menu') return;
+    this.freight?.end();
     this.taken.clear();
     const s = save().courier;
     reached('courier', s.shifts >= 3 ? 7 : 6);
@@ -1056,12 +1066,13 @@ export class Game {
     const hard = Math.min(1, impact / 13), dead = this.wreck.dead;
     // a patrol car means it
     // in the middle of a mission nobody is left standing by the road, and a tank does not feel it at all
-    this.damage = this.armoured ? this.damage : this.works.on ? Math.max(this.damage, Math.min(88, this.damage + knockCost(impact) * 0.5)) : Math.min(100, this.damage + knockCost(impact) * (cop ? 1.6 : 1));
+    this.damage = this.armoured ? this.damage : this.works.on || this.freight?.on ? Math.max(this.damage, Math.min(88, this.damage + knockCost(impact) * 0.5)) : Math.min(100, this.damage + knockCost(impact) * (cop ? 1.6 : 1));
     this.flash(impact > 6 ? 'hit' : 'shake');
     if (save().settings.vibrate) vibrate(60 + hard * 160);
     if (impact > 18 && !this.lucky.lion && !this.works.on && !this.armoured) this.health = Math.max(0, this.health - (impact - 18) * 4);
     this.jobs.onCrash(impact);
     this.works.hit(impact);
+    this.freight?.hit(impact);
     if (other && !this.armoured && this.cool('angry', 7)) this.traffic.scold(other, (x, z, key) => this.hud.bubble(x, 2.5, z, t(key), 3400, 'b-angry'));
     if (!this.works.on && !this.armoured) this.temper.hit(other, impact);
     if (this.health <= 0) { void this.wreck.hospital(); return; }
@@ -1125,7 +1136,7 @@ export class Game {
   draw(): void { if (this.calls.live) this.calls.line.render(); else if (this.stage) this.stage.render(); else this.world.render(); }
 
   /** Cars that stand about: at the filling stations and in front of a wedding. */
-  standing(out: AiCar[]): void { this.yards.bodies(out); this.taken.bodies(out); this.street.toy?.bodies(out); }
+  standing(out: AiCar[], all = false): void { this.yards.bodies(out); this.taken.bodies(out); this.street.toy?.bodies(out); this.freight?.tails(out, all); }
 
   /** Shows a room; the city stands still meanwhile. */
   openStage(id: SetId | SetOf): Stage {
@@ -1255,6 +1266,7 @@ export class Game {
       this.repair.update(dt);
       this.station.update(dt);
       this.works.update(dt);
+      this.freight?.update(dt);
       this.jobs.update(dt);
       if (this.health < 100) this.health = Math.min(100, this.health + dt * 0.3);
       this.hud.setHealth(this.health);
@@ -1378,6 +1390,7 @@ export class Game {
     this.taken.update(dt);
     this.taken.obstacles(ob);
     this.works.obstacles(ob);
+    this.freight?.obstacles(ob);
     this.yards.update(dt, this.car.x, this.car.z, this.traffic.cars);
     this.yards.obstacles(ob);
     if (withPlayer && this.online) { this.online.mates.obstacles(ob); this.online.mates.push(); }
@@ -1417,8 +1430,8 @@ export class Game {
     const v0 = Math.abs(c.v);
     c.step(dt, d);
 
-    // lamp posts and young trees do not stop a tank
-    const near = this.city.collidersNear(c.x, c.z, this.boxes), boxes = this.armoured ? near : this.mesh.posts(c.x, c.z, near);
+    // lamp posts and young trees do not stop a tank, nor a lorry
+    const near = this.city.collidersNear(c.x, c.z, this.boxes), boxes = this.armoured || this.spec.model?.startsWith('rig') ? near : this.mesh.posts(c.x, c.z, near);
     const hb = c.hitBoxes(boxes);
     this.standing(this.yardCars);
     this.brawl.things.run(c.x, c.z, c.wx, c.wz, this.spec.wid * 0.62);
@@ -1431,6 +1444,7 @@ export class Game {
     const loc = this.city.locate(c.x, c.z);
     this.wheels(dt, loc);
     c.apply(this.carMesh, dt);
+    this.freight?.tow(dt);
 
     if (hb && hb.impact > 2.2) this.crash(hb, null);
     else if (hb && hb.impact > 0.7) this.smash(hb, null);
@@ -1575,9 +1589,10 @@ export class Game {
     // and the end of a hard stop change the speed at once, and the car would seem to hop to and fro
     this.camPull += (Math.max(-0.32, Math.min(0.45, c.accelNow * 0.05)) - this.camPull) * (1 - Math.exp(-dt * 4));
     this.camLag += (this.camPull - this.camLag) * (1 - Math.exp(-dt * 6));
-    const full = ((portrait ? 7.7 : 6.1) + big * 0.8 + this.camKmh * 0.013 + this.camLag) * far;
+    // over the roof of the trailer, or he would see nothing but its doors
+    const long = !!this.carMesh.tow, full = long ? (portrait ? 21 : 24) + this.camLag : ((portrait ? 7.7 : 6.1) + big * 0.8 + this.camKmh * 0.013 + this.camLag) * far;
     let back = full;
-    const up = ((portrait ? 3.5 : 2.35) + big * 0.35) * (far > 1 ? 1.75 : 1);
+    const up = long ? (portrait ? 10 : 9.6) : ((portrait ? 3.5 : 2.35) + big * 0.35) * (far > 1 ? 1.75 : 1);
     const bx = Math.sin(this.camYaw), bz = Math.cos(this.camYaw);
     for (let i = 0; i < 4; i++) {
       const cx = c.x - bx * back, cz = c.z - bz * back;
@@ -1590,7 +1605,8 @@ export class Game {
     this.camRoom += (room - this.camRoom) * (1 - Math.exp(-dt * (room < this.camRoom ? 14 : 3)));
     back = full * this.camRoom;
     cam.position.set(c.x - bx * back + jx, c.y * 0.5 + up + jy, c.z - bz * back);
-    cam.lookAt(c.x + bx * 5, c.y * 0.5 + 1.15, c.z + bz * 5);
+    const ahead = long ? (portrait ? 12 : 6) : 5;
+    cam.lookAt(c.x + bx * ahead, c.y * 0.5 + 1.15, c.z + bz * ahead);
   }
 
   /** The parts of the screen that follow the player around. */
@@ -1603,7 +1619,7 @@ export class Game {
       this.navT = 0.35;
       if (this.target) {
         this.route = fly ? null : foot ? walkRoute(this.city, px, pz, heading, this.target) : planRoute(this.city, px, pz, heading, this.target);
-        this.hud.timer = this.works.on ? this.works.timer : this.jobs.detour ? '' : this.jobs.timeLeft();
+        this.hud.timer = this.works.on ? this.works.timer : this.freight?.on ? this.freight.timer : this.jobs.detour ? '' : this.jobs.timeLeft();
         const changed = this.hud.setNav(this.route, this.target.label);
         const r = this.route ?? { turn: 'straight', turnDist: 1e9, total: 1e9 } as Route;
         // the arrow on the dashboard that the next turn asks for
@@ -1641,7 +1657,7 @@ export class Game {
       this.hud.setPlace(this.city.streetAt(px, pz).name + ' · ' + this.city.districtAt(px, pz));
       this.hud.setClock(this.clock, this.clock > SHIFT.endMin - 45);
       this.refreshHud();
-      if (this.clock >= SHIFT.endMin && !fly && this.blocking === 0 && !this.jobs.busy() && !this.works.on) {
+      if (this.clock >= SHIFT.endMin && !fly && this.blocking === 0 && !this.jobs.busy() && !this.works.on && !this.freight?.on) {
         // the parcel that is already in the car may still be handed over
         if (this.jobs.inHand() && this.clock < SHIFT.endMin + 240) { if (this.cool('last', 90)) toast(t('c.shift.last'), 'info', 4200); } else { toast(t('c.shift.over'), 'info', 3200); this.endShift(); return; }
       }
@@ -1669,6 +1685,7 @@ export class Game {
       else if (!a.length && !(this.jobs.offer && this.mode === 'drive')) {
         this.works.actions(a);
         this.jobs.actions(a);
+        this.freight?.actions(a);
         this.throwing.actions(a);
         this.biz.actions(a);
         this.places.actions(a);
@@ -1725,6 +1742,7 @@ export class Game {
     this.dizzy.dispose();
     this.wreck.clear();
     this.works.dispose();
+    this.freight?.dispose();
     this.sky?.dispose();
     this.throwing.dispose();
     this.party.dispose();

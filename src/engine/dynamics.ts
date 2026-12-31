@@ -45,6 +45,8 @@ const D = (mass: number, hp: number, nm: number, pr: number, tr: number, redline
 
 /** Weight, power and gearing of the cars, close to the real ones. The weakest get a little help: a game should not crawl. */
 export const DRIVES: Record<string, Drive> = {
+  // the long lorry: slow off the line, and nothing stops it quickly
+  rig: D(9200, 460, 2300, 1800, 1100, 2300, 6, [16, 26, 38, 54, 74, 98], 'R', 'auto', 5.2, { turbo: true, front: 0.52, high: 0.62, mu: 0.92, idle: 600 }),
   spark: D(1090, 96, 128, 6400, 4200, 6500, 4, [48, 90, 138, 190], 'F', 'auto', 0.62, { high: 0.54 }),
   matiz: D(860, 74, 92, 5900, 3400, 6250, 3, [38, 66, 101, 140, 179], 'F', 'manual', 0.65, { modern: false, mu: 0.94, high: 0.55 }),
   tico: D(740, 62, 82, 5500, 2500, 5650, 3, [38, 66, 101, 140, 179], 'F', 'manual', 0.54, { modern: false, mu: 0.92 }),
@@ -79,6 +81,7 @@ export const DRIVES: Record<string, Drive> = {
 };
 const ALIAS: Record<string, string> = { lacetti: 'gentra', han: 'zeekr001', labo: 'damas', bus: 'coach', ambulance: 'damas' };
 export function driveOf(model: string | undefined): Drive {
+  if (model?.startsWith('rig')) return DRIVES.rig;
   return DRIVES[model ?? ''] ?? DRIVES[ALIAS[model ?? ''] ?? 'cobalt'];
 }
 

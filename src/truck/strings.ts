@@ -1,6 +1,18 @@
 import { addTable } from '../shared/i18n';
 
 addTable({
+  'fu.town': ['{0} oldinda. To‘xtamang!', 'Впереди {0}. Не останавливайтесь!', '{0} is ahead. Keep going!'],
+  'fr.name': ['Fura terminali', 'Терминал фур', 'Truck depot'], 'fr.take': ['Furaga yuk olish', 'Взять груз на фуру', 'Take a load by lorry'],
+  'fr.sub': ['Furani terminaldan olasiz, tirkamani ulaysiz va shahar ko‘chalaridan trassaga chiqasiz.', 'Берёте фуру на терминале, цепляете прицеп и едете по улицам города на трассу.', 'Get a lorry at the depot, hitch the trailer and drive through the streets to the highway.'],
+  'fr.how': ['Fura terminali aeroport yonida', 'Терминал фур рядом с аэропортом', 'The truck depot is next to the airport'], 'fr.drive': ['O‘zim boraman', 'Доеду сам', 'I drive there'], 'fr.now': ['Darrov u yerda', 'Сразу туда', 'Be there at once'],
+  'fr.busy': ['Avval qo‘lingizdagi ishni tugating', 'Сначала закончите начатое', 'Finish what you are doing first'],
+  'fr.hitch': ['Tirkama oldida to‘xtang: {0}', 'Встаньте перед прицепом: {0}', 'Stop in front of the trailer: {0}'], 'fr.hitching': ['Tirkama ulanmoqda', 'Цепляем прицеп', 'Hitching the trailer'],
+  'fr.hitched': ['Tirkama ulandi! Burilishlarda kengroq oling', 'Прицеп на месте! На поворотах берите шире', 'The trailer is on! Swing wide at the corners'],
+  'fr.out': ['Trassaga chiqish: {0}', 'Выезд на трассу: {0}', 'On to the highway: {0}'], 'fr.cop': ['Avval politsiyadan qutuling', 'Сначала разберитесь с полицией', 'Get rid of the police first'],
+  'fr.in': ['{0}! Yukni terminalga olib boring', '{0}! Везите груз на терминал', '{0}! Take the load to the depot'], 'fr.bay': ['Terminal: yuk tushirish', 'Терминал: разгрузка', 'The depot: unloading'],
+  'fr.unload': ['Yuk tushirilmoqda', 'Идёт разгрузка', 'Unloading'], 'fr.quit': ['Furani shu yerda qoldirish', 'Оставить фуру здесь', 'Leave the lorry here'], 'fr.left': ['Furani haydovchilar olib ketishadi. Yuk uchun haq yo‘q', 'Фуру заберут. За груз не заплатят', 'Somebody will fetch the lorry. The load is not paid'],
+  'fr.way': ['Yo‘l berishdi. Olg‘a!', 'Вас пропускают. Вперёд!', 'They make way for you. Go!'],
+  'fr.car': ['Mashinamga', 'К своей машине', 'Back to my car'], 'fr.cargo': ['Yuk {0}%', 'Груз {0}%', 'Load {0}%'], 'fr.lorry': ['Fura', 'Фура', 'Lorry'],
   'fu.title': ['Fura haydovchisi', 'Дальнобойщик', 'Long-distance driver'],
   'fu.pick': ['Yuk tanlang', 'Выберите груз', 'Choose a load'],
   'fu.need': ['Yana {0} ta reysdan keyin', 'Ещё рейсов: {0}', 'After {0} more trips'],

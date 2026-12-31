@@ -1,5 +1,6 @@
 // Other cars: they keep to their lane, stop at red, give way at small crossings and brake for
 // whatever is in front of them, including the player.
+import { RIG_DIMS, roundsOf } from '../engine/lorry';
 import type * as THREE from 'three';
 import { SERVICE, TRAFFIC_COLORS, TRAFFIC_MIX, buildCar, type CarDims, type CarLook, type CarMesh } from '../engine/cars';
 import { driveOf, type Bang, type Car } from '../engine/dynamics';
@@ -27,12 +28,16 @@ interface Turn {
   from: Segment;
 }
 
+/** what the lorries of the streets carry, and the colours of their cabs */
+const HAULS = ['fargo', 'phones', 'osh', 'glass', 'melon'], CABS = [0xf1f1ec, 0x1d5bb0, 0xc4161f, 0x2b2f36, 0xd8a21c];
 export interface Obstacle {
   x: number;
   z: number;
   r: number;
   /** parked or standing: the traffic may drive round it */
   still?: boolean;
+  /** the trailer of this car, which does not get in its own way */
+  own?: AiCar;
 }
 
 export interface AiCar {
@@ -56,6 +61,8 @@ export interface AiCar {
   waited: number;
   honk: number;
   bus: boolean;
+  /** a long lorry with its trailer: keeps to the big streets */
+  long?: boolean;
   /** the camera hangs over it: not drawn */
   under?: boolean;
   /** metres left of the lane centre, while driving round something that stands in the lane */
@@ -184,14 +191,17 @@ export class Traffic {
       // every town has a bus, except where drawing one costs too much
       if (i === 4 && !buses && quality !== 'low') pickD = TRAFFIC_MIX.find((q) => q.d.body === 'bus') ?? pickD;
       if (pickD.d.body === 'bus' && ++buses > 2) pickD = TRAFFIC_MIX[0];
-      const bus = pickD.d.body === 'bus';
-      const color = bus ? SERVICE.bus.look.color : pickD.taxi ? 0xf2c318 : TRAFFIC_COLORS[Math.floor(this.rnd() * TRAFFIC_COLORS.length)];
+      // and a long lorry, or two
+      const long = quality !== 'low' && (i === 6 || (i === 13 && quality === 'high'));
+      if (long) pickD = { w: 0, d: { ...RIG_DIMS, model: 'rig:' + HAULS[Math.floor(this.rnd() * HAULS.length)] } };
+      const bus = pickD.d.body === 'bus' || long;
+      const color = long ? CABS[Math.floor(this.rnd() * CABS.length)] : bus ? SERVICE.bus.look.color : pickD.taxi ? 0xf2c318 : TRAFFIC_COLORS[Math.floor(this.rnd() * TRAFFIC_COLORS.length)];
       const make = { d: pickD.d, look: { color, taxi: pickD.taxi } }, mesh = buildCar(make.d, make.look);
       scene.add(mesh.group);
       const car: AiCar = {
         mesh, make, len: pickD.d.len, wid: pickD.d.wid, seg: city.segs[0], dir: 1, lane: 0, s: 0, v: 0,
-        vmax: bus ? 9.5 : 10.5 + this.rnd() * 4, x: 0, z: 0, heading: 0, plan: null, turn: null, hold: 0, waited: 0, honk: 0, bus, side: 0, passEnd: null, passOff: 0, passX: 0, passZ: 0, stuck: 0, gave: 0, jam: 0, held: false,
-        mass: bus ? 9000 : driveOf(pickD.d.model).mass, vx: 0, vz: 0, w: 0, loose: false, rest: 0, upset: 0, ox: 0, oz: 0, oh: 0, spin: 0, steer: 0, pitch: bus ? 0.72 : 0.88 + this.rnd() * 0.34,
+        vmax: bus ? 9.5 : 10.5 + this.rnd() * 4, x: 0, z: 0, heading: 0, plan: null, turn: null, hold: 0, waited: 0, honk: 0, bus, long, side: 0, passEnd: null, passOff: 0, passX: 0, passZ: 0, stuck: 0, gave: 0, jam: 0, held: false,
+        mass: long ? 14_000 : bus ? 9000 : driveOf(pickD.d.model).mass, vx: 0, vz: 0, w: 0, loose: false, rest: 0, upset: 0, ox: 0, oz: 0, oh: 0, spin: 0, steer: 0, pitch: bus ? 0.72 : 0.88 + this.rnd() * 0.34,
       };
       this.cars.push(car);
       this.respawn(car, px, pz, 40, TRAFFIC.radius);
@@ -201,12 +211,13 @@ export class Traffic {
   // ---- choosing where to go ------------------------------------------------------------------
 
   /** What a car going `dir` along `seg` does at the far end. */
-  private choose(seg: Segment, dir: number): Move | null {
+  private choose(seg: Segment, dir: number, long = false): Move | null {
     const n = dir > 0 ? seg.b : seg.a;
     let all = this.city.exits(seg, dir).filter((e) => e.kind !== 'uturn');
     // not into a street that leads nowhere, when there is another way
     const open = all.filter((e) => this.leadsOn(e.seg, e.dir));
     if (open.length) all = open;
+    if (long) { const big = all.filter((e) => e.seg.road.cls <= 1); if (big.length) all = big; }
     const ahead = all.some((e) => e.kind === 'straight');
     let total = 0;
     const opts: { m: Move; w: number }[] = [];
@@ -242,14 +253,17 @@ export class Traffic {
       const s = 6 + this.rnd() * Math.max(1, seg.len - 12);
       const dir: 1 | -1 = this.rnd() < seg.f / (seg.f + seg.r) ? 1 : -1;
       if (!this.leadsOn(seg, dir) && tries < 30) continue;
-      const plan = this.choose(seg, dir);
+      // the road to the airport is for whoever flies
+      if (seg === this.city.airport.seg && !this.leadsOn(seg, dir) && this.city.lanes(seg, -dir)) continue;
+      if (car.long && (seg.road.cls > 1 || seg.len < 50) && tries < 34) continue;
+      const plan = this.choose(seg, dir, car.long);
       const lane = this.laneFor(plan?.kind, seg, dir);
       lanePoint(this.city, seg, dir, lane, s, this.tmp);
       const d = Math.hypot(this.tmp.x - px, this.tmp.z - pz);
       if (d < rmin || d > rmax) continue;
       let free = true;
       for (const o of this.cars) {
-        if (o !== car && Math.hypot(o.x - this.tmp.x, o.z - this.tmp.z) < 13) { free = false; break; }
+        if (o !== car && Math.hypot(o.x - this.tmp.x, o.z - this.tmp.z) < (car.long || o.long ? 22 : 13)) { free = false; break; }
       }
       if (!free) continue;
       this.release(car);
@@ -281,6 +295,7 @@ export class Traffic {
     // the front wheels point where the car is going
     const by = dt > 0 ? turnTo(car.heading - g.rotation.y) : 0;
     g.rotation.y = car.heading;
+    car.mesh.tow?.follow(dt);
     if (!car.mesh.pose || dt <= 0) return;
     const v = car.loose ? car.vx * Math.sin(car.heading) + car.vz * Math.cos(car.heading) : car.v;
     if (!car.loose) car.steer += (Math.max(-0.6, Math.min(0.6, Math.atan((by / dt) * car.mesh.wheelbase / Math.max(1.5, v)))) - car.steer) * Math.min(1, dt * 8);
@@ -419,6 +434,7 @@ export class Traffic {
     this.honked = false;
     for (const [k, l] of this.locks) if (time - l.t > 14) this.locks.delete(k);
     // what a crash has left standing about is driven round
+    for (const c of cars) if (c.mesh.tow) roundsOf(c.mesh.tow.tail, (x, z, r) => obstacles.push({ x, z, r, still: c.loose, own: c }));
     for (const c of cars) if (c.loose) obstacles.push({ x: c.x, z: c.z, r: c.len * 0.42, still: true });
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i];
@@ -443,6 +459,7 @@ export class Traffic {
       // things in the way: the player, people crossing, stopped service cars
       for (let k = 0; k < obstacles.length; k++) {
         const o = obstacles[k];
+        if (o.own === c) continue;
         const rx = o.x - c.x;
         const rz = o.z - c.z;
         const along = rx * fx + rz * fz;
@@ -556,14 +573,14 @@ export class Traffic {
         // into the crossing
         if ((end - c.s) * c.dir <= 0 && c.plan) {
           const m = c.plan;
-          let after = this.choose(m.seg, m.dir);
+          let after = this.choose(m.seg, m.dir, c.long);
           let lane2 = this.laneFor(after?.kind, m.seg, m.dir);
           const n1 = this.city.lanes(c.seg, c.dir), n2 = this.city.lanes(m.seg, m.dir);
           if (m.kind === 'straight' && n1 > 1 && n2 > 1) {
             // straight over an avenue crossing the car keeps its lane, so two abreast never merge into each other
             const keep = Math.min(c.lane, n2 - 1);
             const clash = (k: Kind | undefined) => (k === 'right' && keep !== n2 - 1) || (k === 'left' && keep !== 0);
-            for (let n = 0; n < 4 && clash(after?.kind); n++) after = this.choose(m.seg, m.dir);
+            for (let n = 0; n < 4 && clash(after?.kind); n++) after = this.choose(m.seg, m.dir, c.long);
             if (!clash(after?.kind)) lane2 = keep;
           }
           const start = m.dir > 0 ? m.seg.s0 : m.seg.s1;

@@ -33,7 +33,7 @@ export function bodiesNear(g: Game, x: number, z: number, r: number, out: Body[]
   const c = g.car, s = g.spec;
   put(c, c.x, c.z, c.heading, s.len, s.wid, s.hgt, c.v, true, null, false);
   for (const a of g.traffic.cars) put(a, a.x, a.z, a.heading, a.len, a.wid, a.mesh.dims.hgt, a.loose ? 0 : a.v, false, a, false);
-  g.standing(yard);
+  g.standing(yard, true);
   for (const a of yard) put(a, a.x, a.z, a.heading, a.len, a.wid, a.mesh.dims.hgt, 0, false, null, false);
   g.online?.mates.bodies((m) => put(m, m.car.x, m.car.z, m.car.heading, m.spec.len, m.spec.wid, m.spec.hgt, m.speed, false, null, false));
   const van = g.wreck?.van;

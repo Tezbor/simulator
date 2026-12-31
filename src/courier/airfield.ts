@@ -8,6 +8,13 @@ import { RATIO } from '../engine/brand';
 
 /** which street of the town leads there (its end near this x), and how far east of it the hall stands */
 export const WAY: Record<Place, [number, number]> = { toshkent: [56, 704], samarqand: [-1037, 260], buxoro: [775, 230], namangan: [531, 230], andijon: [81, 230], fargona: [-178, 265] };
+/** where the highway begins: a big street on the way out, and which way it leads (heading); and where one comes in from it */
+export const GATE: Record<Place, { out: [number, number, number]; in: [number, number, number] }> = {
+  toshkent: { out: [-656, 2090, -2.47], in: [-354, 2363, 2.38] }, samarqand: { out: [-1643, 1198, -2.16], in: [-1846, 1483, 2.42] }, buxoro: { out: [-409, 1393, -1.93], in: [-465, 1883, 2.7] },
+  namangan: { out: [-223, 554, -1.08], in: [-725, 1690, 3.01] }, andijon: { out: [-652, 936, -2.37], in: [-1571, 1683, -2.38] }, fargona: { out: [-753, 1222, -0.16], in: [-964, 1682, 2.99] },
+};
+/** the depot, east of the car park: the yard, the ramps along its south side (x of each), where a lorry stands before a trailer */
+export const YARD = { x0: 68, x1: 190, z0: 12.3, z1: 72, ramps: [96, 110, 124, 138, 152], bay: 168, hitch: 61.1, stop: 50, lorry: [84, 26], car: [76, 40] } as const;
 const NAME: Record<Place, string> = { toshkent: 'TOSHKENT', samarqand: 'SAMARQAND', buxoro: 'BUXORO', namangan: 'NAMANGAN', andijon: 'ANDIJON', fargona: 'FARG‘ONA' };
 
 export const HALL = { x: 34, z0: 62, z1: 98, h: 8.6, door: 3.2, gate: 2.6, line: 82, arch: 1.5 };
@@ -119,6 +126,42 @@ function forecourt(k: Kit): void {
   for (const [x, c] of [[-9.5, RED], [9.5, 0x1f98a6], [-12, WHITE], [12, YEL]] as const) { k.cyl(x, 0, 47.8, 0.07, 0.05, 9.5, STEEL, 6, false); k.box(x, 7.7, 47.77, x + 2.3, 9.2, 47.83, c, { bottom: true }); }
 }
 
+/** Where the long lorries are loaded: ramps, a dispatcher, containers. The lorries and trailers themselves are freight.ts. */
+function depot(k: Kit): void {
+  const { x0, x1, z1, ramps, bay } = YARD, all = [...ramps, bay];
+  k.flat.floor(x0, 12.3, x1, 94, 0.01, 0x505257);
+  for (const x of all) { for (const s of [-1, 1]) k.ground(x + s * 2.4 - 0.08, 46, x + s * 2.4 + 0.08, z1, x === bay ? 0x48d07a : YEL, 0.03); k.ground(x - 2.4, 45.9, x + 2.4, 46.1, x === bay ? 0x48d07a : YEL, 0.03); }
+  for (let x = x0 + 8; x < x1 - 20; x += 9) k.ground(x, 34, x + 4, 34.16, WHITE, 0.03);
+  // the hall with its gates
+  k.box(84, 0, z1, 184, 9, 92, 0xe9e6df, { top: 0x8a867e }); k.box(83.8, 7.4, z1 - 0.12, 184.2, 8.6, 92.1, RED, { top: 0x8a867e, bottom: true }); k.box(84, 0, z1 - 0.1, 184, 1.15, z1, 0x6d7076);
+  all.forEach((x, i) => {
+    k.box(x - 1.7, 1.15, z1 - 0.14, x + 1.7, 4.4, z1 - 0.02, i % 2 ? 0x9aa6b0 : 0xb4bdc5); for (let y = 1.7; y < 4.3; y += 0.55) k.box(x - 1.7, y, z1 - 0.18, x + 1.7, y + 0.05, z1 - 0.1, 0x7f8a94);
+    for (const s of [-1, 1]) k.box(x + s * 1.95 - 0.22, 1.0, z1 - 0.5, x + s * 1.95 + 0.22, 4.7, z1, DARK); k.box(x - 2.17, 4.4, z1 - 0.5, x + 2.17, 4.8, z1, DARK, { bottom: true });
+    k.sign(x, 5.7, z1 - 0.16, 0, -1, 1.5, 1.5, text(k, 'ramp' + i, 64, 64, x === bay ? '#1c9a4b' : '#1f2630', '#ffffff', [x === bay ? '↓' : String(i + 1)], 900));
+  });
+  k.box(108, 9, z1 + 0.4, 160, 12.4, z1 + 0.8, WHITE); k.sign(134, 10.7, z1 + 0.36, 0, -1, 51, 2.7, text(k, 'depot', 1024, 54, '#ffffff', '#c4161f', ['FARGO · YUK TERMINALI'], 900));
+  // the dispatcher
+  k.box(70, 0, 59, 81, 3.6, 70, 0xf4f1ea, { top: 0x77756f }); k.box(69.8, 3.6, 58.6, 81.3, 3.95, 70.2, RED, { bottom: true }); k.box(74, 0, 58.9, 75.4, 2.3, 59, WOOD);
+  for (const x of [71, 77]) k.box(x, 1.1, 58.93, x + 2.4, 2.4, 59, GLASS);
+  k.sign(75.6, 2.95, 58.9, 0, -1, 7, 0.75, text(k, 'disp', 384, 42, '#1f2630', '#ffffff', ['DISPETCHER']));
+  // containers, two high
+  for (const [x, z, y, c] of [[173, 17, 0, 0x2d5fa8], [173, 20.2, 0, 0xc4161f], [173, 23.4, 0, 0x2f8f5a], [173, 26.6, 0, 0xd07a22], [173, 18.6, 2.6, 0x7d858e], [173, 23.4, 2.6, 0xc4161f]] as const) { k.box(x, y, z, x + 12, y + 2.55, z + 2.6, c); for (let i = 1; i < 12; i++) k.box(x + i - 0.04, y + 0.12, z - 0.03, x + i + 0.04, y + 2.45, z, DARK); }
+  for (const x of [90, 131, 178]) { k.cyl(x, 0, 14, 0.16, 0.09, 11, 0x4a4d52, 8, false); k.box(x - 1.2, 10.9, 14, x + 1.2, 11.1, 15, 0x9aa0a6, { bottom: true }); k.lamp(x, 10.7, 14.6, 0.9, 0xffe2a8); }
+  k.box(98, 0, 13, 98.3, 5.4, 13.3, STEEL); k.box(113.7, 0, 13, 114, 5.4, 13.3, STEEL); k.box(97.6, 5.4, 12.9, 114.4, 7, 13.4, RED);
+  for (const s of [-1, 1]) k.sign(106, 6.2, s < 0 ? 12.86 : 13.44, 0, s, 16, 1.3, text(k, 'yard' + s, 640, 52, '#c4161f', '#ffffff', [s < 0 ? 'FURALAR · ФУРЫ · TRUCKS' : 'TRASSAGA ←']));
+  k.shade.box(84, z1, 184, 92, 9); k.shade.box(70, 59, 81, 70, 3.6); k.shade.box(173, 17, 185, 30, 5);
+}
+/** The frame over the street where the highway begins. Its middle is the middle of the road, z the way out. */
+export function gantry(to: string[], half: number): ModelDef {
+  const w = half + 1.5;
+  return { w: w * 2 + 1, d: 2, solids: [[-w - 0.3, -0.3, -w + 0.3, 0.3], [w - 0.3, -0.3, w + 0.3, 0.3]], tops: [[-w, -0.4, w, 0.4, 8.6]], build(k) {
+    for (const s of [-1, 1]) k.box(s * w - 0.22, 0, -0.22, s * w + 0.22, 8.2, 0.22, STEEL);
+    k.box(-w - 0.2, 5.9, -0.15, w + 0.2, 8.5, 0.15, 0x1a7a45, { bottom: true });
+    k.sign(0, 7.2, -0.18, 0, -1, w * 2, 2.3, text(k, 'gate' + to.join(), 640, 640 * 1.15 / w, '#1a7a45', '#ffffff', to));
+    k.sign(0, 7.2, 0.18, 0, 1, w * 2, 2.3, text(k, 'gateIn', 640, 640 * 1.15 / w, '#1a7a45', '#ffffff', ['XUSH KELIBSIZ!']));
+  } };
+}
+
 const pad = (k: Kit, x: number, z: number): void => {
   k.disc(x, 0.022, z, 9, 0x4a4d52, 30); k.disc(x, 0.028, z, 8.4, WHITE, 30); k.disc(x, 0.034, z, 7.9, 0x4a4d52, 30);
   for (const s of [-1, 1]) k.ground(x + s * 2.6 - 0.55, z - 4, x + s * 2.6 + 0.55, z + 4, WHITE, 0.042);
@@ -183,22 +226,23 @@ function runway(k: Kit, x0: number, x1: number): void {
 function road(nx: number, nz: number, x0: number, x1: number, first: boolean): Piece {
   const a = Math.min(x0, first ? nx - 7 : x0);
   return piece(a, first ? Math.min(nz, 0) : 0, x1, 13, [], (k) => {
-    if (first) { k.flat.floor(nx - 6, nz - 4, nx + 6, 0.5, 0.004, ASPH); for (let z = nz; z < -3; z += 9) k.ground(nx - 0.07, z, nx + 0.07, z + 3.2, 0xf2f2ee, 0.03); }
+    if (first) { k.flat.floor(nx - 8, nz - 4, nx + 8, 0.5, 0.004, ASPH); k.flat.floor(nx - 14, -9, nx + 14, 0.5, 0.004, ASPH); for (let z = nz; z < -3; z += 9) k.ground(nx - 0.07, z, nx + 0.07, z + 3.2, 0xf2f2ee, 0.03); }
     k.flat.floor(a, 0, x1, 12, 0.004, ASPH);
     k.box(a, 0, -0.3, x1, 0.14, 0, 0x9d978c, { top: 0x9d978c }); k.box(a, 0, 12, x1, 0.14, 12.3, 0x9d978c, { top: 0x9d978c });
     for (let x = Math.ceil(a / 9) * 9; x < x1 - 3; x += 9) k.ground(x, 5.93, x + 3.2, 6.07, 0xf2f2ee, 0.03);
     for (let x = Math.ceil(a / 45) * 45; x < x1; x += 45) { k.cyl(x, 0, 13, 0.12, 0.07, 7.4, 0x4a4d52, 6, false); k.box(x - 0.2, 7.3, 11, x + 0.2, 7.44, 13, 0x9aa0a6, { bottom: true }); k.lamp(x, 7.2, 11.4, 0.55, 0xffe2a8); }
-    if (first) for (const [z, n] of [[-2.5, -1], [-2.3, 1]] as const) k.sign(nx + 9.5, 4.4, z, 0, n, 5.4, 1.5, text(k, 'way' + n, 320, 88, '#1f6fb0', '#ffffff', n < 0 ? ['✈ AEROPORT →'] : ['← SHAHAR']));
-    if (first) { k.box(nx + 7.4, 0, -2.5, nx + 7.6, 5.2, -2.3, STEEL); k.box(nx + 11.4, 0, -2.5, nx + 11.6, 5.2, -2.3, STEEL); }
+    if (first) for (const [z, n] of [[-2.5, -1], [-2.3, 1]] as const) k.sign(nx + 19.5, 4.4, z, 0, n, 5.4, 1.5, text(k, 'way' + n, 320, 88, '#1f6fb0', '#ffffff', n < 0 ? ['✈ AEROPORT →'] : ['← SHAHAR']));
+    if (first) { k.box(nx + 17.4, 0, -2.5, nx + 17.6, 5.2, -2.3, STEEL); k.box(nx + 21.4, 0, -2.5, nx + 21.6, 5.2, -2.3, STEEL); }
   });
 }
 
 export function pieces(town: Place, nx: number, nz: number): Piece[] {
   const { x: X, z0, z1, door, gate, line, arch } = HALL, w = 0.2, out: Piece[] = [];
   // first the road, in stretches
-  const from = Math.min(nx, 66), to = Math.max(nx, 66), n = Math.max(1, Math.round((to - from) / 220));
+  const from = Math.min(nx, 66), to = Math.max(nx, YARD.x1), n = Math.max(1, Math.round((to - from) / 220));
   for (let i = 0; i < n; i++) out.push(road(nx, nz, from + ((to - from) * i) / n, from + ((to - from) * (i + 1)) / n, nx < 0 ? i === 0 : i === n - 1));
   out.push(piece(-66, 13, 66, 62, [[-6.4, 14, -5.6, 16.4], [5.6, 14, 6.4, 16.4], [-30, 49, -8, 51.4], [8, 49, 30, 51.4], ...[-58, -38, -16, 16, 38, 58].map((x): R4 => [x - 0.15, 25.45, x + 0.15, 25.75])], forecourt));
+  out.push(piece(YARD.x0, 12, YARD.x1, 94, [[84, 72, 184, 92], [70, 59, 81, 70], [173, 17, 185, 30]], depot, [[84, 72, 184, 92, 9.4], [70, 59, 81, 70, 3.9], [173, 17, 185, 30, 5.2]]));
   const counters = [-25, -19, -13, -7].map((x): R4 => [x - 2.1, 71.3, x + 2.1, 72.3]), seats = SEATS.map(([a, b, z]): R4 => [a, z - 0.1, b, z + 0.35]);
   out.push(piece(-X, z0, X, z1, [
     [-X, z0 - w, -door, z0 + w], [door, z0 - w, X, z0 + w], [-X, z1 - w, -gate, z1 + w], [gate, z1 - w, X, z1 + w], [-X - w, z0, -X + w, z1], [X - w, z0, X + w, z1],

@@ -167,6 +167,7 @@ export class Mate {
     const c = this.car, q = this.mesh!, m = this.last!, wheel = this.where === WHEEL;
     q.group.position.set(c.x, c.y, c.z);
     q.group.rotation.y = c.heading;
+    q.tow?.follow(dt);
     this.spin += (v * dt) / this.spec.wheelR;
     this.steer += ((wheel ? m.steer : 0) - this.steer) * Math.min(1, dt * 9);
     // for a moment he may still have the picture of the car he came in

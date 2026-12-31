@@ -1,5 +1,11 @@
 // One trip of the long lorry: Tezride's road (tezride/scenery.ts, path.ts, traffic.ts) with other things on it: a trailer that
 // follows the hitch, a load that breaks, one station with diesel, a rival who wants to be first, and cars that want the load.
+import '../styles/controls.css';
+import '../styles/tezride.css';
+import '../styles/truck.css';
+import '../tezride/strings';
+import './strings';
+import { Snow, winter } from '../engine/snow';
 import * as THREE from 'three';
 import { MODEL_DIMS, addBeams, blobMesh, buildCar, type CarDims, type CarMesh } from '../engine/cars';
 import { Input, hasKeys } from '../engine/input';
@@ -17,22 +23,24 @@ import { CITIES, ROAD } from '../tezride/config';
 import { locate, planRoad, poseAt, sample, sectionAt, type Feature, type Path, type Pose, type RoadPlan, type Spot } from '../tezride/path';
 import { buildRoadScene, type RoadScene } from '../tezride/scenery';
 import { Traffic } from '../tezride/traffic';
-import { ROADS, type Load } from './loads';
+import type { RouteDef } from '../tezride/config';
+import { SHOVED, type Load, type Trip } from './loads';
 
 const LANE = ROAD.lane / 2, EL = ROAD.lane + ROAD.shoulder;
 /** from the hitch to the wheels of the trailer */
 const ARM = TRAILER - 2.8, TAIL = HITCH + TRAILER - 0.9, ZONE = 13;
 /** what a station charges, and what a fine costs */
-const FULL = 300_000, HALF = 170_000, FINE = 60_000, SHOVED = 150_000, CAN = 350_000;
+const FULL = 300_000, HALF = 170_000, FINE = 60_000, CAN = 350_000;
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
-export interface Result { load: Load; cargo: number; first: boolean; shoved: number; spent: number; extra: number; pay: number; bonus: number; sum: number }
 interface Bandit { mesh: CarMesh; s: number; d: number; v: number; hp: number; side: number; cool: number; age: number; out: number; discs: Disc[]; half: number; vd: number }
 interface Rig { mesh: CarMesh; box: { group: THREE.Group; spin(a: number): void } }
 type Card = 'soldier' | 'tyre' | 'melon' | 'dps' | 'tea' | 'sheep';
 
 export class Haul {
   readonly el = h('div', { class: 'tz-drive fu-drive' });
+  /** the same winter as in the towns at both ends */
+  private snow: Snow | null = null;
   readonly world: World;
   readonly plan: RoadPlan;
   readonly path: Path;
@@ -66,13 +74,15 @@ export class Haul {
   private help: HTMLButtonElement; private card: HTMLElement | null = null; private pick: ((i: number) => void) | null = null;
   private sayT = 0; private goalT = 0; private scrapeT = 0; private hudT = 0; private skyT = -9; private engT = 0; private on = false; private filled = false; private lowTold = false; private missed = false; private passed = false; private boost = 1; private chat = 6; private wrongT = 0; private asked = false; private seized = 0;
 
-  constructor(host: HTMLElement, readonly load: Load, private end: (r: Result) => void, private lost: () => void) {
+  constructor(host: HTMLElement, readonly load: Load, private route: RouteDef, cargo: number, private end: (r: Omit<Trip, 'load' | 'from' | 'to'>) => void, private lost: () => void) {
     host.appendChild(this.el);
-    const q = pickQuality(), route = ROADS[load.road], sc = (this.world = new World(this.el, q, 160, 660)).scene;
+    this.cargo = cargo;
+    const q = pickQuality(), sc = (this.world = new World(this.el, q, 160, 660)).scene;
     this.plan = planRoad(route); this.plan.diesel = true;
     const p = (this.path = this.plan.path);
     this.scene = buildRoadScene(this.plan, route, q);
     sc.add(this.scene.group);
+    if (winter()) this.snow = new Snow(sc, q === 'low');
     this.car = new RoadCar({ len: RIG_DIMS.len, wid: RIG_DIMS.wid, wheelbase: 3.7, top: 122 / 3.6, accel: 3.1, grip: 7.5 });
     const rig = (color: number, box: number, white: boolean, open?: boolean, mark = true): Rig => {
       const r = { mesh: buildRig(color, blobMesh, mark), box: buildTrailer(box, white, blobMesh, open) };
@@ -171,6 +181,7 @@ export class Haul {
     this.bubbles.update(this.held ? 0 : dt, this.world.camera, this.el.clientWidth || 1, this.el.clientHeight || 1);
     this.camera(dt);
     this.scene.update(this.s, this.world.camera, this.world.night, this.time);
+    this.snow?.update(dt, this.world.night, this.world.camera, this.world.renderer.domElement.height);
     this.world.render();
   }
 
@@ -243,11 +254,11 @@ export class Haul {
 
     // ---- the end ----
     const left = this.finish - this.s, aim = !this.filled && st > this.s - 20 && st - this.s < 420 ? st : left < 420 ? this.finish : -1;
-    this.marker.visible = aim > 0;
-    if (aim > 0) { const o = poseAt(p, aim, -(sample(p.er, p, aim) - 2.4), this.o); this.marker.position.set(o.x, o.y, o.z); this.marker.rotation.y += dt; }
-    if (left < 420 && left > -30 && aim === this.finish) this.goal(t('tz.obj.drop') + (left > 12 ? ' · ' + dist(left) : ''), 0.4);
-    if (Math.abs(left) < ZONE + 3 && Math.abs(car.v) < 1 && this.d < -ROAD.lane * 0.7) { this.over(); return; }
-    if (left < -30 && Math.abs(car.v) < 1) { this.put(this.finish - 40, -LANE); }
+    this.marker.visible = aim > 0 && aim !== this.finish;
+    if (this.marker.visible) { const o = poseAt(p, aim, -(sample(p.er, p, aim) - 2.4), this.o); this.marker.position.set(o.x, o.y, o.z); this.marker.rotation.y += dt; }
+    if (left < 420 && aim === this.finish) this.goal(t('fu.town', tr(CITIES[this.route.to].name)) + (left > 12 ? ' · ' + dist(left) : ''), 0.4);
+    // the road goes on into the town, and so does he
+    if (left < 6) { this.over(); return; }
     this.show(dt);
   }
 
@@ -458,17 +469,14 @@ export class Haul {
     if (this.done) return;
     this.done = true; this.hush();
     this.input.setMode('none');
-    const k = Math.round(this.cargo) / 100, first = this.rival.s < this.finish, round = (n: number): number => Math.round(n / 1000) * 1000, pay = round(this.load.pay * Math.max(0.25, k)), bonus = first ? round(this.load.pay * 0.3) : 0;
-    const r: Result = { load: this.load, cargo: Math.round(this.cargo), first, shoved: this.shoved, spent: this.spent, extra: this.extra, pay, bonus, sum: 0 };
-    r.sum = Math.max(100_000, pay + bonus + this.shoved * SHOVED + this.extra - this.spent);
-    this.end(r);
+    this.end({ cargo: Math.round(this.cargo), first: this.rival.s < this.finish, shoved: this.shoved, spent: this.spent, extra: this.extra });
   }
 
   // ---- Seeing ---------------------------------------------------------------------------------------
   private sky(force: boolean): void {
     if (!force && this.time - this.skyT < 1) { this.world.sun.intensity = this.sun; return; }
     this.skyT = this.time;
-    this.world.setTime((this.load.at + (this.s / this.finish) * ROADS[this.load.road].hours * 60) % 1440);
+    this.world.setTime((this.load.at + (this.s / this.finish) * this.route.hours * 60) % 1440);
     this.sun = this.world.sun.intensity;
   }
   private sun = 1;
@@ -503,7 +511,7 @@ export class Haul {
     H.place.parentElement!.classList.toggle('first', gap > 0);
   }
 
-  dispose(): void {
+  dispose(): void { this.snow?.dispose();
     this.done = true;
     this.stop();
     for (const f of this.off) f();

@@ -528,7 +528,7 @@ export class Chase {
     this.leave();
     sfx.fanfare();
     // the number on somebody else's car says nothing about him, but the car itself is still looked for
-    if (g.taken.on) { g.taken.escaped(); return; }
+    if (g.taken.hot) { g.taken.escaped(); return; }
     toast(t('c.po.away'), 'good', 4600);
     // a number like 777 UZZ is not forgotten so easily
     this.post(fine);
@@ -538,7 +538,7 @@ export class Chase {
     const w = this.w!, g = this.g, foot = g.foot.active, o = this.s.units.filter((u) => u.kind === 'police').flatMap((u) => u.crew).sort((a, b) => Math.hypot(a.x - this.s.me.x, a.z - this.s.me.z) - Math.hypot(b.x - this.s.me.x, b.z - this.s.me.z))[0];
     w.phase = 'talk';
     // the papers are in somebody else's name
-    if (g.taken.on && !w.items.some((i) => i.key === 'c.v.steal')) this.add('c.v.steal', FINES.steal);
+    if (g.taken.hot && !w.items.some((i) => i.key === 'c.v.steal')) this.add('c.v.steal', FINES.steal);
     const kind = this.mercy, all = w.items.reduce((a, b) => a + b.fine, 0), total = kind ? Math.round(all / 2000) * 1000 : all;
     // the first few times of a day a joke is enough, unless somebody was hurt
     const joke = !caught && !kind && g.st.mercies < RULES.mercies && !w.items.some((it) => GRAVE.includes(it.key)), strike = (w.strike || caught) && !kind && !joke;

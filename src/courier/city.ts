@@ -9,7 +9,7 @@ import { busStop, metroEntrance, placePoint, type Heights, type ModelDef } from 
 import { HALLS, PLOT, saroy } from './saroy';
 import { VILLAS, villaModel } from './villa';
 import type { HomeId } from '../life/data';
-import { HALL, RUN, WAY, pieces, type Piece } from './airfield';
+import { HALL, RUN, WAY, pieces, type Piece, GATE, YARD, gantry } from './airfield';
 
 interface MapFile {
   credit: string;
@@ -82,7 +82,7 @@ export interface Segment {
 }
 
 export type BuildingKind = 'apart' | 'modern' | 'mahalla' | 'shops' | 'industrial';
-export type PoiType = 'hub' | 'depo' | 'shop' | 'methane' | 'petrol' | 'charger' | 'usta' | 'choyxona' | 'home' | 'wc' | 'wash' | 'hall' | 'airport' | 'market' | 'cafe';
+export type PoiType = 'hub' | 'depo' | 'shop' | 'methane' | 'petrol' | 'charger' | 'usta' | 'choyxona' | 'home' | 'wc' | 'wash' | 'hall' | 'airport' | 'market' | 'cafe' | 'freight';
 
 export interface Frontage {
   seg: Segment;
@@ -535,7 +535,23 @@ export class City {
       }
     }
     // and nothing of the map stands on the road to the airport
-    for (const b of this.buildings) if (!b.hidden && b.z1 > this.bounds.z1 - 25) for (let i = 0; i < b.pts.length && !b.hidden; i += 2) if (this.airport.ground.some((g) => b.pts[i] > g.x0 - 2 && b.pts[i] < g.x1 + 2 && b.pts[i + 1] > g.z0 - 2 && b.pts[i + 1] < g.z1 + 2)) b.hidden = true;
+    const over = (b: Building, g: AABB): boolean => {
+      const p = b.pts, x0 = g.x0 - 2, x1 = g.x1 + 2, z0 = g.z0 - 2, z1 = g.z1 + 2;
+      if (b.x1 < x0 || b.x0 > x1 || b.z1 < z0 || b.z0 > z1) return false;
+      if (inPoly(p, x0, z0) || inPoly(p, x1, z0) || inPoly(p, x0, z1) || inPoly(p, x1, z1)) return true;
+      // a wall that crosses the ground without a corner on it counts as well
+      for (let i = 0, k = p.length - 2; i < p.length; k = i, i += 2) {
+        let a = 0, c = 1;
+        const dx = p[i] - p[k], dz = p[i + 1] - p[k + 1];
+        for (const [d, lo, hi] of [[dx, x0 - p[k], x1 - p[k]], [dz, z0 - p[k + 1], z1 - p[k + 1]]]) {
+          if (Math.abs(d) < 1e-6) { if (lo > 0 || hi < 0) c = -1; continue; }
+          a = Math.max(a, Math.min(lo / d, hi / d)); c = Math.min(c, Math.max(lo / d, hi / d));
+        }
+        if (a <= c) return true;
+      }
+      return false;
+    };
+    for (const b of this.buildings) if (!b.hidden && b.z1 > this.bounds.z1 - 25 && this.airport.ground.some((g) => over(b, g))) b.hidden = true;
     for (const b of this.buildings) if (!b.hidden) this.addSolid(b);
     for (const b of this.buildings) if (!b.hidden) this.findFront(b);
     this.homes = this.buildings.filter((b): b is Address => !!b.front);
@@ -854,9 +870,23 @@ export class City {
     const [near, east] = WAY[this.place.id], b = this.bounds, z = b.z1 + 22;
     let seg = this.segs[0], end: 0 | 1 = 0, best = 1e9;
     for (const n of this.nodes) if (n.z > b.z1 - 20 && n.arms.length < 3 && n.arms.length) { const d = Math.abs(n.x - near); if (d < best) { best = d; seg = n.arms[0].seg; end = n.arms[0].end; } }
-    const n = end ? seg.b : seg.a, x = Math.round(n.x) + east;
+    const m = end ? seg.b : seg.a, x = Math.round(m.x) + east, n = { x: m.x, z: m.z, tx: 0, tz: 0 };
+    // a street that runs on beyond the edge of the town: the road to the airport leaves it where the town ends
+    for (let u = end ? seg.len : 0; n.z > b.z1 - 9 && u >= 0 && u <= seg.len; u += end ? -2 : 2) this.pose(seg, u, n);
+    // where the last street is one-way nobody could drive to the airport, or nobody back: it goes both ways up to the
+    // first crossing that has a way in and a way out
+    for (let q = seg, e = end, i = 0; i < 8; i++) {
+      const into = e ? -1 : 1;
+      if (!q.f || !q.r) { const n = q.f > 3 ? 2 : 1; q.f = q.r = n; }
+      const at = e ? q.a : q.b;
+      if (this.exits(q, into).some((x) => x.kind !== 'uturn') && at.arms.some((m) => m.seg !== q && this.lanes(m.seg, m.end ? 1 : -1) > 0)) break;
+      const h = this.headingAt(q, e ? 0 : 1) + (e ? Math.PI : 0);
+      const go = at.arms.filter((m) => m.seg !== q).map((m) => ({ m, k: Math.abs(turnAngle(h, this.headingAt(m.seg, m.end) + (m.end ? Math.PI : 0))) })).sort((u, v) => u.k - v.k)[0];
+      if (!go) break;
+      q = go.m.seg; e = go.m.end ? 1 : 0;
+    }
     const G = (x0: number, z0: number, x1: number, z1: number): AABB => ({ x0: x + x0, z0: z + z0, x1: x + x1, z1: z + z1 });
-    this.airport = { x, z, ex: n.x, ez: n.z, seg, ground: [G(Math.min(n.x - x - 6, -65), 0, Math.max(n.x - x + 6, 65), 12), G(n.x - x - 6, -23, n.x - x + 6, 3), G(-65, 10, 65, HALL.z0 + 1), G(-HALL.x, HALL.z0 - 1, HALL.x, HALL.z1 + 1), G(-169, HALL.z1, 169, 240), G(RUN.x0 - 28, 208, RUN.x1 + 28, 304)] };
+    this.airport = { x, z, ex: n.x, ez: n.z, seg, ground: [G(Math.min(n.x - x - 6, -65), 0, Math.max(n.x - x + 6, YARD.x1), 12), G(YARD.x0 - 5, 10, YARD.x1, 93), G(n.x - x - 17, -26, n.x - x + 17, 3), G(-65, 10, 65, HALL.z0 + 1), G(-HALL.x, HALL.z0 - 1, HALL.x, HALL.z1 + 1), G(-169, HALL.z1, 169, 240), G(RUN.x0 - 28, 208, RUN.x1 + 28, 304)] };
     this.field = pieces(this.place.id, n.x - x, n.z - z);
   }
   /** Supermarkets and bakery cafés all over the town, on streets one passes. Last of all, so that nothing else moves. */
@@ -880,11 +910,20 @@ export class City {
   private makeAirport(): void {
     const { x, z, seg, ex, ez } = this.airport, pose: Pose = { x: 0, z: 0, tx: 0, tz: 0 };
     for (const p of this.field) this.placeSolid(p.def, x + p.x, z + p.z, 0);
-    const end = Math.hypot(seg.b.x - ex, seg.b.z - ez) < 1, s = end ? Math.max(1, seg.len - 3) : Math.min(seg.len - 1, 3), k = end ? 1 : -1;
+    const at = this.nearestSeg(ex, ez, false), end = seg.b.z > seg.a.z, s = at.seg === seg ? Math.max(1, Math.min(seg.len - 1, at.s + (end ? -3 : 3))) : end ? Math.max(1, seg.len - 3) : Math.min(seg.len - 1, 3), k = end ? 1 : -1;
     this.pose(seg, s, pose);
     const front: Frontage = { seg, s, dir: this.lanes(seg, k) ? k : (-k as 1 | -1), cx: pose.x, cz: pose.z, dx: pose.tx * k, dz: pose.tz * k, ix: 0, iz: 1 };
     this.pois.push({ id: this.pois.length, type: 'airport', name: ['Aeroport', 'Аэропорт', 'Airport'], x, z: z + 40, r: 30, front, doorX: x, doorZ: z + HALL.z0 - 2, district: this.districtAt(x, this.bounds.z1) });
+    this.pois.push({ id: this.pois.length, type: 'freight', name: ['Fura terminali', 'Терминал фур', 'Truck depot'], x: x + 106, z: z + 30, r: 24, front, doorX: x + 106, doorZ: z + 30, district: this.districtAt(x, this.bounds.z1) });
+    // the frame over the street that leads out of the town
+    const [gx, gz, gh] = GATE[this.place.id].out, near = this.nearestSeg(gx, gz, false);
+    this.pose(near.seg, near.s, pose);
+    const same = Math.sin(gh) * pose.tx + Math.cos(gh) * pose.tz > 0 ? 1 : -1;
+    this.gate = { x: pose.x, z: pose.z, heading: Math.atan2(pose.tx * same, pose.tz * same), half: near.seg.road.half };
+    this.placeSolid(gantry(this.place.id === 'toshkent' ? ['SAMARQAND 310', 'NAMANGAN 290'] : ['TOSHKENT'], near.seg.road.half), pose.x, pose.z, this.gate.heading);
   }
+  /** where the highway begins, and which way it goes */
+  gate!: { x: number; z: number; heading: number; half: number };
   /** Is this ground one can stand and drive on: the city, or the airport? */
   inside(x: number, z: number, pad = 0): boolean {
     const b = this.bounds;

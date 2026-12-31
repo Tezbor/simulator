@@ -56,6 +56,8 @@ export class Works {
       if (this.g.mode !== 'menu' && this.side) this.t.begin();
     }).catch(() => undefined);
   }
+  /** One trip with the long lorry: his main job stays what it is. */
+  truck(): void { const g = this.g; if (!g.freight) location.hash = '#/fura'; else if (g.mode === 'menu') g.garage.away(); else void g.freight.call(); }
   /** Another main job, in the middle of the day or before it. */
   choose(w: 'fargo' | 'taxi' | 'tow'): void {
     const g = this.g, c = save().courier;

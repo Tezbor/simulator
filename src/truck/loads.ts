@@ -1,5 +1,7 @@
 // What a long-distance driver may carry, and where to. Places are real, everything else is not.
-import { PLAN_PASS, type RouteDef, type SectionDef, type Piece } from '../tezride/config';
+import { BOXES } from '../engine/lorry';
+import type { Place } from '../../server/src/wire';
+import type { SectionDef, Piece } from '../tezride/config';
 
 type Tr = [string, string, string];
 const S = (s: number): Piece => ({ s });
@@ -21,29 +23,44 @@ export const PLAN_SAMARKAND: SectionDef[] = [
   { region: 'city', name: 'Samarqand', pieces: [S(140), A(-9, 420), S(280)] },
 ];
 
-export const ROADS: Record<'sam' | 'nam', RouteDef> = {
-  sam: { id: 'fura-sam', from: 'toshkent', to: 'samarqand', km: 310, hours: 5.2, pitak: 0, pitakWait: 0, plan: PLAN_SAMARKAND, step: 1, needTrips: 0 },
-  nam: { id: 'fura-nam', from: 'toshkent', to: 'namangan', km: 290, hours: 5.4, pitak: 0, pitakWait: 0, plan: PLAN_PASS, step: 1, needTrips: 0 },
-};
-
 export interface Load {
-  id: string; name: Tr; about: Tr; road: 'sam' | 'nam'; pay: number;
+  id: string; name: Tr; about: Tr; /** from Tashkent; everything else goes there */ to: Place; pay: number;
   /** trips needed before somebody trusts him with it */
   need: number;
   /** how much harder a knock is on it */
   frail: number;
   /** how many cars of bandits come for it, and which */
   gang: string[];
-  color: number; white: boolean; open?: boolean; icon: string;
+  /** which trailer (engine/lorry.ts) */
+  box: string; color: number; white: boolean; open?: boolean; icon: string;
   /** o'clock at the start */
   at: number;
 }
-const RED = 0xc4161f;
 export const LOADS: Load[] = [
-  { id: 'melon', icon: '🍉', name: ['Mirzacho‘l qovunlari', 'Дыни из Мирзачуля', 'Mirzachul melons'], about: ['Birinchi reys. Qovunni hech kim o‘g‘irlamaydi. Deyarli.', 'Первый рейс. Дыни никто не ворует. Почти.', 'A first trip. Nobody steals melons. Nearly nobody.'], road: 'sam', pay: 1_800_000, need: 0, frail: 1, gang: ['nexia'], color: 0x2d5fa8, white: true, open: true, at: 9 * 60 },
-  { id: 'fargo', icon: '📦', name: ['Fargo posilkalari', 'Посылки Fargo', 'Fargo parcels'], about: ['Samarqandda 2 000 kishi kutyapti. +15 posilka hisobingizga.', 'В Самарканде ждут 2 000 человек. +15 посылок вам на счёт.', '2,000 people in Samarkand are waiting. +15 parcels to your name.'], road: 'sam', pay: 2_400_000, need: 1, frail: 1, gang: ['nexia', 'cobalt'], color: RED, white: true, at: 15 * 60 },
-  { id: 'glass', icon: '🫖', name: ['Rishton kulollari sopoli', 'Риштанская керамика', 'Rishtan pottery'], about: ['4 000 ta choynak. Chuqurlardan ehtiyot bo‘ling!', '4 000 чайников. Берегитесь ям!', '4,000 teapots. Mind the bumps!'], road: 'nam', pay: 3_200_000, need: 2, frail: 1.8, gang: ['cobalt'], color: 0xf1ede2, white: false, at: 8 * 60 },
-  { id: 'phones', icon: '📱', name: ['Bir fura telefon', 'Фура телефонов', 'A lorry full of phones'], about: ['Zokirning eski do‘stlari buni allaqachon biladi.', 'Старые друзья Закира уже в курсе.', 'Zokir’s old friends have already heard.'], road: 'sam', pay: 4_200_000, need: 3, frail: 1.2, gang: ['cobalt', 'lacetti', 'malibu'], color: 0x20242b, white: true, at: 18 * 60 + 30 },
-  { id: 'osh', icon: '🍚', name: ['Katta to‘y oshi', 'Плов на большую свадьбу', 'Plov for a huge wedding'], about: ['Uch ming mehmon och. Osh esa soviyapti!', 'Три тысячи голодных гостей. А плов стынет!', 'Three thousand hungry guests. And the plov is cooling!'], road: 'nam', pay: 4_800_000, need: 5, frail: 1.4, gang: ['nexia', 'lacetti'], color: 0x1f7a4a, white: true, at: 5 * 60 + 30 },
-  { id: 'secret', icon: '❓', name: ['Maxfiy yuk', 'Секретный груз', 'The secret load'], about: ['Ichida nima borligini hech kim aytmayapti. Juda og‘ir va qizil.', 'Что внутри, никто не говорит. Очень тяжёлое и красное.', 'Nobody will say what is inside. Very heavy, and red.'], road: 'sam', pay: 7_000_000, need: 7, frail: 1, gang: ['malibu', 'malibu', 'song', 'g63'], color: 0x3c4038, white: true, at: 20 * 60 },
+  { id: 'melon', icon: '🍉', name: ['Mirzacho‘l qovunlari', 'Дыни из Мирзачуля', 'Mirzachul melons'], about: ['Birinchi reys. Qovunni hech kim o‘g‘irlamaydi. Deyarli.', 'Первый рейс. Дыни никто не ворует. Почти.', 'A first trip. Nobody steals melons. Nearly nobody.'], to: 'samarqand', pay: 1_800_000, need: 0, frail: 1, gang: ['nexia'], box: 'melon', ...BOXES.melon, at: 9 * 60 },
+  { id: 'fargo', icon: '📦', name: ['Fargo posilkalari', 'Посылки Fargo', 'Fargo parcels'], about: ['Samarqandda 2 000 kishi kutyapti. +15 posilka hisobingizga.', 'В Самарканде ждут 2 000 человек. +15 посылок вам на счёт.', '2,000 people in Samarkand are waiting. +15 parcels to your name.'], to: 'samarqand', pay: 2_400_000, need: 1, frail: 1, gang: ['nexia', 'cobalt'], box: 'fargo', ...BOXES.fargo, at: 15 * 60 },
+  { id: 'glass', icon: '🫖', name: ['Rishton kulollari sopoli', 'Риштанская керамика', 'Rishtan pottery'], about: ['4 000 ta choynak. Chuqurlardan ehtiyot bo‘ling!', '4 000 чайников. Берегитесь ям!', '4,000 teapots. Mind the bumps!'], to: 'namangan', pay: 3_200_000, need: 2, frail: 1.8, gang: ['cobalt'], box: 'glass', ...BOXES.glass, at: 8 * 60 },
+  { id: 'phones', icon: '📱', name: ['Bir fura telefon', 'Фура телефонов', 'A lorry full of phones'], about: ['Zokirning eski do‘stlari buni allaqachon biladi.', 'Старые друзья Закира уже в курсе.', 'Zokir’s old friends have already heard.'], to: 'samarqand', pay: 4_200_000, need: 3, frail: 1.2, gang: ['cobalt', 'lacetti', 'malibu'], box: 'phones', ...BOXES.phones, at: 18 * 60 + 30 },
+  { id: 'osh', icon: '🍚', name: ['Katta to‘y oshi', 'Плов на большую свадьбу', 'Plov for a huge wedding'], about: ['Uch ming mehmon och. Osh esa soviyapti!', 'Три тысячи голодных гостей. А плов стынет!', 'Three thousand hungry guests. And the plov is cooling!'], to: 'namangan', pay: 4_800_000, need: 5, frail: 1.4, gang: ['nexia', 'lacetti'], box: 'osh', ...BOXES.osh, at: 5 * 60 + 30 },
+  { id: 'secret', icon: '❓', name: ['Maxfiy yuk', 'Секретный груз', 'The secret load'], about: ['Ichida nima borligini hech kim aytmayapti. Juda og‘ir va qizil.', 'Что внутри, никто не говорит. Очень тяжёлое и красное.', 'Nobody will say what is inside. Very heavy, and red.'], to: 'samarqand', pay: 7_000_000, need: 7, frail: 1, gang: ['malibu', 'malibu', 'song', 'g63'], box: 'secret', ...BOXES.secret, at: 20 * 60 },
 ];
+const back = (id: string, icon: string, name: Tr, about: Tr, pay: number, frail: number, gang: string[], box: string, at: number): Load => ({ id, icon, name, about, to: 'toshkent', pay, need: 0, frail, gang, box, ...BOXES[box], at });
+/** What the other cities send to the capital. */
+const BACK: Partial<Record<Place, Load>> = {
+  samarqand: back('non', '🫓', ['Samarqand noni', 'Самаркандские лепёшки', 'Samarkand bread'], ['10 000 ta issiq non. Hidiga chidang, yemang!', '10 000 горячих лепёшек. Терпите запах, не ешьте!', '10,000 warm loaves. Mind the smell, do not eat them!'], 2_600_000, 1, ['nexia', 'cobalt'], 'glass', 7 * 60),
+  buxoro: back('gilam', '🧶', ['Buxoro gilamlari', 'Бухарские ковры', 'Bukhara carpets'], ['300 ta gilam. Aytishlaricha, bittasi uchadi.', '300 ковров. Говорят, один из них летает.', '300 carpets. They say one of them flies.'], 3_900_000, 1, ['cobalt', 'lacetti'], 'phones', 10 * 60),
+  namangan: back('olma', '🍎', ['Namangan olmasi', 'Наманганские яблоки', 'Namangan apples'], ['O‘n tonna olma. Dovonda ehtiyot bo‘ling!', 'Десять тонн яблок. Осторожно на перевале!', 'Ten tonnes of apples. Careful on the pass!'], 2_700_000, 1.4, ['nexia'], 'melon', 9 * 60),
+  andijon: back('pomidor', '🍅', ['Andijon pomidori', 'Андижанские помидоры', 'Andijan tomatoes'], ['Yo sog‘ yetadi, yo tomat bo‘lib yetadi.', 'Доедут целыми или доедут томатной пастой.', 'They arrive whole, or they arrive as ketchup.'], 3_400_000, 1.8, ['cobalt'], 'fargo', 6 * 60),
+  fargona: back('atlas', '🧣', ['Marg‘ilon atlasi', 'Маргиланский атлас', 'Margilan silk'], ['Ming kelinning ko‘ylagi shu furada.', 'В этой фуре платья для тысячи невест.', 'A thousand brides are waiting for this silk.'], 3_600_000, 1.1, ['lacetti', 'cobalt'], 'osh', 14 * 60),
+};
+export const loadsFrom = (p: Place): Load[] => (p === 'toshkent' ? LOADS : BACK[p] ? [BACK[p]!] : []);
+
+/** One trip on the highway: what is left of the load, and what happened on the way. */
+export interface Trip { load: Load; from: Place; to: Place; cargo: number; first: boolean; shoved: number; spent: number; extra: number }
+export const SHOVED = 150_000;
+export function settle(r: Trip): { pay: number; bonus: number; sum: number } {
+  const round = (n: number): number => Math.round(n / 1000) * 1000, pay = round(r.load.pay * Math.max(0.25, r.cargo / 100)), bonus = r.first ? round(r.load.pay * 0.3) : 0;
+  return { pay, bonus, sum: Math.max(100_000, pay + bonus + r.shoved * SHOVED + r.extra - r.spent) };
+}
+/** Between two towns: the trip that comes out of the highway, or the wish to begin at the depot. */
+export const carry: { trip: Trip | null; start: boolean } = { trip: null, start: false };

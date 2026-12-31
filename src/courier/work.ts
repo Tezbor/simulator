@@ -26,7 +26,7 @@ addTable({
   'wk.flex.n': ['Bo‘sh vaqtda Fargo', 'Fargo в свободное время', 'Fargo in your spare time'],
 });
 
-export interface Desk { choose(w: 'fargo' | 'taxi' | 'tow'): void }
+export interface Desk { choose(w: 'fargo' | 'taxi' | 'tow'): void; /** to the depot, for one trip with the long lorry */ truck(): void }
 /** The four jobs in a sheet. `busy` says why it cannot be done just now. */
 export function openWork(desk: Desk, busy: () => string, open: (c: (Node | string)[], o: SheetOpts) => Sheet = sheet, done: () => void = () => undefined): void {
   const c = save().courier, now = c.work;
@@ -35,7 +35,7 @@ export function openWork(desk: Desk, busy: () => string, open: (c: (Node | strin
     const no = busy();
     if (no && w !== now) { sfx.bad(); toast(t(no), 'info', 3400); return; }
     sfx.ok(); s.close();
-    if (w === 'truck') { reached('work', LADDER_AT(c.jobs)); persist(); location.hash = '#/fura'; return; }
+    if (w === 'truck') { reached('work', LADDER_AT(c.jobs)); persist(); desk.truck(); return; }
     desk.choose(w); done();
   }, 'wk-row' + (w === now ? ' on' : '')))], { title: t('wk.title'), dismissable: true, cls: 'wk-sheet' });
 }

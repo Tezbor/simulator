@@ -100,7 +100,7 @@ export class Missions {
   delivered(): void { this.gap = Math.min(this.gap, 9); this.credit.look(); }
 
   /** Nothing else is going on. */
-  idle(): boolean { return this.free() && !this.card; }
+  idle(): boolean { return this.free() && !this.card && !this.g.freight?.on; }
   private free(): boolean {
     const g = this.g;
     return g.mode === 'drive' && !g.taken.lost && g.blocking === 0 && !g.derby && !g.online?.ringing && !g.stage && !g.camScene && !this.w.on && !g.jobs.busy() && !g.jobs.inHand() && !g.jobs.offer && !g.jobs.flow && !g.services.busy() && !g.services.hunted && !g.street.busy && !g.street.scene && !g.calls.on && !g.wreck.dead && !g.party.on && !g.lead?.films?.();
@@ -707,7 +707,7 @@ export class Missions {
   actions(out: Action[]): void {
     const g = this.g;
     if (g.armoured && g.mode === 'drive') out.push({ id: 'fire', label: t('tk.fire'), cls: 'btn btn-fire', run: () => { this.cannon.fire(); } });
-    if (this.w.on || !this.free() || this.card) return;
+    if (this.w.on || !this.free() || this.card || g.freight?.on) return;
     const { m, n } = this.next();
     // before the mission is his, there is work to be had as well
     out.push({ id: 'ms' + n + m.key, label: n ? t('ms.open', n, tr(m.title)) : t('ms.openx', tr(m.title)), cls: 'btn btn-dark', run: () => this.start() });

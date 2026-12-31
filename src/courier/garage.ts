@@ -8,6 +8,7 @@ import { sfx } from '../shared/audio';
 import { invite } from '../shared/friends';
 import { ICON, countUp, fargoLogo, langButton, sheet, soundButton, toast } from '../shared/ui';
 import { WORK_ICON, openWork } from './work';
+import { carry } from '../truck/loads';
 import { links, openLink } from '../shared/links';
 import { askName } from '../shared/name';
 import { showNews } from '../shared/news';
@@ -73,6 +74,10 @@ export class Garage {
 
   /** The hired car goes back when its day is over. */
   private due(): void { const id = dayOver(); if (!id) return; persist(); toast(t('rt.over', CARS.find((c) => c.id === id)?.name ?? ''), 'info', 5200); }
+
+  /** The day begins at the depot of the lorries. */
+  away(): void { carry.start = true; sfx.ok(); this.go(); }
+  go(): void { this.close(); this.g.startShift(); }
 
   open(): void {
     const g = this.g;

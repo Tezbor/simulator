@@ -5,6 +5,7 @@ export type SizeClass = 'S' | 'M' | 'L';
 export type Fuel = 'petrol' | 'methane' | 'electric';
 import { CRAFT_DIMS, isCraft } from '../engine/craft';
 import { MODEL_DIMS, SERVICE, type BodyType } from '../engine/cars';
+import { BOXES, RIG_DIMS } from '../engine/lorry';
 export type { BodyType };
 import { carPrice } from '../life/data';
 
@@ -146,8 +147,13 @@ export const SERVICE_CARS: CarSpec[] = [
 /** The lights and stripes that go with such a car. */
 export const LIVERY: Record<string, { lightbar?: 'police' | 'ambulance'; stripe?: number }> = { ypx: { lightbar: 'police', stripe: 0x1d53c9 }, medic: { lightbar: 'ambulance', stripe: 0xd42027 } };
 
+/** The long lorry: `fura` without a trailer, `fura_<box>` with one (engine/lorry.ts). The name says it all, so the others see it too. */
+const lorryOf = (id: string): CarSpec => { const box = id.slice(5); return { ...PATROL, ...RIG_DIMS, body: 'suv', id, model: box in BOXES ? 'rig:' + box : 'rig', make: 'Fargo', name: 'Fura', color: 0xc4161f, size: 'L', top: 92, accel: 2.4, grip: 6.6 } as CarSpec; };
+/** What the garage would call a lorry of the street. */
+export const lorryId = (model: string | undefined): string => (model?.startsWith('rig:') ? 'fura_' + model.slice(4) : 'fura');
+
 /** Somebody else's helicopter is looked up like a car. */
-export const carById = (id: string): CarSpec => CARS.find((c) => c.id === id) ?? STREET_CARS.find((c) => c.id === id) ?? (id === PATROL.id ? PATROL : SERVICE_CARS.find((c) => c.id === id)) ?? (isCraft(id) ? { ...CARS[0], ...CRAFT_DIMS[id], id } as CarSpec : CARS[0]);
+export const carById = (id: string): CarSpec => CARS.find((c) => c.id === id) ?? STREET_CARS.find((c) => c.id === id) ?? (id === PATROL.id ? PATROL : id.startsWith('fura') ? lorryOf(id) : SERVICE_CARS.find((c) => c.id === id)) ?? (isCraft(id) ? { ...CARS[0], ...CRAFT_DIMS[id], id } as CarSpec : CARS[0]);
 export const SIZE_RANK: Record<SizeClass, number> = { S: 0, M: 1, L: 2 };
 
 // ---- Shift --------------------------------------------------------------------------------------

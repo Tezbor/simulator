@@ -13,7 +13,7 @@ import { beamTexture } from './nightlights';
 import { blobTexture } from './textures';
 import { buildPackCar, disposePackCars, usePlates } from './packcar';
 import { buildTank } from './tank';
-import { buildTow } from './lorry';
+import { buildLorry, buildTow, type Tow } from './lorry';
 import { buildCraft, isCraft } from './craft';
 import { buildF1 } from './f1';
 
@@ -79,6 +79,8 @@ export interface CarMesh {
   free?(): void;
   /** only on a car that had to take somebody else's body: its own has arrived, so build it anew */
   better?(): boolean;
+  /** the trailer it pulls */
+  tow?: Tow;
   /** seen from far away: drawn with a fraction of the triangles */
   far?(on: boolean): void;
   /** the tank only: what turns, and what jumps back when it fires */
@@ -299,6 +301,7 @@ export function blobMesh(): THREE.Mesh {
 export function buildCar(d: CarDims, look: CarLook): CarMesh {
   if (d.model === 'tank') return buildTank(blobMesh);
   if (d.model === 'evak') return buildTow(blobMesh);
+  if (d.model?.startsWith('rig')) return buildLorry(d.model, look.color, blobMesh);
   if (d.model === 'f1') return buildF1(blobMesh, look.color, look.brand, look.tune);
   if (isCraft(d.model)) return buildCraft(d.model, blobMesh, look.brand);
   const s = shared();

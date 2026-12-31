@@ -15,7 +15,7 @@ export interface Route {
   side: 'left' | 'right';
 }
 
-export interface NavTarget { x: number; z: number; front?: Frontage | null }
+export interface NavTarget { x: number; z: number; front?: Frontage | null; /** with a trailer nobody turns round in the road if there is another way */ long?: boolean }
 
 const COST = { straight: 0, left: 14, right: 8, uturn: 120 };
 const exitsCache = new WeakMap<City, Exit[][]>();
@@ -38,23 +38,36 @@ function trace(city: City, seg: Segment, from: number, to: number, out: { x: num
 }
 
 /** To the airport and back: the last stretch is no street of the map. */
-function beyond(city: City, px: number, pz: number, target: NavTarget, plan: () => Route): Route {
-  const a = city.airport, out = pz > a.z - 8, there = target.z > a.z - 8;
-  if (!there) return plan();
-  const last = [{ x: target.x, z: a.z + 6 }, { x: target.x, z: target.z }], from = out ? [{ x: px, z: pz }] : [{ x: a.ex, z: a.ez }, { x: a.ex, z: a.z + 6 }];
+function beyond(city: City, px: number, pz: number, heading: number, target: NavTarget, plan: () => Route): Route {
+  // the road between the front road and the first street belongs to the airport too
+  const a = city.airport, link = Math.abs(px - a.ex) < 9 && pz > a.ez - 2, out = pz > a.z - 8, there = target.z > a.z - 8;
+  if (!there && !out && !(link && pz > a.ez + 3)) return plan();
+  if (!there) {
+    // off the forecourt or out of the yard, along the front road and up to the first street
+    const r = streets(city, a.ex, a.ez, Math.PI, target), side = a.ex > px ? 1 : -1, way = [{ x: px, z: pz }];
+    let left = Math.abs(a.ex - px), turn: Turn = side > 0 ? 'left' : 'right';
+    if (pz > a.z + 11) { way.push({ x: px, z: a.z + 6 }); left = pz - a.z - 6; turn = side > 0 ? 'right' : 'left'; }
+    if (pz > a.z - 1 && Math.abs(a.ex - px) > 7) way.push({ x: a.ex, z: a.z + 6 }); else if (pz <= a.z - 1) { left = 0; turn = r.turn; }
+    way.push({ x: a.ex, z: a.ez });
+    let len = 0;
+    for (let i = 1; i < way.length; i++) len += Math.hypot(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z);
+    return { ...r, pts: [...way, ...r.pts], total: r.total + len, turn, turnDist: left || len + r.turnDist };
+  }
+  const last = [{ x: target.x, z: a.z + 6 }, { x: target.x, z: target.z }], from = out ? [{ x: px, z: pz }] : link ? [{ x: px, z: pz }, { x: a.ex, z: a.z + 6 }] : [{ x: a.ex, z: a.ez }, { x: a.ex, z: a.z + 6 }];
   // on the forecourt already, or on the other side of the hall
   const more = out && pz > a.z + 13 ? [{ x: px, z: pz }, last[1]] : [...from, ...last];
   let len = 0;
   for (let i = 1; i < more.length; i++) len += Math.hypot(more[i].x - more[i - 1].x, more[i].z - more[i - 1].z);
-  if (out) return { pts: more, total: len, turn: len < 60 ? 'arrive' : 'straight', turnDist: len, street: '', side: 'right' };
-  const r = plan();
+  if (out || link) return { pts: more, total: len, turn: len < 60 ? 'arrive' : 'straight', turnDist: len, street: '', side: 'right' };
+  // to the street that leads there, not to the one that happens to be nearest on the map
+  const r = streets(city, px, pz, heading, { x: a.ex, z: a.ez, long: target.long, front: city.poisOf('airport')[0]?.front });
   r.pts.pop();
   r.pts.push(...more);
   r.total += len;
   if (r.turn === 'arrive') { r.turn = 'straight'; r.turnDist = r.total; }
   return r;
 }
-export function planRoute(city: City, px: number, pz: number, heading: number, target: NavTarget): Route { return beyond(city, px, pz, target, () => streets(city, px, pz, heading, target)); }
+export function planRoute(city: City, px: number, pz: number, heading: number, target: NavTarget): Route { return beyond(city, px, pz, heading, target, () => streets(city, px, pz, heading, target)); }
 function streets(city: City, px: number, pz: number, heading: number, target: NavTarget): Route {
   const S = city.segs.length * 2;
   const dist = new Float64Array(S).fill(Infinity);
@@ -71,7 +84,7 @@ function streets(city: City, px: number, pz: number, heading: number, target: Na
       const k = seg.id * 2 + (dir > 0 ? 0 : 1);
       city.pose(seg, s, pose);
       const facing = (Math.sin(heading) * pose.tx + Math.cos(heading) * pose.tz) * dir;
-      const d = (dir > 0 ? seg.len - s : s) + extra + (facing < -0.25 && seg.r > 0 ? 70 : 0);
+      const d = (dir > 0 ? seg.len - s : s) + extra + (facing < -0.25 && (seg.r > 0 || target.long) ? (target.long ? 700 : 70) : 0);
       if (d < dist[k]) { dist[k] = d; startS[k] = s; }
     }
   };
@@ -127,7 +140,7 @@ function streets(city: City, px: number, pz: number, heading: number, target: Na
     done[u] = 1;
     for (const e of exitsOf(city, u)) {
       const k = e.seg.id * 2 + (e.dir > 0 ? 0 : 1);
-      const w = d + COST[e.kind] + 12;
+      const w = d + (target.long ? (e.kind === 'uturn' ? 900 : COST[e.kind]) + (e.seg.road.cls > 1 ? e.seg.len * 0.5 : 0) : COST[e.kind]) + 12;
       const g = goals.find((q) => q.k === k);
       if (g) {
         const c = w + (g.d > 0 ? tn.s : tn.seg.len - tn.s) + g.wrong;
@@ -180,7 +193,7 @@ function streets(city: City, px: number, pz: number, heading: number, target: Na
 }
 
 /** On foot: the shortest way along any street, one-way or not, with the same turn prompts. */
-export function walkRoute(city: City, px: number, pz: number, heading: number, target: NavTarget): Route { return beyond(city, px, pz, target, () => paths(city, px, pz, heading, target)); }
+export function walkRoute(city: City, px: number, pz: number, heading: number, target: NavTarget): Route { return beyond(city, px, pz, heading, target, () => paths(city, px, pz, heading, target)); }
 function paths(city: City, px: number, pz: number, heading: number, target: NavTarget): Route {
   const from = city.nearestSeg(px, pz, false), to = target.front ? { seg: target.front.seg, s: target.front.s } : city.nearestSeg(target.x, target.z, false);
   const n = city.nodes.length, far = new Float64Array(n).fill(Infinity), via: ({ seg: Segment; end: 0 | 1 } | null)[] = new Array(n).fill(null), over = new Uint8Array(n);
