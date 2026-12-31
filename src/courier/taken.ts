@@ -390,7 +390,7 @@ export class Taken {
     if (q.barA) q.barA.visible = on;
     if (q.barB) q.barB.visible = !on;
     if (l.siren) setSirenVolume(g.mode === 'drive' ? 0.045 : 0.02, 0, 0, 14);
-    if (l.tg) { l.tg.x = m.x; l.tg.z = m.z; }
+    if (l.tg) { l.tg.x = m.x; l.tg.z = m.z; g.follow(l.tg); }
     if (g.mode !== 'drive' || g.blocking || l.got) return;
     const d = near(g.car, m), close = d < TAKE.near;
     l.near = l.near < 0 ? l.near + dt : close ? l.near + dt : Math.max(0, l.near - dt * 0.6);

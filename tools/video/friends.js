@@ -28,6 +28,7 @@
       if (m.t === 'hi') this.down({ t: 'in', id: 1, room: 'FRNDS', max: 20, full: false, who: F.all.map((f) => f.who), heat: null, now, talk: true });
       else if (m.t === 'echo') setTimeout(() => this.down({ t: 'echo', c: m.c, now: performance.now() }), 40);
       else if (m.t === 'hit') { F.hits++; F.onhit?.(m); }
+      else if (m.t === 'do') F.ondo?.(m.k);
       else if (m.t === 'lap') F.mine = m.d;
       else if (m.t === 'done') F.done = m.ms;
     }

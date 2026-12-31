@@ -107,7 +107,8 @@ export class Chase {
   /** A patrol saw it: pull over, papers, protocol. */
   pullOver(key: string, fine: number, strike: boolean, crash = false): void {
     const g = this.g, w = this.w;
-    if (g.mode === 'menu' || g.lucky.friend || g.works.on || g.armoured) return;
+    // with the siren on, after a thief, the rules of the road wait
+    if (g.mode === 'menu' || g.lucky.friend || g.works.on || g.armoured || g.taken.ride?.cop) return;
     if (w) { this.add(key, fine); w.strike = w.strike || strike; if (w.phase === 'hunt') this.star(); return; }
     const c = g.car, tr = g.trail, i0 = Math.max(0, tr.length - 26), from = tr.length > 6 ? tr[i0] : { x: c.x - c.fx * 40, z: c.z - c.fz * 40 };
     const u = this.s.spawn('police', from.x, from.z, c.heading, null, 8.5);
@@ -119,7 +120,7 @@ export class Chase {
   /** Somebody complains about him. `now`: the police saw it with their own eyes. */
   report(key: string, kind: keyof typeof FINES, now = false): void {
     const g = this.g, me = this.s.me;
-    if (g.mode === 'menu' || g.wreck.away || g.lucky.friend || g.works.on || g.armoured) return;
+    if (g.mode === 'menu' || g.wreck.away || g.lucky.friend || g.works.on || g.armoured || (g.taken.ride?.cop && kind !== 'ped' && kind !== 'assault')) return;
     if (this.w) { this.add(key, FINES[kind]); if (this.w.phase === 'hunt') this.star(); return; }
     if (this.call) { this.add(key, FINES[kind]); this.call.t = Math.min(this.call.t, now ? 1 : 4); return; }
     this.call = { t: now ? 1 : CHASE.callSec[0] + Math.random() * (CHASE.callSec[1] - CHASE.callSec[0]), items: [{ key, fine: FINES[kind], n: 1 }], x: me.x, z: me.z, wait: 0 };

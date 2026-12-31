@@ -183,6 +183,8 @@ export class Gather {
 
   /** Cars that follow each other: everybody who can be reached from him, from one car to the next. */
   private linked(): number {
+    // a thief and the one after him are no convoy
+    if (this.g.taken.ride || this.g.taken.lost) return 1;
     const c = this.g.car, all = this.o.mates.near.filter((m) => m.far < CONVOY.near * CONVOY.most && m.where === WHEEL && m.car.on), seen: { x: number; z: number; vx: number; vz: number }[] = [{ x: c.x, z: c.z, vx: c.wx, vz: c.wz }], left = new Set<Mate>(all);
     for (let i = 0; i < seen.length && seen.length < CONVOY.most; i++) for (const m of left) {
       const a = seen[i], v = m.last!, sp = Math.hypot(v.vx, v.vz), as = Math.hypot(a.vx, a.vz);

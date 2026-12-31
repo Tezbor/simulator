@@ -787,6 +787,8 @@ export class Game {
 
   // ---- where to ----------------------------------------------------------------------------------
 
+  /** The light over a target that moves. */
+  follow(tg: Target): void { if (this.target === tg) { this.beacon.position.set(tg.x, 30, tg.z); this.beacon.visible = Math.hypot(tg.x - this.car.x, tg.z - this.car.z) > 26; this.ring.position.set(tg.x, 0.08, tg.z); } }
   setTarget(tg: Target | null): void {
     this.target = tg;
     this.route = null;
@@ -899,7 +901,7 @@ export class Game {
 
     // red light: the moment the car enters the crossing
     if (loc.node) {
-      if (!this.inNode && this.lastSeg && loc.node.signal && kmh > 9 && c.v > 0) {
+      if (!this.inNode && this.lastSeg && loc.node.signal && kmh > 9 && c.v > 0 && !this.taken.ride?.cop) {
         if (this.arriving(loc.node, this.lastSeg) && this.city.signal(loc.node, this.lastSeg, this.time) === 'r' && this.cool('red', 6)) {
           this.reds = this.reds.filter((q) => this.time - q < RULES.redWindow);
           this.reds.push(this.time);
@@ -933,7 +935,7 @@ export class Game {
       // on a one-way street every lane is wrong when driven backwards
       wrong = loc.seg.r === 0 ? ax < -0.5 && loc.seg !== this.city.airport.seg : (ax > 0.5 && lat < -0.8) || (ax < -0.5 && lat > 0.8);
     }
-    if (wrong) {
+    if (wrong && !this.taken.ride?.cop) {
       this.wrongT += dt;
       if (this.wrongT > 1.1) this.hud.setHint(t('c.hint.wrong'));
       if (this.wrongT > RULES.wrongSec && this.cool('wrong', 60)) {
@@ -1064,7 +1066,7 @@ export class Game {
     if (!this.works.on && !this.armoured) this.temper.hit(other, impact);
     if (this.health <= 0) { void this.wreck.hospital(); return; }
     if (!dead) { if (this.wreck.dead) this.wreck.die(); else this.repair.knock(impact); }
-    if (other && impact > RULES.crashReport && !this.works.on && !this.armoured) {
+    if (other && impact > RULES.crashReport && !this.works.on && !this.armoured && !this.taken.ride?.cop) {
       this.st.violations++;
       this.reliability(RELIABILITY.crash);
       this.services.pullOver('c.v.crash', FINES.crash, false, true);
