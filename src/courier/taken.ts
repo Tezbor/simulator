@@ -6,22 +6,24 @@
 import type { CarLook, CarMesh } from '../engine/cars';
 import type { Brand } from '../engine/brand';
 import { isCraft } from '../engine/craft';
+import { driveOf } from '../engine/dynamics';
 import { setSirenVolume, sfx, startSiren, stopSiren } from '../shared/audio';
 import { btn, h, vibrate } from '../shared/dom';
 import { t } from '../shared/i18n';
 import { save } from '../shared/store';
 import { toast } from '../shared/ui';
-import { CARS, PATROL, STREET_CARS, TAKE, carById, type CarSpec } from './config';
+import { CARS, LIVERY, PATROL, SERVICE_CARS, STREET_CARS, TAKE, carById, type CarSpec } from './config';
 import type { Game, Target } from './game';
 import type { Action } from './hud';
 import type { Mate } from './mates';
 import { tuneOf } from './parts';
+import type { Unit } from './services';
 import type { AiCar, Obstacle } from './traffic';
 import { FOOT, INSIDE, WHEEL } from '../../server/src/wire';
 import './strings.taken';
 
 /** What he drives when it is not his. */
-export interface Ride { id: string; look: Pick<CarLook, 'color' | 'taxi' | 'tune' | 'brand' | 'number' | 'plate' | 'lightbar' | 'stripe'>; /** a patrol car, lent to somebody who is after his own */ cop?: boolean; /** the player it was taken from */ from?: number }
+export interface Ride { id: string; look: Pick<CarLook, 'color' | 'taxi' | 'tune' | 'brand' | 'number' | 'plate' | 'lightbar' | 'stripe'>; /** a patrol car, lent to somebody who is after his own */ cop?: boolean; /** a tank: until when it has fuel (performance.now) */ dry?: number; /** the player it was taken from */ from?: number }
 /** His own car while somebody else has it. `near`: seconds he has been close behind it; `got`: when he had caught him. */
 interface Lost { id: number; name: string; till: number; near: number; got: number; tg: Target | null; siren: boolean }
 /** A car that he has left standing: his own (`ride` null), or one he has had enough of. */
@@ -30,9 +32,7 @@ type Street = AiCar & { make?: { d: { model?: string; body: string }; look: CarL
 
 const KNOWN = [...CARS, ...STREET_CARS];
 /** What the garage calls a car of the street; one that nobody knows is the commonest of its kind. */
-function specOf(c: Street): CarSpec { const d = c.make?.d; return KNOWN.find((q) => q.id === d?.model || q.model === d?.model) ?? carById(d?.body === 'van' ? 'damas' : 'cobalt'); }
-/** a tank and a tow truck stay with whoever drives them */
-const NEVER = ['tank', 'evak'];
+function specOf(c: Street): CarSpec { const d = c.make?.d; if (c.bus) return SERVICE_CARS[0]; return KNOWN.find((q) => q.id === d?.model || q.model === d?.model) ?? carById(d?.body === 'van' ? 'damas' : 'cobalt'); }
 const near = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Taken {
@@ -68,7 +68,7 @@ export class Taken {
   private park(): void {
     const g = this.g, c = g.car, s = g.spec;
     this.hand();
-    this.left.push({ mesh: g.leaveCar(), x: c.x, z: c.z, heading: c.heading, len: s.len, wid: s.wid, mass: 1500, v: 0, spec: s, ride: this.ride, damage: g.damage, flat: save().courier.flat });
+    this.left.push({ mesh: g.leaveCar(), x: c.x, z: c.z, heading: c.heading, len: s.len, wid: s.wid, mass: driveOf(s.model).mass, v: 0, spec: s, ride: this.ride, damage: g.damage, flat: save().courier.flat });
     const old = this.left.filter((l) => l.ride);
     if (old.length > TAKE.most) this.remove(old[0]);
   }
@@ -91,7 +91,7 @@ export class Taken {
   /** Whoever it belongs to gets it back. */
   private hand(): void { const r = this.ride; if (r?.from !== undefined) { this.g.online?.tell2('back', r.from); r.from = undefined; } }
 
-  private free4(): boolean { const g = this.g; return !this.busy && g.mode === 'foot' && g.foot.free && !g.works.m?.borrowed && !g.party.on && !g.derby && !g.armoured && !g.lucky.friend && !g.wreck.away; }
+  private free4(): boolean { const g = this.g; return !this.busy && g.mode === 'foot' && g.foot.free && !g.works.m?.borrowed && !g.party.on && !g.derby && !g.lucky.friend && !g.wreck.away; }
 
   /** One that he has driven before: nobody sits in it. */
   private again(l: Left): void {
@@ -139,6 +139,22 @@ export class Taken {
     g.later(1.6, () => { if (this.on) g.services.chase.stolen(); });
   }
 
+  /** A car with lights on the roof: nobody sits in it, but somebody runs after him. */
+  private grab(u: Unit): void {
+    const g = this.g, cop = u.kind === 'police', id = cop ? PATROL.id : 'medic';
+    if (g.brawl.lost) { toast(t('c.fr.left'), 'bad', 3200); return; }
+    if (!g.services.units.includes(u)) return;
+    const at = { x: u.x, z: u.z, heading: u.heading }, o = u.crew[0];
+    g.mouth.text(cop ? 'tkn.heyCop' : 'tkn.heyMed', o ? { x: o.x, z: o.z } : at, 'b-angry');
+    sfx.door();
+    g.services.snatch(u);
+    this.into(id, { id, look: { color: carById(id).color, ...LIVERY[id] } }, at, 0, false);
+    vibrate([40, 40, 80]);
+    toast(t(cop ? 'tkn.gotCop' : 'tkn.gotMed'), 'bad', 5200);
+    this.heat();
+    g.later(1.2, () => { if (this.on) g.services.chase.stolen('', false, cop ? 4 : 3); });
+  }
+
   /** From now on a patrol may know the car again at any time. */
   private heat(): void { this.wantedT = TAKE.calm[0] + Math.random() * (TAKE.calm[1] - TAKE.calm[0]); }
 
@@ -182,15 +198,25 @@ export class Taken {
     for (const l of [...this.left]) if (l.ride && near(l, g.services.me) > TAKE.far) this.remove(l);
     if (this.door && now > this.door.till) this.shut(false);
     const card = this.card;
-    if (card && card.wheel && (Math.abs(g.car.v) > 4.5 || near(g.car, this.cardFrom) > 6)) { g.online?.tell2('no', card.who); this.ask4(null); toast(t('tkn.fled'), 'good', 2600); }
+    if (card && card.wheel && (g.mode === 'fly' ? !g.sky?.landed : Math.abs(g.car.v) > 4.5 || near(g.car, this.cardFrom) > 6)) { g.online?.tell2('no', card.who); this.ask4(null); toast(t('tkn.fled'), 'good', 2600); }
     else if (card && now > card.till) { this.ask4(null); card.late(); }
     this.after(dt, now);
+    this.empty(now);
     // behind his own wheel again: open, and nothing is owed to him
     if (!this.ride && g.mode === 'drive') this.locked = this.free = false;
     if (!this.ride || this.ride.cop || g.mode !== 'drive' || g.works.on || g.wreck.dead || g.services.chase.busy) return;
     // out of sight is not forgotten: every patrol has the number
     this.wantedT -= dt;
     if (this.wantedT <= 0) { this.heat(); g.services.chase.stolen('tkn.seen', true); }
+  }
+  /** A stolen tank drinks. When it is dry the police only have to pick him up. */
+  private empty(now: number): void {
+    const g = this.g, r = this.ride;
+    if (!r?.dry || now < r.dry || g.blocking || g.works.on || g.wreck.away || (g.mode !== 'drive' && g.mode !== 'foot')) return;
+    r.dry = undefined;
+    toast(t('tkn.isDry'), 'bad', 5200);
+    if (g.mode === 'drive' && g.services.hunted && g.services.chase.nab()) return;
+    this.seized();
   }
   /** He has shaken them off, for now. */
   escaped(): void { this.heat(); toast(t('tkn.away'), 'good', 4600); }
@@ -209,16 +235,21 @@ export class Taken {
     const at = (c: { x: number; z: number; len: number }): boolean => near(f, c) < c.len / 2 + TAKE.reach, own = out.some((a) => a.id === 'in');
     if (!own) for (const l of this.left) if (at(l) && l.damage < 100) { this.first(out, { id: 'in', label: l.ride ? t('tkn.back', l.spec.name) : t('tkn.own'), run: () => this.again(l) }); return; }
     // of all the cars within reach the one he stands nearest to
-    let best: Street | null = null, town = true, bd = 1e9;
-    for (const c of g.traffic.cars) if (!c.bus && !c.flat && Math.abs(c.v) < TAKE.slow && at(c) && near(f, c) < bd) { best = c; bd = near(f, c); }
+    let best: Street | null = null, town = true, bd = 1e9, unit: Unit | null = null;
+    // the police walk after him, and their car stands there open
+    if (!g.works.on && !this.lost) for (const u of g.services.units) if ((u.kind === 'police' || u.kind === 'ambulance') && !u.run.out && !u.run.post && Math.abs(u.v) < 1.5 && at(u.body) && near(f, u) < bd) { unit = u; bd = near(f, u); }
+    for (const c of g.traffic.cars) if (!c.flat && Math.abs(c.v) < TAKE.slow && at(c) && near(f, c) < bd) { best = c; unit = null; bd = near(f, c); }
     g.yards.bodies(this.yard);
-    for (const c of this.yard) if (at(c) && near(f, c) < bd) { best = c; bd = near(f, c); town = false; }
+    for (const c of this.yard) if (at(c) && near(f, c) < bd) { best = c; unit = null; bd = near(f, c); town = false; }
+    if (unit) { const u = unit; this.first(out, { id: 'take', label: t(u.kind === 'police' ? 'tkn.takeCop' : 'tkn.takeMed'), run: () => this.grab(u) }); return; }
     if (best && !(own && near(f, g.car) < bd)) { const c = best, w = town; this.first(out, { id: 'take', label: t('tkn.take', specOf(c).name), run: () => void this.take(c, w) }); return; }
     if (!o?.line.up || this.door || g.works.on || this.lost) return;
     for (const m of o.mates.near) {
       if (m.far > 12) break;
-      if (!m.car.on || !m.body.mesh || NEVER.includes(m.spec.id) || m.spec.id === PATROL.id || isCraft(m.spec.id) || !at({ x: m.car.x, z: m.car.z, len: m.spec.len })) continue;
+      if (!m.car.on || !m.body.mesh || !at({ x: m.car.x, z: m.car.z, len: m.spec.len })) continue;
       const sits = m.where === WHEEL;
+      // one that flies has to stand on the ground
+      if (isCraft(m.spec.id) && (!sits || (m.last?.pose ?? 0) > 0)) continue;
       if (sits ? Math.abs(m.speed) > 2 : m.where !== FOOT && m.where !== INSIDE) continue;
       this.first(out, { id: 'try' + m.id, label: t(sits ? 'tkn.pull' : 'tkn.try', m.name), run: () => this.pull(m, sits) });
       return;
@@ -235,7 +266,7 @@ export class Taken {
 
   /** `sits`: the owner is behind the wheel. */
   private pull(m: Mate, sits: boolean): void {
-    this.door = { m, till: performance.now() + (sits ? TAKE.pull : TAKE.ask) * 1000 + 2500 };
+    this.door = { m, till: performance.now() + (sits ? (m.spec.id === 'tank' ? TAKE.heavy : TAKE.pull) : TAKE.ask) * 1000 + 2500 };
     sfx.knock();
     toast(t(sits ? 'tkn.pulling' : 'tkn.trying', m.name), 'info', 2600);
     this.g.online!.tell2(sits ? 'pull' : 'try', m.id);
@@ -254,13 +285,16 @@ export class Taken {
     const g = this.g, spec = m.spec, c = m.car;
     this.door = null;
     if (!this.free4() || near(g.foot, c) > spec.len / 2 + 4) return;
+    if (isCraft(spec.id)) { if (g.sky) { toast(t('tkn.gotMate', m.name, t('sky.n.' + spec.id)), 'bad', 5200); g.sky.seize(spec.id, c.x, c.z, c.heading); } return; }
     const { color, tune } = tuneOf(m.kit, spec.color);
     sfx.door();
-    this.into(spec.id, { id: spec.id, look: { color, tune, brand: (['fargo', 'tezbor', 'tezride'] as string[]).includes(m.logo) ? m.logo as Brand : undefined, number: m.plate }, from: m.id }, { x: c.x, z: c.z, heading: c.heading }, 0, false);
+    this.into(spec.id, { id: spec.id, look: { color, tune, ...LIVERY[spec.id], brand: (['fargo', 'tezbor', 'tezride'] as string[]).includes(m.logo) ? m.logo as Brand : undefined, number: m.plate }, from: m.id, ...(spec.id === 'tank' ? { dry: performance.now() + TAKE.dry * 1000 } : {}) }, { x: c.x, z: c.z, heading: c.heading }, 0, false);
     vibrate([40, 40, 80]);
     toast(t('tkn.gotMate', m.name, spec.name), 'bad', 5200);
     this.heat();
-    g.later(1.2, () => { if (this.on) g.services.chase.stolen(); });
+    const tank = spec.id === 'tank';
+    if (tank) g.later(5.4, () => { if (this.on) toast(t('tkn.dry', TAKE.dry), 'info', 5200); });
+    g.later(1.2, () => { if (this.on) g.services.chase.stolen('', false, tank ? 4 : 2); });
   }
 
   // ---- they at his ------------------------------------------------------------------------------------------------
@@ -272,11 +306,11 @@ export class Taken {
     const g = this.g, [, what, id] = k.split('.'), o = g.online!;
     if (Number(id) !== o.id) return;
     if (what === 'try' || what === 'pull') {
-      const sits = what === 'pull', now = performance.now(), busy = g.works.on || g.wreck.away || g.wreck.dead || !!g.derby || !!this.lost || !!this.ride || g.armoured || now < this.spared;
-      const theirs = sits ? g.mode === 'drive' : g.foot.active && !this.ride && !this.lost;
+      const sits = what === 'pull', now = performance.now(), busy = g.works.on || g.wreck.away || g.wreck.dead || !!g.derby || !!this.lost || !!this.ride?.cop || now < this.spared, air = g.mode === 'fly' ? g.sky?.landed ?? null : null;
+      const theirs = sits ? g.mode === 'drive' || !!air : g.foot.active && !this.ride && !this.lost;
       // an order on the way, a mission, the police behind him, a newcomer: his doors are locked
-      const open = sits ? theirs && !busy && g.blocking === 0 && Math.abs(g.car.v) < 3 && !g.jobs.inHand() && !g.jobs.busy() && !g.services.busy() && save().courier.delivered >= TAKE.least : (g.mode === 'foot' || g.mode === 'stage') && !busy && theirs && !this.locked;
-      if (!open || this.card || near(m, g.car) > 12) { o.tell2('no', m.id); if (theirs) { this.alarm(); toast(t(sits ? 'tkn.held' : 'tkn.saved', m.name), 'info', 3600); } return; }
+      const open = sits ? theirs && !busy && g.blocking === 0 && (!!air || Math.abs(g.car.v) < 3) && !g.jobs.inHand() && !g.jobs.busy() && !g.services.busy() && save().courier.delivered >= TAKE.least : (g.mode === 'foot' || g.mode === 'stage') && !busy && theirs && !this.locked;
+      if (!open || this.card || near(m, air ?? g.car) > 14) { o.tell2('no', m.id); if (theirs) { this.alarm(); toast(t(sits ? 'tkn.held' : 'tkn.saved', m.name), 'info', 3600); } return; }
       this.ask4(m, sits);
     } else if (what === 'kick') {
       if (g.mode !== 'drive' || near(m, g.car) > 9) return;
@@ -296,7 +330,8 @@ export class Taken {
     if (!m) return;
     const g = this.g, o = g.online!, no = (k: string): void => { o.tell2(k, m.id); this.ask4(null); };
     this.cardFrom = { x: g.car.x, z: g.car.z };
-    this.show(m.id, t(sits ? 'tkn.ask.out' : 'tkn.ask', m.name), sits ? TAKE.pull : TAKE.ask, () => this.robbed(m.id), sits
+    const sec = !sits ? TAKE.ask : g.armoured && g.mode === 'drive' ? TAKE.heavy : TAKE.pull;
+    this.show(m.id, t(sits ? 'tkn.ask.out' : 'tkn.ask', m.name), sec, () => this.robbed(m.id), sits
       ? [[t('tkn.ask.hold'), () => { no('no'); sfx.blink(true); toast(t('tkn.locked'), 'good', 2200); }]]
       : [[t('tkn.ask.lock'), () => { no('no'); this.lock(); }], [t('tkn.ask.tell'), () => { no('hey'); g.mouth.text('tkn.tell', g.foot.at, 'b-me'); this.alarm(); }]], sits);
     this.alarm();
@@ -312,11 +347,14 @@ export class Taken {
   /** Too late: somebody else has it. */
   private robbed(id: number): void {
     const g = this.g, o = g.online, m = o?.mates.list.get(id);
-    if (!m || this.ride || this.lost || !o!.line.up || near(m, g.car) > 12) return;
+    const air = g.mode === 'fly' ? g.sky?.landed ?? null : null;
+    if (!m || this.ride?.cop || this.lost || !o!.line.up || near(m, air ?? g.car) > 14 || (g.mode === 'fly' && !air)) return;
     o!.tell2('ok', id);
-    this.free = true;
     this.spared = performance.now() + TAKE.spare * 1000;
     sfx.lost();
+    // his own machine waits for him at the airport again
+    if (air) { g.sky!.lose(); toast(t('tkn.lostAir', m.name), 'bad', 6200); return; }
+    this.free = true;
     if (g.mode === 'drive') {
       const c = g.car;
       c.v = 0;
@@ -325,6 +363,8 @@ export class Taken {
       g.foot.fall(0.9, c.fz * 3.2, -c.fx * 3.2, 1.2);
       g.jar(0.6); g.flash('hit');
     }
+    // easy come, easy go: it was not his either
+    if (this.ride) { this.giveUp(); toast(t('tkn.lostRide', m.name), 'bad', 6200); return; }
     // with a parcel in his arms he has no time for this: it is found at once
     if (g.mode !== 'foot' || g.works.on || g.jobs.inHand() || g.jobs.busy()) { this.away(); this.home(200); toast(t('tkn.lost', m.name), 'bad', 6200); return; }
     this.lost = { id, name: m.name, till: performance.now() + TAKE.wait * 1000, near: 0, got: 0, tg: null, siren: false };

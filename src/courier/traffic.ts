@@ -181,6 +181,8 @@ export class Traffic {
       let pickD = TRAFFIC_MIX[0];
       let r = this.rnd();
       for (const d of TRAFFIC_MIX) { if (r < d.w) { pickD = d; break; } r -= d.w; }
+      // every town has a bus, except where drawing one costs too much
+      if (i === 4 && !buses && quality !== 'low') pickD = TRAFFIC_MIX.find((q) => q.d.body === 'bus') ?? pickD;
       if (pickD.d.body === 'bus' && ++buses > 2) pickD = TRAFFIC_MIX[0];
       const bus = pickD.d.body === 'bus';
       const color = bus ? SERVICE.bus.look.color : pickD.taxi ? 0xf2c318 : TRAFFIC_COLORS[Math.floor(this.rnd() * TRAFFIC_COLORS.length)];

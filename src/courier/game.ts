@@ -867,7 +867,7 @@ export class Game {
 
   /** A fine from a camera: no stop, the bill just arrives. */
   cameraFine(kind: keyof typeof FINES, text: string): void {
-    if (this.works.on || this.armoured) return;
+    if (this.works.on || this.immune) return;
     sfx.flash();
     this.flash();
     if (this.st.shots++ < RULES.freeShots) { toast(text + ' — ' + t('c.cam.free'), 'info', 4200); return; }
@@ -1077,6 +1077,8 @@ export class Game {
 
   /** Behind so much steel nothing hurts. */
   get armoured(): boolean { return this.spec.id === 'tank'; }
+  /** The police leave a tank alone, unless it is somebody else's. */
+  get immune(): boolean { return this.armoured && !this.taken?.ride; }
 
   /** Over the nails: four soft tyres until somebody mends them. */
   burst(): void {

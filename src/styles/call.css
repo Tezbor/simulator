@@ -52,3 +52,5 @@
 @keyframes tkn-run { to { transform: scaleX(0); } }
 .tkn-ask.one > div { grid-template-columns: 1fr; }
 .act-key { display: inline-grid; place-items: center; min-width: 24px; height: 24px; margin-left: 10px; padding: 0 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.22); font: 700 14px/1 inherit; font-family: inherit; }
+/* a message never lies over the question about his car: there are only seconds to answer it */
+body:has(.tkn-ask) .toasts { translate: 0 118px; }

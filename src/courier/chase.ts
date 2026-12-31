@@ -108,7 +108,7 @@ export class Chase {
   pullOver(key: string, fine: number, strike: boolean, crash = false): void {
     const g = this.g, w = this.w;
     // with the siren on, after a thief, the rules of the road wait
-    if (g.mode === 'menu' || g.lucky.friend || g.works.on || g.armoured || g.taken.ride?.cop) return;
+    if (g.mode === 'menu' || g.lucky.friend || g.works.on || g.immune || g.taken.ride?.cop) return;
     if (w) { this.add(key, fine); w.strike = w.strike || strike; if (w.phase === 'hunt') this.star(); return; }
     const c = g.car, tr = g.trail, i0 = Math.max(0, tr.length - 26), from = tr.length > 6 ? tr[i0] : { x: c.x - c.fx * 40, z: c.z - c.fz * 40 };
     const u = this.s.spawn('police', from.x, from.z, c.heading, null, 8.5);
@@ -120,7 +120,7 @@ export class Chase {
   /** Somebody complains about him. `now`: the police saw it with their own eyes. */
   report(key: string, kind: keyof typeof FINES, now = false): void {
     const g = this.g, me = this.s.me;
-    if (g.mode === 'menu' || g.wreck.away || g.lucky.friend || g.works.on || g.armoured || (g.taken.ride?.cop && kind !== 'ped' && kind !== 'assault')) return;
+    if (g.mode === 'menu' || g.wreck.away || g.lucky.friend || g.works.on || g.immune || (g.taken.ride?.cop && kind !== 'ped' && kind !== 'assault')) return;
     if (this.w) { this.add(key, FINES[kind]); if (this.w.phase === 'hunt') this.star(); return; }
     if (this.call) { this.add(key, FINES[kind]); this.call.t = Math.min(this.call.t, now ? 1 : 4); return; }
     this.call = { t: now ? 1 : CHASE.callSec[0] + Math.random() * (CHASE.callSec[1] - CHASE.callSec[0]), items: [{ key, fine: FINES[kind], n: 1 }], x: me.x, z: me.z, wait: 0 };
@@ -128,16 +128,16 @@ export class Chase {
   }
 
   /** He sits in somebody else's car: no talking first, they come with sirens. `again`: they have found it once more. */
-  stolen(news = '', again = false): void {
+  stolen(news = '', again = false, stars = 2): void {
     const g = this.g;
-    if (g.mode === 'menu' || g.wreck.away || g.works.on || g.armoured) return;
-    if (this.w) { this.add('c.v.steal', FINES.steal); if (this.w.phase === 'hunt') this.star(); else this.flee(); return; }
+    if (g.mode === 'menu' || g.wreck.away || g.works.on || g.immune) return;
+    if (this.w) { this.add('c.v.steal', FINES.steal); if (this.w.phase === 'hunt') this.star(1, stars); else { this.flee(); this.w.stars = Math.max(this.w.stars, stars); } return; }
     const old = this.call?.items ?? [];
     this.call = null;
     const c = g.car, from = [Math.PI, 2.4, -2.4][Math.floor(Math.random() * 3)];
     this.begin([...old, { key: 'c.v.steal', fine: FINES.steal, n: 1 }], true, this.s.dispatch('police', from, 8.5), 26);
     const w = this.w!;
-    w.phase = 'hunt'; w.starT = 6; w.moreT = 4; w.stars = again ? 2 + (Math.random() < 0.35 ? 1 : 0) : 2;
+    w.phase = 'hunt'; w.starT = 6; w.moreT = 4; w.stars = Math.max(stars, again ? 2 + (Math.random() < 0.35 ? 1 : 0) : 2);
     w.sx = c.x; w.sz = c.z;
     // they need a moment to get here
     w.unseen = -14;

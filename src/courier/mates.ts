@@ -15,7 +15,7 @@ import type { Brand } from '../engine/brand';
 import type { Bang, Loose } from '../engine/dynamics';
 import { COURIER_LOOK, VEST, animatePerson, buildPerson, speak, type Person, type Pose as Stance } from '../engine/people';
 import { CURB_H } from './citymesh';
-import { PATROL, carById, type CarSpec } from './config';
+import { LIVERY, carById, type CarSpec } from './config';
 import { moveOf } from './party';
 import { flames } from './nitro';
 import type { Game } from './game';
@@ -197,7 +197,7 @@ export class Mate {
     if (on && !this.mesh) {
       const c = this.spec;
       if (c.model) void anyBody(c.model);
-      this.mesh = buildCar({ body: c.body, model: c.model, len: c.len, wid: c.wid, hgt: c.hgt, wheelR: c.wheelR }, { ...tuneOf(this.kit, c.color), ...(c.id === PATROL.id ? { lightbar: 'police' as const, stripe: 0x1d53c9 } : {}), brand: (['fargo', 'tezbor', 'tezride'] as string[]).includes(this.logo) ? this.logo as Brand : undefined, number: this.plate || undefined });
+      this.mesh = buildCar({ body: c.body, model: c.model, len: c.len, wid: c.wid, hgt: c.hgt, wheelR: c.wheelR }, { ...tuneOf(this.kit, c.color), ...LIVERY[c.id], brand: (['fargo', 'tezbor', 'tezride'] as string[]).includes(this.logo) ? this.logo as Brand : undefined, number: this.plate || undefined });
       this.skin = skin;
       g.world.scene.add(this.mesh.group);
     }

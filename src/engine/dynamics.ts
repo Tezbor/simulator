@@ -77,7 +77,7 @@ export const DRIVES: Record<string, Drive> = {
   tank: D(16000, 1150, 6400, 2500, 1300, 3000, 8, [20, 36, 54, 76], 'A', 'auto', 2.6, { mu: 1.3, front: 0.5, high: 0.6, split: 0.5 }),
   coach: D(9000, 280, 1100, 2300, 1300, 2600, 6, [16, 30, 48, 72, 100], 'R', 'auto', 4.6, { mu: 0.78, front: 0.38, high: 1.1 }),
 };
-const ALIAS: Record<string, string> = { lacetti: 'gentra', han: 'zeekr001', labo: 'damas' };
+const ALIAS: Record<string, string> = { lacetti: 'gentra', han: 'zeekr001', labo: 'damas', bus: 'coach', ambulance: 'damas' };
 export function driveOf(model: string | undefined): Drive {
   return DRIVES[model ?? ''] ?? DRIVES[ALIAS[model ?? ''] ?? 'cobalt'];
 }

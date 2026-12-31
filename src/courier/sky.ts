@@ -271,6 +271,33 @@ export class Sky {
     this.book.n++;
     persist();
   }
+  /** Without a ticket: the whole airport is after him. */
+  private steal(m: Machine): void {
+    const g = this.g;
+    if (g.brawl.lost) return;
+    this.board(m);
+    if (this.in !== m) return;
+    toast(t('sky.hotGot'), 'bad', 5200);
+    g.later(1.5, () => g.services.chase.stolen('', false, 5));
+  }
+  /** One that a player had landed in: now it is his. */
+  seize(id: string, x: number, z: number, heading: number): void {
+    const g = this.g, m = this.make(id as FlyId, x, g.city.heightAt(x, z, CURB_H), z, heading, false);
+    this.parked.push(m);
+    this.steal(m);
+  }
+  /** Standing on the ground with him in it. */
+  get landed(): Machine | null { return this.in && !this.guest && !this.up && Math.abs(this.v) < 1.2 ? this.in : null; }
+  /** Pulled out: the machine is gone, he stands beside it. */
+  lose(): void {
+    const m = this.landed;
+    if (!m) return;
+    this.out();
+    const i = this.parked.indexOf(m);
+    if (i >= 0) this.parked.splice(i, 1);
+    this.wallsOf(m, false);
+    this.g.world.scene.remove(m.mesh.group); m.mesh.free?.();
+  }
   /** For a mission: up in the air at once, over the place where his car stands. */
   lift(id: FlyId, to: { x: number; z: number }): void {
     const g = this.g, c = g.car;
@@ -934,7 +961,10 @@ export class Sky {
       for (const q of this.parked) {
         if (Math.hypot(q.x - f.x, q.z - f.z) > CRAFT_DIMS[q.id].len / 2 + 2.4) continue;
         if (this.may(q)) out.push({ id: 'skyIn' + q.id, label: t('sky.in', t('sky.n.' + q.id)), run: () => this.board(q) });
-        else if (g.cool('skyno', 9)) toast(t('sky.needPass'), 'info', 3600);
+        else {
+          out.push({ id: 'skyHot', label: t('sky.hot', t('sky.n.' + q.id)), cls: 'btn-dark', run: () => this.steal(q) });
+          if (g.cool('skyno', 9)) toast(t('sky.needPass'), 'info', 3600);
+        }
         break;
       }
       const own = g.taken.own ?? g.car, fee = g.taken.free ? 0 : 50_000;

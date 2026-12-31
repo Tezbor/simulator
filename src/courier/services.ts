@@ -258,6 +258,12 @@ export class Services {
     if (!this.units.length && this.siren) { stopSiren(); this.siren = null; }
   }
 
+  /** Somebody drives off in it: its crew goes with the next car, if there is one. */
+  snatch(u: Unit): void {
+    const o = this.units.find((q) => q !== u && q.kind === u.kind && !q.leaving && !q.run.out);
+    if (o) { o.crew.push(...u.crew); u.crew = []; }
+    this.remove(u);
+  }
   crew(u: Unit, n: number, tx: number, tz: number): void {
     for (let k = 0; k < n; k++) {
       const p = buildPerson(LOOKS[u.kind as Kind]);
@@ -416,7 +422,8 @@ export class Services {
     void (async () => {
       const on = (): boolean => g.mode === 'drive' || g.mode === 'foot';
       const stands = (): boolean => { const m = this.me; return m.v < 1.2; };
-      const gone = (): boolean => { const m = this.me; return Math.hypot(m.x - at.x, m.z - at.z) > CHASE.noThanks; };
+      // or somebody has driven off in it
+      const gone = (): boolean => { const m = this.me; return !this.units.includes(u) || Math.hypot(m.x - at.x, m.z - at.z) > CHASE.noThanks; };
       const no = (): void => { toast(t('c.amb.no'), 'info', 3600); this.sendOff(u); this.quiet(); this.treating = false; };
       let waited = 0;
       while (!(u.arrived && stands()) && waited < 22 && !gone()) { await g.wait(0.25); waited += 0.25; }

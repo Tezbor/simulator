@@ -4,7 +4,7 @@
 export type SizeClass = 'S' | 'M' | 'L';
 export type Fuel = 'petrol' | 'methane' | 'electric';
 import { CRAFT_DIMS, isCraft } from '../engine/craft';
-import { MODEL_DIMS, type BodyType } from '../engine/cars';
+import { MODEL_DIMS, SERVICE, type BodyType } from '../engine/cars';
 export type { BodyType };
 import { carPrice } from '../life/data';
 
@@ -138,8 +138,16 @@ export const STREET_CARS: CarSpec[] = [
 /** The patrol car somebody gets who is after his own (taken.ts). */
 export const PATROL: CarSpec = { ...onlyStreet('cobalt', 'Chevrolet', 'YPX', 'M', 'petrol', 236, 6.6, 10.4, 0), id: 'ypx', color: 0xf7f7f5 };
 
+/** What is for nobody to buy, but can be driven off in: the bus of the line and the ambulance. */
+export const SERVICE_CARS: CarSpec[] = [
+  { ...PATROL, ...SERVICE.bus.dims, id: 'bus', make: 'Isuzu', name: 'Avtobus', color: SERVICE.bus.look.color, size: 'L', top: 100, accel: 2.2, grip: 7.4 } as CarSpec,
+  { ...PATROL, ...SERVICE.ambulance.dims, id: 'medic', make: 'Chevrolet', name: '103', color: SERVICE.ambulance.look.color, size: 'L', top: 128, accel: 3.4, grip: 8 } as CarSpec,
+];
+/** The lights and stripes that go with such a car. */
+export const LIVERY: Record<string, { lightbar?: 'police' | 'ambulance'; stripe?: number }> = { ypx: { lightbar: 'police', stripe: 0x1d53c9 }, medic: { lightbar: 'ambulance', stripe: 0xd42027 } };
+
 /** Somebody else's helicopter is looked up like a car. */
-export const carById = (id: string): CarSpec => CARS.find((c) => c.id === id) ?? STREET_CARS.find((c) => c.id === id) ?? (id === PATROL.id ? PATROL : null) ?? (isCraft(id) ? { ...CARS[0], ...CRAFT_DIMS[id], id } as CarSpec : CARS[0]);
+export const carById = (id: string): CarSpec => CARS.find((c) => c.id === id) ?? STREET_CARS.find((c) => c.id === id) ?? (id === PATROL.id ? PATROL : SERVICE_CARS.find((c) => c.id === id)) ?? (isCraft(id) ? { ...CARS[0], ...CRAFT_DIMS[id], id } as CarSpec : CARS[0]);
 export const SIZE_RANK: Record<SizeClass, number> = { S: 0, M: 1, L: 2 };
 
 // ---- Shift --------------------------------------------------------------------------------------
@@ -286,8 +294,9 @@ export const CHASE = {
 
 /** Somebody else's car (taken.ts). `calm`: seconds after a chase until a patrol knows the car again; `ask`: seconds an owner has to do something about it. */
 /*  `pull`: seconds somebody has to drive off before he is pulled out, `least`: parcels before that can happen to him, `spare`: seconds of peace afterwards;
+    `heavy`: the same for a tank, and `dry`: seconds until a stolen one has burnt all its fuel;
     `wait`: seconds until the police find his car without him, `hunt`: when he drives after it himself, `head`: seconds the thief has before he can be caught; `near` metres behind it for `hold` seconds is a catch, worth `thanks`. */
-export const TAKE = { reach: 1.7, slow: 4.2, calm: [30, 50], ask: 7, far: 150, most: 5, pull: 5, least: 3, spare: 180, wait: 60, hunt: 180, head: 6, near: 9, hold: 2.2, thanks: 150_000 };
+export const TAKE = { reach: 1.7, slow: 4.2, calm: [30, 50], ask: 7, far: 150, most: 5, pull: 5, heavy: 8, dry: 150, least: 3, spare: 180, wait: 60, hunt: 180, head: 6, near: 9, hold: 2.2, thanks: 150_000 };
 
 /** The car has had it, and he runs on with what he can carry. */
 export const WRECK = {
