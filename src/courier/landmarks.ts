@@ -11,6 +11,9 @@ export type LandmarkKind =
 /** x0, z0, x1, z1 in the model's own coordinates */
 export type R4 = [number, number, number, number];
 
+/** the height of a model square by square */
+export interface Heights { x0: number; z0: number; w: number; d: number; c: number; h: Float32Array; top: number }
+
 export interface ModelDef {
   /** ground taken, metres: w across the front, d from front to back, centred on the origin */
   w: number;
@@ -19,6 +22,8 @@ export interface ModelDef {
   solids: R4[];
   /** trees that belong to it: x, z, kind (0 plane, 1 poplar, 2 juniper), size */
   trees?: [number, number, number, number][];
+  /** how high it is where, for those who fly: [x0, z0, x1, z1, top]; without it that is found out when it is drawn */
+  tops?: number[][];
   build(k: Kit): void;
 }
 
@@ -68,7 +73,7 @@ export function placeModel(k: Kit, def: ModelDef, x: number, z: number, rot = 0,
   k.merge(c, x, y, z, rot);
 }
 
-const C = {
+export const C = {
   white: 0xf4f1ea, marble: 0xece8df, turq: 0x1ea5ab, turq2: 0x27b9bd, blue: 0x2a7fc0, gold: 0xd9b24c, bronze: 0x6d5a3a,
   granite: 0x8a8078, stone: 0xcfc8b8, sand: 0xe3d2ad, brick: 0xd2b783, lawn: 0x86ad62, plaza: 0xd9d0bd, pave: 0xc6bca8,
   glass: 0x7fa6c0, red: 0xd43a3a, dark: 0x2b2f36, steel: 0xb4bdc5, roof: 0x7b756c, wood: 0x7a5632, cream: 0xe9dcb8,
@@ -80,13 +85,13 @@ function roundSolid(x: number, z: number, r: number): R4[] {
   return [[x - r, z - a, x + r, z + a], [x - a, z - r, x + a, z + r], [x - b, z - b, x + b, z + b]];
 }
 
-function finial(k: Kit, x: number, y: number, z: number, h: number): void {
+export function finial(k: Kit, x: number, y: number, z: number, h: number): void {
   k.cyl(x, y, z, h * 0.07, 0.03, h, C.gold, 5, false);
   k.ball(x, y + h * 0.35, z, h * 0.13, C.gold, 6, 4);
 }
 
 /** A drum with a band of blue tiles and a turquoise dome on it. */
-function domed(k: Kit, x: number, z: number, r: number, y0: number, drum: number, domeH: number, wall: number, tone: number | ((j: number) => number) = C.turq, seg = 16): void {
+export function domed(k: Kit, x: number, z: number, r: number, y0: number, drum: number, domeH: number, wall: number, tone: number | ((j: number) => number) = C.turq, seg = 16): void {
   k.cyl(x, y0, z, r, r, drum, wall, seg, false);
   k.tcyl(x, z, r + 0.05, y0 + drum - Math.min(2, drum * 0.5), [[k.s.tile, Math.min(2, drum * 0.5), true]], 0xffffff, seg);
   k.dome(x, y0 + drum, z, r * 1.03, domeH, tone, seg, 5, 0.2);
@@ -94,7 +99,7 @@ function domed(k: Kit, x: number, z: number, r: number, y0: number, drum: number
   k.shade.round(x, z, r, y0 + drum + domeH * 0.6, y0);
 }
 
-function minaret(k: Kit, x: number, z: number, r: number, h: number, wall: number): void {
+export function minaret(k: Kit, x: number, z: number, r: number, h: number, wall: number): void {
   k.cyl(x, 0, z, r, r * 0.76, h, wall, 8, false);
   k.tcyl(x, z, r * 0.93, h * 0.42, [[k.s.tile, 1.8, true]], 0xffffff, 8);
   k.tcyl(x, z, r * 0.81, h * 0.84, [[k.s.tile, 1.8, true]], 0xffffff, 8);

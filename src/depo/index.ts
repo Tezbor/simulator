@@ -3,6 +3,7 @@ import '../styles/depo.css';
 import './strings';
 import './marketStrings';
 import { btn, clear, h, svg } from '../shared/dom';
+import { reached } from '../shared/count';
 import { num, t, tr } from '../shared/i18n';
 import { save } from '../shared/store';
 import { sfx, unlockAudio } from '../shared/audio';
@@ -29,6 +30,7 @@ export function mount(root: HTMLElement, exit: () => void): () => void {
     off = null;
     clear(stage);
     stage.dataset.screen = s;
+    if (s !== 'role') reached('depo', 2);
     off = s === 'role' ? roleScreen(stage, nav) : s === 'market' ? mountMarket(stage, nav) : s === 'shop' ? mountShop(stage, nav) : mountCustomer(stage, nav);
   };
 

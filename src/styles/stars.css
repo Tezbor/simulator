@@ -1,0 +1,14 @@
+/* the album of those who are famous in the game only */
+.star-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.star-chip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 84px; padding: 8px 6px; border-radius: 14px; background: linear-gradient(160deg, #fff4d6, #ffe1ea); color: #4a1430; font-size: 12.5px; font-weight: 700; line-height: 1.2; text-align: center; }
+.star-chip i { font-style: normal; font-size: 26px; line-height: 1; }
+.star-chip.shut { background: #e9ecef; color: #7b858d; }
+.prog-sheet .star-chip.shut { background: rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.45); }
+.star-card { display: flex; gap: 14px; align-items: flex-start; }
+.star-card > i { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; background: linear-gradient(160deg, #ffe9b0, #ffc7dd); font-style: normal; font-size: 36px; }
+.star-card div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.star-card b { font-size: 18px; }
+.star-card small { color: #55615a; font-size: 13px; font-weight: 650; }
+.star-card p { margin: 0; font-size: 15px; line-height: 1.45; }
+.star-card em { font-size: 13.5px; color: #8a1f4c; font-weight: 650; font-style: normal; }
+.star-note { margin: 4px 0 0; color: #6b757d; font-size: 12.5px; text-align: center; }

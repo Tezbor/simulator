@@ -19,7 +19,7 @@
   align-items: flex-end;
   padding: 0 calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));
 }
-.controls[data-mode='foot'] .ctl-pads { display: none; }
+.controls:is([data-mode='foot'], [data-mode='fly']) .ctl-pads { display: none; }
 .ctl-group { display: flex; gap: 10px; align-items: flex-end; pointer-events: auto; }
 .ctl {
   display: grid;
@@ -45,18 +45,33 @@
 .ctl-gas { width: 80px; height: 122px; border-color: rgba(110, 230, 140, 0.9); }
 .ctl-gas.on { background: rgba(60, 200, 100, 0.5); }
 .ctl-brake.on { background: rgba(230, 70, 60, 0.5); }
+/* the handbrake sits on the brake, both together as high as the gas */
+.ctl-stack { display: flex; flex-direction: column; gap: 6px; }
+.ctl-hand { width: 74px; height: 44px; border-radius: 16px; border-color: rgba(255, 200, 90, 0.85); }
+.ctl-hand .ctl-ico { width: 30px; height: 30px; }
+.ctl-hand.on { background: rgba(240, 160, 30, 0.55); }
+.with-hand .ctl-brake { height: 80px; }
+.with-hand .ctl-gas { height: 130px; }
 .controls.tilt .ctl-steer { opacity: 0.35; }
+/* the smallest phones: four pads side by side without losing the gas over the edge */
+@media (max-width: 361px) {
+  .ctl-pads { padding-left: calc(8px + env(safe-area-inset-left)); padding-right: calc(8px + env(safe-area-inset-right)); }
+  .ctl-group { gap: 8px; }
+  .ctl-left, .ctl-right { width: 66px; height: 78px; }
+  .ctl-brake, .ctl-hand { width: 66px; }
+  .ctl-gas { width: 72px; }
+}
 
 .stick-zone {
   position: absolute;
   left: 0;
   bottom: 0;
-  width: 55%;
-  height: 46%;
+  width: 52%;
+  height: 44%;
   pointer-events: none;
   touch-action: none;
 }
-.controls[data-mode='foot'] .stick-zone { pointer-events: auto; }
+.controls:is([data-mode='foot'], [data-mode='fly']) .stick-zone { pointer-events: auto; }
 .stick {
   position: absolute;
   left: calc(74px + env(safe-area-inset-left));
@@ -65,7 +80,7 @@
   height: 0;
   display: none;
 }
-.controls[data-mode='foot'] .stick { display: block; }
+.controls:is([data-mode='foot'], [data-mode='fly']) .stick { display: block; }
 .stick-base {
   position: absolute;
   left: -56px;
@@ -88,14 +103,83 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
+/* the rim of the stick lights up when he runs */
+.stick.run .stick-base { border-color: #ffd23f; box-shadow: 0 0 0 5px rgba(255, 210, 63, 0.28); }
+.stick-run { position: absolute; left: -17px; top: -100px; width: 34px; height: 34px; color: #ffd23f; opacity: 0; transition: opacity 0.12s; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6)); }
+.stick-run svg { width: 100%; height: 100%; display: block; }
+.stick.run .stick-run { opacity: 1; }
+
+/* ---- the right thumb of somebody on foot: the biggest button lies where the thumb rests ---- */
+.tap-pads { position: absolute; right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); width: 224px; height: 196px; pointer-events: none; display: none; }
+.controls[data-mode='foot'] .tap-pads { display: block; }
+.tap { position: absolute; border-radius: 50%; pointer-events: auto; align-content: center; gap: 1px; letter-spacing: 0; }
+.tap .ctl-ico { width: 30px; height: 30px; }
+.tap small { font: 750 10px/1.1 'Montserrat Variable', Montserrat, system-ui, sans-serif; white-space: nowrap; }
+.tap-jump { right: 14px; bottom: 20px; width: 80px; height: 80px; border-color: rgba(110, 230, 140, 0.9); }
+.tap-jump .ctl-ico { width: 38px; height: 38px; }
+.tap-hit { right: 104px; bottom: 14px; width: 66px; height: 66px; border-color: rgba(255, 120, 110, 0.9); }
+.tap-grab { right: 20px; bottom: 112px; width: 66px; height: 66px; border-color: rgba(120, 190, 255, 0.9); }
+.tap-shout { right: 104px; bottom: 92px; width: 58px; height: 58px; }
+.tap-shout .ctl-ico { width: 25px; height: 25px; }
+.tap-dance { right: 168px; bottom: 74px; width: 52px; height: 52px; border-color: rgba(255, 140, 210, 0.9); }
+.tap-dance .ctl-ico { width: 25px; height: 25px; }
+.tap-dance small { display: none; }
+.tap-jump.on { background: rgba(60, 200, 100, 0.5); }
+.tap-hit.on { background: rgba(230, 70, 60, 0.5); }
+.tap-grab.on { background: rgba(60, 140, 240, 0.5); }
+.tap-grab.off { opacity: 0.38; }
+.aiming .controls[data-mode='foot'] .tap-pads { display: none; }
+/* somebody who dances neither hits nor shouts */
+.dancing[data-mode='foot'] .tap:not(.tap-dance) { display: none; }
+/* in a room nobody jumps or hits; in the wedding hall one dances */
+.courier[data-mode='stage'] .controls[data-mode='foot'] .tap-pads { display: none; }
+.courier.can-dance[data-mode='stage'] .controls[data-mode='foot'] .tap-pads { display: block; }
+.can-dance[data-mode='stage'] .tap:not(.tap-dance):not(.tap-hit) { display: none; }
+.can-dance[data-mode='stage'] .tap-hit { right: 104px; bottom: 26px; width: 66px; height: 66px; }
+.can-dance[data-mode='stage']:not(.in-hall) .tap-hit { display: none; }
+.courier.in-hall .hud[data-mode='scene'] > .mates { display: block; }
+.can-dance[data-mode='stage'] .tap-dance { right: 16px; bottom: 26px; width: 78px; height: 78px; background: rgba(160, 32, 100, 0.72); }
+.can-dance[data-mode='stage'] .tap-dance .ctl-ico { width: 36px; height: 36px; }
+.can-dance[data-mode='stage'] .tap-dance small { display: block; }
+.tap-grab.armed { background: rgba(40, 120, 230, 0.62); animation: tap-hot 1s ease-in-out infinite; }
+@keyframes tap-hot { 50% { transform: scale(1.08); } }
+
+/* ---- in the air: up and down, or gas and brake ---- */
+.lift-pads { position: absolute; right: calc(14px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); display: none; flex-direction: column-reverse; gap: 12px; }
+.controls[data-mode='fly'] .lift-pads:not(.hidden) { display: flex; }
+.lift-pads .ctl { width: 88px; height: 84px; pointer-events: auto; font-size: 26px; }
+.lift-pads .ctl-up { border-color: rgba(110, 230, 140, 0.9); }
+.lift-pads .ctl-down { border-color: rgba(255, 190, 110, 0.9); }
+.lift-pads .ctl-up.on { background: rgba(60, 200, 100, 0.5); }
+.lift-pads .ctl-down.on { background: rgba(240, 160, 30, 0.5); }
+.lift-pads.jet { flex-direction: row; align-items: flex-end; }
+.lift-pads.jet .ctl { font-size: 12px; }
+.lift-pads.jet .ctl-up { height: 122px; }
+
 /* A mouse and keyboard need no pedals on screen. */
 @media (hover: hover) and (pointer: fine) {
   .ctl-pads, .stick { opacity: 0.0; pointer-events: none; }
+  .controls[data-mode='foot'] .tap-pads, .controls[data-mode='fly'] .lift-pads:not(.hidden) { display: none; }
   .controls .ctl-group { pointer-events: none; }
-  .controls[data-mode='foot'] .stick-zone { pointer-events: none; }
+  .controls:is([data-mode='foot'], [data-mode='fly']) .stick-zone { pointer-events: none; }
 }
 @media (max-height: 430px) {
   .ctl-left, .ctl-right { width: 70px; height: 70px; }
-  .ctl-gas { height: 96px; }
+  .ctl-gas, .with-hand .ctl-gas { height: 96px; }
   .ctl-brake { height: 72px; }
+  .with-hand .ctl-brake { height: 46px; }
+  .ctl-hand { height: 44px; }
+  .tap-pads { height: 166px; }
+  .tap-jump { width: 70px; height: 70px; bottom: 12px; }
+  .tap-hit { right: 92px; bottom: 10px; width: 60px; height: 60px; }
+  .tap-grab { bottom: 90px; width: 60px; height: 60px; }
+  .tap-shout { right: 90px; bottom: 80px; width: 52px; height: 52px; }
+  .tap-dance { right: 150px; bottom: 62px; }
 }
+
+/* in the hand the street shows through */
+.tidy .ctl { background: rgba(16, 18, 22, 0.3); border-width: 1.5px; }
+.tidy .ctl:not(.ctl-gas):not(.ctl-brake):not(.ctl-hand):not(.tap) { border-color: rgba(255, 255, 255, 0.36); }
+.tidy .ctl.on { background: rgba(255, 255, 255, 0.34); }
+.tidy .ctl-gas.on, .tidy .tap-jump.on { background: rgba(60, 200, 100, 0.5); }
+.tidy .ctl-brake.on, .tidy .tap-hit.on { background: rgba(230, 70, 60, 0.5); }

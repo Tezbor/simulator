@@ -3,14 +3,14 @@
 // kerb lane, forecourt, pump, kerb lane.
 import type * as THREE from 'three';
 import { pick } from '../shared/dom';
-import { TRAFFIC_COLORS, buildCar, type CarMesh } from '../engine/cars';
+import { TRAFFIC_COLORS, buildCar, type CarDims, type CarLook, type CarMesh } from '../engine/cars';
 import type { City, Pose, Station } from './city';
 import type { AiCar, Obstacle } from './traffic';
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const GAP = 6, NEAR = 190, FAR = 240;
 
-interface Guest { mesh: CarMesh; len: number; wid: number; d: number; v: number; x: number; z: number; heading: number; state: 'in' | 'fill' | 'out'; t: number; hold: number }
+interface Guest { mesh: CarMesh; len: number; wid: number; d: number; v: number; x: number; z: number; heading: number; state: 'in' | 'fill' | 'out'; t: number; hold: number; make: { d: CarDims; look: CarLook } }
 interface Lane { st: Station; pts: { x: number; z: number; d: number }[]; pump: number; inAt: number; outAt: number; cars: Guest[]; next: number }
 
 export class Forecourts {
@@ -58,12 +58,15 @@ export class Forecourts {
   private guest(l: Lane, d: number): void {
     const van = Math.random() < 0.3;
     const size = van ? { body: 'van' as const, len: 3.5, wid: 1.4, hgt: 1.9, wheelR: 0.27 } : { body: 'sedan' as const, len: 4.4, wid: 1.72, hgt: 1.5, wheelR: 0.31 };
-    const mesh = buildCar(size, { color: pick(TRAFFIC_COLORS), taxi: !van && Math.random() < 0.2 });
-    const c: Guest = { mesh, len: size.len, wid: size.wid, d, v: 0, x: 0, z: 0, heading: l.st.heading, state: 'in', t: 0, hold: 0 };
+    const make = { d: size, look: { color: pick(TRAFFIC_COLORS), taxi: !van && Math.random() < 0.2 } }, mesh = buildCar(make.d, make.look);
+    const c: Guest = { mesh, len: size.len, wid: size.wid, d, v: 0, x: 0, z: 0, heading: l.st.heading, state: 'in', t: 0, hold: 0, make };
     this.scene.add(mesh.group);
     l.cars.push(c);
     this.put(l, c);
   }
+
+  /** Somebody has driven off in one of them. */
+  drop(c: object): void { for (const l of this.lanes.values()) { const i = l.cars.indexOf(c as Guest); if (i >= 0) { this.scene.remove(l.cars[i].mesh.group); l.cars.splice(i, 1); } } }
 
   private clear(l: Lane): void {
     for (const c of l.cars) this.scene.remove(c.mesh.group);
@@ -105,7 +108,8 @@ export class Forecourts {
         l.next = rand(3, 8);
       }
       for (let i = 0; i < l.cars.length; i++) {
-        const c = l.cars[i], ahead = l.cars[i - 1];
+        const c = l.cars[i], ahead = l.cars[i - 1], away = Math.hypot(c.x - px, c.z - pz);
+        if (away > 38) c.mesh.far?.(true); else if (away < 34) c.mesh.far?.(false);
         if (c.hold > 0) { c.hold -= dt; c.v = 0; continue; }
         let stop = c.state === 'out' ? Infinity : l.pump;
         if (ahead) stop = Math.min(stop, ahead.d - GAP);

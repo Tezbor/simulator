@@ -100,7 +100,7 @@ export const carById = (id: string): TzCar => CARS.find((c) => c.id === id) ?? C
 
 // ---- Cities ---------------------------------------------------------------------------------------
 
-export type CityId = 'toshkent' | 'namangan' | 'andijon' | 'fargona';
+export type CityId = 'toshkent' | 'namangan' | 'andijon' | 'fargona' | 'samarqand' | 'buxoro';
 
 export interface CityDef {
   name: Tri;
@@ -129,6 +129,9 @@ export const CITIES: Record<CityId, CityDef> = {
     name: ['Farg‘ona', 'Фергана', 'Fergana'], sign: 'FARG‘ONA',
     spots: ['Markaziy bog‘', 'Yormozor', 'Kirgili', 'Farg‘ona vokzali'], point: 'Markaziy bog‘',
   },
+  // only the lorries of ../truck go there so far
+  samarqand: { name: ['Samarqand', 'Самарканд', 'Samarkand'], sign: 'SAMARQAND', spots: ['Registon'], point: 'Registon' },
+  buxoro: { name: ['Buxoro', 'Бухара', 'Bukhara'], sign: 'BUXORO', spots: ['Labi Hovuz'], point: 'Labi Hovuz' },
 };
 
 // ---- Roads ----------------------------------------------------------------------------------------
@@ -162,7 +165,7 @@ const S = (s: number): Piece => ({ s });
 const A = (a: number, r: number): Piece => ({ a, r });
 
 // The road is compressed about 45 times: Toshkent–Namangan is some 6 km of driving.
-const PLAN_PASS: SectionDef[] = [
+export const PLAN_PASS: SectionDef[] = [
   { region: 'city', name: 'Toshkent', pieces: [S(300), A(-9, 420), S(90)] },
   { region: 'steppe', look: 'wheat', pieces: [S(90), A(20, 330), S(110), A(-28, 310), S(80)], rise: 4 },
   { region: 'village', name: 'Ohangaron', pieces: [S(110), A(13, 270), S(100)] },
@@ -178,7 +181,7 @@ const PLAN_PASS: SectionDef[] = [
   { region: 'city', name: 'Namangan', pieces: [S(120), A(10, 420), S(290)] },
 ];
 
-const PLAN_ANDIJON: SectionDef[] = [
+export const PLAN_ANDIJON: SectionDef[] = [
   { region: 'city', name: 'Namangan', pieces: [S(300), A(10, 420), S(90)] },
   { region: 'valley', look: 'orchard', pieces: [S(110), A(-22, 320), S(150), A(26, 310), S(90)] },
   { region: 'village', name: 'Uychi', pieces: [S(100), A(12, 270), S(110)] },
@@ -187,7 +190,7 @@ const PLAN_ANDIJON: SectionDef[] = [
   { region: 'city', name: 'Andijon', pieces: [S(130), A(-10, 420), S(290)] },
 ];
 
-const PLAN_FARGONA: SectionDef[] = [
+export const PLAN_FARGONA: SectionDef[] = [
   { region: 'city', name: 'Namangan', pieces: [S(300), A(-10, 420), S(90)] },
   { region: 'valley', look: 'cotton', pieces: [S(120), A(24, 310), S(170), A(-20, 330), S(100)] },
   { region: 'village', name: 'Mingbuloq', pieces: [S(100), A(-12, 270), S(110)] },

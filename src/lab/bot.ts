@@ -1,8 +1,8 @@
 /** Steers the car along the navigator's route: lanes, red lights, people and cars ahead. */
-export function pilot(g: any): void {
+export function pilot(g: any, quick = 1): void {
   const c = g.city;
   const inp = g.input.drive;
-  let wait = 0, back = 0;
+  let wait = 0, back = 0, pass = 0;
   g.input.update = () => {
     const car = g.car, r = g.route;
     inp.steer = inp.throttle = inp.brake = 0; inp.handbrake = false;
@@ -22,15 +22,17 @@ export function pilot(g: any): void {
     if (near.seg && r.total > 16) {
       const q = c.pose(near.seg, near.s, { x: 0, z: 0, tx: 0, tz: 0 });
       const dir = q.tx * p.tx + q.tz * p.tz >= 0 ? 1 : -1;
-      const off = c.laneOffset(near.seg, dir, Math.max(0, c.lanes(near.seg, dir) - 1));
+      // out of a stand-off he goes by the next lane, like anybody would
+      const off = c.laneOffset(near.seg, dir, Math.max(0, c.lanes(near.seg, dir) - (pass > 0 ? 2 : 1)));
       p.x = q.x - q.tz * off; p.z = q.z + q.tx * off;
     }
+    pass -= 1 / 30;
     let dh = Math.atan2(p.x - car.x, p.z - car.z) - car.heading;
     while (dh > Math.PI) dh -= Math.PI * 2;
     while (dh < -Math.PI) dh += Math.PI * 2;
     inp.steer = Math.max(-1, Math.min(1, -dh * 2.2));
-    let want = Math.min(13, 4 + r.total * 0.12);
-    if (r.turnDist < 30 && r.turn !== 'straight') want = Math.min(want, 5.5);
+    let want = Math.min(13 * quick, 4 + r.total * 0.12);
+    if (r.turnDist < 30 && r.turn !== 'straight') want = Math.min(want, 5.5 * quick);
     if (Math.abs(dh) > 0.5) want = Math.min(want, 4);
     const loc = c.locate(car.x, car.z);
     let red = false;
@@ -42,15 +44,22 @@ export function pilot(g: any): void {
     }
     for (const o of g.traffic.cars) {
       const rx = o.x - car.x, rz = o.z - car.z, al = rx * car.fx + rz * car.fz;
-      if (al > 0 && al < 26 && Math.abs(-rx * car.fz + rz * car.fx) < 2.2) want = Math.min(want, Math.max(0, al - 7) * 0.8);
+      if (al > (pass > 0 ? 3 : 0) && al < 26 && Math.abs(-rx * car.fz + rz * car.fx) < (pass > 0 ? 1.7 : 2.2)) want = Math.min(want, Math.max(0, al - 7) * 0.8);
+    }
+    // cars that wait to turn into a filling station, and whatever else stands about; the first in the list is the player
+    for (const o of g.obstacles.slice(1)) {
+      const rx = o.x - car.x, rz = o.z - car.z, al = rx * car.fx + rz * car.fz;
+      if (al > 0 && al < 30 && Math.abs(-rx * car.fz + rz * car.fx) < 1.2 + o.r * 0.5) want = Math.min(want, Math.max(0, al - 6 - o.r) * 0.8);
     }
     for (const o of g.peds.list) {
       const rx = o.x - car.x, rz = o.z - car.z, al = rx * car.fx + rz * car.fz;
+      // people on the pavement are in nobody's way
+      if (o.state !== 'cross' && o.state !== 'dart') continue;
       if (al > 0 && al < 16 && Math.abs(-rx * car.fz + rz * car.fx) < 1.6) want = Math.min(want, Math.max(0, al - 4) * 0.8);
     }
     // after a stand-off, creep on, then back away
     wait = Math.abs(car.v) < 0.3 ? wait + 1 / 30 : Math.max(0, wait - 1 / 60);
-    if (wait > 6 && !red) want = Math.max(want, 2.5);
+    if (wait > 6 && !red) { want = Math.max(want, 2.5); if (pass <= 0) pass = 9; }
     if (wait > 11) back = 1.6;
     if (back > 0) { back -= 1 / 30; wait = 0; inp.brake = 0.7; inp.steer = -inp.steer; return; }
     if (car.v > want + 0.4) inp.brake = Math.min(1, (car.v - want) * 0.5); else inp.throttle = want > 0.2 ? 0.8 : 0;
@@ -61,6 +70,11 @@ export function pilot(g: any): void {
 // blocked doors and places where the car gets stuck. From the console on a dev server:
 //   (await import('/src/lab/bot.ts')).drive(10)
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/** For robots that only drive: whatever would end or interrupt the ride is noted and does not happen. */
+export function tame(g: any, note: (s: string) => void = () => {}): void {
+  for (const k of ['die', 'hospital', 'asleep', 'knocked']) g.wreck[k] = () => note(k);
+  g.station.take = async () => note('station');
+}
 export function drive(trips: number, maxSec = 700, seed = 1, to: any[] = []): unknown {
   const g = (window as any).__sim.g;
   const c = g.city;
@@ -80,7 +94,7 @@ export function drive(trips: number, maxSec = 700, seed = 1, to: any[] = []): un
   g.hitPed = () => { note('ped' + where()); };
   g.turned = () => {};
   g.places.update = () => {};
-  g.gameOver = (w: string) => note('gameover ' + w);
+  tame(g, note);
   const inp = g.input.drive;
   pilot(g);
   const all = c.addressable();
@@ -126,7 +140,7 @@ export async function scenes(kind: 'police' | 'ambulance' | 'queue' | 'charge' |
   g.jobs.update = () => {};
   g.jobs.closeCard();
   g.input.update = () => {};
-  g.gameOver = () => {};
+  tame(g);
   g.traffic.collide = () => null;
   g.peds.hitBy = () => null;
   let rs = seed;
@@ -264,4 +278,72 @@ export async function work(kind: 'makeExpress' | 'makeRoute', jobs = 1): Promise
     J.job = null;
   }
   return out;
+}
+
+/** One step on the way up to a flat and down again: the lift, the stairs or the right bell. */
+function climb(g: any): void {
+  const s = g.stage, hots = [...document.querySelectorAll<HTMLButtonElement>('.hot')], hot = (re: RegExp) => hots.find((b) => re.test(b.textContent ?? ''));
+  if (!s?.free || s.busy || !hots.length) return;
+  const f = g.jobs.job?.offer.parcels[g.jobs.job.idx]?.flat;
+  (hot(/▼/) ?? (f?.lift === 1 ? hot(/Lift|Лифт/) : undefined) ?? hot(/▲/) ?? hot(new RegExp('(^|\\D)' + f?.no + '(\\D|$)')))?.click();
+}
+
+/** Plays a whole shift the way a careful courier would, scenes in the street included: what is left at the end? */
+export async function shift(options: { street?: boolean; car?: string; until?: number; quick?: number } = {}): Promise<unknown> {
+  const g = (window as any).__sim.g, J = g.jobs;
+  cancelAnimationFrame(g.raf);
+  const input = g.input.update;
+  g.frame = () => {};
+  if (options.car) { const s = JSON.parse(localStorage.getItem('tezbor.simulator.v1') ?? '{}'); void s; g.setCar(options.car); }
+  if (g.mode === 'menu') [...document.querySelectorAll('button')].find((b) => /Smenani boshlash|Ishga!|Начать смену|Start the/.test(b.textContent ?? ''))?.click();
+  const nap = () => new Promise((r) => setTimeout(r, 0));
+  await nap();
+  if (g.lead) await new Promise((r) => setTimeout(r, 1200)); // the story fades in first
+  document.querySelectorAll<HTMLButtonElement>('.sheet .btn-primary').forEach((b) => b.click());
+  if (options.street === false) { g.street.plan.length = 0; g.street.jayT = 1e9; }
+  pilot(g, options.quick ?? 1.25);
+  const go = g.input.update, end = options.until ?? 21 * 60 - 2, log: string[] = [], jobs: any[] = [];
+  let held = 0, best = 1e9;
+  let t = 0, at = 0, had: any = null, idle = 0, fuel = 0, stuck = 0, last = { x: 0, z: 0 }, was = '';
+  (window as any).__log = log;
+  while (g.clock < end && t < 1500 && g.mode !== 'menu') {
+    for (let i = 0; i < 6; i++) g.step(1 / 30);
+    t += 0.2;
+    if (Math.round(t * 5) % 3 === 0) await nap();
+    if (g.fuel < 0.45) { fuel += (1 - g.fuel) * 58_000; g.fuel = 1; }
+    if (J.job !== had) { if (had) jobs.push({ sec: Math.round(t - at), type: had.offer.type, n: had.offer.parcels.reduce((a: number, p: any) => a + p.n, 0), price: had.offer.price }); had = J.job; at = t; }
+    if (!J.job && !g.street.busy) idle += 0.2;
+    const ph = J.job ? J.job.phase + J.job.idx + '/' + g.mode + (J.flow ? '*' : '') : 'free/' + g.mode;
+    if (ph !== was) { log.push(ph + '@' + Math.round(t)); was = ph; held = 0; best = 1e9; }
+    if (g.mode === 'drive' && J.job && Math.floor(t / 15) !== Math.floor((t - 0.2) / 15)) log.push(`${g.car.x | 0},${g.car.z | 0}:${g.route ? Math.round(g.route.total) : '-'}/${Math.round(g.car.kmh)}`);
+    const ring = document.querySelector<HTMLElement>('.call-card.in .call-yes');
+    if (ring && !(ring as any).hit) { (ring as any).hit = true; log.push('call@' + Math.round(t) + ' ' + (document.querySelector('.call-card')?.textContent ?? '').slice(0, 24)); ring.click(); continue; }
+    const talk = document.querySelectorAll<HTMLElement>('.talk-opt');
+    if (talk.length) { talk[0].click(); continue; }
+    if (g.blocking) { const b = [...document.querySelectorAll<HTMLButtonElement>('.sheet .btn, .sheet button')].filter((x) => !x.disabled && !x.classList.contains('done')), code = J.job?.offer.code; if (b.length) (b.find((x) => x.classList.contains('load-tile') && x.textContent!.startsWith(code)) ?? b[0]).click(); await new Promise((r) => setTimeout(r, 12)); continue; }
+    if (J.offer && !J.job && J.offer.t < (J.offer.type === 'route' ? 28 : 18)) { if (J.offer.locked) J.decline(); else J.accept(J.offer); continue; }
+    if (g.mode === 'stage') { climb(g); continue; }
+    const acts: any[] = [];
+    J.actions(acts);
+    // at the address, or when the police want a word
+    const stop = g.mode === 'drive' && !J.flow && (g.services.busy() || (J.job && (g.atTarget() || (g.route && g.route.total < 15))));
+    g.input.update = stop ? () => { const i = g.input.drive; i.throttle = i.steer = 0; i.brake = g.car.v > 0.3 ? 1 : 0; } : go;
+    if (acts.length && (g.mode === 'foot' || g.car.kmh < 3)) { acts[0].run(); continue; }
+    if (g.mode === 'foot' && !J.flow) {
+      const to = J.door ?? g.car, f = g.foot, dx = to.x - f.x, dz = to.z - f.z, d = Math.hypot(dx, dz);
+      if (d > 1.2) { const s = Math.min(d, 0.75); f.x += (dx / d) * s; f.z += (dz / d) * s; }
+      // he knows no way round his own car or a corner: after a while he is simply there
+      held = d < best - 0.3 ? 0 : held + 0.2; if (!held) best = d;
+      if (held > 5) { f.x = to.x + (J.door ? 0 : 2); f.z = to.z; held = 0; best = 1e9; log.push('helped'); }
+      if (!J.door && d < 3.2) { const a2: any[] = []; f.actions?.(a2); a2[0]?.run(); }
+    }
+    // the robot is not a great driver: after half a minute on one spot it is lifted to the target
+    if (g.mode === 'drive' && !g.street.busy && !g.services.busy() && J.job) {
+      if (Math.hypot(g.car.x - last.x, g.car.z - last.z) > 4) { last = { x: g.car.x, z: g.car.z }; stuck = 0; } else if ((stuck += 0.2) > 30) { (window as any).__sim.toTarget(); stuck = 0; log.push('lifted'); }
+    }
+  }
+  // the player takes over again
+  delete g.frame; g.input.update = input; g.raf = requestAnimationFrame((n) => g.frame(n));
+  const s = g.st;
+  return { mode: g.mode, t: Math.round(t), clock: Math.round(g.clock), idle: Math.round(idle), jobs, sum: { jobs: s.jobs, tips: s.tips, bonus: s.bonus, food: s.food, fines: s.fines, repair: s.repair, other: s.other, fuel: Math.round(fuel) }, net: Math.round(g.net() - fuel), delivered: s.delivered, log };
 }

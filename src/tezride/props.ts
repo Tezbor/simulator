@@ -10,7 +10,7 @@ import { CITIES, ROAD, type RouteDef } from './config';
 import { poseAt, type Path, type PathSection, type RoadPlan } from './path';
 
 export type Layer = 'flat' | 'decal' | 'glow' | 'sign' | 'apart' | 'shops' | 'mahalla';
-export type TreeKind = 'poplar' | 'round' | 'bush' | 'rock' | 'tuft' | 'peak';
+export type TreeKind = 'poplar' | 'round' | 'bush' | 'rock' | 'tuft';
 
 export interface Ctx {
   plan: RoadPlan;
@@ -172,7 +172,8 @@ export function addProps(ctx: Ctx): void {
     const cx = left ? EL + out + w / 2 - 1 : -(ctx.edgeR(s) + out + w / 2 - 1);
     post(flat, cx - w * 0.32, 0.06, y0 + h);
     post(flat, cx + w * 0.32, 0.06, y0 + h);
-    boardBack(sign, flat, cx, y0, 0, w, h, atlas.cell(style) as UV);
+    // the board hangs in front of its posts
+    boardBack(sign, flat, cx, y0, -0.17, w, h, atlas.cell(style) as UV);
     ctx.place(flat, s, 'flat');
     ctx.place(sign, s, 'sign');
   };
@@ -182,8 +183,8 @@ export function addProps(ctx: Ctx): void {
     const sign = new Builder();
     const cx = -(ctx.edgeR(s) + out);
     post(flat, cx, 0.05, y0 + size);
-    boardBack(sign, flat, cx, y0, 0, size, size, uv, false);
-    if (extra) boardBack(sign, flat, cx, y0 - 0.74, 0, size * 0.9, size * 0.7, extra, false);
+    boardBack(sign, flat, cx, y0, -0.07, size, size, uv, false);
+    if (extra) boardBack(sign, flat, cx, y0 - 0.74, -0.07, size * 0.9, size * 0.7, extra, false);
     ctx.place(flat, s, 'flat');
     ctx.place(sign, s, 'sign');
   };
@@ -532,10 +533,10 @@ export function addProps(ctx: Ctx): void {
     // the tall sign
     const tx = -(er + 2.2);
     b.box(tx - 0.16, 0, -21.16, tx + 0.16, 8.5, -20.84, 0xe9e9e4);
-    boardBack(sg, b, tx, 6.6, -21.2, 4.4, 1.5, atlas.cell(SIGNS.methane) as UV);
+    boardBack(sg, b, tx, 6.6, -21.2, 4.4, 1.5, atlas.cell(plan.diesel ? { ...SIGNS.methane, text: 'DIZEL' } : SIGNS.methane) as UV);
     ctx.place(b, s, 'flat');
     ctx.place(sg, s, 'sign');
-    textSign(s - 300, { text: 'METAN · 300 m', bg: '#0b6fb8', fg: '#ffffff', accent: '#6fd0ff' }, 4.4, 1.15, 2.3, 2.3);
+    textSign(s - 300, { text: plan.diesel ? 'DIZEL · 300 m' : 'METAN · 300 m', bg: '#0b6fb8', fg: '#ffffff', accent: '#6fd0ff' }, 4.4, 1.15, 2.3, 2.3);
     parked(s - 4, -(er + 3.4), 0, { body: 'sedan', len: 4.33, wid: 1.69, hgt: 1.5, wheelR: 0.3 }, { color: TRAFFIC_COLORS[3] });
     parked(s - 11, -(er + 3.4), 0, { body: 'van', len: 3.49, wid: 1.4, hgt: 1.92, wheelR: 0.27 }, { color: 0xf5f5f5 });
   }

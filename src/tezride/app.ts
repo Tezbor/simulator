@@ -2,7 +2,9 @@
 // test hook `window.__tz`.
 import { disposeCarCaches } from '../engine/cars';
 import { disposePeopleCaches } from '../engine/people';
+import { preload } from '../engine/preload';
 import { stopEngine } from '../shared/audio';
+import { reached } from '../shared/count';
 import { clear, h, mulberry32 } from '../shared/dom';
 import { onLang, t } from '../shared/i18n';
 import { persist, save } from '../shared/store';
@@ -11,7 +13,6 @@ import { DriveSession } from './drive';
 import { crashScreen, homeScreen, postScreen, requestsScreen, setupScreen, showHow, summaryScreen, type RequestState } from './screens';
 import { storyScreen, type StoryState } from './story';
 import { accept, makeRequests, suggestFor, summarise, toPassenger, type DriveResult, type Summary, type Trip, type TripPlan } from './trip';
-import { tzMark } from './ui';
 
 export type ScreenName = 'home' | 'setup' | 'post' | 'requests' | 'summary' | 'crash' | 'story' | 'drive';
 
@@ -99,6 +100,7 @@ export class App {
     this.clearScreen();
     this.screen = name;
     this.el.dataset.screen = name;
+    if (name === 'requests') reached('tezride', 2);
     let node: HTMLElement;
     switch (name) {
       case 'setup': node = setupScreen(this); break;
@@ -127,8 +129,7 @@ export class App {
       this.clearScreen();
       this.screen = 'drive';
       this.el.dataset.screen = 'drive';
-      const loading = h('div', { class: 'tz-loading' }, tzMark(), h('p', null, t('tz.load')));
-      this.body.appendChild(loading);
+      reached('tezride', 3);
       const build = (): void => {
         if (this.disposed || this.screen !== 'drive' || this.session) return;
         for (const p of trip.passengers) p.talk = 0;
@@ -143,12 +144,10 @@ export class App {
           onQuit: () => this.go('home'),
           onHelp: (host, done) => showHow(host, done),
         });
-        loading.remove();
         this.session.start();
       };
-      // let the words paint before the road is built
-      const timer = window.setTimeout(build, 50);
-      this.onLeave(() => window.clearTimeout(timer));
+      // cars, people and trees come first; the road is built when they are there
+      this.onLeave(preload(this.body, { cars: [...new Set([trip.car.model ?? 'nexia', 'cobalt', 'nexia', 'lacetti', 'spark', 'damas'])], later: ['malibu', 'matiz', 'tracker', 'bus'], people: true, trees: true }, build));
       this.buildNow = build;
     };
     run();
@@ -165,6 +164,7 @@ export class App {
     const summary = summarise(trip, r);
     sv.coins += summary.coins;
     sv.trips += 1;
+    reached('tezride', sv.trips >= 5 ? 5 : 4);
     sv.starSum += summary.reviews.reduce((a, x) => a + x.stars, 0);
     sv.starCount += summary.reviews.length;
     sv.bestComfort = Math.max(sv.bestComfort, r.comfort);
@@ -221,8 +221,8 @@ export class App {
             : null,
         };
       },
-      /** Straight to the wheel: a trip with passengers already agreed. */
-      quick(routeId = 'nam-and', seats: 3 | 4 = 3, carId = 'nexia', onePoint = true): void {
+      /** Straight to the wheel: a trip with passengers already agreed. With `now` off, cars and trees load first, as for a player. */
+      quick(routeId = 'nam-and', seats: 3 | 4 = 3, carId = 'nexia', onePoint = true, now = true): void {
         const route = routeById(routeId);
         const car = carById(carId);
         const plan: TripPlan = { route, car, seats, price: 0, onePoint, parcels: false, depart: departTimes(route)[2] };
@@ -239,7 +239,7 @@ export class App {
         app.trip = trip;
         save().tezride.tutorialDone = true;
         app.startDrive();
-        need();
+        if (now) need();
       },
       /** Jump along the road: metres, or a share of the whole road if 1 or less. */
       teleport(to: number): void {

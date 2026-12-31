@@ -352,6 +352,27 @@ const newM: Painter = (g, w, h, night, rnd) => {
   }
 };
 
+/** A room behind glass at night: lamps under the ceiling, shelves with goods, the bars of the frame; now and then it has closed. */
+function inside(g: G, x: number, y: number, w: number, h: number, r1: number, lobby = false): void {
+  const r = mulberry32(Math.floor(r1 * 1e6) + 3), shut = !lobby && r1 < 0.22, cool = r1 > 0.62;
+  const gr = g.createLinearGradient(0, y, 0, y + h);
+  gr.addColorStop(0, shut ? '#3a2c1a' : cool ? '#a9c0d0' : '#d9b276');
+  gr.addColorStop(0.42, shut ? '#1d150c' : cool ? '#6f8796' : '#94703f');
+  gr.addColorStop(1, shut ? '#0c0905' : cool ? '#2f3b44' : '#3d2b16');
+  g.fillStyle = gr;
+  g.fillRect(x, y, w, h);
+  if (!shut) for (let j = 0; j < 3; j++) fill(g, cool ? '#f4fbff' : '#fff1cf', x + w * (0.1 + j * 0.31), y + 4, w * 0.17, 3);
+  const goods = ['#c9543c', '#e0b34a', '#5f9a6a', '#5b86b0', '#d8d2c2', '#a85f86'];
+  for (let k = 0; k < (lobby ? 1 : 3); k++) {
+    const sy = y + h * (lobby ? 0.78 : 0.42 + k * 0.21);
+    if (!lobby) for (let gx = x + 4; gx < x + w - 8;) { const gw = 4 + r() * 7, gh = 5 + r() * (h * 0.11); g.globalAlpha = shut ? 0.16 : 0.62; fill(g, goods[Math.floor(r() * goods.length)], gx, sy - gh, gw, gh); g.globalAlpha = 1; gx += gw + 1 + r() * 5; }
+    dark(g, x, sy, w, lobby ? h * 0.22 : 2.5, 0.55);
+  }
+  // somebody at the counter
+  if (!shut && r() < 0.6) { const px = x + w * (0.2 + r() * 0.6), py = y + h * 0.5; dark(g, px, py, 9, h * 0.5, 0.7); g.fillStyle = 'rgba(0,0,0,0.7)'; g.beginPath(); g.arc(px + 4.5, py - 4, 4.4, 0, 7); g.fill(); }
+  for (let j = 1; j < 3; j++) fill(g, '#000', x + (w * j) / 3 - 1.5, y, 3, h);
+}
+
 /** A row of shop fronts: glass, a door, a fascia or an awning. */
 const shopA: Painter = (g, w, h, night, rnd) => {
   const units: [number, number, string][] = [[0, 176, '#7b2d2d'], [176, 160, '#2f4f6a'], [336, 176, '#3d6b4f']];
@@ -359,7 +380,7 @@ const shopA: Painter = (g, w, h, night, rnd) => {
   units.forEach(([x, uw, fascia], k) => {
     const r1 = rnd(), r2 = rnd();
     if (night) {
-      fill(g, r1 < 0.5 ? '#ffe8b8' : '#eaf3ff', x + 8, 38, uw - 16, h - 52);
+      inside(g, x + 8, r2 < 0.6 ? 50 : 38, uw - 16, h - (r2 < 0.6 ? 64 : 52), r1);
       return;
     }
     fill(g, '#3c444c', x + 5, 34, uw - 10, h - 46);
@@ -415,7 +436,7 @@ const glassG: Painter = (g, w, h, night, rnd) => {
   for (let k = 0; k < 4; k++) {
     const x = k * 128 + 10, r1 = rnd();
     if (night) {
-      fill(g, r1 < 0.6 ? '#fff0cc' : '#dfeeff', x, 30, 108, h - 40);
+      inside(g, x, 30, 108, h - 40, r1, true);
       continue;
     }
     const gr = g.createLinearGradient(0, 28, 0, h);

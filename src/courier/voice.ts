@@ -1,24 +1,14 @@
-// Uzbek voice lines of the police and the customers. The files are made by tools/voice/record.py from
-// tools/voice/lines.json; the same words are in strings.ts under c.vo.*, translated, and are always on
-// screen as well. A line without a file is simply not heard.
+// The loudspeaker of the traffic police. The files are made by tools/voice/eleven.py from tools/voice/lines.json.
+// A line without a file is simply not heard. Everybody else speaks in src/talk/.
 import { playClip, stopClips } from '../shared/audio';
 
-const FILES = import.meta.glob<string>('./voice/*.mp3', { eager: true, query: '?url', import: 'default' });
+const FILES = import.meta.glob<string>('./voice/police-*.mp3', { eager: true, query: '?url', import: 'default' });
 
 export type PoliceLine = 'stop1' | 'stop2' | 'stop3' | 'hello' | 'papers' | 'red' | 'speed' | 'bye';
-export type CustomerLine = 'who' | 'coming' | 'hello' | 'thanks' | 'code' | 'cash' | 'late' | 'waiting' | 'ok' | 'hey'
-  | 'shop' | 'depo' | 'neighbour' | 'tea' | 'complain' | 'rude1' | 'rude2';
 
-const file = (name: string): string[] => { const u = FILES[`./voice/${name}.mp3`]; return u ? [u] : []; };
-
-/** The shouts come from the patrol car's loudspeaker. Several lines are said one after another. */
+/** Several lines are said one after another. */
 export function police(...lines: PoliceLine[]): void {
-  playClip(lines.flatMap((l) => file(`police-${l}-m`)), { speaker: lines[0].startsWith('stop'), volume: 1 });
-}
-
-/** `pitch` (about 0.93 to 1.07) makes two voices sound like many people. */
-export function customer(line: CustomerLine, female: boolean, pitch: number, behindDoor = false): void {
-  playClip(file(`cust-${line}-${female ? 'f' : 'm'}`), { rate: pitch, muffled: behindDoor, volume: 0.95 });
+  playClip(lines.flatMap((l) => FILES[`./voice/police-${l}-m.mp3`] ?? []), { speaker: lines[0].startsWith('stop'), volume: 1 });
 }
 
 export { stopClips as hush };

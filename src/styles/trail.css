@@ -1,0 +1,8 @@
+.tl-skip { flex: none; min-height: 46px; padding: 0 14px; border-radius: 15px; background: rgba(12, 14, 18, 0.7); color: #fff; font-size: 14px; font-weight: 800; white-space: nowrap; }
+.tl-drive .fu-bar small { width: auto; min-width: 42px; }
+.tl-pop { position: absolute; z-index: 5; left: 50%; top: calc(190px + var(--safe-t)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; opacity: 0; pointer-events: none; color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7); }
+.tl-pop b { font: 800 25px/1.1 var(--display); color: #ffd23f; } .tl-pop small { font-size: 14.5px; font-weight: 800; }
+.tl-pop.show { animation: tl-pop 1.4s ease-out both; }
+@keyframes tl-pop { 0% { opacity: 0; transform: translate(-50%, 14px) scale(0.7); } 14% { opacity: 1; transform: translate(-50%, 0) scale(1.08); } 24% { transform: translate(-50%, 0) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -22px); } }
+@media (max-height: 460px) { .tl-pop { top: calc(76px + var(--safe-t)); } }
+@media (prefers-reduced-motion: reduce) { .tl-pop.show { animation: none; opacity: 1; } }

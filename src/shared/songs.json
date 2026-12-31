@@ -1,0 +1,38 @@
+{
+  "eshik": {
+    "unit": 0.155, "per": 3, "root": 146.83, "high": 196, "scale": [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17], "rhythm": [2, 1, 2, 1, 2, 1, 3],
+    "verse": [
+      { "s": "E-shi-ging-da tu-rib-man,", "n": [4, 4, 5, 4, 3, 4, 4], "ru": "Стою я у твоей двери,", "en": "Here I am, standing at your door," },
+      { "s": "qo‘-lim-da bir qu-ti-cha.", "n": [3, 3, 4, 3, 2, 3, 2], "ru": "в руках моих коробочка.", "en": "a little box is in my hands." },
+      { "s": "Yo‘l yur-dim-u yo‘l yur-dim", "n": [2, 2, 3, 2, 1, 2, 3], "ru": "Я долго ехал, долго шёл", "en": "I’ve come a long and winding way" },
+      { "s": "to se-ning u-ying-ga-cha.", "n": [4, 3, 2, 1, 2, 1, 0], "ru": "до самого порога твоего.", "en": "to reach the doorstep of your home." }
+    ],
+    "second": [
+      { "s": "Tir-band-lik-da kuy-la-dim,", "n": [4, 4, 5, 4, 3, 4, 4], "ru": "Стоял я в пробке — песни пел,", "en": "I sang my way through all the jams," },
+      { "s": "sve-to-for-da raqs tush-dim.", "n": [3, 3, 4, 3, 2, 3, 2], "ru": "на светофоре танцевал.", "en": "I danced at every traffic light." },
+      { "s": "Som-sa ye-dim yo‘-la-kay,", "n": [2, 2, 3, 2, 1, 2, 3], "ru": "Самсу я по дороге съел", "en": "I had a samsa on the road," },
+      { "s": "ba-ri-bir ye-tib kel-dim.", "n": [4, 3, 2, 1, 2, 1, 0], "ru": "и всё равно к тебе успел.", "en": "and still I made it here to you." }
+    ],
+    "chorus": [
+      { "s": "Och e-shi-ging, jon yo-rim,", "n": [7, 7, 8, 7, 6, 5, 4], "ru": "Открой же дверь, душа моя,", "en": "So open up, my dearest one," },
+      { "s": "kuy-lab kel-di kur-ye-ring.", "n": [5, 5, 6, 5, 4, 3, 4], "ru": "с песней приехал твой курьер.", "en": "your courier has come with a song." },
+      { "s": "Shu qu-ti-ning i-chi-da", "n": [3, 3, 5, 4, 3, 2, 3], "ru": "В коробочке, что я принёс,", "en": "And in the little box I bring" },
+      { "s": "ku-lib tu-rar yu-ra-gim.", "n": [2, 4, 3, 2, 1, 1, 0], "ru": "смеётся сердце от любви.", "en": "my heart is smiling up at you." }
+    ]
+  },
+  "yol": {
+    "unit": 0.28, "per": 2, "root": 130.81, "scale": [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17], "rhythm": [1, 1, 1, 1, 1, 1, 2],
+    "verse": [
+      { "s": "Er-ta-lab-dan yo‘l-da-man,", "n": [2, 2, 2, 1, 2, 3, 4], "ru": "С самого утра в пути,", "en": "On the road since early light," },
+      { "s": "qu-yosh men-ga qo‘l sil-tar.", "n": [5, 5, 5, 4, 3, 2, 1], "ru": "солнце машет мне рукой.", "en": "the sun is waving from the sky." },
+      { "s": "E-shik och-gan har in-son", "n": [1, 1, 1, 2, 3, 4, 5], "ru": "Каждый, кто откроет дверь,", "en": "And everyone who opens up" },
+      { "s": "bit-ta ta-bas-sum be-rar.", "n": [4, 5, 4, 3, 2, 1, 4], "ru": "дарит мне улыбку вновь.", "en": "has got a smile for passers-by." }
+    ],
+    "chorus": [
+      { "s": "Yo‘l bo‘l-sin, hoy, yo‘l bo‘l-sin,", "n": [4, 4, 5, 4, 2, 2, 4], "ru": "Доброй, эй, тебе дороги,", "en": "Safe roads, hey, safe roads to you," },
+      { "s": "yo‘l-la-ring-da gul bo‘l-sin!", "n": [4, 4, 5, 4, 3, 1, 2], "ru": "пусть цветут на ней цветы!", "en": "may flowers grow along your way!" },
+      { "s": "Qay-ga bor-sang, jon do‘s-tim,", "n": [2, 3, 4, 4, 5, 6, 7], "ru": "Где бы ни был ты, мой друг,", "en": "Wherever you may go, my friend," },
+      { "s": "das-tur-xo-ning mo‘l bo‘l-sin!", "n": [7, 6, 5, 4, 3, 1, 0], "ru": "стол твой щедрым пусть всегда!", "en": "may your table be full today!" }
+    ]
+  }
+}

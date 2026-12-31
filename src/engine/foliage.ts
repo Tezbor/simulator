@@ -2,6 +2,7 @@
 // drawn here on a canvas, with normals that point up and out so the light rolls over it as over a real crown.
 import * as THREE from 'three';
 import { mulberry32 } from '../shared/dom';
+import { THIN } from './melt';
 
 /** 0 plane tree, 1 poplar, 2 juniper: one picture each, side by side in the texture. */
 const KINDS = 3;
@@ -74,28 +75,9 @@ export function crownGeometry(kind: number): THREE.BufferGeometry {
 }
 
 export function leafMaterial(tex: THREE.Texture): THREE.Material {
-  const m = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.45, side: THREE.DoubleSide });
+  const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8, envMapIntensity: 0.8 });
   // both sides of a card take the light of its outward normal
-  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;'); };
-  return m;
-}
-
-/** Breaks up large flat colours on the ground: grain, patches and wear, computed from the place itself. */
-export function roughen<T extends THREE.MeshLambertMaterial>(m: T): T {
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; varying float vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.0)).xyz; vUp = normal.y;');
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>
-varying vec3 vAt; varying float vUp;
-float gh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-if (vUp > 0.9) {
-  float far = length(vAt - cameraPosition);
-  float grain = mix(gn(vAt.xz * 9.0), 0.5, smoothstep(12.0, 45.0, far));
-  float wear = gn(vAt.xz * 0.45) * 0.6 + gn(vAt.xz * 0.07) * 0.8;
-  diffuseColor.rgb *= 0.72 + grain * 0.24 + wear * 0.24;
-}`);
-  };
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= ' + THIN + ';'); };
+  m.customProgramCacheKey = () => 'leaf-2';
   return m;
 }

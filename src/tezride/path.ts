@@ -282,9 +282,11 @@ export interface RoadPlan {
   /** the stop a passenger may ask for: a choyxona on the long road, a melon stall in the valley */
   stop: Feature | null;
   metan: Feature | null;
+  /** the lorries' road: the station sells diesel */
+  diesel?: boolean;
 }
 
-function layby(p: Path, s0: number, s1: number): void {
+export function layby(p: Path, s0: number, s1: number): void {
   const taper = 14;
   for (let i = 0; i < p.n; i++) {
     const s = i * p.step;

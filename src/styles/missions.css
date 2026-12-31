@@ -1,0 +1,79 @@
+/* Missions: the card that rings, the title across the picture, what was won, and the page in the phone. */
+.ms-card { position: absolute; z-index: 31; left: 50%; bottom: calc(150px + var(--safe-b)); transform: translateX(-50%); width: min(calc(100% - 20px), 400px); box-sizing: border-box; padding: 14px; border-radius: 22px; background: rgba(18, 18, 22, 0.95); color: #fff; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), inset 0 0 0 1.5px rgba(255, 210, 63, 0.55); animation: ms-in 0.35s cubic-bezier(0.2, 1.2, 0.4, 1) both; pointer-events: auto; }
+.ms-card.out { animation: fade-out 0.2s ease both; }
+@keyframes ms-in { from { transform: translate(-50%, 60px); opacity: 0; } }
+.ms-top { display: flex; align-items: center; gap: 12px; }
+.ms-pic { position: relative; width: 62px; height: 62px; flex: none; border-radius: 18px; overflow: hidden; background: linear-gradient(160deg, #4a5160, #23262e); display: grid; place-items: center; font: 800 24px var(--display); color: #fff; }
+.ms-face { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ms-face:not([src]) { display: none; }
+.ms-who { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ms-who small { font-size: 12.5px; font-weight: 650; opacity: 0.75; }
+.ms-who b { font: 800 21px/1.1 var(--display); }
+.ms-hook { margin: 10px 0; font-size: 15px; line-height: 1.35; }
+.ms-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; font-weight: 650; }
+.ms-pay b { font: 800 18px var(--display); color: #7dffa0; }
+.ms-pay .gold { padding: 3px 9px; border-radius: 9px; background: #ffd23f; color: #221a00; }
+.ms-btns { display: flex; gap: 8px; margin-top: 12px; }
+.ms-btns .btn { flex: 1; min-height: 50px; }
+.ms-btns .btn-go { flex: 1.7; font-size: 18px; }
+.courier:not(.race-on):has(.ms-card) :is(.hud-actions, .hud-speed, .hud-toots) { visibility: hidden; }
+/* a race rings: the button for it comes first, and the mission waits */
+.courier.race-on .ms-card { display: none; }
+
+.ms-title { position: absolute; z-index: 30; inset: 40% 0 auto; padding: 16px; text-align: center; color: #fff; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(10, 10, 12, 0.72) 22% 78%, transparent); animation: ms-title 0.5s ease both; }
+.ms-title.out { opacity: 0; transition: opacity 0.45s; }
+.ms-title small { display: block; font-size: 14px; font-weight: 700; color: #ffd23f; }
+.ms-title b { font: 800 clamp(26px, 8vw, 46px)/1.1 var(--display); }
+@keyframes ms-title { from { opacity: 0; transform: scale(1.12); } }
+
+.ms-won { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+.ms-won h2 { margin: 0; font: 800 26px/1.1 var(--display); }
+.ms-won small { opacity: 0.7; font-weight: 650; }
+.ms-sum { font: 800 32px var(--display); color: #1fae4b; }
+.ms-sheet .bar { margin: 14px 0; }
+.ms-got { display: flex; flex-direction: column; align-items: center; gap: 5px; margin-top: 12px; padding: 12px; border-radius: 16px; background: rgba(255, 210, 63, 0.18); text-align: center; }
+.ms-got b { font: 800 19px var(--display); }
+.ms-next { margin: 12px 0 8px; min-height: 60px; }
+.ms-next span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.ms-next small { font-size: 12.5px; font-weight: 650; opacity: 0.85; }
+.crates { display: flex; gap: 6px; }
+.crates i { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; font: 800 16px var(--display); font-style: normal; color: #7a6a4a; background: #d9c39a; box-shadow: inset 0 0 0 2px #b1976a; }
+.crates i.on { color: #fff; background: #1fae4b; box-shadow: inset 0 0 0 2px #178a3b; }
+
+/* the page in the phone, which is always light */
+.ms-now { display: flex; flex-direction: column; gap: 8px; padding: 13px; border-radius: 16px; background: #f1f5f2; color: #17211b; }
+.ms-now p { margin: 0; font-size: 14px; line-height: 1.38; }
+.ms-now .ms-pay b { color: #137a35; }
+.ms-crates, .ms-loan { display: flex; flex-direction: column; gap: 5px; margin-top: 12px; padding: 12px; border-radius: 14px; background: #fbf4e2; color: #2a2210; }
+.ms-crates small, .ms-loan small { font-size: 12.5px; line-height: 1.3; color: #5f543a; }
+.ms-loan { background: #f3ecf7; color: #2c1a36; } .ms-loan small { color: #5d4a69; }
+.ms-chapters { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.ms-chapters li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: #f1f5f2; color: #7b867f; font-size: 14px; }
+.ms-chapters li:is(.now, .done) { color: #17211b; }
+.ms-chapters small { letter-spacing: 2px; color: #137a35; }
+.ph-tabs.ph-tabs.six { grid-template-columns: repeat(3, 1fr); }
+
+.hud-actions .btn-fire { background: #ed1f2b; color: #fff; }
+.tidy .hud-actions .btn-fire { min-width: 92px; min-height: 64px; border-radius: 32px; font-size: 19px; }
+/* on credit, in the garage */
+.g-credit { display: flex; align-items: center; justify-content: center; min-height: 50px; padding: 6px 14px; border-radius: 16px; background: #ffd23f; color: #221a00; font-weight: 800; font-size: 16px; }
+.g-owes { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
+.g-owes button { min-height: 44px; font-weight: 700; color: var(--text); text-decoration: underline; }
+.g-tank { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 12px; border-radius: 18px; background: var(--surface-2); border: 1px solid var(--line); text-align: center; }
+.g-tank small { color: var(--text-2); font-size: 12.5px; line-height: 1.3; }
+@media (min-aspect-ratio: 1/1) and (max-height: 460px) {
+  .ms-card { bottom: calc(8px + var(--safe-b)); padding: 10px 12px; }
+  .ms-hook { margin: 6px 0; font-size: 13.5px; }
+  .ms-pic { width: 48px; height: 48px; }
+  .ms-title { inset: 18% 0 auto; }
+}
+.g-spend { display: grid; gap: 8px; }
+/* somebody speaks: his words take the place of whatever else is written there */
+.courier:has(.talk.low:not([hidden])) .hud-alert { visibility: hidden; }
+html.tidy:has(.talk.low:not([hidden])) .toasts { translate: 0 76px; }
+.ms-arena { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding: 12px; border-radius: 14px; background: #fdeceb; color: #3a1210; }
+.ms-arena small { font-size: 12.5px; line-height: 1.3; color: #74403c; }
+.ms-arena > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.ms-arena .btn { flex: 1 1 130px; min-height: 48px; font-size: 15px; }
+.crew-sheet .btn-fire { background: #ed1f2b; color: #fff; }
+.courier:is([data-mode='stage'], [data-mode='race']) .ms-card { display: none; }

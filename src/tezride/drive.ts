@@ -138,6 +138,7 @@ export class DriveSession {
   private skyAt = -10;
   private baseSun = 1;
   private baseHemi = 1;
+  private baseEnv = 1;
   private tun = 0;
   private hudAt = 0;
   private engineAt = 0;
@@ -426,6 +427,7 @@ export class DriveSession {
   private frame = (now: number): void => {
     if (!this.running) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - this.last) / 1000));
+    this.world.pace.tick((now - this.last) / 1000);
     this.last = now;
     this.tick(dt, true);
     this.raf = requestAnimationFrame(this.frame);
@@ -546,6 +548,7 @@ export class DriveSession {
     this.world.setTime(this.minutes());
     this.baseSun = this.world.sun.intensity;
     this.baseHemi = this.world.hemi.intensity;
+    this.baseEnv = this.world.scene.environmentIntensity;
   }
 
   private runTimers(): void {
@@ -569,7 +572,7 @@ export class DriveSession {
       this.simulate(dt);
     }
     this.updateCamera(dt);
-    this.scene.update(this.s, this.world.camera, this.world.night);
+    this.scene.update(this.s, this.world.camera, this.world.night, this.time);
     this.bubbles.update(dt, this.world.camera, this.viewW, this.viewH);
     if (render) this.world.render();
   }
@@ -728,12 +731,13 @@ export class DriveSession {
     const tun = sample(p.tun, p, this.s);
     this.tun += (tun - this.tun) * Math.min(1, dt * 3);
     this.world.sun.intensity = this.baseSun * (1 - 0.9 * this.tun);
-    this.world.hemi.intensity = this.baseHemi * (1 - 0.5 * this.tun);
+    this.world.hemi.intensity = this.baseHemi * (1 + 1.1 * this.tun); // the lamps under the roof
+    this.world.scene.environmentIntensity = this.baseEnv * (1 - 0.82 * this.tun);
     const beams = this.mesh.beams;
     if (beams) {
       const on = Math.max(this.tun, this.world.night > 0.25 ? 1 : 0);
       beams.visible = on > 0.05;
-      (beams.material as THREE.MeshBasicMaterial).opacity = 0.5 * on;
+      (beams.material as THREE.MeshBasicMaterial).opacity = 0.7 * on;
     }
     this.markerRing.rotation.y += dt * 1.6;
 

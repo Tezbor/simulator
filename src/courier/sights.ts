@@ -1,4 +1,4 @@
-// The sights of central Tashkent, where they really stand (metres from the Amir Temur statue).
+// The sights of Tashkent, where they really stand (metres from the Amir Temur statue).
 // Positions come from OpenStreetMap; `rot` is the heading the front of the model faces.
 
 export interface SightDef {
@@ -26,4 +26,11 @@ export const SIGHTS: SightDef[] = [
   { id: 'history', name: ['O‘zbekiston tarixi muzeyi', 'Музей истории Узбекистана', 'History Museum of Uzbekistan'], x: -857, z: -59, rot: 0 },
   { id: 'cosmonauts', name: ['Kosmonavtlar maydoni', 'Площадь Космонавтов', 'Cosmonauts Square'], x: -1268, z: 680, rot: 0 },
   { id: 'kirche', name: ['Lyuteran cherkovi', 'Лютеранская кирха', 'Lutheran church'], x: 1057, z: 45, rot: 0 },
+  // farther out, to the west
+  { id: 'bazaar', model: 'bazaar', name: ['Chorsu bozori', 'Базар Чорсу', 'Chorsu Bazaar'], x: -3610, z: -1650, vx: 90, vz: 60, rot: 0 },
+  { id: 'madrasah', model: 'madrasah', name: ['Ko‘kaldosh madrasasi', 'Медресе Кукельдаш', 'Kukeldash Madrasah'], x: -3631, z: -1338, vz: 60, rot: 0 },
+  { id: 'circus', model: 'circus', name: ['Toshkent sirki', 'Ташкентский цирк', 'Tashkent Circus'], x: -3065, z: -1487, vz: 80, rot: 0 },
+  { id: 'friendship', model: 'friendship', name: ['Xalqlar do‘stligi saroyi', 'Дворец Дружбы народов', 'Palace of Peoples’ Friendship'], x: -3208, z: 294, vz: -120, rot: Math.PI },
+  { id: 'towers', model: 'towers', name: ['Tashkent City', 'Ташкент Сити', 'Tashkent City'], x: -2562, z: -235, vz: 100, rot: 0 },
+  { id: 'funpark', model: 'funpark', name: ['Magic City bog‘i', 'Парк Magic City', 'Magic City Park'], x: -2883, z: 820, vz: -130, rot: Math.PI },
 ];

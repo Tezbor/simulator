@@ -9,3 +9,9 @@ tools/map/raw/
 
 # voice recordings are kept elsewhere
 src/*/voice/
+
+# car, people and surface files with their own licence: kept elsewhere, the game draws its own shapes without them
+public/td
+
+# Python leftovers
+__pycache__/

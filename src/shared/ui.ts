@@ -4,6 +4,7 @@ import { LANGS, LANG_SHORT, getLang, setLang, t, type Lang } from './i18n';
 import { persist, save } from './store';
 import { setSound, sfx, unlockAudio } from './audio';
 import { links } from './links';
+import { tidy } from './tidy';
 
 export const ICON = {
   sound:
@@ -18,10 +19,16 @@ export const ICON = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
   gear:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  people: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.800 19.500a6.200 6.200 0 0 1 12.400 0M15.500 4.900a3.400 3.400 0 0 1 0 6.200M17.300 13.700a6.200 6.200 0 0 1 3.900 5.800"/></svg>',
+  one: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.7"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.8" width="6" height="11.4" rx="3" fill="currentColor"/><path d="M5.4 11.4a6.6 6.6 0 0 0 13.2 0M12 18v3.2"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6.3 2 7.5H4c0-1.200 2-2.500 2-7.500z"/><path d="M10 20.200a2.200 2.200 0 0 0 4 0"/></svg>',
+  calm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.200 5a6 6 0 0 1 9.800 4.500c0 1.900.3 3.200.7 4.200M6.200 8.300c-.6 5.600-2.200 7.200-2.200 8.700h12.500"/><path d="M10 20.200a2.200 2.200 0 0 0 4 0M4 3.500l16.500 17"/></svg>',
+  next: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 5.2v13.6a1 1 0 0 0 1.55.83L15 14v4.8a1 1 0 0 0 2 0V5.2a1 1 0 0 0-2 0V10L6.55 4.37A1 1 0 0 0 5 5.2z"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l13-7.5a1 1 0 0 0 0-1.72l-13-7.5A1 1 0 0 0 7 4.5z"/></svg>',
 };
 
-/** The Fargo logo, drawn after the brand guide: the paper plane and the name, 95 × 15.4 units. */
+/** The Fargo logo, drawn after the brand guide (on dark or red ground all of it is white): the paper plane and the name, 95 × 15.4 units. */
 export const FARGO = {
   ink: 'M0 0h26L2.9 4.9z',
   red: 'M3.8 7.4 26 0 6.6 15.3 5 10.9 2.5 12.1z',
@@ -32,7 +39,7 @@ export function fargoLogo(cls = ''): HTMLElement {
   return h(
     'span',
     { class: 'logo-fargo ' + cls, 'aria-label': 'Fargo' },
-    svg(`<svg viewBox="0 0 95 15.4"><path class="lf-ink" fill-rule="evenodd" d="${FARGO.ink}${FARGO.word}"/><path fill="#e52a2f" d="${FARGO.red}"/></svg>`, 'lf-mark'),
+    svg(`<svg viewBox="0 0 95 15.4"><path class="lf-ink" fill-rule="evenodd" d="${FARGO.ink}${FARGO.word}"/><path class="lf-red" d="${FARGO.red}"/></svg>`, 'lf-mark'),
   );
 }
 
@@ -48,19 +55,27 @@ export function depoLogo(onDark = false, cls = ''): HTMLImageElement {
 // ---- Toasts ------------------------------------------------------------------------------------
 
 let toastHost: HTMLElement | null = null;
+const lasts = new WeakMap<HTMLElement, number>();
 
 export function toast(text: string, kind: 'info' | 'good' | 'bad' | 'money' = 'info', ms = 2600): void {
   if (!toastHost || !toastHost.isConnected) {
     toastHost = h('div', { class: 'toasts', 'aria-live': 'polite' });
     document.body.appendChild(toastHost);
   }
-  const el = h('div', { class: 'toast toast-' + kind }, text);
-  toastHost.appendChild(el);
-  while (toastHost.children.length > 3) toastHost.removeChild(toastHost.firstChild!);
-  setTimeout(() => {
-    el.classList.add('out');
-    setTimeout(() => el.remove(), 300);
-  }, ms);
+  if (tidy() && document.querySelector('.hud-alert:not(.hidden)')?.textContent === text) return;
+  // what is still being read is not said twice, it only stays a little longer
+  let el = ([...toastHost.children] as HTMLElement[]).find((e) => e.textContent === text && !e.classList.contains('out'));
+  if (el) clearTimeout(lasts.get(el));
+  else {
+    el = h('div', { class: 'toast toast-' + kind }, text);
+    toastHost.appendChild(el);
+    while (toastHost.children.length > (tidy() ? 2 : 3)) toastHost.removeChild(toastHost.firstChild!);
+  }
+  const it = el;
+  lasts.set(it, window.setTimeout(() => {
+    it.classList.add('out');
+    setTimeout(() => it.remove(), 300);
+  }, ms));
 }
 
 // ---- Modal sheets ------------------------------------------------------------------------------
@@ -81,6 +96,10 @@ export interface SheetOpts {
 
 export function sheet(content: (Node | string)[], opts: SheetOpts = {}): Sheet {
   const body = h('div', { class: 'sheet-body' }, ...content);
+  // the buttons at the end stay in sight, however long the sheet is (base.css)
+  const row = h('div', { class: 'sheet-actions' });
+  while (body.lastElementChild?.matches('.btn')) row.prepend(body.lastElementChild);
+  if (row.childElementCount) body.append(row);
   const card = h('div', { class: 'sheet ' + (opts.cls ?? ''), role: 'dialog', 'aria-modal': 'true' });
   const wrap = h('div', { class: 'sheet-wrap' }, card);
   let closed = false;
@@ -167,21 +186,22 @@ export function soundButton(): HTMLButtonElement {
 
 // ---- Share -------------------------------------------------------------------------------------
 
-export async function share(text: string): Promise<void> {
-  const url = links.game();
+export async function share(text: string, url = links.game()): Promise<boolean> {
   try {
     if (navigator.share) {
       await navigator.share({ text, url, title: document.title });
-      return;
+      return true;
     }
   } catch {
-    return; // the player closed the share sheet
+    return false; // the player closed the share sheet
   }
   try {
     await navigator.clipboard.writeText(text + ' ' + url);
     toast(t('ui.copied'), 'good');
+    return true;
   } catch {
     toast(url, 'info', 5000);
+    return false;
   }
 }
 

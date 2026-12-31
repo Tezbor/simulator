@@ -66,10 +66,12 @@ export function som(n: number): string {
   return num(n) + '\u00a0' + unit;
 }
 
+/** One decimal: 11,4 in Uzbek and Russian, 11.4 in English */
+export const dec = (n: number): string => (lang === 'en' ? n.toFixed(1) : n.toFixed(1).replace('.', ','));
+
 /** Distances are always km with one decimal, as in the Depo+ and driver apps (0,3 km, never metres). */
 export function km(metres: number): string {
-  const v = (Math.max(0, metres) / 1000).toFixed(1);
-  return (lang === 'en' ? v : v.replace('.', ',')) + '\u00a0' + (lang === 'ru' ? 'км' : 'km');
+  return dec(Math.max(0, metres) / 1000) + '\u00a0' + (lang === 'ru' ? 'км' : 'km');
 }
 
 /** Short distance for turn prompts: "200 m" under a kilometre, else km. */

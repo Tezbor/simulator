@@ -1,0 +1,35 @@
+/* the wheel of dances and gestures */
+.whl { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: radial-gradient(circle at 50% 50%, rgba(10, 12, 18, 0.62), rgba(10, 12, 18, 0.28) 70%); animation: whl-in 0.16s ease-out; touch-action: manipulation; }
+@keyframes whl-in { from { opacity: 0; transform: scale(0.94); } }
+.whl-ring { width: min(94vw, 58vh, 430px); aspect-ratio: 1; }
+.whl-ring svg { display: block; width: 100%; height: 100%; overflow: visible; user-select: none; -webkit-user-select: none; }
+.whl-p, .whl-c { cursor: pointer; outline: none; }
+.whl-p path { fill: rgba(24, 28, 38, 0.86); stroke: rgba(255, 255, 255, 0.2); stroke-width: 1.4; transition: fill 0.12s; }
+.whl-p.dance path { fill: rgba(122, 26, 74, 0.88); }
+.whl-p.sing path { fill: rgba(78, 42, 138, 0.88); }
+.whl-p.shut path { fill: rgba(52, 56, 64, 0.8); }
+.whl-p:hover path, .whl-p:focus-visible path, .whl-p:active path { stroke: #ffd54a; stroke-width: 3; }
+.whl-p.dance:hover path { fill: #b3286c; }
+.whl-p.sing:hover path { fill: #6f3fc4; }
+.whl-ring text { text-anchor: middle; fill: #fff; font-family: 'Montserrat Variable', Montserrat, system-ui, sans-serif; pointer-events: none; }
+.whl-ring text.s { font-size: 27px; }
+.whl-ring text.n { font-size: 12px; font-weight: 750; }
+.whl-p.shut text.n { fill: rgba(255, 255, 255, 0.72); }
+.whl-c circle { fill: rgba(255, 213, 74, 0.95); }
+.whl-c:hover circle, .whl-c:focus-visible circle { fill: #fff0b8; }
+.whl-ring text.m { fill: #231a05; font-size: 15px; font-weight: 800; }
+.whl-ring text.d { fill: #231a05; font-size: 14px; }
+.whl-note { margin: 0; min-height: 40px; max-width: min(92vw, 420px); padding: 9px 18px; border-radius: 20px; background: rgba(14, 16, 22, 0.82); color: #fff; font-size: 15.5px; font-weight: 750; text-align: center; }
+.whl-note.shut { background: #6d4a10; }
+.whl-x { min-height: 46px; padding: 0 26px; border-radius: 23px; background: rgba(255, 255, 255, 0.94); color: #1b1d22; font-size: 15px; font-weight: 750; }
+@media (max-height: 460px) { .whl { flex-direction: row; } .whl-ring { width: min(92vh, 60vw); } .whl-note { max-width: 24vw; } }
+/* the words of a song */
+.karaoke { position: absolute; left: 50%; bottom: calc(232px + env(safe-area-inset-bottom)); z-index: 14; transform: translateX(-50%); display: flex; flex-direction: column; gap: 3px; width: max-content; max-width: 92%; padding: 9px 18px; border-radius: 18px; background: rgba(46, 18, 78, 0.78); color: #fff; text-align: center; pointer-events: none; }
+.karaoke[hidden] { display: none; }
+.courier[data-mode='foot'] .karaoke { bottom: calc(286px + env(safe-area-inset-bottom)); }
+.karaoke b { font-size: 17px; font-weight: 750; line-height: 1.25; }
+.karaoke span { font-size: 13px; opacity: 0.86; }
+@media (hover: hover) and (pointer: fine) { .karaoke, .courier[data-mode='foot'] .karaoke { bottom: 96px; } }
+@media (max-height: 460px) { .karaoke, .courier[data-mode='foot'] .karaoke { bottom: 18px; } }
+/* while the wheel is open, the buttons under it are out of the way */
+:has(> .whl) .hud-actions, :has(> .whl) .tap-pads { opacity: 0; pointer-events: none; }

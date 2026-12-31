@@ -80,6 +80,8 @@ export class Traffic {
   private tractor: TCar;
   /** no moving traffic is spawned beyond this point (the last metres into the city of arrival) */
   spawnEnd: number;
+  /** metres of trailer behind the player */
+  tail = 0;
 
   constructor(private scene: THREE.Object3D, private path: Path, quality: Quality, private rnd: () => number, private ev: TrafficEvents, startS: number) {
     const n = quality === 'low' ? [3, 2, 2, 1] : quality === 'medium' ? [4, 3, 3, 1] : [5, 3, 4, 2];
@@ -148,6 +150,8 @@ export class Traffic {
     g.position.set(o.x, o.y, o.z);
     g.rotation.y = c.h;
     g.rotation.x = -Math.atan(o.g) * c.dir;
+    // the wheels turn as far as the car has come
+    if (c.v > 0.2) c.mesh.pose?.(0, (c.s * c.dir) / (c.mesh.dims.wheelR || 0.3), (c.s * c.dir) / (c.mesh.dims.wheelR || 0.3));
     const fx = Math.sin(c.h), fz = Math.cos(c.h);
     const off = c.len * 0.31;
     for (let i = 0; i < 3; i++) {
@@ -218,8 +222,8 @@ export class Traffic {
           const gap = o.s - c.s;
           if (gap > 0 && gap < 12 + c.v * 1.3 + (o.len + c.len) / 2) target = Math.min(target, o.v * 0.96);
         }
-        const gp = ps - c.s;
-        if (gp > 0 && gp < 9 + c.v * 1.1 + c.len / 2 && Math.abs(pd - c.d) < 2.2) target = Math.min(target, Math.max(0, pv - 1.2));
+        const gp = ps - this.tail - c.s;
+        if (gp > -this.tail * 0.6 && gp < 9 + c.v * 1.1 + c.len / 2 && Math.abs(pd - c.d) < 2.2) target = Math.min(target, Math.max(0, pv - 1.2));
         for (const b of this.blockers) if (b.active && b.s > c.s && b.s - c.s < 16 + c.v * 1.6) { target = 0; hard = true; }
       } else {
         const gp = c.s - ps;

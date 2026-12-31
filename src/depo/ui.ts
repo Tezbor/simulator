@@ -4,6 +4,7 @@ import { btn, clear, h, svg } from '../shared/dom';
 import { onLang, t } from '../shared/i18n';
 import { sfx } from '../shared/audio';
 import { ICON, depoLogo, langButton, soundButton } from '../shared/ui';
+import { setupButton } from '../shared/setup';
 import { RANKS } from './data';
 import { I } from './art';
 
@@ -24,7 +25,7 @@ export function topBar(onBack: () => void, middle?: Node | null): HTMLElement {
       onBack();
     }, 'dp-round', { 'aria-label': t('ui.back') }),
     middle ?? depoLogo(false),
-    h('div', { class: 'dp-top-right' }, langButton(), soundButton()),
+    h('div', { class: 'dp-top-right' }, langButton(), soundButton(), setupButton({ part: 'depo' })),
   );
 }
 

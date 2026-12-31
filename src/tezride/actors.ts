@@ -1,8 +1,8 @@
 // People and animals in the 3D world, and the speech bubbles that float over them.
 import * as THREE from 'three';
-import { Builder } from '../engine/geo';
 import { animatePerson, buildPerson, type Person, type PersonLook, type Pose as PersonPose } from '../engine/people';
 import { h } from '../shared/dom';
+import { COATS, sheepGeometry } from './animals';
 import { poseAt, type Path, type Pose } from './path';
 
 // ---- Speech bubbles: DOM elements pinned to points in the world -----------------------------------
@@ -203,7 +203,7 @@ export class Flock {
   time = -1;
   readonly duration = 9.5;
   private geo: THREE.BufferGeometry;
-  private mat: THREE.MeshLambertMaterial;
+  private mat: THREE.MeshStandardMaterial;
   private off: { a: number; l: number; ph: number }[] = [];
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
@@ -213,15 +213,16 @@ export class Flock {
   private pose: Pose = { x: 0, y: 0, z: 0, h: 0, g: 0 };
 
   constructor(scene: THREE.Object3D, private path: Path, public s: number, rnd: () => number, count = 13) {
-    const b = new Builder();
-    b.box(-0.28, 0.32, -0.48, 0.28, 0.82, 0.42, 0xf1ede2, { bottom: true });
-    b.box(-0.15, 0.55, 0.42, 0.15, 0.9, 0.72, 0x2b2622, { bottom: true });
-    for (const [x, z] of [[-0.2, -0.36], [0.2, -0.36], [-0.2, 0.3], [0.2, 0.3]]) b.box(x - 0.06, 0, z - 0.06, x + 0.06, 0.34, z + 0.06, 0x2b2622);
-    this.geo = b.build();
-    this.mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.geo = sheepGeometry();
+    this.mat = new THREE.MeshStandardMaterial({ roughness: 0.88, vertexColors: true });
     this.mesh = new THREE.InstancedMesh(this.geo, this.mat, count);
     this.mesh.frustumCulled = false;
-    for (let i = 0; i < count; i++) this.off.push({ a: (rnd() - 0.5) * 9, l: (rnd() - 0.5) * 10, ph: rnd() * 6 });
+    this.mesh.castShadow = true;
+    const coat = new THREE.Color();
+    for (let i = 0; i < count; i++) {
+      this.off.push({ a: (rnd() - 0.5) * 9, l: (rnd() - 0.5) * 10, ph: rnd() * 6 });
+      this.mesh.setColorAt(i, coat.setHex(COATS[i % COATS.length]));
+    }
     scene.add(this.mesh);
     this.layout(0);
   }
