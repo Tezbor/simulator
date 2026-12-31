@@ -100,10 +100,10 @@ export class Missions {
   delivered(): void { this.gap = Math.min(this.gap, 9); this.credit.look(); }
 
   /** Nothing else is going on. */
-  idle(): boolean { return this.free() && !this.card && !this.g.freight?.on; }
+  idle(): boolean { return this.free() && !this.card; }
   private free(): boolean {
     const g = this.g;
-    return g.mode === 'drive' && !g.taken.lost && g.blocking === 0 && !g.derby && !g.online?.ringing && !g.stage && !g.camScene && !this.w.on && !g.jobs.busy() && !g.jobs.inHand() && !g.jobs.offer && !g.jobs.flow && !g.services.busy() && !g.services.hunted && !g.street.busy && !g.street.scene && !g.calls.on && !g.wreck.dead && !g.party.on && !g.lead?.films?.();
+    return g.mode === 'drive' && !g.freight?.on && !g.taken.lost && g.blocking === 0 && !g.derby && !g.online?.ringing && !g.stage && !g.camScene && !this.w.on && !g.jobs.busy() && !g.jobs.inHand() && !g.jobs.offer && !g.jobs.flow && !g.services.busy() && !g.services.hunted && !g.street.busy && !g.street.scene && !g.calls.on && !g.wreck.dead && !g.party.on && !g.lead?.films?.();
   }
 
   update(dt: number): void {
@@ -178,11 +178,13 @@ export class Missions {
     else if (yes === false) { this.gap = 240; g.jobs.wake(1); } else this.gap = 90;
   }
 
+  /** He has taken other work: whoever is ringing hangs up. */
+  hush(): void { if (this.card) { this.card.remove(); this.card = null; this.w.ringing = false; } }
   /** From the phone, or straight after the last one. */
   start(m?: Mission): void {
     const g = this.g, x = m ? { m, n: -1 } : this.next();
     if (this.w.on || g.derby) return;
-    if (g.jobs.inHand() || g.jobs.busy() || g.jobs.flow) { sfx.bad(); toast(t('ms.busy'), 'info', 3400); return; }
+    if (g.jobs.inHand() || g.jobs.busy() || g.jobs.flow || g.freight?.on) { sfx.bad(); toast(t('ms.busy'), 'info', 3400); return; }
     if (g.taken.lost) g.taken.giveUp();
     if (g.foot.active) { g.curtain(0.8); g.foot.leave(true); g.setMode('drive'); g.jobs.onEnterCar(); }
     this.card?.remove(); this.card = null; this.w.ringing = false;
@@ -707,7 +709,7 @@ export class Missions {
   actions(out: Action[]): void {
     const g = this.g;
     if (g.armoured && g.mode === 'drive') out.push({ id: 'fire', label: t('tk.fire'), cls: 'btn btn-fire', run: () => { this.cannon.fire(); } });
-    if (this.w.on || !this.free() || this.card || g.freight?.on) return;
+    if (this.w.on || !this.free() || this.card) return;
     const { m, n } = this.next();
     // before the mission is his, there is work to be had as well
     out.push({ id: 'ms' + n + m.key, label: n ? t('ms.open', n, tr(m.title)) : t('ms.openx', tr(m.title)), cls: 'btn btn-dark', run: () => this.start() });

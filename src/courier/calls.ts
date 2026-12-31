@@ -94,7 +94,7 @@ export class Calls {
 
   private free(): boolean {
     const g = this.g;
-    return (g.mode === 'drive' || (g.mode === 'foot' && !g.jobs.flow)) && g.blocking === 0 && !g.stage && !g.works.hold && !this.line.on && !g.jobs.offer && !g.jobs.flow && !g.street.busy && !g.services.busy() && !g.camScene;
+    return (g.mode === 'drive' || (g.mode === 'foot' && !g.jobs.flow)) && g.blocking === 0 && !g.stage && !g.freight?.on && !g.works.hold && !this.line.on && !g.jobs.offer && !g.jobs.flow && !g.street.busy && !g.services.busy() && !g.camScene;
   }
 
   /** till the next customer rings, while he is on the way to one */

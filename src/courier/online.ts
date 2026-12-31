@@ -191,6 +191,8 @@ export class Online {
     // the traffic does not know about it yet: one car may be on this very spot, another too fast to stop behind it
     g.traffic.clearAround(p.x, p.z, 18, p.x, p.z);
   }
+  /** He has been put somewhere on purpose (the truck depot): he stays there, whoever else stands on that spot. */
+  landed(): void { this.fresh = 0; this.mates.haze(); }
   /** Alone from now on. */
   quit(): void {
     this.wants = false;

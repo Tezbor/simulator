@@ -72,7 +72,7 @@ export class Freight {
   private goThere(): void { this.own(); this.g.later(0.5, () => { if (this.g.mode !== 'menu' && !this.on) this.open(); }); }
   /** His own car in its place beside the dispatcher. */
   private own(): void { const g = this.g, a = this.at; this.put(a.x + YARD.car[0], a.z + YARD.car[1], Math.PI); g.jobs.setDetour(null); }
-  private put(x: number, z: number, heading: number): void { const g = this.g; g.mesh.fill(x, z); g.traffic.hideNear(0, 0, 0); g.car.place(x, z, heading); g.car.v = 0; g.refreshCar(); }
+  private put(x: number, z: number, heading: number): void { const g = this.g; g.mesh.fill(x, z); g.traffic.hideNear(0, 0, 0); g.car.place(x, z, heading); g.car.v = 0; g.refreshCar(); g.online?.landed(); }
 
   /** The loads there are. */
   open(): void {
@@ -89,7 +89,7 @@ export class Freight {
     const g = this.g, a = this.at, mine = ++this.epoch;
     if (this.busy || this.on) return;
     if (g.taken.on || g.services.busy() || g.jobs.busy() || g.jobs.inHand()) { toast(t('fr.busy'), 'info', 3200); return; }
-    this.busy = true; sfx.ok(); g.curtain(1.1);
+    this.busy = true; sfx.ok(); g.curtain(1.1); g.works.m?.hush();
     g.later(0.5, () => {
       this.busy = false;
       if (mine !== this.epoch || (g.mode !== 'drive' && g.mode !== 'foot')) return;
