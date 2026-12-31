@@ -145,6 +145,20 @@ export class Chase {
     if (news) toast(t(news), 'bad', 4200);
   }
 
+  /** The owner himself has caught up with him, in a patrol car. */
+  nab(): boolean {
+    const g = this.g;
+    if (g.blocking || (g.mode !== 'drive' && g.mode !== 'foot') || g.works.on || g.wreck.away) return false;
+    this.call = null;
+    const w = this.w;
+    if (w?.phase === 'talk') return true;
+    if (!w) this.begin([{ key: 'c.v.steal', fine: FINES.steal, n: 1 }], true, this.s.dispatch('police', Math.PI, 8.5), 26);
+    this.dropBlock(false);
+    this.w!.stars = Math.min(this.w!.stars, 2);
+    void this.talk(true, true);
+    return true;
+  }
+
   /** One star more, but not at every bump. */
   private star(n = 1, least = 0): void {
     const w = this.w!;
@@ -519,7 +533,7 @@ export class Chase {
     this.post(fine);
   }
 
-  private async talk(caught: boolean): Promise<void> {
+  private async talk(caught: boolean, final = false): Promise<void> {
     const w = this.w!, g = this.g, foot = g.foot.active, o = this.s.units.filter((u) => u.kind === 'police').flatMap((u) => u.crew).sort((a, b) => Math.hypot(a.x - this.s.me.x, a.z - this.s.me.z) - Math.hypot(b.x - this.s.me.x, b.z - this.s.me.z))[0];
     w.phase = 'talk';
     // the papers are in somebody else's name
@@ -545,7 +559,7 @@ export class Chase {
     let r: number;
     const gone = (): boolean => this.w !== w || g.mode === 'menu';
     for (;;) {
-      const runs = w.stars < 4, n = await g.choose(t('c.police.title'), list(), [
+      const runs = w.stars < 4 && !final, n = await g.choose(t('c.police.title'), list(), [
         { label: t(joke ? 'c.police.joke' : 'c.police.sorry'), cls: 'btn btn-primary' },
         { label: t('c.police.argue'), cls: 'btn' },
         ...(runs ? [{ label: t(foot ? 'c.po.run' : 'c.po.gas'), cls: 'btn btn-danger' }] : []),

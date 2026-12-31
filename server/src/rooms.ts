@@ -220,6 +220,9 @@ export class Rooms {
       if (!k || p.does <= 0) return;
       p.does--;
       const m = JSON.stringify({ t: 'do', id: p.id, k } satisfies Down);
+      // about somebody's car: that one hears it, however far he has driven
+      const whose = /^car\.[a-z]+\.(\d{1,3})$/.exec(k);
+      if (whose) { const q = r.list.get(Number(whose[1])); if (q && q !== p) q.line.send(m); return; }
       for (const q of r.list.values()) if (q !== p && this.apart(p, q) < EARSHOT) q.line.send(m);
     } else if (x.t === 'sum') {
       p.n = Math.max(p.n, whole(x.n, 9999)); p.m = Math.max(p.m, whole(x.m, 1e10));

@@ -5,6 +5,7 @@ import { btn, clear, h, svg } from '../shared/dom';
 import { clock, dist, num, t } from '../shared/i18n';
 import { onTidy, tidy } from '../shared/tidy';
 import { ICON } from '../shared/ui';
+import { hasKeys } from '../engine/input';
 import type { City } from './city';
 import { CREDIT } from './city';
 import type { Route, Turn } from './nav';
@@ -474,7 +475,8 @@ export class Hud {
     if (key === this.actionKey) return;
     this.actionKey = key;
     clear(this.actionsEl);
-    for (const a of list) this.actionsEl.appendChild(btn(a.icon ? [svg(a.icon), a.label] : a.label, () => a.run(), 'btn btn-lg ' + (a.cls ?? 'btn-go')));
+    const keys = hasKeys();
+    list.forEach((a, i) => { const b = btn(a.icon ? [svg(a.icon), a.label] : a.label, () => a.run(), 'btn btn-lg ' + (a.cls ?? 'btn-go')); if (keys && !i) b.append(h('kbd', { class: 'act-key' }, 'E')); this.actionsEl.appendChild(b); });
   }
 
   /** The first action, for the E key. */

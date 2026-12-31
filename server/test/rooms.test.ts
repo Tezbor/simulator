@@ -101,6 +101,17 @@ test('whoever comes later learns where the others stand', () => {
   assert.deepEqual([lb.packs[0][0].x, lb.packs[0][0].z], [10, 20]);
 });
 
+test('about his car somebody hears wherever he is, and nobody else does', () => {
+  const r = make(), [a] = come(r), [b, lb] = come(r), [c, lc] = come(r);
+  r.moved(a, moment(0, 0)); r.moved(b, moment(900, 0)); r.moved(c, moment(5, 0));
+  r.said(a, { t: 'do', k: 'car.hunt.' + b.id });
+  assert.deepEqual([lb.last('do').k, lb.last('do').id, lc.count('do')], ['car.hunt.' + b.id, a.id, 0]);
+  for (let i = 0; i < 9; i++) r.said(a, { t: 'do', k: 'car.hunt.' + b.id });
+  assert.equal(lb.count('do'), 4);
+  r.said(c, { t: 'do', k: 'car.try.250' });
+  assert.equal(lb.count('do'), 4);
+});
+
 test('a horn is heard near by only, and not without end', () => {
   const r = make(), [a] = come(r), [b, lb] = come(r), [c, lc] = come(r);
   r.moved(a, moment(0, 0)); r.moved(b, moment(100, 0)); r.moved(c, moment(400, 0));

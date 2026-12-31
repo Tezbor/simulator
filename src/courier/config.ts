@@ -135,9 +135,11 @@ export const STREET_CARS: CarSpec[] = [
   onlyStreet('zeekr001', 'Zeekr', '001', 'L', 'electric', 240, 7.4, 9.8, 750_000_000), onlyStreet('gv80', 'Genesis', 'GV80', 'L', 'petrol', 237, 6, 9.2, 1_100_000_000),
   onlyStreet('p911', 'Porsche', '911', 'S', 'petrol', 308, 8.6, 11, 2_200_000_000), onlyStreet('univ', 'Changan', 'Uni-V', 'M', 'petrol', 205, 5, 9.2, 300_000_000), onlyStreet('seagull', 'BYD', 'Seagull', 'S', 'electric', 130, 3.7, 8.4, 160_000_000),
 ].filter((c) => !CARS.some((q) => q.id === c.id));
+/** The patrol car somebody gets who is after his own (taken.ts). */
+export const PATROL: CarSpec = { ...onlyStreet('cobalt', 'Chevrolet', 'YPX', 'M', 'petrol', 236, 6.6, 10.4, 0), id: 'ypx', color: 0xf7f7f5 };
 
 /** Somebody else's helicopter is looked up like a car. */
-export const carById = (id: string): CarSpec => CARS.find((c) => c.id === id) ?? STREET_CARS.find((c) => c.id === id) ?? (isCraft(id) ? { ...CARS[0], ...CRAFT_DIMS[id], id } as CarSpec : CARS[0]);
+export const carById = (id: string): CarSpec => CARS.find((c) => c.id === id) ?? STREET_CARS.find((c) => c.id === id) ?? (id === PATROL.id ? PATROL : null) ?? (isCraft(id) ? { ...CARS[0], ...CRAFT_DIMS[id], id } as CarSpec : CARS[0]);
 export const SIZE_RANK: Record<SizeClass, number> = { S: 0, M: 1, L: 2 };
 
 // ---- Shift --------------------------------------------------------------------------------------
@@ -283,7 +285,9 @@ export const CHASE = {
 };
 
 /** Somebody else's car (taken.ts). `calm`: seconds after a chase until a patrol knows the car again; `ask`: seconds an owner has to do something about it. */
-export const TAKE = { reach: 1.7, slow: 4.2, calm: [30, 50], ask: 7, far: 150, most: 5 };
+/*  `pull`: seconds somebody has to drive off before he is pulled out, `least`: parcels before that can happen to him, `spare`: seconds of peace afterwards;
+    `wait`: seconds until the police find his car without him, `hunt`: when he drives after it himself, `head`: seconds the thief has before he can be caught; `near` metres behind it for `hold` seconds is a catch, worth `thanks`. */
+export const TAKE = { reach: 1.7, slow: 4.2, calm: [30, 50], ask: 7, far: 150, most: 5, pull: 5, least: 3, spare: 180, wait: 60, hunt: 180, head: 6, near: 9, hold: 2.2, thanks: 150_000 };
 
 /** The car has had it, and he runs on with what he can carry. */
 export const WRECK = {

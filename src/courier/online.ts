@@ -289,6 +289,9 @@ export class Online {
   /** Seen or heard by those near by: a horn, or a recorded line by its name. */
   did(k: string): void { if (this.line.up && this.mates.near.some((m) => m.far < 150)) this.line.send({ t: 'do', k }); }
 
+  /** About somebody's car, to him alone, wherever he is. */
+  tell2(what: string, id: number): void { if (this.line.up) this.line.send({ t: 'do', k: `car.${what}.${id}` }); }
+
   private tell(now: number): void {
     const g = this.g, c = g.car, f = g.hall ?? g.foot, m = this.mine, stop = g.blocking > 0;
     this.held = stop ? this.held || now : 0;

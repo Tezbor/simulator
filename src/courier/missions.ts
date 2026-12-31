@@ -1,5 +1,6 @@
 // The missions: somebody phones, something has gone wrong, and only one courier can put it right. The scripts are in
 // missions.data.ts; here is what they may do. A step that fails is tried again from its own beginning and gets easier.
+import type { Car } from '../engine/dynamics';
 import '../styles/missions.css';
 import { btn, h, svg, vibrate } from '../shared/dom';
 import { addTable, som, t, tr } from '../shared/i18n';
@@ -53,6 +54,9 @@ const full = (n: number, all: number): string => '●'.repeat(Math.max(0, n)) + 
 /** metres a second that a mission counts on */
 const PACE = 10;
 
+/** Whatever he drives at the moment: in the middle of a step he may change to another car. */
+const wheel = (g: Game): Car => new Proxy({} as Car, { get: (_, k) => { const v = Reflect.get(g.car, k, g.car); return typeof v === 'function' ? v.bind(g.car) : v; }, set: (_, k, v) => Reflect.set(g.car, k, v) });
+
 export class Missions {
   gang: Gang;
   cannon: Cannon;
@@ -66,6 +70,8 @@ export class Missions {
   private card: HTMLElement | null = null;
   private now: { title: string; quit: () => void } | null = null;
   private lent = '';
+  /** he drives something the mission has given him, and stays in it */
+  get borrowed(): boolean { return !!this.lent; }
   private was = { damage: 0, flat: false };
   private waiting: { p: Person; x: number; z: number } | null = null;
   private shocks: number[] = [];
@@ -97,7 +103,7 @@ export class Missions {
   idle(): boolean { return this.free() && !this.card; }
   private free(): boolean {
     const g = this.g;
-    return g.mode === 'drive' && g.blocking === 0 && !g.derby && !g.online?.ringing && !g.stage && !g.camScene && !this.w.on && !g.jobs.busy() && !g.jobs.inHand() && !g.jobs.offer && !g.jobs.flow && !g.services.busy() && !g.services.hunted && !g.street.busy && !g.street.scene && !g.calls.on && !g.wreck.dead && !g.party.on && !g.lead?.films?.();
+    return g.mode === 'drive' && !g.taken.lost && g.blocking === 0 && !g.derby && !g.online?.ringing && !g.stage && !g.camScene && !this.w.on && !g.jobs.busy() && !g.jobs.inHand() && !g.jobs.offer && !g.jobs.flow && !g.services.busy() && !g.services.hunted && !g.street.busy && !g.street.scene && !g.calls.on && !g.wreck.dead && !g.party.on && !g.lead?.films?.();
   }
 
   update(dt: number): void {
@@ -177,6 +183,7 @@ export class Missions {
     const g = this.g, x = m ? { m, n: -1 } : this.next();
     if (this.w.on || g.derby) return;
     if (g.jobs.inHand() || g.jobs.busy() || g.jobs.flow) { sfx.bad(); toast(t('ms.busy'), 'info', 3400); return; }
+    if (g.taken.lost) g.taken.giveUp();
     if (g.foot.active) { g.curtain(0.8); g.foot.leave(true); g.setMode('drive'); g.jobs.onEnterCar(); }
     this.card?.remove(); this.card = null; this.w.ringing = false;
     this.ms.met = true;
@@ -189,7 +196,7 @@ export class Missions {
   async play(m: Mission, n: number): Promise<boolean> {
     const g = this.g, w = this.w, mine = ++this.epoch;
     w.on = true; w.ringing = false;
-    if (g.taken.on) { g.curtain(0.9); g.taken.giveUp(); }
+    if (g.taken.on || g.taken.lost) { g.curtain(0.9); g.taken.giveUp(); }
     this.was = { damage: g.damage, flat: save().courier.flat };
     this.ease = 0; this.knocks = 0;
     this.now = { title: (n > 0 ? this.kicker(n) + ': ' : '') + tr(m.title), quit: () => void this.leave() };
@@ -227,6 +234,8 @@ export class Missions {
     w.on = false; w.hour = null; w.timer = '';
     this.now = null; this.shocks.length = 0;
     if (!on) return;
+    // the one he took for it goes back, and his own comes to him
+    if (g.taken.on) { g.curtain(0.9); g.taken.giveUp(true); g.taken.free = g.foot.active; }
     if (this.lent) { const id = this.w.rig; this.lent = ''; g.curtain(0.9); g.setCar(id); g.refreshCar(); }
     // the old mechanic sees to the dents: a mission costs nothing
     g.damage = this.was.damage; save().courier.flat = this.was.flat;
@@ -380,6 +389,7 @@ export class Missions {
     g.curtain(1.1);
     await g.wait(0.45);
     this.ok(mine, 0);
+    if (g.taken.on) g.taken.giveUp(true);
     this.lent = id;
     g.damage = 0;
     g.setCar(id); g.refreshCar();
@@ -431,7 +441,7 @@ export class Missions {
     await g.wait(0.5);
     this.ok(mine, 0);
     await this.step((over, ease) => {
-      const c = g.car, big = id === 'heli' ? 9 : id === 'jet' ? 17 : 20, gap = id === 'heli' ? 150 : id === 'jet' ? 420 : 520, b = g.city.bounds, at: { x: number; y: number; z: number; h: number }[] = [];
+      const c = wheel(g), big = id === 'heli' ? 9 : id === 'jet' ? 17 : 20, gap = id === 'heli' ? 150 : id === 'jet' ? 420 : 520, b = g.city.bounds, at: { x: number; y: number; z: number; h: number }[] = [];
       let x = c.x, z = c.z, h0 = Math.atan2((b.x0 + b.x1) / 2 - x, (b.z0 + b.z1) / 2 - z) + (Math.random() - 0.5), y = id === 'heli' ? 55 : 130;
       for (let i = 0; i < n; i++) {
         h0 += (Math.random() - 0.5) * (id === 'heli' ? 1.5 : 0.7);
@@ -469,7 +479,7 @@ export class Missions {
   /** Drive into somebody until his car gives up. */
   async ram(m: M2, text: Tr): Promise<void> {
     await this.step((over, ease) => {
-      const g = this.g, c = g.car, near = m.near ?? 45, u = this.gang.add(this.make(m, 'flee', { top: (m.top ?? 20) * (1 - ease * 0.12), tough: (m.tough ?? 1) * (1 - ease * 0.15) }), roadSpot(g, c.x, c.z, near, c.heading));
+      const g = this.g, c = wheel(g), near = m.near ?? 45, u = this.gang.add(this.make(m, 'flee', { top: (m.top ?? 20) * (1 - ease * 0.12), tough: (m.tough ?? 1) * (1 - ease * 0.15) }), roadSpot(g, c.x, c.z, near, c.heading));
       const tg = this.goTo(u.x, u.z, tr(text), 0, true);
       let lost = 0, time = 0;
       this.gang.onOut = () => { g.jar(0.5); };
@@ -493,7 +503,7 @@ export class Missions {
   /** Keep behind somebody, neither too near nor too far. */
   async tail(m: M2, text: Tr, secs: number): Promise<void> {
     await this.step((over, ease) => {
-      const g = this.g, c = g.car, u = this.gang.add(this.make(m, 'flee', { top: m.top ?? 12 }), roadSpot(g, c.x, c.z, 48, c.heading));
+      const g = this.g, c = wheel(g), u = this.gang.add(this.make(m, 'flee', { top: m.top ?? 12 }), roadSpot(g, c.x, c.z, 48, c.heading));
       u.calm = true;
       const tg = this.goTo(u.x, u.z, tr(text), 0, true);
       let left = secs * (1 - ease * 0.15), seen = 0, lost = 0, start = 6;
@@ -516,7 +526,7 @@ export class Missions {
   /** They come after him: hold out, or put them all out of action. */
   async lose(n: number, secs: number, text: Tr, m: M2, once = false): Promise<string | null> {
     return this.step((over, ease) => {
-      const g = this.g, c = g.car;
+      const g = this.g, c = wheel(g);
       let left = secs * (1 - ease * 0.15), held = 0;
       for (let i = 0; i < n; i++) this.gang.add(this.make(m, 'hunt', { top: (m.top ?? 24) * (1 - ease * 0.08), tough: 0.8 }), roadSpot(g, c.x, c.z, 55 + i * 22, c.heading + Math.PI));
       this.clear();
@@ -534,7 +544,7 @@ export class Missions {
 
   async race(at: Spot, m: M2, text: Tr): Promise<void> {
     await this.step((over, ease) => {
-      const g = this.g, c = g.car;
+      const g = this.g, c = wheel(g);
       let q = this.spot(at);
       // he may be standing right next to it
       if (byRoad(g, q.x, q.z) < 420) q = this.spot('addr:480-900');
@@ -556,7 +566,7 @@ export class Missions {
   /** A friend's lorry has to arrive, and somebody minds. */
   async haul(cars: string[], text: Tr, line?: string): Promise<void> {
     await this.step((over, ease) => {
-      const g = this.g, c = g.car, u = this.gang.add({ model: 'truck', color: 0xd4212b, does: 'goal', look: null, col: FRIEND, top: 10.5 }, roadSpot(g, c.x, c.z, 30, c.heading));
+      const g = this.g, c = wheel(g), u = this.gang.add({ model: 'truck', color: 0xd4212b, does: 'goal', look: null, col: FRIEND, top: 10.5 }, roadSpot(g, c.x, c.z, 30, c.heading));
       const dest = roadSpot(g, u.x, u.z, 620, u.heading), start = byRoad(g, dest.x, dest.z);
       u.calm = true;
       this.gang.send(u, dest);
@@ -591,7 +601,7 @@ export class Missions {
   /** After somebody who runs. */
   async nab(who: string, text: Tr, fast: number): Promise<void> {
     await this.step((over, ease) => {
-      const g = this.g, c = g.car, q = roadSpot(g, c.x, c.z, 60, c.heading), r = new Runaway(g, lookOf(who), q.x, q.z, fast * (1 - ease * 0.1));
+      const g = this.g, c = wheel(g), q = roadSpot(g, c.x, c.z, 60, c.heading), r = new Runaway(g, lookOf(who), q.x, q.z, fast * (1 - ease * 0.1));
       const tg = this.goTo(r.x, r.z, tr(text), 0, true);
       let lost = 0;
       return { tick: (dt) => {
@@ -657,7 +667,7 @@ export class Missions {
   /** Cars across the road, and he has to get through. */
   async block(n: number, i: number, text: Tr): Promise<void> {
     await this.step((over) => {
-      const g = this.g, c = g.car, q = roadSpot(g, c.x, c.z, 230, c.heading + (i - 1) * 0.9), sx = Math.cos(q.heading), sz = -Math.sin(q.heading), list: Rider[] = [];
+      const g = this.g, c = wheel(g), q = roadSpot(g, c.x, c.z, 230, c.heading + (i - 1) * 0.9), sx = Math.cos(q.heading), sz = -Math.sin(q.heading), list: Rider[] = [];
       for (let k = 0; k < n; k++) {
         const side = (k - (n - 1) / 2) * 2.7, back = (k % 2) * 3.2, u = this.gang.add({ model: ['nexia', 'cobalt', 'damas', 'lacetti'][k % 4], color: [0x15161a, 0x8b9096, 0xf4f4f2][k % 3], does: 'hunt', tough: 0.5, col: '#ff3b30' }, { x: q.x + sx * side - Math.sin(q.heading) * back, z: q.z + sz * side - Math.cos(q.heading) * back, heading: q.heading + Math.PI / 2 });
         u.run.post = true;
@@ -677,7 +687,7 @@ export class Missions {
   /** All at once, and all of them have to go. */
   async wave(cars: M2[], text: Tr): Promise<void> {
     await this.step((over) => {
-      const g = this.g, c = g.car;
+      const g = this.g, c = wheel(g);
       cars.forEach((m, i) => { const u = this.gang.add(this.make(m, 'hunt', { top: m.top ?? 18, tough: m.tough ?? 0.8 }), roadSpot(g, c.x, c.z, 75 + i * 12, c.heading + (i / cars.length) * 6.28)); u.near = true; });
       return { tick: () => {
         const up = this.gang.up('hunt');

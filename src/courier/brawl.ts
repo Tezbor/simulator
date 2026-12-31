@@ -258,6 +258,7 @@ export class Brawl {
       return;
     }
     if (b.car) { g.traffic.dent(b.car, x, z, k); this.annoy(b.car, 'x.v5', 'x.v1'); } else if (b.unit) g.services.report('c.v.car', 'police', true);
+    else { const m = g.online?.mates.near.find((q) => q === b.ref); if (m) g.online!.tell2('kick', m.id); }
   }
 
   /** The driver of a car has had enough: he shouts, and some get out. */

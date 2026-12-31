@@ -938,7 +938,7 @@ export class Sky {
         break;
       }
       const own = g.taken.own ?? g.car, fee = g.taken.free ? 0 : 50_000;
-      if (!out.length && Math.hypot(own.x - f.x, own.z - f.z) > 160 && !g.services.busy() && s.z < 60) out.push({ id: 'skyCar', label: fee ? t('sky.fetch', som(fee)) : t('sky.fetchFree'), cls: 'btn-dark', run: () => this.fetch() });
+      if (!out.length && !g.taken.lost && Math.hypot(own.x - f.x, own.z - f.z) > 160 && !g.services.busy() && s.z < 60) out.push({ id: 'skyCar', label: fee ? t('sky.fetch', som(fee)) : t('sky.fetchFree'), cls: 'btn-dark', run: () => this.fetch() });
     }
     const to = this.hasDrone && g.time > this.droneOff && (g.mode === 'foot' || g.car.kmh < 3) && !g.atTarget() ? this.can : null;
     if (to && Math.hypot(to.x - this.g.foot.x, to.z - this.g.foot.z) > 25 && (g.mode === 'drive' || g.foot.free)) out.push({ id: 'drone', label: t('sky.d.send'), cls: 'btn-dark', run: () => this.launch(to) });

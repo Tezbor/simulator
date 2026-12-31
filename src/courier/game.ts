@@ -1661,7 +1661,7 @@ export class Game {
       // while an offer is ringing, the offer card is the only thing to press
       if (this.throwing.on) this.throwing.actions(a);
       else if (this.party.on) this.party.actions(a);
-      else if (this.works.on) { this.foot.actions(a); }
+      else if (this.works.on) { this.foot.actions(a); this.taken.actions(a); }
       else if (!a.length && !(this.jobs.offer && this.mode === 'drive')) {
         this.works.actions(a);
         this.jobs.actions(a);
